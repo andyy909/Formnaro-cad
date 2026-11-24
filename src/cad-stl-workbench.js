@@ -279,7 +279,7 @@ export function openStlWorkbench(
     if (projectOnly) $('converter-save-step').disabled = locked || !result;
     $('converter-cancel').disabled = !locked || applying;
     $('converter-import').disabled =
-      locked || sourceApplied || !!projectPreview || !result || (!converterImport && !importConverted);
+      locked || sourceApplied || !!projectPreview || !result?.bytes || (!converterImport && !importConverted);
     $('converter-mesh-help').hidden =
       !meshHelpAvailable || !!result || !showMeshHelp || (!boundSource && !importMeshForHelp);
     $('converter-mesh-help').disabled = locked || !!projectPreview || sourceApplied;
@@ -292,7 +292,7 @@ export function openStlWorkbench(
       const requiresResult = ['Ergebnis', 'Überlagerung', 'Abweichung'].includes(option.value);
       option.disabled =
         (requiresSource && !preview.hasOriginal()) ||
-        (requiresResult && !result) ||
+        (requiresResult && !result?.artifacts?.preview) ||
         (option.value === 'Abweichung' && !result?.deviation);
     }
     $('converter-report').disabled = locked || !result;
@@ -531,6 +531,17 @@ export function openStlWorkbench(
   function showResult(value, settings) {
     result = value;
     meshHelpAvailable = false;
+    if (value.repairOnly) {
+      $('converter-result').textContent =
+        'Reparatur bestätigt, STEP-Aufbau fehlgeschlagen: ' +
+        (value.error || value.report?.step?.message || 'ohne Meldung') +
+        '. Die bestätigte Reparatur steht als 3MF und STL bereit; es gibt kein STEP-Ergebnis.' +
+        scaleNote(value.report, settings);
+      $('stl-view').value = 'Original';
+      preview.setMode('Original');
+      controls();
+      return;
+    }
     $('converter-result').textContent = conversionSummary(value.report) + scaleNote(value.report, settings);
     if (value.report.symmetry)
       $('converter-result').textContent +=
@@ -548,6 +559,7 @@ export function openStlWorkbench(
     controls();
   }
   const save = async () => {
+    if (!result?.bytes) throw Error('Kein STEP-Ergebnis vorhanden. Bitte die Reparatur speichern oder erneut konvertieren.');
     const saved = await downloadOne(result.bytes, filename('.step'), 'model/step');
     if (!alive()) return;
     status.textContent = saved?.saved
@@ -563,7 +575,8 @@ export function openStlWorkbench(
       await stopping;
       if (requested !== sequence || !alive() || sourceStale) return;
       ready();
-      if (result) return save();
+      if (result?.bytes) return save();
+      result = null;
       const settings = options();
       if (analysis?.modified) {
         if (settings.mode !== 'auto') throw Error('Regionskorrekturen benötigen Automatisch erkennen.');
@@ -580,6 +593,13 @@ export function openStlWorkbench(
         const value = await nativeTask.run(selected, settings);
         if (ticket !== sequence || !alive()) return;
         showResult(value, settings);
+        if (value.repairOnly) {
+          status.textContent =
+            'Reparatur bestätigt, STEP-Aufbau fehlgeschlagen: ' +
+            (value.error || value.report?.step?.message || 'ohne Meldung') +
+            '. Reparierte 3MF/STL speichern oder erneut konvertieren.';
+          return;
+        }
         if (projectOnly)
           status.textContent = 'CAD-Ergebnis bereit. Original und Ergebnis vergleichen, dann CAD-Übernahme prüfen.';
         else await save();

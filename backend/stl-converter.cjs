@@ -63,6 +63,17 @@ function runtimeDirectory({packaged=false,resourcesPath=process.resourcesPath,ro
  if(!/^runtime-v010(?:-[a-z0-9]+)*$/.test(meta.runtimeDirectory))throw Error('Invalid converter runtime directory');
  return path.join(root,'converter',meta.runtimeDirectory);
 }
+async function readArtifacts(directory,descriptors){
+ const allowedArtifacts={preview:'result.vorschau.stl',repaired_stl:'result.repariert.stl',repaired_3mf:'result.repariert.3mf'},artifacts={},artifactHashes={};let size=0;
+ for(const [key,value] of Object.entries(descriptors??{})){
+  if(!allowedArtifacts[key]||value.file!==allowedArtifacts[key]||!Number.isSafeInteger(value.size)||value.size<0||value.size>64*1024*1024)throw Error('Ungültige Konverter-Netzdatei.');
+  const target=path.join(directory,value.file),stat=await fs.stat(target);if(stat.size!==value.size||(size+=stat.size)>128*1024*1024)throw Error('Konverterdateien überschreiten das Limit.');
+  const data=new Uint8Array(await fs.readFile(target));
+  if(crypto.createHash('sha256').update(data).digest('hex')!==value.sha256)throw Error('Konverter-Netzdatei konnte nicht bestätigt werden.');
+  artifacts[key]=data;artifactHashes[key]=value.sha256;
+ }
+ return {artifacts,artifactHashes,size};
+}
 function createStlConverter({command,prefix=[],tempRoot=os.tmpdir(),timeoutMs=600000,onProgress=()=>{},spawnProcess=spawn}={}){
  let active=null;
  const childEnvironment=()=>{const env={};for(const key of ['SystemRoot','SYSTEMROOT','WINDIR','ComSpec','COMSPEC','SystemDrive','PATH','PATHEXT','TEMP','TMP','USERPROFILE','APPDATA','LOCALAPPDATA','PROGRAMDATA','ProgramFiles','ProgramFiles(x86)','OS','PROCESSOR_ARCHITECTURE','NUMBER_OF_PROCESSORS'])if(process.env[key])env[key]=process.env[key];return {...env,PYTHONNOUSERSITE:'1',PYTHONDONTWRITEBYTECODE:'1',OPENBLAS_NUM_THREADS:'1',OMP_NUM_THREADS:'1',MKL_NUM_THREADS:'1',NUMBA_NUM_THREADS:'1'};};
@@ -86,26 +97,38 @@ function createStlConverter({command,prefix=[],tempRoot=os.tmpdir(),timeoutMs=60
    });aborted();if(job.timedOut)throw Error('STL-Auftrag nach 10 Minuten beendet. Ein einfacheres Netz versuchen.');
    const responsePath=path.join(directory,'response.json');if((await fs.stat(responsePath)).size>32*1024*1024)throw Error('Konverterbericht überschreitet das Limit.');
    const result=JSON.parse(await fs.readFile(responsePath,'utf8'));
-   if(result.version!==PROTOCOL||!result.ok||exit!==0)throw Error(result.error||'STL-Konvertierung fehlgeschlagen.');
+   if(result.version!==PROTOCOL)throw Error('Ungültige Konverterversion.');
+   const step=result.report?.step,admission=result.report?.repairs?.admission;
+   const repairOnly=result.ok===false&&!!step&&['failed','not_attempted'].includes(step.status)&&admission?.accepted===true&&result.report?.repair?.accepted===true&&options.repair===true;
+   if(!repairOnly&&(!result.ok||exit!==0))throw Error(result.error||'STL-Konvertierung fehlgeschlagen.');
    if(result.engine!==ENGINE)throw Error('Ungültige Konverterversion.');
    if(action==='analyse'){
     const a=result.analysis;
     if(!a||!Array.isArray(a.faces)||a.faces.length>20000||!Array.isArray(a.vertices)||!Array.isArray(a.regions)||!a.state||a.state.labels?.length!==a.faces.length||a.face_regions?.length!==a.faces.length)throw Error('Ungültige Flächenanalyse.');
     aborted();return {analysis:a};
    }
+   const stem=path.basename(args.name.replaceAll('\\','/')).replace(/\.stl$/i,'');
+   if(repairOnly){
+    const repairFassung=validateRepairAdmission(result.report,options);
+    const part=await readArtifacts(directory,result.artifacts);
+    if(!part.artifacts.repaired_stl||!part.artifacts.repaired_3mf)throw Error('Die bestätigten Reparaturdateien fehlen im Konverterergebnis.');
+    if(repairFassung){
+     const fassung={...repairFassung,input:args.name,input_sha256:crypto.createHash('sha256').update(args.bytes).digest('hex'),repaired_stl_sha256:part.artifactHashes.repaired_stl};
+     result.report.repair_fassung=fassung;
+    }
+    result.report.input=args.name;result.report.output=null;result.report.report=stem+'.bericht.json';
+    result.report.preview=null;result.report.repaired_mesh=stem+'.repariert.stl';result.report.repaired_3mf=stem+'.repariert.3mf';
+    aborted();
+    return {bytes:null,report:result.report,artifacts:part.artifacts,deviation:null,repairOnly:true,
+            error:result.error||step.message||'STEP-Aufbau fehlgeschlagen.'};
+   }
    if(result.report?.valid!==true||result.report.version!==ENGINE||!Number.isInteger(result.report.solids)||result.report.solids<1)throw Error('Ungültiges Konverterergebnis.');
    const repairFassung=validateRepairAdmission(result.report,options);
    const file=path.join(directory,'result.step');if((await fs.stat(file)).size>30*1024*1024)throw Error('STEP-Ergebnis überschreitet Formnaros 30-MB-Importlimit.');
    const bytes=new Uint8Array(await fs.readFile(file));aborted();
    if(crypto.createHash('sha256').update(bytes).digest('hex')!==result.step_sha256||!Buffer.from(bytes.subarray(0,100)).toString().includes('ISO-10303-21'))throw Error('STEP-Ergebnis konnte nicht bestätigt werden.');
-   const allowedArtifacts={preview:'result.vorschau.stl',repaired_stl:'result.repariert.stl',repaired_3mf:'result.repariert.3mf'},artifacts={},artifactHashes={};let size=bytes.length;
-   for(const [key,value] of Object.entries(result.artifacts??{})){
-    if(!allowedArtifacts[key]||value.file!==allowedArtifacts[key]||!Number.isSafeInteger(value.size)||value.size<0||value.size>64*1024*1024)throw Error('Ungültige Konverter-Netzdatei.');
-    const target=path.join(directory,value.file),stat=await fs.stat(target);if(stat.size!==value.size||(size+=stat.size)>128*1024*1024)throw Error('Konverterdateien überschreiten das Limit.');
-    const data=new Uint8Array(await fs.readFile(target));
-    if(crypto.createHash('sha256').update(data).digest('hex')!==value.sha256)throw Error('Konverter-Netzdatei konnte nicht bestätigt werden.');
-    artifacts[key]=data;artifactHashes[key]=value.sha256;
-   }
+   const part=await readArtifacts(directory,result.artifacts),{artifacts,artifactHashes}=part;
+   if(bytes.length+part.size>128*1024*1024)throw Error('Konverterdateien überschreiten das Limit.');
    if(repairFassung){
     const fassung={...repairFassung,input:args.name,input_sha256:crypto.createHash('sha256').update(args.bytes).digest('hex')};
     if(artifactHashes.repaired_stl)fassung.repaired_stl_sha256=artifactHashes.repaired_stl;
@@ -113,7 +136,6 @@ function createStlConverter({command,prefix=[],tempRoot=os.tmpdir(),timeoutMs=60
    }
    const deviation=result.deviation;
    if(deviation&&(!Array.isArray(deviation.face_indices)||!Array.isArray(deviation.distances_mm)||deviation.face_indices.length!==deviation.distances_mm.length||deviation.face_indices.length>20000||deviation.face_indices.some(v=>!Number.isSafeInteger(v)||v<0)||deviation.distances_mm.some(v=>!Number.isFinite(v)||v<0)||deviation.unit!=='mm'))throw Error('Ungültige Abweichungsansicht.');
-   const stem=path.basename(args.name.replaceAll('\\','/')).replace(/\.stl$/i,'');
    result.report.input=args.name;result.report.output=stem+'.step';result.report.report=stem+'.bericht.json';
    result.report.preview=artifacts.preview?stem+'.vorschau.stl':null;
    result.report.repaired_mesh=artifacts.repaired_stl?stem+'.repariert.stl':null;
