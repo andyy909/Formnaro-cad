@@ -15,6 +15,18 @@ function validateRepairAdmission(report,options){
  for(const [name,direction] of [['Original→Reparatur',first],['Reparatur→Original',second]]){
   if(!direction||!integer(direction.points,500,120000)||!finite(direction.max_mm)||direction.max_mm<0||!point(direction.max_point_mm)||direction.unit!=='mm')throw Error(`Reparatur abgelehnt: Die beidseitige Oberflächenstichprobe in Richtung ${name} fehlt im Bericht.`);
  }
+ const decided=a.measurement?.decided_by,skin=a.measurement?.outer_skin;
+ if(decided==='outer-skin'){
+  if(skin?.method!=='outer-skin-v1')throw Error('Reparatur abgelehnt: Ein Außenhaut-Entscheid ohne die freigegebene Methode outer-skin-v1 ist ungültig.');
+  if(!finite(skin.excluded_neighbourhood_mm)||Math.abs(skin.excluded_neighbourhood_mm-0.5)>1e-12)throw Error(`Reparatur abgelehnt: Der Außenhaut-Entscheid muss die Nachbarschaft 0,5 mm verwenden (angegeben: ${skin.excluded_neighbourhood_mm} mm).`);
+  if(!finite(skin.budget_mm)||Math.abs(skin.budget_mm-options.tolerance)>1e-12)throw Error(`Reparatur abgelehnt: Der Außenhaut-Entscheid prüft die Schwelle ${skin.budget_mm} mm statt des Abweichungsbudgets ${options.tolerance} mm.`);
+  if(!integer(skin.excluded_faces,1,10000000)||!finite(skin.excluded_area_mm2)||!(skin.excluded_area_mm2>0))throw Error('Reparatur abgelehnt: Beim Außenhaut-Entscheid fehlen Fläche und Dreieckszahl der belegten Ausschlusszone.');
+  if(!finite(a.measurement.max_mm)||Math.abs(a.measurement.max_mm-Math.max(first.max_mm,second.max_mm))>1e-9)throw Error('Reparatur abgelehnt: Der Außenhaut-Höchstwert stimmt nicht mit den beiden Richtungen überein.');
+  const raw=a.measurement.raw?.directions;
+  for(const [name,direction] of [['Original→Reparatur',raw?.original_to_repaired],['Reparatur→Original',raw?.repaired_to_original]]){
+   if(!direction||!integer(direction.points,500,120000)||!finite(direction.max_mm)||direction.max_mm<0||direction.unit!=='mm')throw Error(`Reparatur abgelehnt: Der Rohvergleich in Richtung ${name} fehlt beim Außenhaut-Entscheid.`);
+  }
+ }
  if(!integer(a.measurement?.samples_per_direction,500,120000))throw Error('Reparatur abgelehnt: Die Zahl der Prüfpunkte fehlt im Bericht.');
  for(const phase of ['before','after']){
   const topology=a.topology?.[phase];

@@ -174,20 +174,71 @@ def _measurement(deviation):
         "unit": "mm",
         "samples_per_direction": int(deviation.get("samples_per_direction", 0)),
         "max_mm": float(deviation["sampled_max_mm"]),
+        "decided_by": "raw",
         "directions": {"original_to_repaired": first, "repaired_to_original": second},
         "kind": deviation.get("kind", "deterministic_surface_samples_not_a_mathematical_bound"),
     }
 
 
+def _outer_skin_measurement(reference, candidate, budget_mm, samples, raw_measurement):
+    """Let outer-skin-v1 decide, but always keep the raw comparison in the report."""
+    from .outer_skin import OUTER_SKIN_METHOD, evaluate_outer_skin
+
+    result = evaluate_outer_skin(original=reference, candidate=candidate,
+                                 samples=(int(samples),), budget=budget_mm)
+    run = result["runs"][0]
+    summary = {
+        "method": result["report"]["method"],
+        "budget_mm": float(result["budget"]),
+        "proven": bool(result["proven"]),
+        "decided_by": result["decided_by"],
+        "excluded_faces": int(result["excluded_faces"]),
+        "excluded_area_mm2": float(result["excluded_area_mm2"]),
+        "excluded_neighbourhood_mm": result["excluded_neighbourhood_mm"],
+        "excluded_face_ids": list(result["excluded_face_ids"]),
+        "min_patch_area_mm2": result["report"]["min_patch_area_mm2"],
+        "epsilon_mm": result["report"]["epsilon_mm"],
+        "samples_per_direction": int(samples),
+        "raw_max_mm": float(run["raw"]["worst"]),
+        "skin_max_mm": float(run["skin"]["worst"]),
+        "skin_reference_to_candidate_mm": float(run["skin"]["maximum"]),
+        "skin_candidate_to_reference_mm": float(run["skin"]["reverse"]),
+    }
+    if not result["proven"] or result["report"]["method"] != OUTER_SKIN_METHOD:
+        measurement = dict(raw_measurement)
+        measurement["outer_skin"] = summary
+        return measurement, summary
+
+    skin = run["skin"]["directions"]
+    first = dict(skin["reference_to_candidate"])
+    second = dict(skin["candidate_to_reference"])
+    first.update({"reference": "original", "measured_on": "reference_surface"})
+    second.update({"reference": "repaired", "measured_on": "repaired_surface"})
+    measurement = {
+        "unit": "mm",
+        "samples_per_direction": int(samples),
+        "max_mm": float(run["skin"]["worst"]),
+        "decided_by": "outer-skin",
+        "directions": {"original_to_repaired": first, "repaired_to_original": second},
+        "raw": dict(raw_measurement, decided_by="raw"),
+        "outer_skin": summary,
+        "kind": "outer_skin_v1_decides_raw_comparison_reported",
+    }
+    return measurement, summary
+
+
 def assess_repair_candidate(reference, candidate, *, budget_mm, samples=6000,
-                            adds_new_surface=False, deviation=None, changed=None):
+                            adds_new_surface=False, deviation=None, changed=None,
+                            outer_skin=True):
     """Return an admission report for a repair candidate without modifying it.
 
     ``adds_new_surface`` marks backends that may close an opening by adding a
     surface (for example a hole fill). Such a candidate is refused as soon as
     boundary edges or boundary loops decrease. Repairs that only split, remove
     or reorient existing triangles pass this check. ``deviation`` may reuse an
-    already measured :func:`surface_check.compare_surfaces` result.
+    already measured :func:`surface_check.compare_surfaces` result. With
+    ``outer_skin`` the admitted ``outer-skin-v1`` proof decides when it exists;
+    the raw comparison stays in the report either way.
     """
     if not isinstance(budget_mm, (int, float)) or not math.isfinite(budget_mm) or budget_mm <= 0:
         raise RepairBudgetError("Das Reparaturbudget muss eine positive Zahl in mm sein.")
@@ -204,7 +255,11 @@ def assess_repair_candidate(reference, candidate, *, budget_mm, samples=6000,
     after = topology_summary(candidate)
     region = _repair_region(reference, candidate)
     changed = bool(region["changed_faces"]) if changed is None else bool(changed)
-    measurement = _measurement(deviation)
+    raw_measurement = _measurement(deviation)
+    measurement = raw_measurement
+    if outer_skin:
+        measurement, _ = _outer_skin_measurement(
+            reference, candidate, budget_mm, samples, raw_measurement)
     bounds_change = float(np.max(np.abs(np.asarray(candidate.bounds) - np.asarray(reference.bounds))))
     bridged = bool(adds_new_surface and (
         after["boundary_edges"] < before["boundary_edges"] or after["openings"] < before["openings"]))
@@ -269,6 +324,24 @@ def admission_message(admission):
     location = worst.get("max_point_mm")
     point = "[" + ", ".join(f"{value:.6g}" for value in location) + "]" if location else "unbekannt"
     before, after = admission["topology"]["before"], admission["topology"]["after"]
+    if measurement.get("decided_by") == "outer-skin":
+        skin = measurement.get("outer_skin") or {}
+        raw = measurement.get("raw") or {}
+        raw_directions = raw.get("directions") or {}
+        raw_first = raw_directions.get("original_to_repaired", {})
+        raw_second = raw_directions.get("repaired_to_original", {})
+        return (
+            f"Außenhaut {skin.get('method', 'outer-skin-v1')} entscheidet: "
+            f"{skin.get('excluded_faces', 0)} Dreiecke / "
+            f"{skin.get('excluded_area_mm2', 0.0):.6g} mm² ausgeschlossen, "
+            f"Nachbarschaft {skin.get('excluded_neighbourhood_mm', 0.5):.6g} mm; "
+            f"Schwelle {admission['threshold_mm']:.6g} mm; Stichprobe "
+            f"{measurement['samples_per_direction']} Punkte je Richtung; Außenhaut "
+            f"{first['max_mm']:.6g} mm Original→Reparatur und {second['max_mm']:.6g} mm "
+            f"Reparatur→Original (Roh {raw_first.get('max_mm', 0.0):.6g} mm und "
+            f"{raw_second.get('max_mm', 0.0):.6g} mm); größter Punkt {point}. "
+            f"Flächen {before['faces']}→{after['faces']}, Kanten {before['edges']}→{after['edges']}, "
+            f"Löcher {before['openings']}→{after['openings']}.")
     return (
         f"Schwelle {admission['threshold_mm']:.6g} mm; Stichprobe "
         f"{measurement['samples_per_direction']} Punkte je Richtung; gemessen "

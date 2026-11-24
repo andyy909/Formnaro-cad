@@ -29,6 +29,12 @@ export function repairAdmissionSummary(report) {
     parts.push(
       `Stichprobe ${Number(measurement.samples_per_direction).toLocaleString('de-DE')} Punkte je Richtung: Original→Reparatur ${Number(directions.original_to_repaired.max_mm).toFixed(6)} mm, Reparatur→Original ${Number(directions.repaired_to_original.max_mm).toFixed(6)} mm.`,
     );
+  const outer = measurement?.outer_skin,
+    raw = measurement?.raw?.directions;
+  if (measurement?.decided_by === 'outer-skin' && outer && raw?.original_to_repaired && raw?.repaired_to_original)
+    parts.push(
+      `Außenhaut ${outer.method}: ${Number(outer.excluded_faces).toLocaleString('de-DE')} Dreiecke / ${Number(outer.excluded_area_mm2).toFixed(3)} mm² ausgeschlossen, Nachbarschaft ${Number(outer.excluded_neighbourhood_mm).toLocaleString('de-DE')} mm; Rohwert Original→Reparatur ${Number(raw.original_to_repaired.max_mm).toFixed(6)} mm, Reparatur→Original ${Number(raw.repaired_to_original.max_mm).toFixed(6)} mm.`,
+    );
   parts.push(`Schwelle ${Number(admission.threshold_mm).toLocaleString('de-DE')} mm.`);
   parts.push(admission.accepted ? 'Übernahme freigegeben.' : `Abgelehnt (${admission.reason ?? 'Budget'}).`);
   if (admission.outside_repair_region?.preserved)

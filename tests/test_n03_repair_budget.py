@@ -134,7 +134,7 @@ class N03RepairBudgetTests(unittest.TestCase):
 
     @unittest.skipUnless(ORIGINAL.is_file() and REPAIRED.is_file(),
                          "Private Kamerahalter-Prüfdateien fehlen; synthetische Fälle oben gelten.")
-    def test_camera_holder_repaired_probe_is_refused_with_named_measurement(self):
+    def test_camera_holder_repaired_probe_is_admitted_by_the_outer_skin(self):
         reference = trimesh.load_mesh(str(ORIGINAL))
         reference.merge_vertices(digits_vertex=10)
         candidate = trimesh.load_mesh(str(REPAIRED))
@@ -147,18 +147,27 @@ class N03RepairBudgetTests(unittest.TestCase):
         self.assertEqual(round(deviation["stl_to_cad"]["max_point_mm"][2], 3), 9.037)
         admission = assess_repair_candidate(reference, candidate, budget_mm=0.15, samples=6000,
                                             adds_new_surface=False, deviation=deviation)
-        self.assertFalse(admission["accepted"])
-        self.assertEqual(admission["reasons"], ["deviation_over_budget"])
+        # N03-B: the admitted outer-skin zone decides, while the raw comparison
+        # (3.01 mm from the internal wall) stays visible in the report.
+        self.assertTrue(admission["accepted"], admission["reasons"])
+        self.assertEqual(admission["reasons"], [])
         self.assertEqual(admission["threshold_mm"], 0.15)
+        self.assertEqual(admission["measurement"]["decided_by"], "outer-skin")
+        outer = admission["measurement"]["outer_skin"]
+        self.assertEqual(outer["method"], "outer-skin-v1")
+        self.assertEqual(outer["excluded_faces"], 4)
+        self.assertAlmostEqual(outer["excluded_area_mm2"], 212.375, places=3)
+        self.assertEqual(outer["excluded_neighbourhood_mm"], 0.5)
+        self.assertGreater(admission["measurement"]["raw"]["directions"]["original_to_repaired"]["max_mm"], 0.15)
+        self.assertLess(admission["measurement"]["directions"]["original_to_repaired"]["max_mm"], 0.15)
+        self.assertLess(admission["measurement"]["directions"]["repaired_to_original"]["max_mm"], 0.15)
         self.assertEqual(admission["topology"]["before"]["faces"], 22009)
         self.assertEqual(admission["topology"]["after"]["faces"], 22004)
         self.assertEqual(admission["topology"]["before"]["openings"], 2)
         self.assertEqual(admission["topology"]["after"]["openings"], 0)
         self.assertGreater(admission["outside_repair_region"]["faces"], 20000)
         self.assertTrue(admission["outside_repair_region"]["preserved"])
-        self.assertGreater(admission["measurement"]["directions"]["original_to_repaired"]["max_mm"], 0.15)
-        self.assertLess(admission["measurement"]["directions"]["repaired_to_original"]["max_mm"], 0.15)
-        self.assertIsNone(admission["fassung"])
+        self.assertIsNotNone(admission["fassung"])
         self.assertTrue(math.isfinite(admission["bounds_change_max_mm"]))
         self.assertLessEqual(admission["bounds_change_max_mm"], 1e-6)
 
