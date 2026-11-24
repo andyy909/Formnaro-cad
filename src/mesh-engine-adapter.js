@@ -561,7 +561,7 @@ export function createMeshEngineAdapter({ kernel } = {}) {
   }
   function simpleRepair(source, options) {
     const topology = buildMeshSelectionTopology(source.mesh),
-      fixed = repairSimpleTopology(topology, options),
+      fixed = repairSimpleTopology(topology, options, { buildTopology: buildMeshSelectionTopology }),
       counts = (t) =>
         Object.fromEntries(
           Object.entries(inspectMeshTopology(t, { smallTriangleLimit: options.smallTriangleLimit }).categories).map(

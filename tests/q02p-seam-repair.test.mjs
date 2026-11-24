@@ -66,7 +66,7 @@ const repairSeam = (mesh) => {
     smallTriangleLimit: 20,
     removeComponents: [],
   };
-  return repairSimpleTopology(topology, options);
+  return repairSimpleTopology(topology, options, { buildTopology: buildMeshSelectionTopology });
 };
 const diagnose = (mesh) =>
   Object.fromEntries(
@@ -141,4 +141,16 @@ test('Q02-P-B1: the residual closing is rotation invariant', () => {
   const after = diagnose(result.mesh);
   assert.equal(after.boundary, 0);
   assert.equal(after.nonmanifoldEdge, 0);
+});
+
+test('Q02-P-B1 without an injected topology builder keeps the residual rim open (pre-B1 behaviour)', () => {
+  const mesh = seamMesh({ dropCollar: true });
+  const topology = buildMeshSelectionTopology(mesh);
+  const result = repairSimpleTopology(topology, {
+    method: 'simple-v1', geometryDigest: topology.geometryDigest, removeDegenerate: false, removeDuplicates: false,
+    orient: false, repairPlanarSeam: true, smallTriangleLimit: 20, removeComponents: [],
+  });
+  assert.equal(result.report.repairedPlanarSeams, 1);
+  assert.equal(result.report.holesFilled, 0);
+  assert.ok(diagnose(result.mesh).boundary > 0);
 });

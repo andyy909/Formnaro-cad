@@ -2,7 +2,6 @@ import { cadExportTriangleNormal } from './cad-export-triangles.js';
 import { detectDefectPlane, repairPlanarSeam } from './mesh-planar-seam-repair.js';
 import { boundaryRings, fillPlanarHole } from './mesh-hole-fill.js';
 import { inspectMeshTopology } from './mesh-inspector.js';
-import { buildMeshSelectionTopology } from './mesh-selection-data.js';
 
 export { detectDefectPlane, repairPlanarSeam };
 
@@ -255,7 +254,7 @@ const DEFECT_CATEGORIES = ['nonmanifoldEdge', 'nonmanifoldVertex', 'duplicate', 
  * opening is left untouched. Existing coordinates are reused; nothing is moved,
  * and every weld or cap is re-inspected before it is kept.
  */
-function closeResidualPlanarOpenings(mesh, plane, bounds, { signal } = {}) {
+function closeResidualPlanarOpenings(mesh, plane, bounds, { signal, buildTopology } = {}) {
   let current = mesh;
   const filled = [],
     welds = [];
@@ -271,7 +270,7 @@ function closeResidualPlanarOpenings(mesh, plane, bounds, { signal } = {}) {
   };
   for (let round = 0; round < RESIDUAL_PLANAR_FILL.maxOpenings; round++) {
     abort(signal);
-    const topo = buildMeshSelectionTopology(current, { signal }),
+    const topo = buildTopology(current, { signal }),
       before = inspectMeshTopology(topo, { signal });
     // Only the proven planar defect loses its "damaged neighbour" taint; rims
     // elsewhere keep it. Every weld and cap still has to pass the re-inspection.
@@ -323,7 +322,7 @@ function closeResidualPlanarOpenings(mesh, plane, bounds, { signal } = {}) {
         triangles.push(a, b, c);
       }
       const candidate = { verts: current.verts, triangles },
-        after = inspectMeshTopology(buildMeshSelectionTopology(candidate, { signal }), { signal });
+        after = inspectMeshTopology(buildTopology(candidate, { signal }), { signal });
       if (
         after.categories.boundary.count >= before.categories.boundary.count ||
         DEFECT_CATEGORIES.some((key) => after.categories[key].count > before.categories[key].count)
@@ -351,7 +350,7 @@ function closeResidualPlanarOpenings(mesh, plane, bounds, { signal } = {}) {
           { method: 'planar-cap-v1', geometryDigest: fillTopology.geometryDigest, ringId: ring.id },
           { signal, unsafeVertices: [...unsafe] },
         );
-        const after = inspectMeshTopology(buildMeshSelectionTopology(result.mesh, { signal }), { signal });
+        const after = inspectMeshTopology(buildTopology(result.mesh, { signal }), { signal });
         if (
           after.categories.boundary.count !== before.categories.boundary.count - ring.edgeCount ||
           DEFECT_CATEGORIES.some((key) => after.categories[key].count > before.categories[key].count)
@@ -378,7 +377,10 @@ function closeResidualPlanarOpenings(mesh, plane, bounds, { signal } = {}) {
 /** Only remove existing faces or swap two indices, plus the bounded planar rim
  * closing above. All used coordinates are copied exactly; no T-junction split,
  * coordinate move, outward or volume guessing. */
-export function repairSimpleTopology(topology, options, { signal } = {}) {
+// buildTopology (selection topology builder) is injected by the caller so this
+// module stays free of mesh-selection-data and its dynamic imports; workers
+// bundle it as a single IIFE. Without it, residual openings stay open (pre-B1).
+export function repairSimpleTopology(topology, options, { signal, buildTopology } = {}) {
   const o = validateSimpleRepairOptions(options);
   abort(signal);
   if (o.geometryDigest !== topology.geometryDigest)
@@ -426,8 +428,8 @@ export function repairSimpleTopology(topology, options, { signal } = {}) {
           RESIDUAL_PLANAR_FILL.boundsMarginMm,
         )
       : null;
-  const residualFill = residualBounds
-    ? closeResidualPlanarOpenings(baseMesh, planarSeamReport.plane, residualBounds, { signal })
+  const residualFill = residualBounds && typeof buildTopology === 'function'
+    ? closeResidualPlanarOpenings(baseMesh, planarSeamReport.plane, residualBounds, { signal, buildTopology })
     : null;
   if (residualFill && (residualFill.filled.length || residualFill.welds.length)) {
     baseMesh = residualFill.mesh;
