@@ -322,6 +322,8 @@
   {"file":"tests/cad-project.test.mjs","referencedBy":["scripts/legacy/package-cad-mini-speed.mjs","scripts/legacy/package-group-performance.mjs","scripts/legacy/package-hole-groups.mjs","scripts/legacy/package-inspection.mjs","scripts/legacy/package-mesh-import.mjs","scripts/legacy/package-mesh-sculpt.mjs","scripts/legacy/package-rotation-ring.mjs","scripts/legacy/package-servo-performance.mjs","scripts/legacy/package-sketch-mesh.mjs","scripts/legacy/package-step-thickness.mjs","scripts/package-freecad-python.mjs","scripts/verify-ai-checks-release.mjs","scripts/verify-ai-lid-release.mjs","scripts/verify-ai-program-release.mjs","test:cad-foundation","test:unification"],"kind":"node","status":"pass","seconds":0.324},
   {"file":"tests/cad-python-contract.test.mjs","referencedBy":["test:python"],"kind":"node","status":"pass","seconds":3.852},
   {"file":"tests/cad-r02-arm-head.test.mjs","referencedBy":[],"kind":"node","status":"pass"},
+  {"file":"tests/cad-r03-base-plate.test.mjs","referencedBy":[],"kind":"node","status":"pass"},
+  {"file":"tests/cad-r04-bore-sources.test.mjs","referencedBy":[],"kind":"node","status":"pass"},
   {"file":"tests/cad-read-view.test.mjs","referencedBy":["scripts/legacy/package-group-performance.mjs","scripts/legacy/package-rotation-ring.mjs","scripts/legacy/package-servo-performance.mjs"],"kind":"node","status":"pass","seconds":0.296},
   {"file":"tests/cad-recipes.test.mjs","referencedBy":["test:cad-foundation"],"kind":"node","status":"pass","seconds":1.373},
   {"file":"tests/cad-reconstruction-tools.test.mjs","referencedBy":[],"kind":"node","status":"pass","seconds":3.406},
