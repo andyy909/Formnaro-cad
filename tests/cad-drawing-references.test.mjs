@@ -100,3 +100,82 @@ test('centerline connects two circle centers in same view, tracks bore distance 
  assert.equal(cadDrawingProblems(lost)[0].code,'LOST_DIMENSION_REFERENCE');
  assert.throws(()=>cadDrawingDimension(lost,lost.annotations[0]),/verloren|mehrdeutig/);
 });
+test('dimension tolerance supports deviation and limits modes, updates with model changes, rejects contradictory limits and requires format 37',()=>{
+ const ref=reference('cylinder.edge.bore.dia');
+ const circle=(id,r=5,center=[20,30])=>({id,kind:'circle',hidden:false,center,radius:r,sourceReferences:[ref]});
+ const sheet=createCadDrawingSheet({id:'sheet',sourceIds:['body']});
+ sheet.views=[{id:'top',kind:'top',sourceIds:['body'],position:[50,50],projection:projection([circle('c1',5)])}];
+ const dimAnnotation={id:'dia-1',kind:'diameter',viewId:'top',curveIds:['c1'],sourceSignatures:[{id:'body',signature}],curveReferences:[{sourceReferences:[ref]}],position:[70,40],tolerance:{upper:0.10,lower:-0.05,mode:'deviation'}};
+ sheet.annotations=[dimAnnotation];
+
+ const devDim=cadDrawingDimension(sheet,sheet.annotations[0]);
+ assert.equal(devDim.value,10);
+ assert.equal(devDim.text,'Ø 10 +0.10 / -0.05 mm');
+
+ sheet.annotations[0].tolerance.mode='limits';
+ const limDim=cadDrawingDimension(sheet,sheet.annotations[0]);
+ assert.equal(limDim.value,10);
+ assert.equal(limDim.text,'Ø 10.10 / 9.95 mm');
+
+ // Model change: diameter changes from 10 to 12 (radius 5 -> 6)
+ const updatedProj=projection([circle('c1-new',6,[20,30])],'b'.repeat(64));
+ const updated=updateCadDrawingProjection(sheet,'top',updatedProj);
+ assert.equal(updated.annotations[0].tolerance.mode,'limits');
+ const updatedLimDim=cadDrawingDimension(updated,updated.annotations[0]);
+ assert.equal(updatedLimDim.value,12);
+ assert.equal(updatedLimDim.text,'Ø 12.10 / 11.95 mm');
+
+ // Switch back from limits to deviation on updated sheet
+ updated.annotations[0].tolerance.mode='deviation';
+ const updatedDevDim=cadDrawingDimension(updated,updated.annotations[0]);
+ assert.equal(updatedDevDim.value,12);
+ assert.equal(updatedDevDim.text,'Ø 12 +0.10 / -0.05 mm');
+
+ // Negative offset: -0.02 / -0.08
+ const negSheet=structuredClone(sheet);
+ negSheet.annotations[0].tolerance={upper:-0.02,lower:-0.08,mode:'deviation'};
+ const negDevDim=cadDrawingDimension(negSheet,negSheet.annotations[0]);
+ assert.equal(negDevDim.text,'Ø 10 -0.02 / -0.08 mm');
+ negSheet.annotations[0].tolerance.mode='limits';
+ const negLimDim=cadDrawingDimension(negSheet,negSheet.annotations[0]);
+ assert.equal(negLimDim.text,'Ø 9.98 / 9.92 mm');
+
+ // Contradictory limits: lower > upper rejected
+ const contradictory=structuredClone(sheet);
+ contradictory.annotations[0].tolerance={upper:-0.05,lower:0.10};
+ assert.throws(()=>validateCadDrawingSheet(contradictory),/Untere Toleranzgrenze/);
+ assert.throws(()=>cadDrawingDimension(contradictory,contradictory.annotations[0]),/Untere Toleranzgrenze/);
+
+ // Negative limit for diameter rejected
+ const negLimit=structuredClone(sheet);
+ negLimit.annotations[0].tolerance={upper:0.1,lower:-15};
+ assert.throws(()=>cadDrawingDimension(negLimit,negLimit.annotations[0]),/Grenzmaße dürfen nicht negativ sein/);
+
+ // Non-finite rejected
+ const nonFinite=structuredClone(sheet);
+ nonFinite.annotations[0].tolerance={upper:Infinity,lower:0};
+ assert.throws(()=>validateCadDrawingSheet(nonFinite),/endliche Zahlen/);
+
+ // Tolerance on centermark rejected
+ const cmTolerance=structuredClone(sheet);
+ cmTolerance.annotations[0].kind='centermark';
+ assert.throws(()=>validateCadDrawingSheet(cmTolerance),/Toleranzen sind nur für/);
+
+ // Format 37 check
+ const projectWith=createCadProject({drawings:{version:1,sheets:[sheet]}});
+ assert.equal(cadProjectStoredVersion(projectWith),DRAWING_CENTERMARK_PROJECT_VERSION);
+ const serialized=serializeCadProject(projectWith);
+ const parsed=parseCadProject(serialized);
+ assert.equal(parsed.version,DRAWING_CENTERMARK_PROJECT_VERSION);
+ assert.deepEqual(parsed.drawings.sheets[0].annotations[0].tolerance,{upper:0.10,lower:-0.05,mode:'limits'});
+
+ const invalidLow=JSON.parse(serialized);
+ invalidLow.version=36;
+ assert.throws(()=>parseCadProject(JSON.stringify(invalidLow)),/Projektformat 37/);
+
+ // Project without tolerance stays at lower version
+ const sheetNoTol=structuredClone(sheet);
+ delete sheetNoTol.annotations[0].tolerance;
+ const projectWithout=createCadProject({drawings:{version:1,sheets:[sheetNoTol]}});
+ assert.ok(cadProjectStoredVersion(projectWithout)<37);
+});

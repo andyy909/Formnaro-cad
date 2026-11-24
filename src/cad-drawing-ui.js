@@ -317,7 +317,7 @@ export function createCadDrawingUI({
       .map(([kind, label]) => `<option value="${kind}">${t(label)}</option>`)
       .join(
         '',
-      )}</select><button data-drawing-add-view data-drawing-edit>${t('Hinzufügen')}</button></div><div class="drawing-row"><button data-drawing-sources data-drawing-edit>${t('Auswahl verwenden')}</button><button data-drawing-remove-view data-drawing-edit>${t('Ansicht löschen')}</button></div><p data-drawing-source-list class="small-note"></p><div data-drawing-section-controls><div class="drawing-row"><label>${t('Schnittachse')}<select data-drawing-section-axis data-drawing-edit><option value="0">X</option><option value="1">Y</option><option value="2">Z</option></select></label><label>${t('Schnittlage (mm)')}<input data-drawing-section-offset data-drawing-edit inputmode="decimal"></label></div></div><hr><label>${t('Blattwerkzeug')}<select data-drawing-tool><option value="move">${t('Ansichten und Maßtexte verschieben')}</option><option value="length">${t('Längenmaß · Linie anklicken')}</option><option value="angle">${t('Winkelmaß · zwei Linien anklicken')}</option><option value="radius">${t('Radiusmaß · Kreis oder Bogen anklicken')}</option><option value="diameter">${t('Durchmesser · Kreis oder Bogen anklicken')}</option><option value="centermark">${t('Mittelpunktmarke · Kreis oder Bogen anklicken')}</option><option value="centerline">${t('Mittellinie · zwei Kreise oder Bögen anklicken')}</option><option value="label">${t('Beschriftung · Blatt anklicken')}</option></select></label><label data-drawing-label-control hidden>${t('Beschriftung')}<input data-drawing-label maxlength="500"></label><label data-drawing-centerline-control hidden>${t('Überstand (mm)')}<input data-drawing-overhang type="number" min="0" max="100" step="1" inputmode="decimal"></label><button data-drawing-remove-annotation data-drawing-edit disabled>${t('Gewählte Beschriftung löschen')}</button><p class="small-note" data-drawing-tool-hint></p></aside><main class="drawing-workspace"><div class="drawing-toolbar"><button data-drawing-zoom-out aria-label="${t('Verkleinern')}">−</button><span data-drawing-zoom-value></span><button data-drawing-zoom-in aria-label="${t('Vergrößern')}">+</button><button data-drawing-fit>${t('Blatt einpassen')}</button><span data-drawing-freshness role="status"></span></div><div class="drawing-viewport" data-drawing-viewport tabindex="0" aria-label="${t('Zeichnungsblatt')} "><div class="drawing-paper" data-drawing-paper></div></div></main></div><footer class="drawing-footer"><p data-drawing-status role="status" aria-live="polite"></p><div class="drawing-actions"><button data-drawing-update>${t('Blatt aktualisieren')}</button><button data-drawing-stop hidden>${t('Berechnung abbrechen')}</button><button data-drawing-export="pdf">PDF</button><button data-drawing-export="svg">SVG</button><button data-drawing-export="dxf">DXF 1:1</button><button data-drawing-apply class="primary">${t('Blatt übernehmen')}</button><button data-drawing-cancel>${t('Abbrechen')}</button></div></footer>`;
+      )}</select><button data-drawing-add-view data-drawing-edit>${t('Hinzufügen')}</button></div><div class="drawing-row"><button data-drawing-sources data-drawing-edit>${t('Auswahl verwenden')}</button><button data-drawing-remove-view data-drawing-edit>${t('Ansicht löschen')}</button></div><p data-drawing-source-list class="small-note"></p><div data-drawing-section-controls><div class="drawing-row"><label>${t('Schnittachse')}<select data-drawing-section-axis data-drawing-edit><option value="0">X</option><option value="1">Y</option><option value="2">Z</option></select></label><label>${t('Schnittlage (mm)')}<input data-drawing-section-offset data-drawing-edit inputmode="decimal"></label></div></div><hr><label>${t('Blattwerkzeug')}<select data-drawing-tool><option value="move">${t('Ansichten und Maßtexte verschieben')}</option><option value="length">${t('Längenmaß · Linie anklicken')}</option><option value="angle">${t('Winkelmaß · zwei Linien anklicken')}</option><option value="radius">${t('Radiusmaß · Kreis oder Bogen anklicken')}</option><option value="diameter">${t('Durchmesser · Kreis oder Bogen anklicken')}</option><option value="centermark">${t('Mittelpunktmarke · Kreis oder Bogen anklicken')}</option><option value="centerline">${t('Mittellinie · zwei Kreise oder Bögen anklicken')}</option><option value="label">${t('Beschriftung · Blatt anklicken')}</option></select></label><label data-drawing-label-control hidden>${t('Beschriftung')}<input data-drawing-label maxlength="500"></label><label data-drawing-centerline-control hidden>${t('Überstand (mm)')}<input data-drawing-overhang type="number" min="0" max="100" step="1" inputmode="decimal"></label><div data-drawing-tolerance-control hidden><label>${t('Toleranzanzeige')}<select data-drawing-tolerance-mode data-drawing-edit><option value="none">${t('Keine Toleranz')}</option><option value="deviation">${t('Abweichung (+/−)')}</option><option value="limits">${t('Grenzmaße')}</option></select></label><div data-drawing-tolerance-inputs class="drawing-row" hidden><label>${t('Obere Abweichung (mm)')}<input data-drawing-tolerance-upper type="number" step="0.01" inputmode="decimal"></label><label>${t('Untere Abweichung (mm)')}<input data-drawing-tolerance-lower type="number" step="0.01" inputmode="decimal"></label></div></div><button data-drawing-remove-annotation data-drawing-edit disabled>${t('Gewählte Beschriftung löschen')}</button><p class="small-note" data-drawing-tool-hint></p></aside><main class="drawing-workspace"><div class="drawing-toolbar"><button data-drawing-zoom-out aria-label="${t('Verkleinern')}">−</button><span data-drawing-zoom-value></span><button data-drawing-zoom-in aria-label="${t('Vergrößern')}">+</button><button data-drawing-fit>${t('Blatt einpassen')}</button><span data-drawing-freshness role="status"></span></div><div class="drawing-viewport" data-drawing-viewport tabindex="0" aria-label="${t('Zeichnungsblatt')} "><div class="drawing-paper" data-drawing-paper></div></div></main></div><footer class="drawing-footer"><p data-drawing-status role="status" aria-live="polite"></p><div class="drawing-actions"><button data-drawing-update>${t('Blatt aktualisieren')}</button><button data-drawing-stop hidden>${t('Berechnung abbrechen')}</button><button data-drawing-export="pdf">PDF</button><button data-drawing-export="svg">SVG</button><button data-drawing-export="dxf">DXF 1:1</button><button data-drawing-apply class="primary">${t('Blatt übernehmen')}</button><button data-drawing-cancel>${t('Abbrechen')}</button></div></footer>`;
     const autoControls = document.createElement('div');
     autoControls.className = 'drawing-auto-controls';
     autoControls.innerHTML = `<label>${t('Automatische Bemaßung')}<select data-drawing-auto-mode data-drawing-edit><option value="basic">${t('Grundbemaßung')}</option><option value="detailed">${t('Detaillierte Bemaßung')}</option></select></label><button data-drawing-auto>${t('Automatisch bemaßen')}</button><p class="small-note">${t('Ergänzt Maße auf dem ganzen Blatt. Vorhandene Maße bleiben erhalten. Vorschläge lassen sich verschieben, löschen und ergänzen.')}</p><p class="small-note" data-drawing-auto-report role="status" hidden></p>`;
@@ -513,6 +513,52 @@ export function createCadDrawingUI({
         }
       };
     }
+    const toleranceModeSelect = q('[data-drawing-tolerance-mode]');
+    if (toleranceModeSelect) {
+      toleranceModeSelect.onchange = () => {
+        const target = value.annotations.find((a) => a.id === s.annotationId);
+        if (!target || !['length', 'diameter', 'radius', 'distance'].includes(target.kind)) return;
+        const mode = toleranceModeSelect.value;
+        if (mode === 'none') {
+          delete target.tolerance;
+        } else {
+          if (!target.tolerance) {
+            target.tolerance = { upper: 0.1, lower: -0.05, mode };
+          } else {
+            target.tolerance.mode = mode;
+          }
+        }
+        toolHint();
+        edited();
+      };
+    }
+    const toleranceUpper = q('[data-drawing-tolerance-upper]');
+    const toleranceLower = q('[data-drawing-tolerance-lower]');
+    const onToleranceChange = () => {
+      const target = value.annotations.find((a) => a.id === s.annotationId);
+      if (!target || !target.tolerance) return;
+      const up = Number(toleranceUpper?.value);
+      const low = Number(toleranceLower?.value);
+      if (Number.isFinite(up) && Number.isFinite(low)) {
+        if (low > up) {
+          status(t('Untere Toleranzgrenze darf nicht größer als die obere sein.'));
+          return;
+        }
+        try {
+          const testAnnotation = structuredClone(target);
+          testAnnotation.tolerance.upper = up;
+          testAnnotation.tolerance.lower = low;
+          cadDrawingDimension(value, testAnnotation);
+          target.tolerance.upper = up;
+          target.tolerance.lower = low;
+          edited();
+        } catch (err) {
+          status(err.message);
+        }
+      }
+    };
+    if (toleranceUpper) toleranceUpper.oninput = toleranceUpper.onchange = onToleranceChange;
+    if (toleranceLower) toleranceLower.oninput = toleranceLower.onchange = onToleranceChange;
     q('[data-drawing-remove-annotation]').onclick = () => {
       if (!s.annotationId) return;
       value.annotations = value.annotations.filter((a) => a.id !== s.annotationId);
@@ -616,6 +662,22 @@ export function createCadDrawingUI({
       if (isCenterline && target?.kind === 'centerline') {
         const input = q('[data-drawing-overhang]');
         if (input && Number.isFinite(target.overhangMm)) input.value = target.overhangMm;
+      }
+    }
+    const toleranceControl = q('[data-drawing-tolerance-control]');
+    const toleranceInputs = q('[data-drawing-tolerance-inputs]');
+    const toleranceModeSelect = q('[data-drawing-tolerance-mode]');
+    const toleranceUpper = q('[data-drawing-tolerance-upper]');
+    const toleranceLower = q('[data-drawing-tolerance-lower]');
+    const canHaveTolerance = target && ['length', 'diameter', 'radius', 'distance'].includes(target.kind);
+    if (toleranceControl) {
+      toleranceControl.hidden = !canHaveTolerance;
+      if (canHaveTolerance) {
+        const mode = target.tolerance ? (target.tolerance.mode ?? 'deviation') : 'none';
+        if (toleranceModeSelect) toleranceModeSelect.value = mode;
+        if (toleranceInputs) toleranceInputs.hidden = mode === 'none';
+        if (toleranceUpper && target.tolerance) toleranceUpper.value = target.tolerance.upper;
+        if (toleranceLower && target.tolerance) toleranceLower.value = target.tolerance.lower;
       }
     }
     q('[data-drawing-tool-hint]').textContent = t(

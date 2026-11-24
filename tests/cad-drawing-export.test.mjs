@@ -115,3 +115,64 @@ test('centerline exports stroke-dasharray to SVG and DXF line with CENTER linety
   near(Number(get(clDxf,21)),m2[1]+mny*(5/scale),1e-3);
  }
 });
+test('dimension tolerance exports identical text to SVG, PDF and DXF in deviation and limits modes, updates with nominal change and supports negative offset',async ()=>{
+ const {createRequire}=await import('node:module');
+ const {drawingPdfInput}=createRequire(import.meta.url)('../backend/drawing-pdf.cjs');
+ const s=sheet(1),view=s.views[0];
+ const circle=view.projection.curves.find(c=>c.id==='circle');
+ circle.radius=5; // nominal diameter = 10
+ const tolAnnotation={id:'dia-tol',kind:'diameter',viewId:view.id,curveIds:['circle'],position:[100,50],tolerance:{upper:0.10,lower:-0.05,mode:'deviation'}};
+ s.annotations.push(tolAnnotation);
+
+ // 1. Deviation mode
+ const gDev=cadDrawingAnnotationGeometry(s,tolAnnotation);
+ assert.equal(gDev.text,'Ø 10 +0.10 / -0.05 mm');
+ const svgDev=cadDrawingSvg(s);
+ assert.match(svgDev,/Ø 10 \+0\.10 \/ -0\.05 mm/);
+ assert.doesNotThrow(()=>drawingPdfInput({svg:svgDev,widthMm:297,heightMm:210}));
+ const dxfDev=dxf(cadDrawingDxf(s));
+ assert.ok(dxfDev.entities.some(e=>e.type==='TEXT'&&get(e,8)==='ANNOTATIONS'&&get(e,1)==='\\U+00D8 10 +0.10 / -0.05 mm'));
+
+ // 2. Limits mode
+ tolAnnotation.tolerance.mode='limits';
+ const gLim=cadDrawingAnnotationGeometry(s,tolAnnotation);
+ assert.equal(gLim.text,'Ø 10.10 / 9.95 mm');
+ const svgLim=cadDrawingSvg(s);
+ assert.match(svgLim,/Ø 10\.10 \/ 9\.95 mm/);
+ assert.doesNotThrow(()=>drawingPdfInput({svg:svgLim,widthMm:297,heightMm:210}));
+ const dxfLim=dxf(cadDrawingDxf(s));
+ assert.ok(dxfLim.entities.some(e=>e.type==='TEXT'&&get(e,8)==='ANNOTATIONS'&&get(e,1)==='\\U+00D8 10.10 / 9.95 mm'));
+
+ // 3. Model nominal change to 12.00 (radius 5 -> 6)
+ circle.radius=6;
+ const gLim12=cadDrawingAnnotationGeometry(s,tolAnnotation);
+ assert.equal(gLim12.text,'Ø 12.10 / 11.95 mm');
+ const svgLim12=cadDrawingSvg(s);
+ assert.match(svgLim12,/Ø 12\.10 \/ 11\.95 mm/);
+ assert.doesNotThrow(()=>drawingPdfInput({svg:svgLim12,widthMm:297,heightMm:210}));
+ const dxfLim12=dxf(cadDrawingDxf(s));
+ assert.ok(dxfLim12.entities.some(e=>e.type==='TEXT'&&get(e,8)==='ANNOTATIONS'&&get(e,1)==='\\U+00D8 12.10 / 11.95 mm'));
+
+ // 4. Return to deviation on 12.00
+ tolAnnotation.tolerance.mode='deviation';
+ const gDev12=cadDrawingAnnotationGeometry(s,tolAnnotation);
+ assert.equal(gDev12.text,'Ø 12 +0.10 / -0.05 mm');
+ const svgDev12=cadDrawingSvg(s);
+ assert.match(svgDev12,/Ø 12 \+0\.10 \/ -0\.05 mm/);
+ const dxfDev12=dxf(cadDrawingDxf(s));
+ assert.ok(dxfDev12.entities.some(e=>e.type==='TEXT'&&get(e,8)==='ANNOTATIONS'&&get(e,1)==='\\U+00D8 12 +0.10 / -0.05 mm'));
+
+ // 5. Negative offset -0.02 / -0.08 on nominal 10
+ circle.radius=5;
+ tolAnnotation.tolerance={upper:-0.02,lower:-0.08,mode:'deviation'};
+ const gNegDev=cadDrawingAnnotationGeometry(s,tolAnnotation);
+ assert.equal(gNegDev.text,'Ø 10 -0.02 / -0.08 mm');
+ const dxfNegDev=dxf(cadDrawingDxf(s));
+ assert.ok(dxfNegDev.entities.some(e=>e.type==='TEXT'&&get(e,8)==='ANNOTATIONS'&&get(e,1)==='\\U+00D8 10 -0.02 / -0.08 mm'));
+
+ tolAnnotation.tolerance.mode='limits';
+ const gNegLim=cadDrawingAnnotationGeometry(s,tolAnnotation);
+ assert.equal(gNegLim.text,'Ø 9.98 / 9.92 mm');
+ const dxfNegLim=dxf(cadDrawingDxf(s));
+ assert.ok(dxfNegLim.entities.some(e=>e.type==='TEXT'&&get(e,8)==='ANNOTATIONS'&&get(e,1)==='\\U+00D8 9.98 / 9.92 mm'));
+});

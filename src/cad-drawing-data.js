@@ -258,6 +258,7 @@ export function validateCadDrawingSheet(value) {
       'overhangMm',
       'extensionStart',
       'extensionEnd',
+      'tolerance',
     ]);
     const item = {
       id: id(a.id),
@@ -271,6 +272,18 @@ export function validateCadDrawingSheet(value) {
     if (a.overhangMm !== undefined) item.overhangMm = number(a.overhangMm, 0, 500);
     if (a.extensionStart !== undefined) item.extensionStart = number(a.extensionStart, 0, 500);
     if (a.extensionEnd !== undefined) item.extensionEnd = number(a.extensionEnd, 0, 500);
+    if (a.tolerance !== undefined) {
+      if (!['length', 'diameter', 'radius', 'distance'].includes(item.kind))
+        fail('Toleranzen sind nur für Längen-, Durchmesser-, Radius- und Abstandsmaße zulässig.');
+      record(a.tolerance, ['upper', 'lower', 'mode']);
+      if (!Number.isFinite(a.tolerance.upper) || !Number.isFinite(a.tolerance.lower))
+        fail('Toleranzgrenzen müssen endliche Zahlen sein.');
+      const upper = number(a.tolerance.upper, -1e6, 1e6);
+      const lower = number(a.tolerance.lower, -1e6, 1e6);
+      if (lower > upper) fail('Untere Toleranzgrenze darf nicht größer als die obere sein.');
+      const mode = a.tolerance.mode !== undefined ? enumeration(a.tolerance.mode, ['deviation', 'limits']) : 'deviation';
+      item.tolerance = { upper, lower, mode };
+    }
     if (a.curveReferences !== undefined)
       item.curveReferences = list(a.curveReferences, 2, 'Stabile Maßbezüge').map((reference) => {
         record(reference, ['sourceReferences']);
@@ -479,14 +492,30 @@ export function cadDrawingDimension(sheet, annotation) {
     if (value < 1e-10) fail('Mittellinie hat keinen messbaren Abstand.');
     points = [curves[0].center, curves[1].center];
   } else fail('Unbekannte Maßart.');
+  let text = '';
+  if (!['centermark', 'centerline'].includes(a.kind)) {
+    const prefix = a.kind === 'radius' ? 'R ' : a.kind === 'diameter' ? 'Ø ' : '';
+    const unit = a.kind === 'angle' ? '°' : ' mm';
+    if (a.tolerance) {
+      if (a.tolerance.lower > a.tolerance.upper) fail('Untere Toleranzgrenze darf nicht größer als die obere sein.');
+      const upperLimit = value + a.tolerance.upper;
+      const lowerLimit = value + a.tolerance.lower;
+      if (['radius', 'diameter', 'length', 'distance'].includes(a.kind) && (lowerLimit < 0 || upperLimit < 0))
+        fail('Grenzmaße dürfen nicht negativ sein.');
+      const mode = a.tolerance.mode ?? 'deviation';
+      if (mode === 'limits') {
+        text = `${prefix}${upperLimit.toFixed(2)} / ${lowerLimit.toFixed(2)}${unit}`;
+      } else {
+        const fmtDev = (n) => (n > 0 ? '+' : '') + n.toFixed(2);
+        text = `${prefix}${fmt(value)} ${fmtDev(a.tolerance.upper)} / ${fmtDev(a.tolerance.lower)}${unit}`;
+      }
+    } else {
+      text = prefix + fmt(value) + unit;
+    }
+  }
   return {
     value,
-    text:
-      ['centermark', 'centerline'].includes(a.kind)
-        ? ''
-        : (a.kind === 'radius' ? 'R ' : a.kind === 'diameter' ? 'Ø ' : '') +
-          fmt(value) +
-          (a.kind === 'angle' ? '°' : ' mm'),
+    text,
     points,
     view,
     curves,
