@@ -1,6 +1,7 @@
 import { createDistanceTree, closestTrianglePoint } from './model-deviation.js';
 
 export const OUTER_SKIN_BUDGET_MM = 0.15;
+export const OUTER_SKIN_EXCLUDED_NEIGHBOURHOOD_MM = 0.5;
 export const OUTER_SKIN_METHOD = 'outer-skin-v1';
 export const OUTER_SKIN_SEED = 20261124;
 
@@ -500,6 +501,7 @@ export function buildOuterSkinReference(mesh, options = {}) {
       planarPatches: patches.length,
       degenerateFaces: degenerate,
       excludedFaces: excluded.size,
+      excludedFaceIds: [...excluded].sort((a, b) => a - b),
       excludedArea,
       excludedBounds,
       referenceFaces: triangles.length / 3,
@@ -668,9 +670,13 @@ export function measureSurfaceDeviation({
   exactWorst = 50,
   budget = OUTER_SKIN_BUDGET_MM,
   skipInsideMaterial = true,
+  insideScope = null,
 }) {
   const referenceBvh = buildRayBvh(reference);
   const insideReference = (point) => insideProven(referenceBvh, reference, point, null);
+  const insideMaterial = skipInsideMaterial
+    ? (point) => (!insideScope || insideScope(point)) && insideReference(point)
+    : null;
   return {
     referenceToCandidate: measureDirected({
       source: reference,
@@ -686,13 +692,42 @@ export function measureSurfaceDeviation({
       seed,
       exactWorst,
       budget,
-      insideMaterial: skipInsideMaterial ? insideReference : null,
+      insideMaterial,
     }),
     samplePointsPerDirection: samples,
     seed,
     rule:
-      'Referenz→Kandidat misst jede Referenzstichprobe. Kandidat→Referenz übergeht nur Stichproben, die belegt im Material der Referenz liegen (Innenmaterial ist keine Außenhaut).',
+      'Referenz→Kandidat misst jede Referenzstichprobe. Kandidat→Referenz übergeht nur Stichproben innerhalb der Nachbarschaft ausgeschlossener Dreiecke, die belegt im Material der Referenz liegen; alles andere wird gemessen.',
   };
+}
+
+/**
+ * Only candidate surface points within this neighbourhood of an excluded triangle
+ * may be treated as internal material. Everything else is measured normally, so a
+ * hidden body elsewhere in the part cannot disappear.
+ */
+export function createExcludedNeighbourhood(
+  mesh,
+  excludedFaceIds,
+  neighbourhood = OUTER_SKIN_EXCLUDED_NEIGHBOURHOOD_MM,
+) {
+  if (!(neighbourhood >= 0)) fail('Die Ausschluss-Nachbarschaft muss ≥ 0 sein.', 'MESH_OUTER_SKIN_INPUT');
+  if (!excludedFaceIds?.length) return () => false;
+  const lookup = new Map();
+  const verts = [];
+  const triangles = [];
+  for (const face of excludedFaceIds) {
+    for (let corner = 0; corner < 3; corner++) {
+      const id = mesh.triangles[face * 3 + corner];
+      if (!lookup.has(id)) {
+        lookup.set(id, verts.length / 3);
+        verts.push(mesh.verts[id * 3], mesh.verts[id * 3 + 1], mesh.verts[id * 3 + 2]);
+      }
+      triangles.push(lookup.get(id));
+    }
+  }
+  const tree = createDistanceTree({ vertices: verts, triangles });
+  return (point) => tree.nearest(point).distance <= neighbourhood;
 }
 
 /** Reads an ASCII or binary STL into the mesh shape used by the modules. */
@@ -761,8 +796,14 @@ export function evaluateOuterSkin({
   budget = OUTER_SKIN_BUDGET_MM,
   exactWorst = 50,
   skinOptions = {},
+  excludedNeighbourhood = OUTER_SKIN_EXCLUDED_NEIGHBOURHOOD_MM,
 }) {
   const { reference, report } = buildOuterSkinReference(original, { budget, ...skinOptions });
+  // Ohne belegten Ausschluss wird nichts übersprungen; sonst nur Punkte in der
+  // Nachbarschaft der ausgeschlossenen Dreiecke.
+  const insideScope = report.proven
+    ? createExcludedNeighbourhood(original, report.excludedFaceIds, excludedNeighbourhood)
+    : null;
   const runs = [];
   for (const count of samples) {
     const raw = measureSurfaceDeviation({
@@ -774,7 +815,16 @@ export function evaluateOuterSkin({
       budget,
       skipInsideMaterial: false,
     });
-    const skin = measureSurfaceDeviation({ reference, candidate, samples: count, seed, exactWorst, budget });
+    const skin = measureSurfaceDeviation({
+      reference,
+      candidate,
+      samples: count,
+      seed,
+      exactWorst,
+      budget,
+      skipInsideMaterial: report.proven,
+      insideScope,
+    });
     runs.push({ samples: count, raw: summaryOf(raw), skin: summaryOf(skin) });
   }
   const maxima = (key) => runs.map((run) => (key === 'raw' ? run.raw : run.skin).worst);
@@ -789,6 +839,8 @@ export function evaluateOuterSkin({
     seed,
     decidedBy,
     proven: report.proven,
+    excludedNeighbourhoodMm: report.proven ? excludedNeighbourhood : null,
+    insideSkipScope: report.proven ? 'excluded-neighbourhood' : 'none',
     passed: verdicts.every((v) => v.passed),
     runs,
     spread: { raw: Math.max(...maxima('raw')) - Math.min(...maxima('raw')), skin: Math.max(...maxima('skin')) - Math.min(...maxima('skin')) },

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   OUTER_SKIN_BUDGET_MM,
+  OUTER_SKIN_EXCLUDED_NEIGHBOURHOOD_MM,
   OUTER_SKIN_METHOD,
   buildOuterSkinReference,
   createSeededRandom,
@@ -121,6 +122,17 @@ function shiftedFaceBody() {
 }
 
 const COUNTS = [24000, 48000, 96000];
+
+function hiddenBodyCandidate({ center, size = [2, 2, 0.8], withWall = false }) {
+  const candidate = builder();
+  candidate.box([0, 0, 0], [40, 40, 40]);
+  if (withWall) candidate.quad([0, 0, 20], [40, 0, 20], [40, 40, 20], [0, 40, 20], [0, 0, 1]);
+  candidate.box(
+    [center[0] - size[0] / 2, center[1] - size[1] / 2, center[2] - size[2] / 2],
+    [center[0] + size[0] / 2, center[1] + size[1] / 2, center[2] + size[2] / 2],
+  );
+  return candidate.mesh();
+}
 
 test('N03-A internal planar wall is excluded only where both sides are proven inside material', () => {
   const { original } = internalWallBody();
@@ -247,4 +259,66 @@ test('N03-A planar patches are reported with area, normal and bounds', () => {
   assert.ok(near(wall.area, 1600, 1e-6));
   assert.equal(wall.faces.length, 2);
   assert.ok(near(wall.bounds.min[2], 20) && near(wall.bounds.max[2], 20));
+});
+
+test('N03-A excluded neighbourhood is a named constant of 0,5 mm', () => {
+  assert.equal(OUTER_SKIN_EXCLUDED_NEIGHBOURHOOD_MM, 0.5);
+  const { original, repair } = internalWallBody();
+  const result = evaluateOuterSkin({ original, candidate: repair, samples: [24000] });
+  assert.equal(result.excludedNeighbourhoodMm, 0.5);
+  assert.equal(result.insideSkipScope, 'excluded-neighbourhood');
+  const narrowed = evaluateOuterSkin({ original, candidate: repair, samples: [24000], excludedNeighbourhood: 0.2 });
+  assert.equal(narrowed.excludedNeighbourhoodMm, 0.2);
+});
+
+test('N03-A Nachbesserung 1: Innenmaterial-Übersprung gilt nur in der 0,5-mm-Nachbarschaft', () => {
+  assert.equal(OUTER_SKIN_EXCLUDED_NEIGHBOURHOOD_MM, 0.5);
+  const { original } = internalWallBody();
+  const far = evaluateOuterSkin({
+    original,
+    candidate: hiddenBodyCandidate({ center: [10, 10, 25] }),
+    samples: COUNTS,
+  });
+  assert.equal(far.proven, true);
+  assert.equal(far.decidedBy, 'outer-skin');
+  assert.equal(far.excludedNeighbourhoodMm, 0.5);
+  assert.equal(far.insideSkipScope, 'excluded-neighbourhood');
+  assert.equal(far.passed, false);
+  for (const run of far.runs) {
+    assert.ok(run.skin.worst > 8, `Außenhaut ${run.samples}: ${run.skin.worst}`);
+    assert.equal(run.skin.skippedInsideMaterial, 0);
+  }
+});
+
+test('N03-A Nachbesserung 1: Innenkörper direkt an der entfernten Wand bleibt unentdeckt (dokumentierte Grenze)', () => {
+  const { original } = internalWallBody();
+  const result = evaluateOuterSkin({
+    original,
+    candidate: hiddenBodyCandidate({ center: [20, 20, 20] }),
+    samples: COUNTS,
+  });
+  assert.equal(result.passed, true);
+  for (const run of result.runs) {
+    assert.ok(run.skin.worst < 1e-9, `Außenhaut ${run.samples}: ${run.skin.worst}`);
+    assert.ok(run.skin.skippedInsideMaterial > 0);
+  }
+});
+
+test('N03-A Nachbesserung 1: ohne belegte Ausschlusszone wird nichts übersprungen', () => {
+  const plain = builder();
+  plain.box([0, 0, 0], [40, 40, 40]);
+  const result = evaluateOuterSkin({
+    original: plain.mesh(),
+    candidate: hiddenBodyCandidate({ center: [20, 20, 20] }),
+    samples: COUNTS,
+  });
+  assert.equal(result.proven, false);
+  assert.equal(result.decidedBy, 'raw');
+  assert.equal(result.excludedNeighbourhoodMm, null);
+  assert.equal(result.insideSkipScope, 'none');
+  assert.equal(result.passed, false);
+  for (const run of result.runs) {
+    assert.equal(run.skin.skippedInsideMaterial, 0);
+    assert.ok(run.skin.worst > 15);
+  }
 });
