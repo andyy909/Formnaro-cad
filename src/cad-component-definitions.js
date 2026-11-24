@@ -1,6 +1,9 @@
 // Component definitions data and validation for Formnaro assemblies
 // Enables reusable internal component definitions with stable identities across placements.
 
+import { cloneCadSources } from './cad-source-clone.js';
+import { validateAffineMatrix, cadProjectSnapshot } from './cad-project.js';
+
 export const COMPONENT_DEFINITIONS_VERSION = 1;
 export const COMPONENT_DEFINITION_LIMITS = Object.freeze({
   maxDefinitions: 1000,
@@ -244,4 +247,244 @@ export function hasComponentDefinitions(project) {
     return false;
   };
   return Boolean(project.nodes?.some(checkNode));
+}
+
+/**
+ * Place a new instance of an existing component definition in the project.
+ *
+ * @param {object} project - Validated CAD project snapshot or project data
+ * @param {string} definitionId - ID of the definition to instantiate
+ * @param {object} [options] - Placement options
+ * @param {string} [options.id] - Optional custom node ID (must be unique in project)
+ * @param {string} [options.name] - Optional custom name for the placed instance
+ * @param {Array<number>} [options.transform] - 16-element affine transform matrix
+ * @param {object} [options.templateNode] - Optional node to clone geometry from
+ * @param {function} [options.makeId] - Optional ID generator
+ * @returns {{ project: object, instance: object }} Updated project snapshot and new instance node
+ */
+export function placeComponentInstance(project, definitionId, options = {}) {
+  if (!project || typeof project !== 'object') fail('Projekt erforderlich.');
+  if (typeof definitionId !== 'string' || !definitionId.trim()) fail('Definitionskennung erforderlich.');
+  const trimmedDefId = definitionId.trim();
+  const definition = findComponentDefinition(project, trimmedDefId);
+  if (!definition) {
+    fail(`Referenzierte Definition ${trimmedDefId} ist im Projekt nicht definiert.`);
+  }
+
+  // Determine template node to copy geometry from
+  let sourceNode = options.templateNode ?? null;
+  if (!sourceNode && definition.sourceNodeId) {
+    const findNodeRecursive = (nodes) => {
+      for (const n of nodes ?? []) {
+        if (n.id === definition.sourceNodeId) return n;
+        if (Array.isArray(n.children)) {
+          const found = findNodeRecursive(n.children);
+          if (found) return found;
+        }
+      }
+      return null;
+    };
+    sourceNode = findNodeRecursive(project.nodes);
+  }
+  if (!sourceNode) {
+    const existingInstances = findComponentInstances(project, trimmedDefId);
+    if (existingInstances.length > 0) {
+      sourceNode = existingInstances[0];
+    }
+  }
+
+  if (!sourceNode) {
+    fail(`Kein Quellkörper für Definition ${trimmedDefId} im Projekt vorhanden.`);
+  }
+
+  // Collect all existing node IDs in the project to prevent collisions
+  const existingIds = new Set();
+  const collectIds = (n) => {
+    existingIds.add(n.id);
+    if (Array.isArray(n.children)) for (const c of n.children) collectIds(c);
+  };
+  for (const n of project.nodes ?? []) collectIds(n);
+
+  let newId = options.id;
+  if (!newId) {
+    if (typeof options.makeId === 'function') {
+      newId = options.makeId();
+    } else {
+      newId = globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : `node-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    }
+  }
+  if (existingIds.has(newId)) {
+    fail(`Knoten-ID ${newId} existiert bereits im Projekt.`);
+  }
+
+  const mapping = new Map();
+  const copy = cloneCadSources(sourceNode, { mapping });
+  copy.id = newId;
+  copy.definitionId = trimmedDefId;
+
+  if (options.name) {
+    copy.name = options.name;
+  } else if (!copy.name) {
+    copy.name = definition.name;
+  }
+
+  if (options.transform) {
+    copy.transform = validateAffineMatrix(options.transform);
+  }
+
+  // Synchronize partNumber if definition defines one
+  if (definition.partNumber) {
+    const existingProps = copy.metadata?.partProperties ?? { version: 1 };
+    copy.metadata = {
+      ...copy.metadata,
+      partProperties: {
+        ...existingProps,
+        version: 1,
+        partNumber: definition.partNumber,
+      },
+    };
+  }
+
+  const updatedNodes = [...(project.nodes ?? []), copy];
+  const updatedProject = cadProjectSnapshot({
+    ...project,
+    nodes: updatedNodes,
+  });
+
+  return {
+    project: updatedProject,
+    instance: copy,
+  };
+}
+
+/**
+ * Move a component placement by updating its transform matrix.
+ * Preserves the exact state and bytes of the other placements and definitions.
+ *
+ * @param {object} project - Validated CAD project snapshot
+ * @param {string} instanceId - Node ID of the instance to move
+ * @param {Array<number>} transform - 16-element affine transform matrix
+ * @returns {object} Updated project snapshot
+ */
+export function moveComponentInstance(project, instanceId, transform) {
+  if (!project || typeof project !== 'object') fail('Projekt erforderlich.');
+  if (typeof instanceId !== 'string' || !instanceId.trim()) fail('Instanzkennung erforderlich.');
+  const validMatrix = validateAffineMatrix(transform);
+
+  let found = false;
+  const updateNode = (n) => {
+    if (n.id === instanceId) {
+      found = true;
+      return { ...n, transform: validMatrix };
+    }
+    if (Array.isArray(n.children)) {
+      return { ...n, children: n.children.map(updateNode) };
+    }
+    return n;
+  };
+
+  const updatedNodes = (project.nodes ?? []).map(updateNode);
+  if (!found) {
+    fail(`Instanz ${instanceId} nicht im Projekt gefunden.`);
+  }
+
+  return cadProjectSnapshot({
+    ...project,
+    nodes: updatedNodes,
+  });
+}
+
+/**
+ * Remove a specific component placement from the project.
+ * Leaves the other placements and the component definition untouched.
+ *
+ * @param {object} project - Validated CAD project snapshot
+ * @param {string} instanceId - Node ID of the instance to remove
+ * @returns {object} Updated project snapshot
+ */
+export function removeComponentInstance(project, instanceId) {
+  if (!project || typeof project !== 'object') fail('Projekt erforderlich.');
+  if (typeof instanceId !== 'string' || !instanceId.trim()) fail('Instanzkennung erforderlich.');
+
+  let found = false;
+  const filterNode = (n) => {
+    if (n.id === instanceId) {
+      found = true;
+      return false;
+    }
+    if (Array.isArray(n.children)) {
+      n.children = n.children.filter(filterNode);
+    }
+    return true;
+  };
+
+  const updatedNodes = (project.nodes ?? []).filter(filterNode);
+  if (!found) {
+    fail(`Instanz ${instanceId} nicht im Projekt gefunden.`);
+  }
+
+  return cadProjectSnapshot({
+    ...project,
+    nodes: updatedNodes,
+  });
+}
+
+/**
+ * Create a component definition from an existing node, attach definitionId to the node,
+ * and register the definition in project.componentDefinitions.
+ *
+ * @param {object} project - CAD project snapshot
+ * @param {string|object} nodeOrId - Node or ID of the node to turn into a definition
+ * @param {object} [definitionData] - Optional overrides for definition fields
+ * @returns {{ project: object, definition: object, node: object }} Updated project snapshot, definition, and node
+ */
+export function createComponentDefinitionFromNode(project, nodeOrId, definitionData = {}) {
+  if (!project || typeof project !== 'object') fail('Projekt erforderlich.');
+  const nodeId = typeof nodeOrId === 'string' ? nodeOrId : nodeOrId?.id;
+  const targetNode = (project.nodes ?? []).find((n) => n.id === nodeId);
+  if (!targetNode) fail(`Knoten ${nodeId} nicht gefunden.`);
+
+  const defId = definitionData.id ?? `def-${targetNode.id}`;
+  const defName = definitionData.name ?? targetNode.name;
+  const partNumber = definitionData.partNumber ?? targetNode.metadata?.partProperties?.partNumber;
+
+  const def = validateComponentDefinition({
+    id: defId,
+    name: defName,
+    sourceNodeId: targetNode.id,
+    ...(partNumber !== undefined ? { partNumber } : {}),
+    ...(definitionData.description ? { description: definitionData.description } : {}),
+    ...(definitionData.metadata ? { metadata: definitionData.metadata } : {}),
+  });
+
+  const updatedNode = { ...targetNode, definitionId: def.id };
+  if (def.partNumber) {
+    const existingProps = updatedNode.metadata?.partProperties ?? { version: 1 };
+    updatedNode.metadata = {
+      ...updatedNode.metadata,
+      partProperties: {
+        ...existingProps,
+        version: 1,
+        partNumber: def.partNumber,
+      },
+    };
+  }
+  const updatedNodes = (project.nodes ?? []).map((n) => (n.id === nodeId ? updatedNode : n));
+
+  const existingDefs = project.componentDefinitions?.definitions ?? [];
+  const idx = existingDefs.findIndex((d) => d.id === def.id);
+  const updatedDefs = idx >= 0 ? existingDefs.map((d, i) => (i === idx ? def : d)) : [...existingDefs, def];
+
+  return {
+    project: cadProjectSnapshot({
+      ...project,
+      nodes: updatedNodes,
+      componentDefinitions: {
+        version: COMPONENT_DEFINITIONS_VERSION,
+        definitions: updatedDefs,
+      },
+    }),
+    definition: def,
+    node: updatedNode,
+  };
 }
