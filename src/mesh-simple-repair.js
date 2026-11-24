@@ -1,4 +1,44 @@
 import { cadExportTriangleNormal } from './cad-export-triangles.js';
+import { detectDefectPlane, repairPlanarSeam } from './mesh-planar-seam-repair.js';
+import { inspectMeshTopology } from './mesh-inspector.js';
+
+export { detectDefectPlane, repairPlanarSeam };
+
+function buildLocalTopology(mesh) {
+  const verts = mesh.verts,
+    triangles = mesh.triangles,
+    vertexCount = verts.length / 3,
+    faceCount = triangles.length / 3;
+  const representatives = new Uint32Array(vertexCount);
+  const posMap = new Map();
+  for (let i = 0; i < vertexCount; i++) {
+    const key = `${verts[i * 3]},${verts[i * 3 + 1]},${verts[i * 3 + 2]}`;
+    let rep = posMap.get(key);
+    if (rep === undefined) {
+      rep = i;
+      posMap.set(key, rep);
+    }
+    representatives[i] = rep;
+  }
+  const edges = new Map();
+  for (let face = 0; face < faceCount; face++) {
+    const base = face * 3;
+    const vs = [representatives[triangles[base]], representatives[triangles[base + 1]], representatives[triangles[base + 2]]];
+    for (let k = 0; k < 3; k++) {
+      const a = vs[k],
+        b = vs[(k + 1) % 3];
+      if (a === b) continue;
+      const key = a < b ? `${a},${b}` : `${b},${a}`;
+      let edge = edges.get(key);
+      if (!edge) {
+        edge = { a: Math.min(a, b), b: Math.max(a, b), incidents: [] };
+        edges.set(key, edge);
+      }
+      edge.incidents.push({ face, dir: a < b ? 1 : -1 });
+    }
+  }
+  return { mesh, triangles: faceCount, representatives, edges };
+}
 
 const fail = (message, code = 'MESH_SIMPLE_REPAIR') => {
   throw Object.assign(Error(message), { code });
@@ -21,6 +61,8 @@ export function validateSimpleRepairOptions(o) {
           'removeDegenerate',
           'removeDuplicates',
           'orient',
+          'repairPlanarSeam',
+          'repairPlanarSeams',
           'smallTriangleLimit',
           'removeComponents',
         ].includes(k),
@@ -29,6 +71,8 @@ export function validateSimpleRepairOptions(o) {
     typeof o.geometryDigest !== 'string' ||
     !/^[a-f0-9]{64}$/.test(o.geometryDigest) ||
     ['removeDegenerate', 'removeDuplicates', 'orient'].some((k) => typeof o[k] !== 'boolean') ||
+    (o.repairPlanarSeam !== undefined && typeof o.repairPlanarSeam !== 'boolean') ||
+    (o.repairPlanarSeams !== undefined && typeof o.repairPlanarSeams !== 'boolean') ||
     !Number.isSafeInteger(o.smallTriangleLimit) ||
     o.smallTriangleLimit < 0 ||
     o.smallTriangleLimit > 500000 ||
@@ -148,8 +192,39 @@ export function repairSimpleTopology(topology, options, { signal } = {}) {
   abort(signal);
   if (o.geometryDigest !== topology.geometryDigest)
     fail('Der Reparaturbezug ist veraltet. Das aktuelle Netz erneut prüfen.', 'MESH_REPAIR_STALE');
-  const { mesh, representatives } = topology,
-    { list, touching } = components(topology, signal),
+
+  let baseTopology = topology;
+  let baseMesh = topology.mesh;
+  let planarSeamReport = null;
+
+  if (o.repairPlanarSeam || o.repairPlanarSeams) {
+    const insp = inspectMeshTopology(baseTopology);
+    for (const group of insp.defectGroups ?? []) {
+      const hasNM =
+        (group.nonmanifoldEdgeIndices?.length ?? 0) > 0 ||
+        group.edgeIds.some((id) => {
+          const key = id.slice(2).replace(':', ',');
+          const te = baseTopology.edges.get(key);
+          return te && te.incidents.length > 2;
+        });
+      if (hasNM) {
+        try {
+          const res = repairPlanarSeam(baseMesh, baseTopology, group);
+          if (res.report.changes > 0) {
+            baseMesh = res.mesh;
+            baseTopology = buildLocalTopology(baseMesh);
+            planarSeamReport = res.report;
+            break;
+          }
+        } catch {
+          // If group is not an overlapping planar seam, continue
+        }
+      }
+    }
+  }
+
+  const { mesh, representatives } = baseTopology,
+    { list, touching } = components(baseTopology, signal),
     removed = new Set(),
     selected = new Set(o.removeComponents);
   for (let index = 0; index < list.length; index++)
@@ -269,7 +344,7 @@ export function repairSimpleTopology(topology, options, { signal } = {}) {
         }
     }
   }
-  if (!removedPartFaces && !removedDegenerate && !removedDuplicates && !flippedOriginalIds.length)
+  if (!planarSeamReport && !removedPartFaces && !removedDegenerate && !removedDuplicates && !flippedOriginalIds.length)
     fail(
       skippedOrientationComponents
         ? 'Keine geeignete Änderung. Die betroffenen Orientierungsbereiche sind mehrdeutig oder enthalten weitere Fehler.'
@@ -308,6 +383,9 @@ export function repairSimpleTopology(topology, options, { signal } = {}) {
       removedUnusedVertices: used.length - verts.length / 3,
       beforeTriangles: topology.triangles,
       afterTriangles: faces.length,
+      repairedPlanarSeams: planarSeamReport ? 1 : 0,
+      planarSeamChanges: planarSeamReport?.changes ?? 0,
+      planarSeamReport: planarSeamReport ?? null,
       coordinatesMoved: false,
       holesFilled: 0,
       scope: 'existing-faces-only',
