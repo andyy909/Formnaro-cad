@@ -352,9 +352,9 @@ export function cadAIContext(fonts = CAD_FONTS) {
     application: 'Formnaro',
     version: FORMNARO_VERSION,
     apiVersion: 1,
-    projectVersion: 32,
+    projectVersion: 35,
     supportedProjectVersions: [
-      5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32,
+      5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 35,
     ],
     units: 'mm',
     programTools: structuredClone(AI_PROGRAM_TOOLS),

@@ -5,6 +5,7 @@ import { meshSurfaceHit } from './mesh-surface.js';
 import { meshSelectionGeometryDigest } from './mesh-selection-data.js';
 import {
   paintPartFaces,
+  PART_NUMBER_MAX_LENGTH,
   validatePartProperties,
   partSurfaceState,
   validateExplosion,
@@ -251,12 +252,20 @@ export function createCadPartPropertiesUI({
       const n = draft.nodes.find((n) => n.id === id);
       if (flags(n, draft).locked || flags(n, draft).hidden) throw Error('Ein sichtbares, entsperrtes Teil wählen.');
       if ($('part-mode').value === 'material') {
-        const density = $('part-density').value.trim(),
-          material = { name: $('part-material').value.trim(), densityGcm3: density ? number(density) : null };
-        n.metadata = {
-          ...n.metadata,
-          partProperties: validatePartProperties({ ...n.metadata?.partProperties, version: 1, material }),
-        };
+        const partNumber = $('part-number').value.trim();
+        const name = $('part-material').value.trim();
+        const density = $('part-density').value.trim();
+        const properties = { ...n.metadata?.partProperties, version: 1 };
+        if (partNumber) properties.partNumber = partNumber;
+        else delete properties.partNumber;
+        if (name || density || properties.material)
+          properties.material = { name, densityGcm3: density ? number(density) : null };
+        if (properties.partNumber || properties.material || properties.surfaces) {
+          n.metadata = { ...n.metadata, partProperties: validatePartProperties(properties) };
+        } else if (n.metadata?.partProperties) {
+          delete n.metadata.partProperties;
+          if (!Object.keys(n.metadata).length) delete n.metadata;
+        }
       } else if (s.clearSurfaces) {
         const properties = { ...n.metadata?.partProperties, version: 1 };
         delete properties.surfaces;
@@ -284,7 +293,7 @@ export function createCadPartPropertiesUI({
       const proposal = await controller.preview(undefined, {
         project: draft,
         revision,
-        label: 'Material und Flächengruppen ändern',
+        label: 'Teileigenschaften ändern',
       });
       if (!current(s) || ticket !== s.ticket) {
         controller.discard(proposal.previewId);
@@ -375,6 +384,7 @@ export function createCadPartPropertiesUI({
     $('part-summary-fields').hidden = mode !== 'summary';
     $('part-explosion-fields').hidden = mode !== 'explosion';
     $('part-target-row').hidden = ['summary', 'explosion'].includes(mode);
+    $('part-number').value = props.partNumber ?? '';
     $('part-material').value = props.material?.name ?? '';
     $('part-density').value =
       props.material?.densityGcm3 === null || props.material?.densityGcm3 === undefined
@@ -411,15 +421,17 @@ export function createCadPartPropertiesUI({
     const selected = getSelection().find((t) => !t.path.length)?.rootId,
       values = nodes();
     panel.innerHTML =
-      '<div class="inspection-heading"><strong>Teile, Material und Baugruppe</strong><button id="part-close" type="button" aria-label="Schließen">×</button></div><label>Bereich<select id="part-mode"><option value="material">Material und Dichte</option><option value="surfaces">Flächenfarben und Gruppen</option><option value="summary">Masse, Schwerpunkt und Stückliste</option><option value="explosion">Gespeicherte Explosionsansicht</option></select></label><label id="part-target-row">Fertiges Teil<select id="part-target">' +
+      '<div class="inspection-heading"><strong>Teile, Material und Baugruppe</strong><button id="part-close" type="button" aria-label="Schließen">×</button></div><label>Bereich<select id="part-mode"><option value="material">Teilenummer, Material und Dichte</option><option value="surfaces">Flächenfarben und Gruppen</option><option value="summary">Masse, Schwerpunkt und Stückliste</option><option value="explosion">Gespeicherte Explosionsansicht</option></select></label><label id="part-target-row">Fertiges Teil<select id="part-target">' +
       values.map((n) => '<option value="' + escape(n.id) + '">' + escape(n.name) + '</option>').join('') +
-      '</select></label><div id="part-editor"><div id="part-material-fields"><label>Materialgruppe<input id="part-material" maxlength="120" placeholder="Eigene Materialbezeichnung"></label><label>Dichte (g/cm³)<input id="part-density" inputmode="decimal" placeholder="ausdrücklich eingeben oder offen lassen"></label><p class="small-note">Ein homogenes Material je fertigem Teil. Flächenfarbe setzt keine Dichte. Ohne Dichte bleibt die Masse offen.</p></div><div id="part-surface-fields"><label>Flächengruppe<input id="part-group-name" value="Flächengruppe" maxlength="120"></label><label>Farbe<input id="part-color" type="color" value="#278fa4"></label><p id="part-faces"></p><button id="part-use-selection" type="button">Übernommene Netz-Flächenauswahl verwenden</button><button id="part-clear-faces" type="button">Flächenwahl leeren</button><button id="part-clear-groups" type="button">Eigene Flächengruppen entfernen …</button><p class="small-note">CAD-Flächen sind an das unveränderte BRep gebunden; Netzgruppen an die gespeicherten Dreiecke. Nach Geometrieänderung neu wählen.</p></div><div class="edge-actions"><button id="part-preview">Vorschau</button><button id="part-apply" class="primary" disabled>Übernehmen</button></div></div><div id="part-summary-fields"><p>Sichtbare fertige Teile in Montageposition, unabhängig von der Explosionsansicht. Keine Vereinigung überlappender Teile.</p><button id="part-measure">Teile prüfen / Stückliste aktualisieren</button><div id="part-summary" class="part-table-scroll"></div><p id="part-total"></p><button id="part-csv" disabled>Stückliste als CSV exportieren</button></div><div id="part-explosion-fields"><p>Reine Anzeigeverschiebung. Quellen, Montage, Gelenke und Modell-Exporte bleiben in Einbaulage.</p><button id="explosion-create">Richtungen aus aktueller Baugruppe erzeugen</button><label>Abstand <output id="explosion-value"></output><input id="explosion-distance" type="range" min="0" max="300" step="1" value="40"></label><button id="explosion-show">Gespeicherte Explosion anzeigen</button><button id="explosion-assembly">Montage anzeigen</button><button id="explosion-clear">Gespeicherte Explosion entfernen</button><p class="small-note">Richtungen und Abstand werden im Arbeitsplatz mitgespeichert. Während der Explosion ist Modellbearbeitung gesperrt.</p></div><p id="part-status" role="status" aria-live="polite"></p>';
+      '</select></label><div id="part-editor"><div id="part-material-fields"><label>Teilenummer (optional)<input id="part-number" maxlength="' +
+      PART_NUMBER_MAX_LENGTH +
+      '"></label><label>Materialgruppe<input id="part-material" maxlength="120" placeholder="Eigene Materialbezeichnung"></label><label>Dichte (g/cm³)<input id="part-density" inputmode="decimal" placeholder="ausdrücklich eingeben oder offen lassen"></label><p class="small-note">Ein homogenes Material je fertigem Teil. Flächenfarbe setzt keine Dichte. Ohne Dichte bleibt die Masse offen.</p></div><div id="part-surface-fields"><label>Flächengruppe<input id="part-group-name" value="Flächengruppe" maxlength="120"></label><label>Farbe<input id="part-color" type="color" value="#278fa4"></label><p id="part-faces"></p><button id="part-use-selection" type="button">Übernommene Netz-Flächenauswahl verwenden</button><button id="part-clear-faces" type="button">Flächenwahl leeren</button><button id="part-clear-groups" type="button">Eigene Flächengruppen entfernen …</button><p class="small-note">CAD-Flächen sind an das unveränderte BRep gebunden; Netzgruppen an die gespeicherten Dreiecke. Nach Geometrieänderung neu wählen.</p></div><div class="edge-actions"><button id="part-preview">Vorschau</button><button id="part-apply" class="primary" disabled>Übernehmen</button></div></div><div id="part-summary-fields"><p>Sichtbare fertige Teile in Montageposition, unabhängig von der Explosionsansicht. Keine Vereinigung überlappender Teile.</p><button id="part-measure">Teile prüfen / Stückliste aktualisieren</button><div id="part-summary" class="part-table-scroll"></div><p id="part-total"></p><button id="part-csv" disabled>Stückliste als CSV exportieren</button></div><div id="part-explosion-fields"><p>Reine Anzeigeverschiebung. Quellen, Montage, Gelenke und Modell-Exporte bleiben in Einbaulage.</p><button id="explosion-create">Richtungen aus aktueller Baugruppe erzeugen</button><label>Abstand <output id="explosion-value"></output><input id="explosion-distance" type="range" min="0" max="300" step="1" value="40"></label><button id="explosion-show">Gespeicherte Explosion anzeigen</button><button id="explosion-assembly">Montage anzeigen</button><button id="explosion-clear">Gespeicherte Explosion entfernen</button><p class="small-note">Richtungen und Abstand werden im Arbeitsplatz mitgespeichert. Während der Explosion ist Modellbearbeitung gesperrt.</p></div><p id="part-status" role="status" aria-live="polite"></p>';
     $('part-mode').value = mode;
     if (selected && values.some((n) => n.id === selected)) $('part-target').value = selected;
     $('part-close').onclick = close;
     $('part-mode').onchange = renderMode;
     $('part-target').onchange = renderMode;
-    for (const id of ['part-material', 'part-density', 'part-group-name', 'part-color'])
+    for (const id of ['part-number', 'part-material', 'part-density', 'part-group-name', 'part-color'])
       $(id).oninput = () => {
         if (id === 'part-group-name' || id === 'part-color') active.clearSurfaces = false;
         discard();

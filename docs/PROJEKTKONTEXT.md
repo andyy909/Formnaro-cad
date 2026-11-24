@@ -1,5 +1,12 @@
 # Technischer Projektkontext
 
+## Optionale Teilenummer
+
+Das Feld „Teilenummer“ im Werkzeug „Teile & Material“ gehört zum
+jeweiligen gewählten Körper. Gleichnamige Teile können verschiedene
+Nummern tragen. Nummern benötigen Projekt-/Bibliotheksformat 35. Ältere
+Dateien und die bisherigen Material-/Farbformate öffnen weiterhin.
+
 Die Hilfe bietet „Formnaro über PayPal unterstützen“ auf Deutsch und
 Englisch. Der vorhandene Desktop-Linkdienst öffnet die feste öffentliche
 Spendenseite erst nach einem Klick im Standardbrowser.

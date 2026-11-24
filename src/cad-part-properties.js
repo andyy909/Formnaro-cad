@@ -17,10 +17,18 @@ const text = (v) => {
     throw Error('Material-/Gruppenname mit 1–120 Zeichen erforderlich.');
   return v.trim();
 };
+export const PART_NUMBER_MAX_LENGTH = 120;
+
 export function validatePartProperties(value) {
-  object(value, ['version', 'material', 'surfaces']);
+  object(value, ['version', 'material', 'surfaces', 'partNumber']);
   if (value.version !== 1) throw Error('Unbekannte Teileigenschaftsversion.');
   const out = { version: 1 };
+  if (value.partNumber !== undefined) {
+    const number = value.partNumber;
+    if (typeof number !== 'string' || !number.trim() || number.length > PART_NUMBER_MAX_LENGTH || /[\r\n]/.test(number))
+      throw Error('Teilenummer mit 1–120 Zeichen in einer Zeile eingeben oder offen lassen.');
+    out.partNumber = number.trim();
+  }
   if (value.material !== undefined) {
     object(value.material, ['name', 'densityGcm3']);
     const d = value.material.densityGcm3;
