@@ -5,6 +5,93 @@ import { runCadAIRequest } from './cad-ai-request.js';
 import { cadIdentity } from './cad-affine.js';
 import { cadStlAscii } from './cad-mesh-formats.js';
 import { STL_COORDINATES, stlBoundsMM } from './cad-converter-ai.js';
+import { evaluateAssemblyDeviation, cameraHolderProjectNodes, cameraHolderDraftRecord } from './camera-holder-assembly.js';
+
+// R05 fixed answer: the measured assembly replaces the provider answer in the
+// same lab route (import, one preview, measured admission, saved OCAD). No
+// model request is made; the sources stay in the saved body metadata.
+async function admitFixedAssembly({ cad, templateId, prepared, assembly, verifyFeatures, benchmark, createController, signal }) {
+  const nodes = cameraHolderProjectNodes(assembly),
+    node = nodes[0],
+    project = cad.snapshot();
+  project.nodes.push(...nodes);
+  const proposal = await cad.preview(undefined, {
+    project,
+    revision: cad.revision(),
+    label: 'Gemessene Baugruppe prüfen',
+  });
+  const original = {
+      verts: Array.from(prepared.mesh.verts),
+      triangles: Array.from(prepared.mesh.triangles),
+    },
+    evaluation = evaluateAssemblyDeviation({ original, candidate: assembly.mesh });
+  signal.throwIfAborted();
+  let surface = null,
+    surfacePassed = false;
+  try {
+    const proof = await cad.checkPreview(proposal.previewId, [
+      { kind: 'surfaceDeviation', target: node.id, other: templateId, expected: 0.15 },
+    ]);
+    surface = proof.checks[0]?.actual;
+    surfacePassed = true;
+  } catch (error) {
+    if (!/^AI_(RESULT_MISMATCH|CHECK_)/.test(error.code ?? '')) throw error;
+    surface = error.feedback?.actual;
+  }
+  signal.throwIfAborted();
+  const features = [];
+  const copy = createController();
+  const stopCopy = () => copy.cancel();
+  signal.addEventListener('abort', stopCopy, { once: true });
+  try {
+    await copy.open(cad.getPreview(proposal.previewId).project, { label: 'Gemessene Baugruppe prüfen' });
+    signal.throwIfAborted();
+    await verifyFeatures(copy, node, null, (label, passed, actual) => features.push({ label, passed, actual }));
+  } finally {
+    signal.removeEventListener('abort', stopCopy);
+    copy.dispose();
+  }
+  const failed = features.filter((feature) => !feature.passed);
+  benchmark?.recordPreview({
+    id: proposal.previewId,
+    passed: evaluation.passed,
+    runGeometryCheck: true,
+    sampledMaximumMM: evaluation.outerSkinMaximumMM,
+    directions: evaluation.outerSkin,
+    features,
+    rawMaximumMM: evaluation.rawMaximumMM,
+    decidedBy: evaluation.decidedBy,
+  });
+  const result = {
+    passed: evaluation.passed,
+    draftRecord: cameraHolderDraftRecord(assembly),
+    reason: evaluation.passed
+      ? null
+      : 'Außenhaut-Abweichung ' + evaluation.outerSkinMaximumMM + ' mm über dem Budget 0,15 mm.',
+    source: 'measured-assembly',
+    deviation: evaluation.outerSkinMaximumMM,
+    rawDeviation: evaluation.rawMaximumMM,
+    decidedBy: evaluation.decidedBy,
+    directions: evaluation.outerSkin,
+    rawDirections: evaluation.raw,
+    runs: evaluation.runs,
+    features,
+    ...(surface ? { surface } : {}),
+    ...(failed.length ? { failedFeatures: failed } : {}),
+    steps: (assembly.sources?.arm ? 1 : 0) + (assembly.sources?.plate ? 1 : 0) +
+      (assembly.sources?.bores ?? []).reduce((sum, source) => sum + source.stages.length, 0) +
+      (assembly.sources?.groove ? 1 : 0),
+    cuts: assembly.cuts,
+  };
+  if (!evaluation.passed) {
+    benchmark?.recordProgramCheck?.('Gemessene Baugruppe bleibt im Budget', false);
+    return result;
+  }
+  cad.apply(proposal);
+  benchmark?.recordApplied(proposal);
+  return { ...result, saved: cad.serialize(), ...(surfacePassed ? {} : { surfaceCheck: 'unconfirmed' }) };
+}
+
 
 async function measureSections(cad, id, bounds, signal) {
   const profiles = [];
@@ -65,7 +152,7 @@ async function measureSteps(cad, id, signal) {
 }
 
 export async function remodelStl(bytes, { createController, generate, signal, showReference, benchmark, sectionProfiles,
-  modelCheckConfig, captureDiagnostics = false },
+  modelCheckConfig, captureDiagnostics = false, assembly = null },
   label, verifyFeatures, taskHint = '') {
   const cad = createController();
   const stop = () => cad.cancel();
@@ -88,6 +175,14 @@ export async function remodelStl(bytes, { createController, generate, signal, sh
     });
     const imported = await cad.preview(undefined, { project, revision: cad.revision(), label: 'STL-Netz laden' });
     cad.apply(imported);
+    if (assembly) {
+      benchmark?.recordContext?.({ sectionProfiles: assembly.sources?.arm ? 1 : 0, variant: 'measured-assembly' });
+      const result = await admitFixedAssembly({
+        cad, templateId: id, prepared, assembly, verifyFeatures, benchmark, createController, signal,
+      });
+      if (result.passed) await showLabProject({ signal, showReference }, cad, { role: 'result', ids: ['kamerahalter-koerper'] });
+      return result;
+    }
     const scene = await cad.describe();
     const access = createCadAutomationAccess({
       controller: cad,
