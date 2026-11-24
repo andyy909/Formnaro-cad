@@ -40,6 +40,25 @@ Layer `ANNOTATIONS` (Linetype `CENTER` für Mittellinien). Projekte mit
 Mittelpunktmarke, Mittellinie oder Maßtoleranz verlangen Format 37. Ältere
 Blätter ohne diese Angaben behalten ihr bisheriges Mindestformat.
 
+## Detailansichten mit eigenem Papiermaßstab (Format 38)
+
+Eine Zeichnungsansicht kann als Detail (`kind: 'detail'`) einen kreisförmigen
+Ausschnitt einer vorhandenen Hauptansicht referenzieren
+(`cutout: { sourceViewId, center, radius }`) und einen eigenen Papiermaßstab
+(`scale`) tragen. Die Detailkurven werden aus den exakten analytischen Kurven
+der Quellansicht abgeleitet, auf den Ausschnitt begrenzt (Gerade, Kreis,
+Kreisbogen, Linienzug sowie vollständig innenliegende Ellipsen und Béziers)
+und um die Ausschnittmitte lokalisiert. Die Quellenzuordnung
+(`sourceReferences`) bleibt dabei erhalten. Ein Detail plant keine eigene
+native Projektion: Verschieben der Hauptansicht oder Ändern des Blattmaßstabs
+stapelt keinen zweiten Faktor. SVG/PDF geben den Ausschnitt mit dem
+Detailmaßstab in Papiermillimetern aus (beispielsweise Ø6 bei 2:1 als 12 mm),
+während DXF die Modellgeometrie weiterhin 1:1 führt (6 mm). Eine fehlende
+Quellansicht oder ein ungültiger Ausschnitt wird als Problem gemeldet und
+sperrt den Export. Projekte mit Detailansicht oder eigenem Ansichtsmaßstab
+verlangen Format 38; ältere Zeichnungsdateien ohne diese Angaben behalten ihr
+bisheriges Mindestformat.
+
 ## Gespeicherte Kantenschritte ändern
 
 Im Objektbaum eines ausgewählten CAD-Wurzelkörpers öffnet die gespeicherte

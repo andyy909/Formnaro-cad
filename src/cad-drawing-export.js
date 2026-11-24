@@ -3,6 +3,7 @@ import {
   cadDrawingPaperSize,
   cadDrawingProblems,
   cadDrawingDimension,
+  cadDrawingViewScale,
 } from './cad-drawing-data.js';
 
 const TAU = Math.PI * 2,
@@ -19,6 +20,7 @@ const at = (c, t) =>
     : c.center.map((v, k) => v + c.radius * (k ? Math.sin(t) : Math.cos(t)));
 const pathPoint = (p) => p.map(num).join(' ');
 const paperPoint = (view, scale, p) => [view.position[0] + p[0] * scale, view.position[1] - p[1] * scale];
+const scaleLabel = (n) => (n >= 1 ? String(n) + ':1' : '1:' + String(Number((1 / n).toPrecision(8))));
 const drawingOrder = (curves) => [...curves].sort((a, b) => Number(b.hidden) - Number(a.hidden));
 
 function ready(value, options) {
@@ -111,7 +113,8 @@ export function cadDrawingAnnotationGeometry(sheet, a) {
   if (a.kind === 'label') return { text: a.text, position: a.position, lines: [], arcs: [] };
   const result = cadDrawingDimension(sheet, a),
     { view, curves } = result,
-    p = (p) => paperPoint(view, sheet.scale, p),
+    viewScale = cadDrawingViewScale(view, sheet),
+    p = (p) => paperPoint(view, viewScale, p),
     lines = [],
     arcs = [];
   if (a.kind === 'distance') {
@@ -160,7 +163,7 @@ export function cadDrawingAnnotationGeometry(sheet, a) {
     const c = curves[0],
       center = p(c.center),
       overshoot = 2,
-      r = c.radius * sheet.scale + overshoot;
+      r = c.radius * viewScale + overshoot;
     lines.push(
       [[center[0] - r, center[1]], [center[0] + r, center[1]]],
       [[center[0], center[1] - r], [center[0], center[1] + r]],
@@ -211,7 +214,7 @@ export function cadDrawingAnnotationGeometry(sheet, a) {
         unit = [Math.cos(endpoint), -Math.sin(endpoint)];
       }
     }
-    const r = c.radius * sheet.scale,
+    const r = c.radius * viewScale,
       edge = center.map((x, k) => x + r * unit[k]);
     if (a.kind === 'diameter') lines.push([center.map((x, k) => x - r * unit[k]), edge]);
     else lines.push([center, edge]);
@@ -245,15 +248,25 @@ export function cadDrawingSvg(value, options = {}) {
         );
       continue;
     }
-    const curves = drawingOrder(view.projection.curves)
-      .map((c) => {
-        const geometry = curveSvg(c, view.projection.tolerance);
-        return `<g${attrs('curve', c.id)}${c.hidden ? ' stroke-dasharray="' + num(1 / sheet.scale) + ' ' + num(1 / sheet.scale) + '"' : ''}>${interactive ? `<g stroke="transparent" stroke-width="${num(3 / sheet.scale)}" pointer-events="stroke">${geometry}</g><g pointer-events="none">${geometry}</g>` : geometry}</g>`;
-      })
-      .join('');
+    const viewScale = cadDrawingViewScale(view, sheet),
+      curves = drawingOrder(view.projection.curves)
+        .map((c) => {
+          const geometry = curveSvg(c, view.projection.tolerance);
+          return `<g${attrs('curve', c.id)}${c.hidden ? ' stroke-dasharray="' + num(1 / viewScale) + ' ' + num(1 / viewScale) + '"' : ''}>${interactive ? `<g stroke="transparent" stroke-width="${num(3 / viewScale)}" pointer-events="stroke">${geometry}</g><g pointer-events="none">${geometry}</g>` : geometry}</g>`;
+        })
+        .join('');
     content.push(
-      `<g${attrs('view', view.id)} transform="translate(${view.position.map(num).join(' ')}) scale(${num(sheet.scale)} ${num(-sheet.scale)})" fill="none" stroke="#111" stroke-width="${num(0.25 / sheet.scale)}" stroke-linecap="round" stroke-linejoin="round">${curves}</g>`,
+      `<g${attrs('view', view.id)} transform="translate(${view.position.map(num).join(' ')}) scale(${num(viewScale)} ${num(-viewScale)})" fill="none" stroke="#111" stroke-width="${num(0.25 / viewScale)}" stroke-linecap="round" stroke-linejoin="round">${curves}</g>`,
     );
+    if (view.kind === 'detail') {
+      const radius = view.cutout.radius * viewScale,
+        letter = String.fromCharCode(
+          65 + Math.max(0, sheet.views.filter((candidate) => candidate.kind === 'detail').indexOf(view)),
+        );
+      content.push(
+        `<g${attrs('detail', view.id)}><circle cx="${num(view.position[0])}" cy="${num(view.position[1])}" r="${num(radius)}" fill="none" stroke="#666" stroke-width="0.25" stroke-dasharray="2 1"/><text x="${num(view.position[0] - radius)}" y="${num(view.position[1] - radius - 2)}" font-family="Arial, sans-serif" font-size="3.5" fill="#111" stroke="white" stroke-width="0.8" paint-order="stroke">${esc('Detail ' + letter + ' · ' + scaleLabel(viewScale))}</text></g>`,
+      );
+    }
   }
   for (const a of sheet.annotations) {
     let g;
@@ -546,18 +559,26 @@ export function cadDrawingDxf(value, options = {}) {
       offset = [cursor - bounds.min[0], -bounds.min[1]],
       width = bounds.max[0] - bounds.min[0],
       height = bounds.max[1] - bounds.min[1],
+      viewScale = cadDrawingViewScale(view, sheet),
       layer = 'VIEW_' + (index + 1);
     for (const c of drawingOrder(view.projection.curves)) writeCurve(c, offset, layer);
     label(
-      { front: 'Vorderansicht', side: 'Seitenansicht', top: 'Draufsicht', section: 'Schnitt' }[view.kind],
+      view.kind === 'detail'
+        ? 'Detail ' +
+            String.fromCharCode(
+              65 + Math.max(0, sheet.views.filter((candidate) => candidate.kind === 'detail').indexOf(view)),
+            ) +
+            ' ' +
+            scaleLabel(viewScale)
+        : { front: 'Vorderansicht', side: 'Seitenansicht', top: 'Draufsicht', section: 'Schnitt' }[view.kind],
       [cursor, height + 8],
       layer,
     );
     for (const a of sheet.annotations.filter((a) => a.kind !== 'label' && a.viewId === view.id)) {
       const g = cadDrawingAnnotationGeometry(sheet, a),
         toModel = (p) => [
-          (p[0] - view.position[0]) / sheet.scale + offset[0],
-          -(p[1] - view.position[1]) / sheet.scale + offset[1],
+          (p[0] - view.position[0]) / viewScale + offset[0],
+          -(p[1] - view.position[1]) / viewScale + offset[1],
         ];
       const linetype = a.kind === 'centerline' ? 'CENTER' : false;
       for (const [p, q] of g.lines) line(toModel(p), toModel(q), 'ANNOTATIONS', linetype);
@@ -566,7 +587,7 @@ export function cadDrawingDxf(value, options = {}) {
           {
             kind: 'arc',
             center: toModel(arc.center),
-            radius: arc.radius / sheet.scale,
+            radius: arc.radius / viewScale,
             startAngle: -arc.startAngle,
             endAngle: -arc.endAngle,
             clockwise: !arc.clockwise,

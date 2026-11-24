@@ -1,4 +1,4 @@
-import { cadSourceGeometryDigest } from './cad-geometry-digest.js';
+import { cadGeometryDigest, cadSourceGeometryDigest } from './cad-geometry-digest.js';
 import { CAD_DRAWING_POINT_ROLES, cadDrawingCurvePoint } from './cad-drawing-measure.js';
 
 export const cadDrawingPaperPoint = (view, scale, p) => [view.position[0] + p[0] * scale, view.position[1] - p[1] * scale];
@@ -110,6 +110,257 @@ export const CAD_DRAWING_LIMITS = Object.freeze({
 });
 export const cadDrawingId = (prefix) => prefix + '-' + globalThis.crypto.randomUUID();
 
+// A detail view reuses an existing view's exact model curves inside a circular
+// cutout. Nothing is re-projected: the retained analytic curves are translated
+// to the cutout centre and analytically trimmed to the cutout radius. The
+// detail owns its paper scale, so the underlying model millimetres stay 1:1 in
+// DXF while the paper drawing can print the same hole at 2:1.
+const TAU = Math.PI * 2,
+  DETAIL_EPS = 1e-9;
+const clean = (v) => (Math.abs(v) < 1e-12 ? 0 : v);
+const localPoint = (p, center) => [clean(p[0] - center[0]), clean(p[1] - center[1])];
+const pointRadius = (p, R) => p[0] * p[0] + p[1] * p[1] <= R * R + DETAIL_EPS * Math.max(1, R * R);
+const detailText = (message) => {
+  const error = Error('Zeichnung: ' + message);
+  error.code = 'INVALID_CAD_DRAWING';
+  throw error;
+};
+const modAngle = (value) => ((value % TAU) + TAU) % TAU;
+const canonicalValue = (value) =>
+  Array.isArray(value)
+    ? value.map(canonicalValue)
+    : value && typeof value === 'object'
+      ? Object.fromEntries(
+          Object.keys(value)
+            .sort()
+            .map((key) => [key, canonicalValue(value[key])]),
+        )
+      : value;
+const sameDetailProjection = (a, b) => JSON.stringify(canonicalValue(a)) === JSON.stringify(canonicalValue(b));
+function circleIntersections(cx, cy, radius, R) {
+  const distance = Math.hypot(cx, cy);
+  if (distance < DETAIL_EPS) return [];
+  if (distance > radius + R + DETAIL_EPS || distance < Math.abs(radius - R) - DETAIL_EPS) return [];
+  const along = (radius * radius - R * R + distance * distance) / (2 * distance),
+    heightSquared = radius * radius - along * along,
+    tolerance = DETAIL_EPS * Math.max(1, radius * radius);
+  if (heightSquared < -tolerance) return [];
+  const height = Math.sqrt(Math.max(0, heightSquared)),
+    ux = cx / distance,
+    uy = cy / distance,
+    px = ux * along,
+    py = uy * along,
+    rx = -uy * height,
+    ry = ux * height;
+  return [
+    [px + rx, py + ry],
+    [px - rx, py - ry],
+  ];
+}
+function lineCircleParameters(a, b, R) {
+  const dx = b[0] - a[0],
+    dy = b[1] - a[1],
+    A = dx * dx + dy * dy,
+    B = 2 * (a[0] * dx + a[1] * dy),
+    C = a[0] * a[0] + a[1] * a[1] - R * R;
+  if (A < 1e-24) return [];
+  const discriminant = B * B - 4 * A * C,
+    tolerance = DETAIL_EPS * Math.max(1, Math.abs(B * B), Math.abs(4 * A * C));
+  if (discriminant < -tolerance) return [];
+  if (discriminant <= tolerance) return [-B / (2 * A)];
+  const root = Math.sqrt(discriminant);
+  return [(-B - root) / (2 * A), (-B + root) / (2 * A)];
+}
+const linePoint = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+function clipDetailLine(curve, R) {
+  const { a, b } = curve,
+    cuts = [0, ...lineCircleParameters(a, b, R).filter((t) => t > DETAIL_EPS && t < 1 - DETAIL_EPS), 1],
+    out = [];
+  for (let i = 1; i < cuts.length; i++) {
+    const start = cuts[i - 1],
+      end = cuts[i];
+    if (end - start <= DETAIL_EPS) continue;
+    if (pointRadius(linePoint(a, b, (start + end) / 2), R)) out.push([linePoint(a, b, start), linePoint(a, b, end)]);
+  }
+  return out;
+}
+function clipDetailCircle(curve, R) {
+  const [cx, cy] = curve.center,
+    radius = curve.radius,
+    intersections = circleIntersections(cx, cy, radius, R);
+  if (!intersections.length)
+    return pointRadius([cx + radius, cy], R) ? [{ kind: 'circle' }] : [];
+  const angles = [...new Set(intersections.map((p) => modAngle(Math.atan2(p[1] - cy, p[0] - cx))))].sort(
+    (a, b) => a - b,
+  );
+  if (angles.length < 2)
+    return pointRadius([cx + radius, cy], R) ? [{ kind: 'circle' }] : [];
+  const out = [];
+  for (let i = 0; i < angles.length; i++) {
+    const start = angles[i],
+      end = angles[(i + 1) % angles.length] + (i === angles.length - 1 ? TAU : 0),
+      middle = (start + end) / 2;
+    if (pointRadius([cx + radius * Math.cos(middle), cy + radius * Math.sin(middle)], R))
+      out.push({ kind: 'arc', startAngle: start, endAngle: end, clockwise: false });
+  }
+  return out;
+}
+function clipDetailArc(curve, R) {
+  const [cx, cy] = curve.center,
+    radius = curve.radius,
+    span = curve.clockwise ? modAngle(curve.startAngle - curve.endAngle) : modAngle(curve.endAngle - curve.startAngle);
+  if (span >= TAU - DETAIL_EPS) return clipDetailCircle(curve, R);
+  const angleAt = (t) => curve.startAngle + (curve.clockwise ? -1 : 1) * span * t,
+    cuts = [0, 1];
+  for (const p of circleIntersections(cx, cy, radius, R)) {
+    const angle = Math.atan2(p[1] - cy, p[0] - cx),
+      delta = curve.clockwise ? modAngle(curve.startAngle - angle) : modAngle(angle - curve.startAngle);
+    if (delta <= span + DETAIL_EPS) {
+      const t = delta / span;
+      if (t > DETAIL_EPS && t < 1 - DETAIL_EPS) cuts.push(t);
+    }
+  }
+  cuts.sort((a, b) => a - b);
+  const out = [];
+  for (let i = 1; i < cuts.length; i++) {
+    const start = cuts[i - 1],
+      end = cuts[i];
+    if (end - start <= DETAIL_EPS) continue;
+    const middle = angleAt((start + end) / 2);
+    if (pointRadius([cx + radius * Math.cos(middle), cy + radius * Math.sin(middle)], R))
+      out.push({ kind: 'arc', startAngle: angleAt(start), endAngle: angleAt(end), clockwise: curve.clockwise });
+  }
+  return out;
+}
+function clipDetailPolyline(curve, R) {
+  const runs = [];
+  let current = [];
+  for (let i = 1; i < curve.points.length; i++) {
+    const pieces = clipDetailLine({ a: curve.points[i - 1], b: curve.points[i] }, R);
+    for (const piece of pieces) {
+      if (current.length && pointRadius(current.at(-1), R) && Math.hypot(current.at(-1)[0] - piece[0][0], current.at(-1)[1] - piece[0][1]) <= DETAIL_EPS)
+        current.push(piece[1]);
+      else {
+        current = [piece[0], piece[1]];
+        runs.push(current);
+      }
+    }
+    if (!pieces.length) current = [];
+  }
+  return runs.filter((points) => points.length >= 2).map((points) => ({ kind: 'polyline', points }));
+}
+function clipDetailCurve(curve, R) {
+  const parts =
+    curve.kind === 'line'
+      ? clipDetailLine(curve, R).map(([a, b]) => ({ kind: 'line', a, b }))
+      : curve.kind === 'circle'
+        ? clipDetailCircle(curve, R).map((part) => ({ ...part, center: curve.center, radius: curve.radius }))
+        : curve.kind === 'arc'
+          ? clipDetailArc(curve, R).map((part) => ({ ...part, center: curve.center, radius: curve.radius }))
+          : curve.kind === 'polyline'
+            ? clipDetailPolyline(curve, R).map((part) => ({
+                ...part,
+                maxDeviation: curve.maxDeviation,
+                proof: curve.proof,
+              }))
+            : null;
+  if (parts) return parts;
+  if (curve.kind === 'ellipse') {
+    if (Math.hypot(...curve.center) + Math.max(...curve.radii) <= R + DETAIL_EPS) return [{ ...curve }];
+  } else if (curve.kind === 'bezier') {
+    // A positive rational Bézier curve stays inside the convex hull of its
+    // poles. A disk is convex, so poles inside the cutout prove the whole span
+    // is inside. Unsupported cut spans fail visibly instead of being guessed.
+    if (curve.poles.every((p) => pointRadius(p, R))) return [{ ...curve }];
+  }
+  detailText('Der Detailausschnitt schneidet eine nicht unterstützte Kurvenart. Unterstützt sind Gerade, Kreis, Kreisbogen, Linienzug sowie vollständig innenliegende Ellipsen und Béziers.');
+}
+export function validateCadDrawingCutout(value) {
+  record(value, ['sourceViewId', 'center', 'radius']);
+  return {
+    sourceViewId: id(value.sourceViewId),
+    center: point(value.center),
+    radius: number(value.radius, 0, 1e6),
+  };
+}
+export function cadDrawingDetailProjection(projection, cutout) {
+  if (!projection || projection.kind !== 'cad-drawing-projection' || !Array.isArray(projection.curves))
+    detailText('Detailquelle hat keine gültige Projektion.');
+  const value = validateCadDrawingCutout(cutout);
+  if (value.radius <= DETAIL_EPS) detailText('Der Detailausschnitt benötigt einen Radius größer als 0.');
+  const center = value.center,
+    R = value.radius,
+    curves = [];
+  for (const source of projection.curves) {
+    const local =
+      source.kind === 'line'
+        ? { ...source, a: localPoint(source.a, center), b: localPoint(source.b, center) }
+        : ['circle', 'arc', 'ellipse'].includes(source.kind)
+          ? { ...source, center: localPoint(source.center, center) }
+          : source.kind === 'bezier'
+            ? { ...source, poles: source.poles.map((p) => localPoint(p, center)) }
+            : { ...source, points: source.points.map((p) => localPoint(p, center)) };
+    for (const part of clipDetailCurve(local, R)) {
+      const geometry = { ...part };
+      delete geometry.id;
+      delete geometry.hidden;
+      delete geometry.sourceReferences;
+      const clipped = {
+        ...geometry,
+        hidden: source.hidden,
+        id: 'd' + cadGeometryDigest(JSON.stringify([source.id, geometry])).slice(0, 24),
+      };
+      if (source.sourceReferences) clipped.sourceReferences = structuredClone(source.sourceReferences);
+      curves.push(clipped);
+    }
+  }
+  if (!curves.length) detailText('Der Detailausschnitt enthält keine darstellbaren Kurven.');
+  const ids = new Set();
+  for (const curve of curves) {
+    let suffix = 0;
+    const base = curve.id;
+    while (ids.has(curve.id)) curve.id = base + '-' + ++suffix;
+    ids.add(curve.id);
+  }
+  return {
+    kind: 'cad-drawing-projection',
+    view: projection.view,
+    frame: [...projection.frame],
+    curves,
+    bounds: { min: [-R, -R], max: [R, R] },
+    sourceSignatures: structuredClone(projection.sourceSignatures),
+    tolerance: projection.tolerance,
+    approximation: 'detail-clip',
+  };
+}
+export function addCadDrawingDetailView(
+  sheet,
+  sourceViewId,
+  cutout,
+  { id: viewId = cadDrawingId('view'), scale = 2, position = [100, 100] } = {},
+) {
+  const out = validateCadDrawingSheet(sheet),
+    parent = out.views.find((view) => view.id === sourceViewId);
+  if (!parent) detailText('Die Detailquelle fehlt.');
+  if (parent.kind === 'detail') detailText('Ein Detail einer Detailansicht wird nicht unterstützt.');
+  if (!parent.projection) detailText('Die Detailquelle benötigt eine berechnete Projektion.');
+  if (out.views.some((view) => view.id === viewId)) detailText('Doppelte Ansichtskennung.');
+  const value = validateCadDrawingCutout({ ...cutout, sourceViewId });
+  out.views.push({
+    id: viewId,
+    kind: 'detail',
+    sourceIds: [...parent.sourceIds],
+    position: [...position],
+    scale,
+    cutout: value,
+    projection: cadDrawingDetailProjection(parent.projection, value),
+  });
+  return validateCadDrawingSheet(out);
+}
+export function cadDrawingViewScale(view, sheet) {
+  return view?.scale ?? sheet?.scale ?? 1;
+}
+
 function curve(value) {
   const common = ['id', 'kind', 'hidden', 'sourceReferences'],
     fields = {
@@ -213,15 +464,21 @@ export function validateCadDrawingSheet(value) {
   for (const key of ['title', 'number', 'revision', 'author', 'date'])
     out.titleBlock[key] = text(value.titleBlock[key] ?? '', key === 'title' ? 500 : 200);
   out.views = list(value.views, CAD_DRAWING_LIMITS.views, 'Ansichten').map((v) => {
-    record(v, ['id', 'kind', 'sourceIds', 'position', 'section', 'projection']);
+    record(v, ['id', 'kind', 'sourceIds', 'position', 'scale', 'section', 'cutout', 'projection']);
     const view = {
       id: id(v.id),
-      kind: enumeration(v.kind, ['front', 'side', 'top', 'section']),
+      kind: enumeration(v.kind, ['front', 'side', 'top', 'section', 'detail']),
       sourceIds: list(v.sourceIds, 128, 'Ansichtsquellen').map(id),
       position: point(v.position),
     };
     if (!view.sourceIds.length) fail('Ansicht benötigt mindestens ein CAD-Teil.');
     unique(view.sourceIds, 'Ansichtsquellen');
+    if (v.scale !== undefined) view.scale = number(v.scale, 0.001, 1000);
+    if (v.kind === 'detail') {
+      view.cutout = validateCadDrawingCutout(v.cutout);
+      if (view.cutout.sourceViewId === view.id) fail('Ein Detail benötigt eine andere Quellansicht.');
+      if (view.scale === undefined) fail('Detailansichten benötigen einen eigenen Maßstab.');
+    } else if (v.cutout !== undefined) fail('Ausschnittdaten nur für Detailansichten.');
     if (v.kind === 'section') {
       record(v.section, ['axis', 'offset']);
       view.section = {
@@ -231,7 +488,8 @@ export function validateCadDrawingSheet(value) {
     } else if (v.section !== undefined) fail('Schnittdaten nur für Schnittansichten.');
     if (v.projection !== undefined) {
       view.projection = validateCadDrawingProjection(v.projection);
-      if (view.projection.view !== view.kind) fail('Projektion gehört zu einer anderen Ansichtsart.');
+      if (view.kind !== 'detail' && view.projection.view !== view.kind)
+        fail('Projektion gehört zu einer anderen Ansichtsart.');
     }
     return view;
   });
@@ -239,6 +497,14 @@ export function validateCadDrawingSheet(value) {
     out.views.map((v) => v.id),
     'Ansichtskennungen',
   );
+  const viewById = new Map(out.views.map((view) => [view.id, view]));
+  for (const view of out.views)
+    if (view.kind === 'detail' && view.projection) {
+      const parent = viewById.get(view.cutout.sourceViewId);
+      if (parent && parent.kind === 'detail') fail('Ein Detail einer Detailansicht wird nicht unterstützt.');
+      if (parent && view.projection.view !== parent.kind)
+        fail('Projektion gehört zu einer anderen Ansichtsart.');
+    }
   out.annotations = list(value.annotations, CAD_DRAWING_LIMITS.annotations, 'Beschriftungen').map((a) => {
     if (a?.kind === 'label') {
       record(a, ['id', 'kind', 'text', 'position']);
@@ -397,6 +663,61 @@ export function cadDrawingProblems(sheet, { sourceSignatures } = {}) {
       continue;
     }
     const signs = v.projection.sourceSignatures;
+    if (v.kind === 'detail') {
+      const parent = sheet.views.find((view) => view.id === v.cutout.sourceViewId);
+      if (!parent) {
+        problems.push({
+          code: 'DETAIL_SOURCE_MISSING',
+          viewId: v.id,
+          message: 'Detailquelle fehlt. Quellansicht erneut wählen oder Detail entfernen.',
+        });
+        continue;
+      }
+      if (!(v.cutout.radius > 1e-9)) {
+        problems.push({
+          code: 'INVALID_DETAIL_CUTOUT',
+          viewId: v.id,
+          message: 'Der Detailausschnitt benötigt einen Radius größer als 0.',
+        });
+        continue;
+      }
+      if (!parent.projection) {
+        problems.push({
+          code: 'DETAIL_SOURCE_MISSING',
+          viewId: v.id,
+          message: 'Die Detailquelle hat keine berechnete Projektion. Blatt aktualisieren.',
+        });
+        continue;
+      }
+      if (v.projection.frame.some((n, i) => n !== parent.projection.frame[i]))
+        problems.push({
+          code: 'STALE_VIEW',
+          viewId: v.id,
+          message: 'Detailquelle hat eine andere Ansichtsrichtung. Blatt aktualisieren.',
+        });
+      if (
+        signs.length !== v.sourceIds.length ||
+        v.sourceIds.some((id) => !signs.some((s) => s.id === id)) ||
+        (sourceSignatures !== undefined && signs.some((s) => signatureAt(sourceSignatures, s.id) !== s.signature))
+      )
+        problems.push({
+          code: 'STALE_SOURCE',
+          viewId: v.id,
+          message: 'Ausgangsteil geändert oder verloren. Blatt aktualisieren.',
+        });
+      else
+        try {
+          if (!sameDetailProjection(cadDrawingDetailProjection(parent.projection, v.cutout), v.projection))
+            problems.push({
+              code: 'STALE_DETAIL_VIEW',
+              viewId: v.id,
+              message: 'Detailausschnitt oder Detailquelle geändert. Blatt aktualisieren.',
+            });
+        } catch (error) {
+          problems.push({ code: 'INVALID_DETAIL_CUTOUT', viewId: v.id, message: error.message });
+        }
+      continue;
+    }
     const frame = cadDrawingViewFrame(v.kind, v.section);
     if (v.projection.frame.some((n, i) => n !== frame[i]))
       problems.push({
@@ -531,7 +852,11 @@ export function updateCadDrawingProjection(sheet, viewId, projection) {
   if (!view) fail('Zeichnungsansicht fehlt.');
   const previous = view.projection,
     next = validateCadDrawingProjection(projection);
-  if (next.view !== view.kind) fail('Projektion gehört zu einer anderen Ansichtsart.');
+  if (view.kind === 'detail') {
+    const parent = out.views.find((candidate) => candidate.id === view.cutout.sourceViewId);
+    if (!parent) fail('Detailquelle fehlt. Quellansicht erneut wählen oder Detail entfernen.');
+    if (next.view !== parent.kind) fail('Projektion gehört zu einer anderen Ansichtsart.');
+  } else if (next.view !== view.kind) fail('Projektion gehört zu einer anderen Ansichtsart.');
   view.projection = next;
   for (const annotation of out.annotations.filter(
     (annotation) => annotation.kind !== 'label' && annotation.viewId === viewId,
@@ -567,12 +892,13 @@ export function updateCadDrawingProjection(sheet, viewId, projection) {
     annotation.curveIds = matches.map((curves) => curves[0].id);
     annotation.sourceSignatures = structuredClone(next.sourceSignatures);
     try {
-      const dim = cadDrawingDimension(out, annotation);
+      const dim = cadDrawingDimension(out, annotation),
+        paperScale = cadDrawingViewScale(view, out);
       if (annotation.kind === 'centermark') {
-        annotation.position = cadDrawingPaperPoint(view, out.scale, dim.curves[0].center);
+        annotation.position = cadDrawingPaperPoint(view, paperScale, dim.curves[0].center);
       } else if (annotation.kind === 'centerline') {
-        const p1 = cadDrawingPaperPoint(view, out.scale, dim.curves[0].center);
-        const p2 = cadDrawingPaperPoint(view, out.scale, dim.curves[1].center);
+        const p1 = cadDrawingPaperPoint(view, paperScale, dim.curves[0].center);
+        const p2 = cadDrawingPaperPoint(view, paperScale, dim.curves[1].center);
         annotation.position = [(p1[0] + p2[0]) / 2, (p1[1] + p2[1]) / 2];
       }
     } catch {
@@ -580,6 +906,28 @@ export function updateCadDrawingProjection(sheet, viewId, projection) {
     }
   }
   return validateCadDrawingSheet(out);
+}
+
+/** Rebuild every detail view from its current parent projection. Details are
+ * derived views: they never schedule their own native projection, so moving or
+ * rescaling paper cannot add a second scale factor. */
+export function updateCadDrawingDetailViews(input) {
+  let sheet = validateCadDrawingSheet(input),
+    changed = false;
+  for (const view of sheet.views.filter((candidate) => candidate.kind === 'detail')) {
+    const parent = sheet.views.find((candidate) => candidate.id === view.cutout.sourceViewId);
+    if (!parent?.projection || !(view.cutout.radius > 1e-9)) continue;
+    let projection;
+    try {
+      projection = cadDrawingDetailProjection(parent.projection, view.cutout);
+    } catch {
+      continue;
+    }
+    if (sameDetailProjection(projection, view.projection)) continue;
+    sheet = updateCadDrawingProjection(sheet, view.id, projection);
+    changed = true;
+  }
+  return { sheet, changed };
 }
 
 /** Remap only explicit object identities; curve identities encode geometry and
@@ -603,7 +951,11 @@ export function remapCadDrawings(value, idMap, makeId = cadDrawingId) {
       const prior = view.id;
       view.id = identity(prior, 'view');
       views.set(prior, view.id);
+    }
+    for (const view of sheet.views) {
       view.sourceIds = view.sourceIds.map(get);
+      if (view.kind === 'detail')
+        view.cutout.sourceViewId = views.get(view.cutout.sourceViewId) ?? view.cutout.sourceViewId;
       if (view.projection) {
         view.projection.sourceSignatures = view.projection.sourceSignatures.map((s) => ({ ...s, id: get(s.id) }));
         for (const curve of view.projection.curves)

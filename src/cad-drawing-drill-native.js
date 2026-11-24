@@ -2,6 +2,8 @@ import {
   cadDrawingDimension,
   cadDrawingProblems,
   cadDrawingSourceSignatures,
+  cadDrawingViewScale,
+  updateCadDrawingDetailViews,
   updateCadDrawingProjection,
 } from './cad-drawing-data.js';
 import { cadDrawingUpdatedPosition } from './cad-drawing-layout.js';
@@ -33,7 +35,7 @@ export function prepareCadDrillDrawingRefresh(project, rootId, path, { oc, servi
   const plan = [];
   let dimensionCount = 0;
   for (const sheet of project.drawings?.sheets ?? []) {
-    const views = sheet.views.filter(view => view.sourceIds.includes(rootId));
+    const views = sheet.views.filter(view => view.kind !== 'detail' && view.sourceIds.includes(rootId));
     if (!views.length) continue;
     const problems = cadDrawingProblems(sheet, { sourceSignatures });
     for (const view of views) {
@@ -73,7 +75,12 @@ export function refreshCadDrillDrawings(project, { rootId, drawingProjection, pl
     const sheet = drawings.sheets[sheetIndex];
     const view = sheet.views.find(view => view.id === target.viewId);
     const projection = projectView(project, view, drawingProjection),
-      position = cadDrawingUpdatedPosition(view.position, view.projection, projection, sheet.scale);
+      position = cadDrawingUpdatedPosition(
+        view.position,
+        view.projection,
+        projection,
+        cadDrawingViewScale(view, sheet),
+      );
     for (const measure of target.measures) {
       const annotation = sheet.annotations.find(annotation => annotation.id === measure.id);
       annotation.curveReferences = [{ sourceReferences: [{ source: { rootId, path: [...path] }, role: CAD_DRAWING_BORE_ROLE }] }];
@@ -91,5 +98,8 @@ export function refreshCadDrillDrawings(project, { rootId, drawingProjection, pl
       });
     drawings.sheets[sheetIndex] = next;
   }
+  for (let index = 0; index < drawings.sheets.length; index++)
+    if (drawings.sheets[index].views?.some(view => view.kind === 'detail'))
+      drawings.sheets[index] = updateCadDrawingDetailViews(drawings.sheets[index]).sheet;
   return drawings;
 }

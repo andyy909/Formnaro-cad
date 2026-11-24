@@ -25,7 +25,7 @@
     "test:photo": "node --test --test-concurrency=1 tests/cad-photo.test.mjs tests/cad-photo-perspective.test.mjs tests/cad-photo-project.test.mjs",
     "test:expansion": "node scripts/expansion-baseline.mjs",
     "test:linked-contours": "node --test --test-concurrency=1 tests/cad-drawing-references.test.mjs tests/cad-dependency-graph.test.mjs tests/cad-linked-contours-data.test.mjs tests/cad-linked-contours-native.test.mjs tests/cad-linked-contours-controller.test.mjs tests/cad-linked-contours-automation.test.mjs tests/cad-linked-contours-persistence.test.mjs tests/cad-linked-contours-clipboard.test.mjs",
-    "test:drawings": "node --test --test-concurrency=1 tests/cad-drawing-layout.test.mjs tests/cad-drawing-data.test.mjs tests/cad-drawing-export.test.mjs tests/cad-drawing-controller.test.mjs tests/cad-drawing-native.test.mjs tests/cad-drawing-automation.test.mjs tests/drawing-pdf.test.cjs tests/drawing-file-cancel.test.cjs",
+    "test:drawings": "node --test --test-concurrency=1 tests/cad-drawing-layout.test.mjs tests/cad-drawing-data.test.mjs tests/cad-drawing-detail-view.test.mjs tests/cad-drawing-export.test.mjs tests/cad-drawing-controller.test.mjs tests/cad-drawing-native.test.mjs tests/cad-drawing-automation.test.mjs tests/drawing-pdf.test.cjs tests/drawing-file-cancel.test.cjs",
     "test:cad-modeling": "node --test --test-concurrency=1 tests/cad-modeling-native.test.mjs tests/cad-face-sketch-native.test.mjs tests/cad-modeling-integration.test.mjs tests/cad-modeling-ai.test.mjs",
     "test:move-dimensions": "node --test tests/cad-move-dimensions.test.mjs",
     "test:move-dimensions-ui": "electron . --verify-move-dimensions=work/move-dimensions/manual/result.json",

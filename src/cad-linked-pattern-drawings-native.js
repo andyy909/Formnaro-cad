@@ -1,6 +1,11 @@
 import { cadProjectSnapshot } from './cad-project.js';
 import { createCadDrawingNative } from './cad-drawing-native.js';
-import { updateCadDrawingProjection, cadDrawingDimension } from './cad-drawing-data.js';
+import {
+  updateCadDrawingProjection,
+  cadDrawingDimension,
+  cadDrawingViewScale,
+  updateCadDrawingDetailViews,
+} from './cad-drawing-data.js';
 import { cadDrawingUpdatedPosition } from './cad-drawing-layout.js';
 import { cadProjectParameterExportProblems } from './cad-project-parameters-export.js';
 import { cadContourLinkProblems } from './cad-linked-contours-data.js';
@@ -20,6 +25,7 @@ export function updateCadPatternDrawings(project, views, { oc, service, signal }
   const draft = cadProjectSnapshot(project),
     projectView = createCadDrawingNative({ oc, service }),
     updated = [],
+    touchedSheets = new Set(),
     unresolved = [],
     deferredViews = [],
     states = new Map(
@@ -35,6 +41,8 @@ export function updateCadPatternDrawings(project, views, { oc, service, signal }
       sheet = draft.drawings.sheets[index],
       view = sheet?.views.find((view) => view.id === target.viewId);
     if (!view) throw Error('Die betroffene Muster-Zeichnungsansicht fehlt.');
+    touchedSheets.add(sheet.id);
+    if (view.kind === 'detail') continue;
     const options = { ids: view.sourceIds, format: 'step', includeHidden: true },
       problems = [
         ...cadProjectParameterExportProblems(draft, options),
@@ -81,7 +89,12 @@ export function updateCadPatternDrawings(project, views, { oc, service, signal }
         view: view.kind,
         ...(view.kind === 'section' ? { section: view.section } : {}),
       }),
-      position = cadDrawingUpdatedPosition(view.position, view.projection, projection, sheet.scale),
+      position = cadDrawingUpdatedPosition(
+        view.position,
+        view.projection,
+        projection,
+        cadDrawingViewScale(view, sheet),
+      ),
       next = updateCadDrawingProjection(sheet, view.id, projection);
     next.views.find((v) => v.id === view.id).position = position;
     if (view.sourceIds.some((id) => !projection.sourceSignatures.some((source) => source.id === id)))
@@ -105,6 +118,11 @@ export function updateCadPatternDrawings(project, views, { oc, service, signal }
         unresolved.push({ ...target, annotationId: annotation.id });
     draft.drawings.sheets[index] = next;
     updated.push(target);
+  }
+  for (const sheetId of touchedSheets) {
+    const index = draft.drawings.sheets.findIndex((sheet) => sheet.id === sheetId);
+    if (index >= 0 && draft.drawings.sheets[index].views.some((view) => view.kind === 'detail'))
+      draft.drawings.sheets[index] = updateCadDrawingDetailViews(draft.drawings.sheets[index]).sheet;
   }
   return {
     project: cadProjectSnapshot(draft),

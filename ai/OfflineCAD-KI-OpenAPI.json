@@ -6143,7 +6143,8 @@
                                           "front",
                                           "side",
                                           "top",
-                                          "section"
+                                          "section",
+                                          "detail"
                                         ]
                                       },
                                       "sourceIds": {
@@ -6165,6 +6166,44 @@
                                           "type": "number",
                                           "minimum": -1000000,
                                           "maximum": 1000000
+                                        }
+                                      },
+                                      "scale": {
+                                        "type": "number",
+                                        "minimum": 0.001,
+                                        "maximum": 1000,
+                                        "description": "Own paper scale of this view. Detail views require it; other views fall back to the sheet scale."
+                                      },
+                                      "cutout": {
+                                        "type": "object",
+                                        "additionalProperties": false,
+                                        "required": [
+                                          "sourceViewId",
+                                          "center",
+                                          "radius"
+                                        ],
+                                        "description": "Required for detail views and rejected on every other view kind.",
+                                        "properties": {
+                                          "sourceViewId": {
+                                            "type": "string",
+                                            "minLength": 1,
+                                            "maxLength": 200
+                                          },
+                                          "center": {
+                                            "type": "array",
+                                            "minItems": 2,
+                                            "maxItems": 2,
+                                            "items": {
+                                              "type": "number",
+                                              "minimum": -1000000,
+                                              "maximum": 1000000
+                                            }
+                                          },
+                                          "radius": {
+                                            "type": "number",
+                                            "minimum": 0,
+                                            "maximum": 1000000
+                                          }
                                         }
                                       },
                                       "section": {

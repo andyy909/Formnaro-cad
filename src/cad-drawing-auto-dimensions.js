@@ -4,6 +4,7 @@ import {
   cadDrawingDimension,
   cadDrawingPaperSize,
   cadDrawingId,
+  cadDrawingViewScale,
   CAD_DRAWING_LIMITS,
 } from './cad-drawing-data.js';
 import { cadDrawingCurveBounds, cadDrawingCurvePoint } from './cad-drawing-measure.js';
@@ -13,7 +14,10 @@ const EPS = 1e-7,
   near = (a, b) => Math.abs(a - b) <= EPS,
   round = (n) => Math.round(n / EPS),
   clone = (value) => structuredClone(value);
-const paper = (sheet, view, p) => [view.position[0] + p[0] * sheet.scale, view.position[1] - p[1] * sheet.scale];
+const paper = (sheet, view, p) => {
+  const scale = cadDrawingViewScale(view, sheet);
+  return [view.position[0] + p[0] * scale, view.position[1] - p[1] * scale];
+};
 const overlaps = (a, b) => a.min.every((v, k) => v < b.max[k] && a.max[k] > b.min[k]);
 function crossesBox([a, b], box) {
   let lo = 0,

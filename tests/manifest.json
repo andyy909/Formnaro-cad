@@ -177,6 +177,7 @@
   {"file":"tests/cad-drawing-automation.test.mjs","referencedBy":["test:drawings"],"kind":"node","status":"pass","seconds":8.09},
   {"file":"tests/cad-drawing-controller.test.mjs","referencedBy":["test:drawings"],"kind":"node","status":"pass","seconds":0.889},
   {"file":"tests/cad-drawing-data.test.mjs","referencedBy":["test:drawings"],"kind":"node","status":"pass","seconds":0.298},
+  {"file":"tests/cad-drawing-detail-view.test.mjs","referencedBy":["test:drawings"],"kind":"node","status":"pass","seconds":0.36},
   {"file":"tests/cad-drawing-export.test.mjs","referencedBy":["test:drawings"],"kind":"node","status":"pass","seconds":0.421},
   {"file":"tests/cad-drawing-layout.test.mjs","referencedBy":["test:drawings"],"kind":"node","status":"pass","seconds":0.181},
   {"file":"tests/cad-drawing-native.test.mjs","referencedBy":["test:drawings"],"kind":"node","status":"pass","seconds":2.561},

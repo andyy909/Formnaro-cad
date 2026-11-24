@@ -6,6 +6,8 @@ import {
   cadDrawingPaperSize,
   cadDrawingProblems,
   cadDrawingDimension,
+  cadDrawingViewScale,
+  updateCadDrawingDetailViews,
   updateCadDrawingProjection,
 } from './cad-drawing-data.js';
 import { cadDrawingSvg, cadDrawingDxf } from './cad-drawing-export.js';
@@ -68,9 +70,27 @@ const viewSchema = {
   required: ['id', 'kind', 'sourceIds', 'position'],
   properties: {
     id: idSchema,
-    kind: { enum: ['front', 'side', 'top', 'section'] },
+    kind: { enum: ['front', 'side', 'top', 'section', 'detail'] },
     sourceIds: { type: 'array', minItems: 1, maxItems: 128, uniqueItems: true, items: idSchema },
     position: pointSchema,
+    scale: {
+      type: 'number',
+      minimum: 0.001,
+      maximum: 1000,
+      description:
+        'Own paper scale of this view. Detail views require it; other views fall back to the sheet scale.',
+    },
+    cutout: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['sourceViewId', 'center', 'radius'],
+      description: 'Required for detail views and rejected on every other view kind.',
+      properties: {
+        sourceViewId: idSchema,
+        center: pointSchema,
+        radius: { type: 'number', minimum: 0, maximum: 1e6 },
+      },
+    },
     section: {
       type: 'object',
       additionalProperties: false,
@@ -257,6 +277,7 @@ export async function previewCadDrawingCommands(
         if (
           sameKind &&
           old.projection &&
+          old.scale === undefined &&
           prior.scale !== sheet.scale &&
           view.position.every((value, k) => value === old.position[k])
         )
@@ -307,8 +328,10 @@ export async function previewCadDrawingCommands(
         }).sheet;
       } else if (command.action === 'remove') drawings.sheets.splice(index, 1);
       else if (joined) updateIds.add(command.sheetId);
-      else
-        for (const viewId of drawings.sheets[index].views.map((view) => view.id)) {
+      else {
+        for (const viewId of drawings.sheets[index].views
+          .filter((view) => view.kind !== 'detail')
+          .map((view) => view.id)) {
           const sheet = drawings.sheets[index],
             view = sheet.views.find((view) => view.id === viewId),
             projection = await controller.query('drawingProjection', {
@@ -317,10 +340,18 @@ export async function previewCadDrawingCommands(
               ...(view.kind === 'section' ? { section: view.section } : {}),
             });
           current();
-          const position = cadDrawingUpdatedPosition(view.position, view.projection, projection, sheet.scale);
+          const position = cadDrawingUpdatedPosition(
+            view.position,
+            view.projection,
+            projection,
+            cadDrawingViewScale(view, sheet),
+          );
           drawings.sheets[index] = updateCadDrawingProjection(sheet, viewId, projection);
           drawings.sheets[index].views.find((view) => view.id === viewId).position = position;
         }
+        if (drawings.sheets[index].views.some((view) => view.kind === 'detail'))
+          drawings.sheets[index] = updateCadDrawingDetailViews(drawings.sheets[index]).sheet;
+      }
     }
   }
   current();
