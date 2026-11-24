@@ -255,16 +255,22 @@ export function validateCadDrawingSheet(value) {
       'unresolved',
       'axis',
       'anchors',
+      'overhangMm',
+      'extensionStart',
+      'extensionEnd',
     ]);
     const item = {
       id: id(a.id),
-      kind: enumeration(a.kind, ['length', 'angle', 'radius', 'diameter', 'distance', 'centermark']),
+      kind: enumeration(a.kind, ['length', 'angle', 'radius', 'diameter', 'distance', 'centermark', 'centerline']),
       viewId: id(a.viewId),
       curveIds: list(a.curveIds, 2, 'Maßbezüge').map(id),
       position: point(a.position),
     };
     if (a.sourceSignatures !== undefined) item.sourceSignatures = signatures(a.sourceSignatures);
     if (a.unresolved !== undefined) item.unresolved = boolean(a.unresolved);
+    if (a.overhangMm !== undefined) item.overhangMm = number(a.overhangMm, 0, 500);
+    if (a.extensionStart !== undefined) item.extensionStart = number(a.extensionStart, 0, 500);
+    if (a.extensionEnd !== undefined) item.extensionEnd = number(a.extensionEnd, 0, 500);
     if (a.curveReferences !== undefined)
       item.curveReferences = list(a.curveReferences, 2, 'Stabile Maßbezüge').map((reference) => {
         record(reference, ['sourceReferences']);
@@ -288,7 +294,7 @@ export function validateCadDrawingSheet(value) {
     } else if (a.axis !== undefined || a.anchors !== undefined) fail('Maßpunkte nur für Abstandsmaße.');
     if (item.curveReferences && item.curveReferences.length !== item.curveIds.length)
       fail('Stabile Maßbezüge passen nicht zu den gewählten Kanten.');
-    if (item.kind === 'distance' ? !item.curveIds.length : item.curveIds.length !== (item.kind === 'angle' ? 2 : 1))
+    if (item.kind === 'distance' ? !item.curveIds.length : item.curveIds.length !== (['angle', 'centerline'].includes(item.kind) ? 2 : 1))
       fail('Unpassende Anzahl der Maßbezüge.');
     unique(item.curveIds, 'Maßbezüge');
     return item;
@@ -464,11 +470,19 @@ export function cadDrawingDimension(sheet, annotation) {
     if (!['circle', 'arc'].includes(c.kind)) fail('Mittelpunktmarken benötigen einen Kreis oder Kreisbogen.');
     value = c.radius;
     points = [c.center];
+  } else if (a.kind === 'centerline') {
+    if (curves.length !== 2) fail('Mittellinien benötigen zwei Kurven.');
+    if (!['circle', 'arc'].includes(curves[0].kind) || !['circle', 'arc'].includes(curves[1].kind))
+      fail('Mittellinien benötigen zwei Kreise oder Kreisbögen.');
+    if (curves[0].id === curves[1].id) fail('Mittellinien benötigen zwei unterschiedliche Kreise oder Kreisbögen.');
+    value = dist(curves[0].center, curves[1].center);
+    if (value < 1e-10) fail('Mittellinie hat keinen messbaren Abstand.');
+    points = [curves[0].center, curves[1].center];
   } else fail('Unbekannte Maßart.');
   return {
     value,
     text:
-      a.kind === 'centermark'
+      ['centermark', 'centerline'].includes(a.kind)
         ? ''
         : (a.kind === 'radius' ? 'R ' : a.kind === 'diameter' ? 'Ø ' : '') +
           fmt(value) +
@@ -527,6 +541,10 @@ export function updateCadDrawingProjection(sheet, viewId, projection) {
       const dim = cadDrawingDimension(out, annotation);
       if (annotation.kind === 'centermark') {
         annotation.position = cadDrawingPaperPoint(view, out.scale, dim.curves[0].center);
+      } else if (annotation.kind === 'centerline') {
+        const p1 = cadDrawingPaperPoint(view, out.scale, dim.curves[0].center);
+        const p2 = cadDrawingPaperPoint(view, out.scale, dim.curves[1].center);
+        annotation.position = [(p1[0] + p2[0]) / 2, (p1[1] + p2[1]) / 2];
       }
     } catch {
       annotation.unresolved = true;

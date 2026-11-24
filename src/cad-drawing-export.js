@@ -166,6 +166,35 @@ export function cadDrawingAnnotationGeometry(sheet, a) {
       [[center[0], center[1] - r], [center[0], center[1] + r]],
     );
     return { text: '', position: center, lines, arcs: [] };
+  } else if (a.kind === 'centerline') {
+    const [c1, c2] = curves,
+      center1 = p(c1.center),
+      center2 = p(c2.center),
+      dx = center2[0] - center1[0],
+      dy = center2[1] - center1[1],
+      distance = Math.hypot(dx, dy);
+    if (distance < 1e-10) fail('Mittellinie benötigt zwei unterschiedliche Mitten.');
+    const dir = [dx / distance, dy / distance];
+    const overhangStart = Number.isFinite(a.extensionStart)
+      ? a.extensionStart
+      : Number.isFinite(a.overhangMm)
+        ? a.overhangMm
+        : 3;
+    const overhangEnd = Number.isFinite(a.extensionEnd)
+      ? a.extensionEnd
+      : Number.isFinite(a.overhangMm)
+        ? a.overhangMm
+        : 3;
+    const start = [center1[0] - dir[0] * overhangStart, center1[1] - dir[1] * overhangStart];
+    const end = [center2[0] + dir[0] * overhangEnd, center2[1] + dir[1] * overhangEnd];
+    lines.push([start, end]);
+    return {
+      text: '',
+      position: [(center1[0] + center2[0]) / 2, (center1[1] + center2[1]) / 2],
+      lines,
+      arcs: [],
+      dash: '8 2 2 2',
+    };
   } else {
     const c = curves[0],
       center = p(c.center),
@@ -235,9 +264,10 @@ export function cadDrawingSvg(value, options = {}) {
       g = { text: 'Bezug verloren', position: a.position, lines: [], arcs: [] };
     }
     const lines = g.lines.map(([p, q]) => `<path d="M${pathPoint(p)} L${pathPoint(q)}"/>`).join(''),
-      arcs = g.arcs.map((c) => curveSvg({ kind: 'arc', ...c }, 0.01)).join('');
+      arcs = g.arcs.map((c) => curveSvg({ kind: 'arc', ...c }, 0.01)).join(''),
+      strokeDash = g.dash ? ` stroke-dasharray="${g.dash}"` : '';
     content.push(
-      `<g${attrs('annotation', a.id)}><g fill="none" stroke="#333" stroke-width="0.18">${lines}${arcs}</g>${g.text ? `<text x="${num(g.position[0])}" y="${num(g.position[1] - 0.7)}" text-anchor="middle" fill="#111" stroke="white" stroke-width="0.8" paint-order="stroke" font-family="Arial, sans-serif" font-size="3.5">${esc(g.text)}</text>` : ''}</g>`,
+      `<g${attrs('annotation', a.id)}><g fill="none" stroke="#333" stroke-width="0.18"${strokeDash}>${lines}${arcs}</g>${g.text ? `<text x="${num(g.position[0])}" y="${num(g.position[1] - 0.7)}" text-anchor="middle" fill="#111" stroke="white" stroke-width="0.8" paint-order="stroke" font-family="Arial, sans-serif" font-size="3.5">${esc(g.text)}</text>` : ''}</g>`,
     );
   }
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}mm" height="${height}mm" viewBox="0 0 ${width} ${height}" data-formnaro-drawing="1" role="img" aria-label="${esc(sheet.name)}">${content.join('')}</svg>`;
@@ -319,7 +349,7 @@ export function cadDrawingDxf(value, options = {}) {
     100,
     'AcDbSymbolTable',
     70,
-    2,
+    3,
     0,
     'LTYPE',
     5,
@@ -369,6 +399,42 @@ export function cadDrawingDxf(value, options = {}) {
     74,
     0,
     0,
+    'LTYPE',
+    5,
+    (handle++).toString(16),
+    100,
+    'AcDbSymbolTableRecord',
+    100,
+    'AcDbLinetypeTableRecord',
+    2,
+    'CENTER',
+    70,
+    0,
+    3,
+    'Center line',
+    72,
+    65,
+    73,
+    4,
+    40,
+    16,
+    49,
+    10,
+    74,
+    0,
+    49,
+    -2,
+    74,
+    0,
+    49,
+    2,
+    74,
+    0,
+    49,
+    -2,
+    74,
+    0,
+    0,
     'ENDTAB',
   );
   put(0, 'TABLE', 2, 'LAYER', 5, (handle++).toString(16), 330, 0, 100, 'AcDbSymbolTable', 70, layers.length);
@@ -392,13 +458,14 @@ export function cadDrawingDxf(value, options = {}) {
       'CONTINUOUS',
     );
   put(0, 'ENDTAB', 0, 'ENDSEC', 0, 'SECTION', 2, 'BLOCKS', 0, 'ENDSEC', 0, 'SECTION', 2, 'ENTITIES');
-  const entity = (kind, layer, subclass, hidden = false) => {
+  const entity = (kind, layer, subclass, linetype = false) => {
     put(0, kind, 5, (handle++).toString(16), 100, 'AcDbEntity', 8, layer);
-    if (hidden) put(6, 'HIDDEN');
+    if (linetype === true) put(6, 'HIDDEN');
+    else if (linetype) put(6, linetype);
     put(100, subclass);
   };
-  const line = (a, b, layer, hidden = false) => {
-    entity('LINE', layer, 'AcDbLine', hidden);
+  const line = (a, b, layer, linetype = false) => {
+    entity('LINE', layer, 'AcDbLine', linetype);
     point(10, a);
     point(11, b);
   };
@@ -492,7 +559,8 @@ export function cadDrawingDxf(value, options = {}) {
           (p[0] - view.position[0]) / sheet.scale + offset[0],
           -(p[1] - view.position[1]) / sheet.scale + offset[1],
         ];
-      for (const [p, q] of g.lines) line(toModel(p), toModel(q), 'ANNOTATIONS');
+      const linetype = a.kind === 'centerline' ? 'CENTER' : false;
+      for (const [p, q] of g.lines) line(toModel(p), toModel(q), 'ANNOTATIONS', linetype);
       for (const arc of g.arcs)
         writeCurve(
           {

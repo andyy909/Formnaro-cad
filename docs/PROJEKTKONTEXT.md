@@ -21,16 +21,19 @@ Definition (oder mit anderer Definition) besitzen eine eigene Identität.
 Projekte mit Bauteildefinitionen verlangen Format 36. Projekte ohne
 Definitionen behalten ihr bisheriges Mindestformat.
 
-## Assoziative Mittelpunktmarken an Bohrungen (Format 37)
+## Assoziative Mittelpunktmarken und Mittellinien (Format 37)
 
 Im Zeichnungsblatt können projizierte Kreise und Kreisbögen mit einer
 assoziativen Mittelpunktmarke (`kind: 'centermark'`, `curveReferences`)
-versehen werden. Die Marke wandert bei Verschiebung der Bohrung mit der neuen
-Mitte mit und wird bei entfallenem Kreis als `unresolved` markiert.
-SVG- und PDF-Export zeichnen ein zentriertes Achsenkreuz in Papierkoordinaten;
-der DXF-Export erzeugt das Achsenkreuz 1:1 in Modellkoordinaten auf dem Layer
-`ANNOTATIONS`. Projekte mit Mittelpunktmarke verlangen Format 37. Ältere
-Zeichnungsblätter ohne Mittelpunktmarke behalten ihr bisheriges Mindestformat.
+versehen werden. Zwei Kreismitten derselben Ansicht lassen sich durch eine
+längenverstellbare Mittellinie (`kind: 'centerline'`, editierbare Überstände)
+verbinden. Marken und Mittellinien wandern bei Verschiebung der Bohrungen mit
+den neuen Mitten mit und werden bei entfallenen Bezügen als `unresolved`
+markiert. SVG- und PDF-Export zeichnen Achsenkreuze bzw. genormte
+Strich-Punkt-Linien in Papierkoordinaten; der DXF-Export erzeugt sie 1:1 in
+Modellkoordinaten auf dem Layer `ANNOTATIONS` (Linetype `CENTER`). Projekte mit
+Mittelpunktmarke oder Mittellinie verlangen Format 37. Ältere Blätter ohne
+diese Angaben behalten ihr bisheriges Mindestformat.
 
 ## Gespeicherte Kantenschritte ändern
 

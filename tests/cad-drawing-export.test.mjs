@@ -73,3 +73,45 @@ test('centermark exports cross lines to SVG at paper position and 1:1 model coor
  near(Number(get(hLine,10)),expectedCenterModel[0]-rPaper/2);
  near(Number(get(hLine,11)),expectedCenterModel[0]+rPaper/2);
 });
+test('centerline exports stroke-dasharray to SVG and DXF line with CENTER linetype on ANNOTATIONS layer at 1:1 model coordinates',async ()=>{
+ const {createRequire}=await import('node:module');
+ const {drawingPdfInput}=createRequire(import.meta.url)('../backend/drawing-pdf.cjs');
+ for(const scale of [0.5,2]){
+  const s=sheet(scale),view=s.views[0];
+  const c1=view.projection.curves.find(c=>c.id==='circle');
+  const c2=view.projection.curves.find(c=>c.id==='arc');
+  const centerline={id:'cl',kind:'centerline',viewId:view.id,curveIds:['circle','arc'],position:[view.position[0]+(c1.center[0]+c2.center[0])*scale/2,view.position[1]-(c1.center[1]+c2.center[1])*scale/2],extensionStart:4,extensionEnd:5};
+  s.annotations.push(centerline);
+  const g=cadDrawingAnnotationGeometry(s,centerline);
+  assert.equal(g.text,'');
+  assert.equal(g.lines.length,1);
+  assert.equal(g.dash,'8 2 2 2');
+  const p1=[view.position[0]+c1.center[0]*scale,view.position[1]-c1.center[1]*scale];
+  const p2=[view.position[0]+c2.center[0]*scale,view.position[1]-c2.center[1]*scale];
+  const dist=Math.hypot(p2[0]-p1[0],p2[1]-p1[1]);
+  const nx=(p2[0]-p1[0])/dist,ny=(p2[1]-p1[1])/dist;
+  near(g.lines[0][0][0],p1[0]-nx*4);
+  near(g.lines[0][0][1],p1[1]-ny*4);
+  near(g.lines[0][1][0],p2[0]+nx*5);
+  near(g.lines[0][1][1],p2[1]+ny*5);
+
+  const svg=cadDrawingSvg(s,{interactive:true});
+  assert.match(svg,/data-drawing-annotation="cl"/);
+  assert.match(svg,/stroke-dasharray="8 2 2 2"/);
+  assert.doesNotThrow(()=>drawingPdfInput({svg,widthMm:297,heightMm:210}));
+
+  const text=cadDrawingDxf(s),read=dxf(text);
+  assert.ok(read.pairs.some(p=>p[0]===2&&p[1]==='CENTER'));
+  const clDxf=read.entities.find(e=>e.type==='LINE'&&get(e,8)==='ANNOTATIONS'&&get(e,6)==='CENTER');
+  assert.ok(clDxf,'found CENTER linetype line on ANNOTATIONS layer');
+  const bounds=view.projection.bounds,offset=[0-bounds.min[0],-bounds.min[1]];
+  const m1=[c1.center[0]+offset[0],c1.center[1]+offset[1]];
+  const m2=[c2.center[0]+offset[0],c2.center[1]+offset[1]];
+  const mDist=Math.hypot(m2[0]-m1[0],m2[1]-m1[1]);
+  const mnx=(m2[0]-m1[0])/mDist,mny=(m2[1]-m1[1])/mDist;
+  near(Number(get(clDxf,10)),m1[0]-mnx*(4/scale),1e-3);
+  near(Number(get(clDxf,20)),m1[1]-mny*(4/scale),1e-3);
+  near(Number(get(clDxf,11)),m2[0]+mnx*(5/scale),1e-3);
+  near(Number(get(clDxf,21)),m2[1]+mny*(5/scale),1e-3);
+ }
+});
