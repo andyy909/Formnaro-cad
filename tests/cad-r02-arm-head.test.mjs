@@ -295,3 +295,20 @@ test('R02-04: gespeicherter Armkörper wird wieder geöffnet, ein Skizzenmaß ä
   assert.throws(() => setArmHeadDimension(opened, 'armkopf_bohrung', '40'), { code: 'ARM_HEAD_DIMENSION' });
   assert.equal(opened.sketch.variables[0].value, String(previousBore));
 });
+
+test('Measured chamfer stays with the editable arm after a round trip', () => {
+  const prepared = armHeadSketch(measuredSection());
+  const measured = measureArmThickness(node, prepared);
+  const cuts = [{ normal: [Math.SQRT1_2, Math.SQRT1_2, 0], point: [-38, 10.729, 0] }];
+  const plain = buildArmHeadBody(kernel, prepared, { measured });
+  const clipped = buildArmHeadBody(kernel, prepared, { measured, cuts });
+  assert.ok(clipped.volume < plain.volume);
+  assert.ok(clipped.volume > plain.volume - 50);
+  assert.equal(checkArmHeadBody(clipped, { measured }).ok, true);
+  const saved = JSON.parse(JSON.stringify(clipped));
+  const opened = openArmHeadBody(saved);
+  const edited = rebuildArmHeadBody(kernel, setArmHeadDimension(opened, 'armkopf_bohrung', '10'));
+  assert.deepEqual(edited.cuts, cuts);
+  assert.ok(edited.volume < clipped.volume);
+  assert.throws(() => buildArmHeadBody(kernel, prepared, { measured, cuts: [null] }), { code: 'ARM_HEAD_CUT' });
+});

@@ -433,9 +433,20 @@ function bodyNormalSpan(body) {
   return { near: min, far: max, thickness: max - min };
 }
 
+function measuredCutPlanes(cuts = []) {
+  if (!Array.isArray(cuts) || cuts.length > ARM_HEAD_LIMITS.maxElements)
+    fail('Die gemessenen Beschnitte sind ungültig.', 'ARM_HEAD_CUT');
+  return cuts.map((cut) => {
+    const { normal, point } = cut ?? {};
+    if (!vector(normal) || !vector(point) || Math.abs(norm(normal) - 1) > 1e-6)
+      fail('Ein gemessener Beschnitt benötigt einen Ebenenpunkt und eine Einheitsnormale zur erhaltenen Seite.', 'ARM_HEAD_CUT');
+    return { normal: [...normal], point: [...point] };
+  });
+}
+
 /** Extrude the single native arm-head sketch along the measured normal over the
  * independently measured near/far span. The saved body keeps its editable sketch. */
-export function buildArmHeadBody(kernel, prepared, { measured, source, name = 'Armkopf' } = {}) {
+export function buildArmHeadBody(kernel, prepared, { measured, source, cuts, name = 'Armkopf' } = {}) {
   if (!kernel?.Manifold?.extrude) fail('Der native CAD-Kern fehlt.', 'ARM_HEAD_KERNEL');
   if (prepared?.kind !== 'armHeadSketch' || prepared.status !== 'complete' || !prepared.sketch)
     fail('Zuerst eine vollständige native Armkopfskizze aus dem gemessenen Profil aufbauen.', 'ARM_HEAD_SKETCH');
@@ -444,10 +455,18 @@ export function buildArmHeadBody(kernel, prepared, { measured, source, name = 'A
     height = span.thickness,
     sketch = structuredClone(prepared.sketch);
   sketch.dimensions = { ...sketch.dimensions, height: String(height) };
-  const resolved = resolveSketchProfile(sketch, sketchExpression),
-    solid = kernel.Manifold.extrude(resolved.polygons, height, 0, 0, [1, 1], false);
+  const cutPlanes = measuredCutPlanes(cuts);
+  const resolved = resolveSketchProfile(sketch, sketchExpression);
+  let solid = kernel.Manifold.extrude(resolved.polygons, height, 0, 0, [1, 1], false);
   let volume, mesh;
   try {
+    const base = plane.origin.map((value, index) => value + span.near * plane.normal[index]);
+    for (const { normal, point } of cutPlanes) {
+      const localNormal = [plane.uAxis, plane.vAxis, plane.normal].map((axis) => dot(normal, axis));
+      const clipped = solid.trimByPlane(localNormal, dot(normal, sub(point, base)));
+      solid.delete();
+      solid = clipped;
+    }
     if (solid.isEmpty() || solid.status() !== 'NoError' || !(solid.volume() > 0))
       fail('Die extrudierte Armkopfskizze ergibt keinen geschlossenen Körper.', 'ARM_HEAD_BODY');
     volume = solid.volume();
@@ -483,6 +502,7 @@ export function buildArmHeadBody(kernel, prepared, { measured, source, name = 'A
       normal: span.normal ? [...span.normal] : [...plane.normal],
       origin: [...plane.origin],
     },
+    ...(cutPlanes.length ? { cuts: cutPlanes } : {}),
     source: source ? { geometryDigest: projectObjectGeometryDigest(source) } : null,
     mesh,
     volume,
@@ -706,6 +726,7 @@ export function openArmHeadBody(saved) {
           normal: saved.extrusion?.direction ? [...saved.extrusion.direction] : [...plane.n],
           origin: plane.origin,
         },
+    cuts: measuredCutPlanes(saved.cuts),
     source: saved.source ? structuredClone(saved.source) : null,
     mesh: saved.mesh ? structuredClone(saved.mesh) : null,
     volume: saved.volume,
@@ -742,7 +763,7 @@ export function rebuildArmHeadBody(kernel, opened) {
   const body = buildArmHeadBody(
     kernel,
     { kind: 'armHeadSketch', status: 'complete', plane: opened.plane, sketch: opened.sketch },
-    { measured: opened.measured, name: opened.name },
+    { measured: opened.measured, cuts: opened.cuts, name: opened.name },
   );
   body.previousVolume = opened.volume;
   body.volumeDelta = body.volume - opened.volume;
