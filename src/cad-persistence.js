@@ -24,6 +24,7 @@ import {
   serializeCadProject,
   cadProjectRevision,
   PART_NUMBER_PROJECT_VERSION,
+  COMPONENT_DEFINITION_PROJECT_VERSION,
 } from './cad-project.js';
 import { validateCadTemplateData, cadTemplateVariables } from './cad-template-data.js';
 import { createCadRecovery, CAD_AUTOSAVE_KEY } from './cad-recovery.js';
@@ -50,14 +51,14 @@ function library(value) {
     Array.isArray(value) ||
     Object.keys(value).some((k) => !['format', 'version', 'items'].includes(k)) ||
     value.format !== LIBRARY_FORMAT ||
-    ![5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 35].includes(
+    ![5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 35, 36].includes(
       value.version,
     ) ||
     !Array.isArray(value.items) ||
     value.items.length > 500
   )
     throw Error(
-      'Nur Teilebibliotheken Version 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32 und 35 sind kompatibel.',
+      'Nur Teilebibliotheken Version 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 35 und 36 sind kompatibel.',
     );
   const ids = new Set();
   return {
@@ -76,6 +77,8 @@ function library(value) {
       if (ids.has(id)) throw Error('Doppelte CAD-Vorlagenkennung.');
       ids.add(id);
       let project = parseCadProject(item.project);
+      if (project.version >= COMPONENT_DEFINITION_PROJECT_VERSION && value.version < COMPONENT_DEFINITION_PROJECT_VERSION)
+        throw Error('Bauteildefinitionen benötigen Bibliotheksversion 36.');
       if (project.version >= PART_NUMBER_PROJECT_VERSION && value.version < PART_NUMBER_PROJECT_VERSION)
         throw Error('Teilenummern benötigen Bibliotheksversion 35.');
       if (project.version >= 32 && value.version < 32) throw Error('Prüfstände benötigen Bibliotheksversion 32.');
