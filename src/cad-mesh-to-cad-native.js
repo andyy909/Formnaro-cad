@@ -1,4 +1,4 @@
-import { meshCadSource, meshCadFrame } from './cad-mesh-to-cad-data.js';
+import { meshCadSource, meshCadFrame, confirmedLocalRepair } from './cad-mesh-to-cad-data.js';
 import { projectObjectGeometryDigest } from './project-objects.js';
 import { validateMeshRepairFassung } from './mesh-repair-fassung.js';
 
@@ -10,6 +10,10 @@ export function meshToCadNative(service, project, { target, sourceDigest, bytes,
     throw Error('Die CAD-Kopie benötigt eine neue eindeutige Kennung.');
   if (typeof notes !== 'string' || notes.length > 4000) throw Error('Ungültiger Konverterbericht.');
   const fassung = repair === undefined || repair === null ? null : validateMeshRepairFassung(repair, 'repair');
+  if (fassung && confirmedLocalRepair(source))
+    throw Error(
+      'Dieses Netz ist bereits lokal repariert (ebene Naht). Der Konverter darf es nicht erneut reparieren; ohne Reparatur konvertieren.',
+    );
   return service.stepNode(bytes, {
     id,
     name: source.name.slice(0, 186) + ' · CAD-Kopie',

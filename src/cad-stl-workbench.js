@@ -89,6 +89,7 @@ export function openStlWorkbench(
   const dialog = $('modal'),
     status = $('converter-status');
   const defaults = workflowSettings?.get(),
+    localRepair = boundSource?.source?.localRepair ?? null,
     settings = {
       unit: defaults?.import.unit ?? 1,
       tolerance: defaults?.conversion.tolerance ?? 0.15,
@@ -97,6 +98,9 @@ export function openStlWorkbench(
       repair: boundSource ? (defaults?.conversion.meshRepair ?? false) : (defaults?.conversion.repair ?? true),
       ...initialOptions,
     };
+  // A locally repaired mesh keeps its confirmed result: the converter must not
+  // repair it a second time. Without that confirmation nothing changes.
+  if (localRepair) settings.repair = false;
   for (const [key, id] of [
     ['unit', 'converter-unit'],
     ['tolerance', 'converter-tolerance'],
@@ -104,6 +108,15 @@ export function openStlWorkbench(
   ])
     $(id).value = String(settings[key]);
   $('converter-repair').checked = settings.repair;
+  if (localRepair) {
+    $('converter-repair').disabled = true;
+    const lockNote = document.createElement('p');
+    lockNote.className = 'small-note';
+    lockNote.id = 'converter-repair-lock';
+    lockNote.textContent =
+      'Dieses Netz ist bereits lokal repariert (überlappende ebene Naht, Außenhaut geprüft). Es wird nicht erneut repariert; die Option bleibt gesperrt.';
+    $('converter-repair').closest('label').after(lockNote);
+  }
   $('converter-fallback').checked = settings.fallback;
   const assistanceLabel = document.createElement('label');
   assistanceLabel.className = 'dialog-label';
@@ -172,7 +185,7 @@ export function openStlWorkbench(
   const options = () => ({
     ...readConversionControls('converter'),
     unit: boundSource ? 1 : Number($('converter-unit').value),
-    repair: $('converter-repair').checked,
+    repair: localRepair ? false : $('converter-repair').checked,
   });
   const filtered = () => {
     const query = $('stl-filter').value.trim().toLowerCase();
@@ -261,6 +274,7 @@ export function openStlWorkbench(
       '.stl-settings input,.stl-settings select,.stl-edit-actions input,.stl-edit-actions button,.stl-edit-actions select',
     ))
       if (!node.closest('#converter-ai')) node.disabled = locked || !!projectPreview || sourceApplied;
+    if (localRepair) $('converter-repair').disabled = true;
     const analysisButton = $('converter-auto-analyse');
     if (analysisButton) {
       analysisButton.hidden = assistance !== 'with';
