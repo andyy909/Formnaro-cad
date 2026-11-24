@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {validatePartProperties,partSurfaceDigest,partSurfaceState,paintPartFaces,partFaceColors,splitPartSurfaceMesh,validateExplosion,explosionOffsets,summarizeParts,groupPartRows,groupPartSummary,partsCsv,partRowIdentity} from '../src/cad-part-properties.js';
 import {createPartPropertiesService} from '../src/cad-part-properties-service.js';
+import {explodedPartPlacement} from '../src/cad-part-display-placement.js';
 import {createCadProject,cadProjectSnapshot,parseCadProject,serializeCadProject,createCadWorkspaceSerializer} from '../src/cad-project.js';
 import {
   encodeFnpackProject,
@@ -454,4 +455,59 @@ test('B04-04: CSV-Schreiber exportiert gewählte Gruppierung, Spalten Teilenumme
   assert.ok(linesSingle[2].includes('"1"'), 'Menge 1 in Einzelzeile 2');
   assert.ok(linesSingle[3].includes('"p3"'));
   assert.ok(linesSingle[3].includes('"1"'), 'Menge 1 in Einzelzeile 3');
+});
+
+test('B07-01: Gespeicherte Explosion liefert Einbaumatrix und explodierte Anzeigeposition', () => {
+  // Rotierte und skalierte Einbaumatrix: die lineare Abbildung bleibt bei der
+  // reinen Anzeigeverschiebung unverändert.
+  const assemblyMatrix = [0, -2, 0, 0, 1, 0, 0, 0, 0, 0, 3, 0, 10, 20, 30, 1];
+  const explosion = {
+    version: 1,
+    distance: 25,
+    parts: [
+      { id: 'bolt', direction: [0.6, 0, 0.8] },
+      { id: 'other', direction: [1, 0, 0] },
+    ],
+  };
+  const result = explodedPartPlacement(explosion, { id: 'bolt', worldMatrix: assemblyMatrix });
+
+  assert.equal(result.id, 'bolt');
+  assert.equal(result.distance, 25);
+  assert.deepEqual(result.direction, [0.6, 0, 0.8]);
+  assert.deepEqual(result.displayOffset, [15, 0, 20]);
+  assert.deepEqual(result.assemblyMatrix, assemblyMatrix);
+  assert.deepEqual(result.assemblyPosition, [10, 20, 30]);
+  assert.deepEqual(result.explodedMatrix, [0, -2, 0, 0, 1, 0, 0, 0, 0, 0, 3, 0, 25, 20, 50, 1]);
+  assert.deepEqual(result.explodedMatrix.slice(0, 12), assemblyMatrix.slice(0, 12));
+  assert.deepEqual(result.explodedPosition, [25, 20, 50]);
+  assert.deepEqual(explosionOffsets(explosion, { nodes: [{ id: 'bolt' }] }), [{ id: 'bolt', offset: [15, 0, 20] }]);
+  assert.deepEqual(assemblyMatrix, [0, -2, 0, 0, 1, 0, 0, 0, 0, 0, 3, 0, 10, 20, 30, 1], 'Montage bleibt unverändert');
+
+  const unmoved = explodedPartPlacement({ ...explosion, parts: [] }, { id: 'bolt', worldMatrix: assemblyMatrix });
+  assert.equal(unmoved.direction, null);
+  assert.deepEqual(unmoved.displayOffset, [0, 0, 0]);
+  assert.deepEqual(unmoved.explodedPosition, [10, 20, 30]);
+  assert.deepEqual(
+    explodedPartPlacement(null, { id: 'bolt', worldMatrix: assemblyMatrix }).explodedPosition,
+    [10, 20, 30],
+  );
+
+  assert.throws(() => explodedPartPlacement(explosion, { id: 'bolt' }), /worldMatrix/);
+  assert.throws(
+    () => explodedPartPlacement(explosion, { id: 'bolt', worldMatrix: [0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] }),
+    /affine/,
+  );
+  assert.throws(
+    () => explodedPartPlacement(explosion, { id: 'bolt', worldMatrix: [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1] }),
+    /Singuläre/,
+  );
+  assert.throws(() => explodedPartPlacement({ ...explosion, distance: -1 }, { id: 'bolt', worldMatrix: assemblyMatrix }));
+  assert.throws(
+    () =>
+      explodedPartPlacement(
+        explosion,
+        { id: 'bolt', target: { rootId: 'bolt', path: ['child'] }, worldMatrix: assemblyMatrix },
+      ),
+    /vollständiges Teil/,
+  );
 });
