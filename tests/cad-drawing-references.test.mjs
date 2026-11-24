@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createCadDrawingSheet,cadDrawingViewFrame,validateCadDrawingProjection,validateCadDrawingSheet,cadDrawingDimension,cadDrawingProblems,updateCadDrawingProjection,remapCadDrawings,selectCadDrawings} from '../src/cad-drawing-data.js';
-import {createCadProject,serializeCadProject,parseCadProject,cadProjectStoredVersion,DRAWING_CENTERMARK_PROJECT_VERSION} from '../src/cad-project.js';
+import {createCadDrawingSheet,cadDrawingViewFrame,validateCadDrawingProjection,validateCadDrawingSheet,cadDrawingDimension,cadDrawingProblems,updateCadDrawingProjection,remapCadDrawings,selectCadDrawings,createCadDrawingPartsList,validateCadDrawingPartsList,cadDrawingPartsListDefaultPosition} from '../src/cad-drawing-data.js';
+import {summarizeParts} from '../src/cad-part-properties.js';
+import {createCadProject,serializeCadProject,parseCadProject,cadProjectStoredVersion,DRAWING_CENTERMARK_PROJECT_VERSION,DRAWING_PARTS_LIST_PROJECT_VERSION} from '../src/cad-project.js';
 const signature='a'.repeat(64),reference=(role='box.edge.x.y.min.z.max')=>({source:{rootId:'body',path:['child']},role}),line=(id,length=40,references=[reference()])=>({id,kind:'line',hidden:false,a:[0,0],b:[length,0],...(references?{sourceReferences:references}:{})});
 const projection=(curves=[line('old')],sign=signature)=>({kind:'cad-drawing-projection',view:'top',frame:cadDrawingViewFrame('top'),curves,bounds:{min:[0,0],max:[60,20]},sourceSignatures:[{id:'body',signature:sign}],tolerance:1e-7,approximation:'exact-native-curves'});
 function fixture(curves){const sheet=createCadDrawingSheet({id:'sheet',sourceIds:['body']});sheet.views=[{id:'top',kind:'top',sourceIds:['body'],position:[60,60],projection:projection(curves)}];sheet.annotations=[{id:'dimension',kind:'length',viewId:'top',curveIds:['old'],sourceSignatures:[{id:'body',signature}],position:[10,20]}];return sheet;}
@@ -178,4 +179,47 @@ test('dimension tolerance supports deviation and limits modes, updates with mode
  delete sheetNoTol.annotations[0].tolerance;
  const projectWithout=createCadProject({drawings:{version:1,sheets:[sheetNoTol]}});
  assert.ok(cadProjectStoredVersion(projectWithout)<37);
+});
+test('B05-01/B05-02: grouped bolts form one table row with quantity 4 and keep their position after reorder and reopen',()=>{
+ const part=(id,definitionId,name,partNumber,extra={})=>({id,definitionId,name,partNumber,material:'Stahl',densityGcm3:7.85,volumeMm3:400,massG:3.14,centerMm:[0,0,10],...extra}),
+  screws=[1,2,3,4].map(number=>part('s'+number,'def-screw','Zylinderschraube M5x20','ISO4762-M5-20')),
+  washer=part('w1','def-washer','Scheibe M5','DIN125-M5'),
+  summary=summarizeParts([...screws,washer],{mode:'grouped'});
+ assert.equal(summary.rows.length,2,'Vier gleiche Schrauben und eine Scheibe ergeben zwei Stücklistenzeilen');
+ const sheet=fixture(),
+  position=cadDrawingPartsListDefaultPosition(sheet,summary.rows.length),
+  table=createCadDrawingPartsList(summary.rows,{position});
+ assert.equal(table.rows.length,2);
+ const screw=table.rows.find(row=>row.definitionId==='def-screw'),
+  disc=table.rows.find(row=>row.definitionId==='def-washer');
+ assert.equal(screw.quantity,4);
+ assert.deepEqual(screw.instanceIds,['s1','s2','s3','s4']);
+ assert.equal(screw.position,1);
+ assert.equal(disc.position,2);
+ assert.deepEqual(validateCadDrawingPartsList(table),table);
+
+ const project=createCadProject({drawings:{version:1,sheets:[{...sheet,partsList:table}]}});
+ assert.equal(cadProjectStoredVersion(project),DRAWING_PARTS_LIST_PROJECT_VERSION);
+ assert.equal(project.version,DRAWING_PARTS_LIST_PROJECT_VERSION);
+ const serialized=serializeCadProject(project),
+  reopened=parseCadProject(serialized);
+ assert.equal(reopened.version,39);
+ assert.deepEqual(reopened.drawings.sheets[0].partsList,table);
+ const subset=selectCadDrawings(reopened.drawings,['body','s1']).sheets[0].partsList.rows;
+ assert.deepEqual(subset.map(row=>[row.position,row.quantity,row.instanceIds]),[[1,1,['s1']]]);
+
+ const reordered=createCadDrawingPartsList([...summary.rows].reverse(),{previous:reopened.drawings.sheets[0].partsList,position:reopened.drawings.sheets[0].partsList.position});
+ assert.equal(reordered.rows.find(row=>row.definitionId==='def-screw').position,1,'Schraube behält Position 1');
+ assert.equal(reordered.rows.find(row=>row.definitionId==='def-washer').position,2,'Scheibe behält Position 2');
+
+ const nut={...part('n1','def-nut','Mutter M5','DIN934-M5'),variant:'L5'};
+ const extended=createCadDrawingPartsList([...summary.rows,nut],{previous:reordered,position:reordered.position});
+ assert.equal(extended.rows.find(row=>row.definitionId==='def-nut').position,3,'Neue Definition erhält die nächste freie Nummer');
+ assert.equal(extended.rows.find(row=>row.definitionId==='def-screw').position,1);
+
+ const invalidLow=JSON.parse(serialized);
+ invalidLow.version=38;
+ assert.throws(()=>parseCadProject(JSON.stringify(invalidLow)),/Projektformat 39/);
+ const legacy=createCadProject({drawings:{version:1,sheets:[fixture()]}});
+ assert.ok(cadProjectStoredVersion(legacy)<DRAWING_PARTS_LIST_PROJECT_VERSION);
 });

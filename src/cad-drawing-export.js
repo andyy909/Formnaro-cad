@@ -4,6 +4,9 @@ import {
   cadDrawingProblems,
   cadDrawingDimension,
   cadDrawingViewScale,
+  cadDrawingPartsListSize,
+  CAD_DRAWING_PARTS_LIST_COLUMNS,
+  CAD_DRAWING_PARTS_LIST_STYLE,
 } from './cad-drawing-data.js';
 
 const TAU = Math.PI * 2,
@@ -22,6 +25,49 @@ const pathPoint = (p) => p.map(num).join(' ');
 const paperPoint = (view, scale, p) => [view.position[0] + p[0] * scale, view.position[1] - p[1] * scale];
 const scaleLabel = (n) => (n >= 1 ? String(n) + ':1' : '1:' + String(Number((1 / n).toPrecision(8))));
 const drawingOrder = (curves) => [...curves].sort((a, b) => Number(b.hidden) - Number(a.hidden));
+const partsListCell = (row, key) => {
+  const value = row[key];
+  return value === null || value === undefined ? '' : String(value);
+};
+function partsListSvg(list, interactive) {
+  const [width, height] = cadDrawingPartsListSize(list),
+    [left, bottom] = list.position,
+    top = bottom - height,
+    titleBottom = top + CAD_DRAWING_PARTS_LIST_STYLE.titleHeight,
+    headerBottom = titleBottom + CAD_DRAWING_PARTS_LIST_STYLE.headerHeight,
+    stroke = [`M${num(left)} ${num(top)} H${num(left + width)} V${num(bottom)} H${num(left)} Z`],
+    text = [];
+  stroke.push(`M${num(left)} ${num(titleBottom)} H${num(left + width)}`);
+  stroke.push(`M${num(left)} ${num(headerBottom)} H${num(left + width)}`);
+  let cursor = left;
+  for (const column of CAD_DRAWING_PARTS_LIST_COLUMNS.slice(0, -1)) {
+    cursor += column.width;
+    stroke.push(`M${num(cursor)} ${num(titleBottom)} V${num(bottom)}`);
+  }
+  for (let index = 1; index < list.rows.length; index++)
+    stroke.push(
+      `M${num(left)} ${num(headerBottom + index * CAD_DRAWING_PARTS_LIST_STYLE.rowHeight)} H${num(left + width)}`,
+    );
+  text.push(
+    `<text x="${num(left + width / 2)}" y="${num(top + 4.8)}" text-anchor="middle" font-size="3.1" font-weight="bold">${esc(list.title)}</text>`,
+  );
+  const cells = (row, baseline, header = false) => {
+    let x = left;
+    for (const column of CAD_DRAWING_PARTS_LIST_COLUMNS) {
+      const anchor = column.align === 'middle' ? 'middle' : 'start',
+        cellX = column.align === 'middle' ? x + column.width / 2 : x + 1.2,
+        value = row ? partsListCell(row, column.key) : column.label;
+      text.push(
+        `<text x="${num(cellX)}" y="${num(baseline)}" text-anchor="${anchor}" font-size="${header ? 2.6 : 2.5}"${header ? ' font-weight="bold"' : ''}>${esc(value)}</text>`,
+      );
+      x += column.width;
+    }
+  };
+  cells(null, titleBottom + 4.2, true);
+  for (const [index, row] of list.rows.entries())
+    cells(row, headerBottom + (index + 0.7) * CAD_DRAWING_PARTS_LIST_STYLE.rowHeight);
+  return `<g${interactive ? ` data-drawing-parts-list="${esc(list.id)}"` : ''} fill="none" stroke="#222" stroke-width="0.25"><path d="${stroke.join(' ')}"/></g><g fill="#111" font-family="Arial, sans-serif">${text.join('')}</g>`;
+}
 
 function ready(value, options) {
   const sheet = validateCadDrawingSheet(value),
@@ -283,6 +329,7 @@ export function cadDrawingSvg(value, options = {}) {
       `<g${attrs('annotation', a.id)}><g fill="none" stroke="#333" stroke-width="0.18"${strokeDash}>${lines}${arcs}</g>${g.text ? `<text x="${num(g.position[0])}" y="${num(g.position[1] - 0.7)}" text-anchor="middle" fill="#111" stroke="white" stroke-width="0.8" paint-order="stroke" font-family="Arial, sans-serif" font-size="3.5">${esc(g.text)}</text>` : ''}</g>`,
     );
   }
+  if (sheet.partsList) content.push(partsListSvg(sheet.partsList, interactive));
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}mm" height="${height}mm" viewBox="0 0 ${width} ${height}" data-formnaro-drawing="1" role="img" aria-label="${esc(sheet.name)}">${content.join('')}</svg>`;
 }
 
@@ -598,6 +645,47 @@ export function cadDrawingDxf(value, options = {}) {
       if (g.text) label(g.text, toModel(g.position));
     }
     cursor += width + 20;
+  }
+  if (sheet.partsList) {
+    const list = sheet.partsList,
+      [width, height] = cadDrawingPartsListSize(list),
+      [left, bottom] = list.position,
+      top = bottom - height,
+      titleBottom = top + CAD_DRAWING_PARTS_LIST_STYLE.titleHeight,
+      headerBottom = titleBottom + CAD_DRAWING_PARTS_LIST_STYLE.headerHeight,
+      paper = ([x, y]) => [x, -y],
+      paperLine = (a, b) => line(paper(a), paper(b), 'ANNOTATIONS'),
+      cells = (row, baseline) => {
+        let x = left;
+        for (const column of CAD_DRAWING_PARTS_LIST_COLUMNS) {
+          const value = row ? partsListCell(row, column.key) : column.label,
+            cellX =
+              column.align === 'middle'
+                ? x + column.width / 2 - value.length * 0.6
+                : x + 1.2;
+          label(value, paper([cellX, baseline]), 'ANNOTATIONS', row ? 2.5 : 2.6);
+          x += column.width;
+        }
+      };
+    paperLine([left, top], [left + width, top]);
+    paperLine([left + width, top], [left + width, bottom]);
+    paperLine([left + width, bottom], [left, bottom]);
+    paperLine([left, bottom], [left, top]);
+    paperLine([left, titleBottom], [left + width, titleBottom]);
+    paperLine([left, headerBottom], [left + width, headerBottom]);
+    let cursor = left;
+    for (const column of CAD_DRAWING_PARTS_LIST_COLUMNS.slice(0, -1)) {
+      cursor += column.width;
+      paperLine([cursor, titleBottom], [cursor, bottom]);
+    }
+    for (let index = 1; index < list.rows.length; index++) {
+      const y = headerBottom + index * CAD_DRAWING_PARTS_LIST_STYLE.rowHeight;
+      paperLine([left, y], [left + width, y]);
+    }
+    label(list.title, paper([left + width / 2 - list.title.length * 0.8, top + 4.8]), 'ANNOTATIONS', 3);
+    cells(null, titleBottom + 4.2);
+    for (const [index, row] of list.rows.entries())
+      cells(row, headerBottom + (index + 0.7) * CAD_DRAWING_PARTS_LIST_STYLE.rowHeight);
   }
   let labelY = -15;
   for (const a of sheet.annotations.filter((a) => a.kind === 'label')) {

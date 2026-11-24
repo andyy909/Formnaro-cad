@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {validatePartProperties,partSurfaceDigest,partSurfaceState,paintPartFaces,partFaceColors,splitPartSurfaceMesh,validateExplosion,explosionOffsets,summarizeParts,groupPartRows,groupPartSummary,partsCsv} from '../src/cad-part-properties.js';
+import {validatePartProperties,partSurfaceDigest,partSurfaceState,paintPartFaces,partFaceColors,splitPartSurfaceMesh,validateExplosion,explosionOffsets,summarizeParts,groupPartRows,groupPartSummary,partsCsv,partRowIdentity} from '../src/cad-part-properties.js';
 import {createPartPropertiesService} from '../src/cad-part-properties-service.js';
 import {createCadProject,cadProjectSnapshot,parseCadProject,serializeCadProject,createCadWorkspaceSerializer} from '../src/cad-project.js';
 import {
@@ -253,6 +253,28 @@ test('B04-01: Gruppiere Stücklistenzeilen nach Definitions- und Ausführungside
   assert.equal(standalones.length, 2, 'Gleichnamige Standalone-Teile ohne definitionId werden niemals zusammengefasst');
   assert.equal(standalones[0].id, 'f1');
   assert.equal(standalones[1].id, 'f2');
+});
+
+test('B05-02: Gruppierte Stücklistenzeilen tragen eine stabile Identität auch bei geänderter Eingabereihenfolge', () => {
+  const row = (id, extra = {}) => ({
+    id,
+    definitionId: 'def-screw',
+    name: 'Zylinderschraube M5x20',
+    partNumber: 'ISO4762-M5-20',
+    material: 'Stahl',
+    densityGcm3: 7.85,
+    variant: 'L20',
+    recipe: { size: [5, 5, 20] },
+    ...extra,
+  });
+  const first = groupPartRows([row('s1'), row('s2'), row('s3'), row('s4')]),
+    reversed = groupPartRows([row('s4'), row('s3'), row('s2'), row('s1')]);
+  assert.equal(first.length, 1);
+  assert.equal(first[0].count, 4);
+  assert.equal(first[0].identityKey, reversed[0].identityKey);
+  assert.equal(first[0].identityKey, partRowIdentity(row('s1')));
+  assert.notEqual(partRowIdentity(row('s1')), partRowIdentity(row('s1', { variant: 'L25' })));
+  assert.notEqual(partRowIdentity(row('s1')), partRowIdentity({ ...row('s1'), definitionId: null }));
 });
 
 test('B04-02: Biete Gruppierung zusätzlich zur bestehenden Einzelansicht an (Umschalten)', () => {

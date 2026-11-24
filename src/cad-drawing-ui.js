@@ -13,7 +13,10 @@ import {
   cadDrawingViewScale,
   updateCadDrawingDetailViews,
   updateCadDrawingProjection,
+  createCadDrawingPartsList,
+  cadDrawingPartsListDefaultPosition,
 } from './cad-drawing-data.js';
+import { createPartPropertiesService } from './cad-part-properties-service.js';
 import { cadDrawingSvg } from './cad-drawing-export.js';
 import {
   cadDrawingUpdatedPosition,
@@ -53,7 +56,8 @@ export function createCadDrawingUI({
   panel.setAttribute('aria-label', t('Technische Zeichnungsblätter'));
   view.canvas.parentElement.append(panel);
   const q = (selector) => panel.querySelector(selector),
-    signatureCache = new WeakMap();
+    signatureCache = new WeakMap(),
+    partService = createPartPropertiesService(controller);
   let active = null;
   function draftProject() {
     return active?.combined && active.proposal ? active.proposal.project : controller.readSnapshot();
@@ -315,6 +319,11 @@ export function createCadDrawingUI({
       autoReport.hidden = !s.autoReport;
       autoReport.textContent = s.autoReport ? autoMessage(s.autoReport) : '';
     }
+    const partsReport = q('[data-drawing-parts-report]');
+    if (partsReport)
+      partsReport.textContent = value.partsList
+        ? `${t('Stückliste auf dem Blatt')}: ${value.partsList.rows.length} ${t('Positionen')} · ${value.partsList.title}`
+        : '';
   }
   function render() {
     const s = active,
@@ -331,6 +340,12 @@ export function createCadDrawingUI({
     autoControls.className = 'drawing-auto-controls';
     autoControls.innerHTML = `<label>${t('Automatische Bemaßung')}<select data-drawing-auto-mode data-drawing-edit><option value="basic">${t('Grundbemaßung')}</option><option value="detailed">${t('Detaillierte Bemaßung')}</option></select></label><button data-drawing-auto>${t('Automatisch bemaßen')}</button><p class="small-note">${t('Ergänzt Maße auf dem ganzen Blatt. Vorhandene Maße bleiben erhalten. Vorschläge lassen sich verschieben, löschen und ergänzen.')}</p><p class="small-note" data-drawing-auto-report role="status" hidden></p>`;
     q('[data-drawing-tool]').parentElement.before(autoControls);
+    const partsControls = document.createElement('div');
+    partsControls.className = 'drawing-parts-controls';
+    partsControls.innerHTML = `<label>${t('Stückliste')}<button data-drawing-parts data-drawing-edit type="button">${t('Gruppierte Stückliste setzen / aktualisieren')}</button></label><p class="small-note" data-drawing-parts-report role="status"></p><p class="small-note">${t('Gruppiert nach Bauteildefinition. Bestehende Positionsnummern bleiben beim Umsortieren und Wiederöffnen erhalten.')}</p>`;
+    autoControls.after(partsControls);
+    q('[data-drawing-parts]').id = 'drawing-parts';
+    q('[data-drawing-parts]').onclick = () => run(updatePartsList);
     q('[data-drawing-auto-mode]').value = s.autoMode ?? 'basic';
     q('[data-drawing-auto-mode]').onchange = () => {
       s.autoMode = q('[data-drawing-auto-mode]').value;
@@ -809,6 +824,46 @@ export function createCadDrawingUI({
     toolHint();
     edited(autoMessage(result.report));
     return copy(result.report);
+  }
+  async function updatePartsList() {
+    const s = active;
+    if (!s || s.running) return;
+    ensureBase(s);
+    const value = sheet(),
+      ticket = ++s.ticket,
+      revision = s.revision;
+    s.running = true;
+    s.abort = new AbortController();
+    busyControls();
+    status('Stückliste wird aus den sichtbaren Teilen ermittelt …');
+    try {
+      const summary = await partService.measure({ mode: 'grouped' });
+      if (active !== s || ticket !== s.ticket || s.revision !== revision || controller.revision() !== revision) return;
+      if (!summary.rows.length)
+        throw Error('Keine sichtbaren fertigen Teile für die Stückliste. Zuerst Teile einblenden und erneut prüfen.');
+      const previous = value.partsList ?? null,
+        table = createCadDrawingPartsList(summary.rows, {
+          id: previous?.id,
+          title: previous?.title ?? 'Stückliste',
+          position: cadDrawingPartsListDefaultPosition(value, summary.rows.length),
+          previous,
+        });
+      value.partsList = table;
+      s.changed = true;
+      edited(
+        previous
+          ? `Stückliste aktualisiert: ${table.rows.length} Positionen. Vorhandene Positionsnummern bleiben erhalten.`
+          : `Stückliste mit ${table.rows.length} Positionen auf das Blatt gesetzt.`,
+      );
+      return copy(table);
+    } finally {
+      if (active === s && ticket === s.ticket) {
+        s.running = false;
+        s.abort = null;
+        busyControls();
+        renderSheet();
+      }
+    }
   }
   function paperPoint(event) {
     const canvas = q('[data-drawing-paper]'),

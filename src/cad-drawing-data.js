@@ -1,5 +1,6 @@
 import { cadGeometryDigest, cadSourceGeometryDigest } from './cad-geometry-digest.js';
 import { CAD_DRAWING_POINT_ROLES, cadDrawingCurvePoint } from './cad-drawing-measure.js';
+import { partRowIdentity } from './cad-part-properties.js';
 
 export const cadDrawingPaperPoint = (view, scale, p) => [view.position[0] + p[0] * scale, view.position[1] - p[1] * scale];
 
@@ -20,6 +21,10 @@ const record = (v, keys) => {
 };
 const number = (v, min = -1e6, max = 1e6) => {
   if (!Number.isFinite(v) || v < min || v > max) fail('Zahl außerhalb des zulässigen Bereichs.');
+  return v === 0 ? 0 : v;
+};
+const integer = (v, min, max) => {
+  if (!Number.isSafeInteger(v) || v < min || v > max) fail('Ganze Zahl außerhalb des zulässigen Bereichs.');
   return v === 0 ? 0 : v;
 };
 const text = (v, max = 200) => {
@@ -107,8 +112,135 @@ export const CAD_DRAWING_LIMITS = Object.freeze({
   annotations: 1000,
   curves: 20000,
   points: 200000,
+  partsRows: 500,
 });
 export const cadDrawingId = (prefix) => prefix + '-' + globalThis.crypto.randomUUID();
+
+// A drawing parts list is B04's grouped BOM placed as paper geometry. Column
+// widths and row heights are paper millimetres so SVG, PDF and DXF share one
+// compact table. `position` is the lower-left table corner; the default
+// placement anchors the top edge below the upper margin and grows toward the
+// existing title block.
+export const CAD_DRAWING_PARTS_LIST_COLUMNS = Object.freeze([
+  Object.freeze({ key: 'position', label: 'Pos.', width: 12, align: 'middle' }),
+  Object.freeze({ key: 'partNumber', label: 'Teilenummer', width: 34, align: 'start' }),
+  Object.freeze({ key: 'name', label: 'Benennung', width: 60, align: 'start' }),
+  Object.freeze({ key: 'quantity', label: 'Menge', width: 14, align: 'middle' }),
+  Object.freeze({ key: 'material', label: 'Werkstoff', width: 30, align: 'start' }),
+]);
+export const CAD_DRAWING_PARTS_LIST_STYLE = Object.freeze({
+  titleHeight: 7,
+  headerHeight: 6,
+  rowHeight: 5.5,
+});
+export function cadDrawingPartsListSize(value) {
+  const rows = Array.isArray(value) ? value.length : (value?.rows?.length ?? 0),
+    width = CAD_DRAWING_PARTS_LIST_COLUMNS.reduce((sum, column) => sum + column.width, 0);
+  return [
+    width,
+    CAD_DRAWING_PARTS_LIST_STYLE.titleHeight +
+      CAD_DRAWING_PARTS_LIST_STYLE.headerHeight +
+      rows * CAD_DRAWING_PARTS_LIST_STYLE.rowHeight,
+  ];
+}
+export function cadDrawingPartsListDefaultPosition(sheet, rowCount = 0) {
+  const [paperWidth, paperHeight] = cadDrawingPaperSize(sheet),
+    [width, height] = cadDrawingPartsListSize(Array.from({ length: rowCount })),
+    margin = 10,
+    // Same title block as the SVG/DXF paper layout: 30 mm high, 10 mm above
+    // the lower paper edge. Keep the table in the free area above it.
+    availableHeight = paperHeight - 40 - margin;
+  if (width > paperWidth - 2 * margin || height > availableHeight)
+    fail(
+      `Stückliste mit ${rowCount} Zeilen passt nicht auf das Zeichenblatt (${sheet.paper} ${sheet.orientation === 'landscape' ? 'quer' : 'hoch'}): ${width} mm × ${height} mm benötigt, ${paperWidth - 2 * margin} mm × ${availableHeight} mm verfügbar.`,
+    );
+  return [paperWidth - margin - width, margin + height];
+}
+export function validateCadDrawingPartsList(value) {
+  record(value, ['id', 'title', 'position', 'rows']);
+  const out = {
+      id: id(value.id),
+      title: text(value.title, 200),
+      position: point(value.position),
+      rows: list(value.rows, CAD_DRAWING_LIMITS.partsRows, 'Stücklistenpositionen').map((row) => {
+        record(row, [
+          'position',
+          'identityKey',
+          'definitionId',
+          'instanceIds',
+          'name',
+          'partNumber',
+          'material',
+          'quantity',
+        ]);
+        const optional = (entry, max) => (entry === null || entry === undefined ? null : text(entry, max));
+        if (typeof row.identityKey !== 'string' || !row.identityKey || row.identityKey.length > 4000 || /[\r\n]/.test(row.identityKey))
+          fail('Ungültige Stücklistenidentität.');
+        const instanceIds = list(row.instanceIds, CAD_DRAWING_LIMITS.partsRows, 'Stücklisten-Instanzen').map(id);
+        if (!instanceIds.length) fail('Stücklistenposition benötigt mindestens eine Instanz.');
+        unique(instanceIds, 'Stücklisten-Instanzen');
+        return {
+          position: integer(row.position, 1, 1e6),
+          identityKey: row.identityKey,
+          definitionId: row.definitionId === null || row.definitionId === undefined ? null : id(row.definitionId),
+          instanceIds,
+          name: text(row.name, 200),
+          partNumber: optional(row.partNumber, 120),
+          material: optional(row.material, 120),
+          quantity: integer(row.quantity, 1, 1e6),
+        };
+      }),
+    },
+    ordered = out.rows.sort((a, b) => a.position - b.position);
+  out.rows = ordered;
+  unique(
+    out.rows.map((row) => row.position),
+    'Stücklisten-Positionsnummern',
+  );
+  unique(
+    out.rows.map((row) => row.identityKey),
+    'Stücklistenidentitäten',
+  );
+  return out;
+}
+/** Rebuild the paper table from B04 grouped rows. Existing definition/execution
+ * identities keep their stored position number even when the incoming row order
+ * changes; new identities receive the next free number. */
+export function createCadDrawingPartsList(
+  rows,
+  { id: tableId, title = 'Stückliste', position, previous = null } = {},
+) {
+  const old = previous ? validateCadDrawingPartsList(previous) : null,
+    positions = new Map(old?.rows.map((row) => [row.identityKey, row.position]) ?? []),
+    tableRows = list(rows, CAD_DRAWING_LIMITS.partsRows, 'Stücklistenpositionen').map((row) => {
+      const identityKey = row?.identityKey ?? partRowIdentity(row);
+      if (typeof identityKey !== 'string' || !identityKey || identityKey.length > 4000 || /[\r\n]/.test(identityKey))
+        fail('Ungültige Stücklistenidentität.');
+      const instanceIds = row?.instanceIds ?? [row?.id];
+      return {
+        position: positions.get(identityKey) ?? 0,
+        identityKey,
+        definitionId: row?.definitionId ?? null,
+        instanceIds: [...instanceIds],
+        name: row?.name,
+        partNumber: row?.partNumber ?? null,
+        material: row?.material ?? null,
+        quantity: row?.count ?? row?.quantity ?? 1,
+      };
+    });
+  let next = Math.max(0, ...positions.values());
+  for (const row of tableRows)
+    if (!row.position) {
+      row.position = ++next;
+      positions.set(row.identityKey, row.position);
+    }
+  return validateCadDrawingPartsList({
+    id: tableId ?? old?.id ?? cadDrawingId('parts'),
+    title: old?.title ?? title,
+    position: position ?? old?.position ?? [10, 100],
+    rows: tableRows,
+  });
+}
 
 // A detail view reuses an existing view's exact model curves inside a circular
 // cutout. Nothing is re-projected: the retained analytic curves are translated
@@ -451,7 +583,7 @@ export function validateCadDrawingProjection(value) {
 }
 
 export function validateCadDrawingSheet(value) {
-  record(value, ['id', 'name', 'paper', 'orientation', 'scale', 'titleBlock', 'views', 'annotations']);
+  record(value, ['id', 'name', 'paper', 'orientation', 'scale', 'titleBlock', 'views', 'annotations', 'partsList']);
   const out = {
     id: id(value.id),
     name: text(value.name),
@@ -582,6 +714,7 @@ export function validateCadDrawingSheet(value) {
     out.annotations.map((a) => a.id),
     'Beschriftungskennungen',
   );
+  if (value.partsList !== undefined) out.partsList = validateCadDrawingPartsList(value.partsList);
   return out;
 }
 
@@ -592,7 +725,12 @@ export function validateCadDrawings(value) {
       version: 1,
       sheets: list(value.sheets, CAD_DRAWING_LIMITS.sheets, 'Zeichnungsblätter').map(validateCadDrawingSheet),
     },
-    identities = out.sheets.flatMap((s) => [s.id, ...s.views.map((v) => v.id), ...s.annotations.map((a) => a.id)]),
+    identities = out.sheets.flatMap((s) => [
+      s.id,
+      ...(s.partsList ? [s.partsList.id] : []),
+      ...s.views.map((v) => v.id),
+      ...s.annotations.map((a) => a.id),
+    ]),
     sources = new Set(out.sheets.flatMap((s) => s.views.flatMap((v) => v.sourceIds)));
   unique(identities, 'Zeichnungskennungen');
   if (identities.some((id) => sources.has(id)))
@@ -962,6 +1100,18 @@ export function remapCadDrawings(value, idMap, makeId = cadDrawingId) {
           if (curve.sourceReferences) curve.sourceReferences = remap(curve.sourceReferences);
       }
     }
+    if (sheet.partsList) {
+      sheet.partsList.id = identity(sheet.partsList.id, 'parts');
+      for (const row of sheet.partsList.rows) {
+        row.instanceIds = row.instanceIds.map(get);
+        let identityValue;
+        try {
+          identityValue = JSON.parse(row.identityKey);
+        } catch {}
+        if (Array.isArray(identityValue) && identityValue[0] === 'standalone')
+          row.identityKey = JSON.stringify(['standalone', row.instanceIds[0]]);
+      }
+    }
     for (const a of sheet.annotations) {
       a.id = identity(a.id, 'annotation');
       if (a.kind !== 'label') a.viewId = views.get(a.viewId) ?? a.viewId;
@@ -991,5 +1141,16 @@ export function selectCadDrawings(value, ids) {
           (a.curveReferences ?? []).every((reference) => owned(reference.sourceReferences)),
       ),
   );
+  out.sheets = out.sheets.map((sheet) => {
+    if (!sheet.partsList) return sheet;
+    const { partsList, ...rest } = sheet;
+    const rows = partsList.rows.flatMap((row) => {
+      const instanceIds = row.instanceIds.filter((id) => wanted.has(id));
+      if (!instanceIds.length) return [];
+      if (instanceIds.length === row.instanceIds.length) return [row];
+      return [{ ...row, instanceIds, quantity: instanceIds.length }];
+    });
+    return rows.length ? { ...sheet, partsList: { ...partsList, rows } } : rest;
+  });
   return out;
 }

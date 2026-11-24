@@ -209,27 +209,32 @@ export function explosionOffsets(explosion, project) {
       .map((p) => ({ id: p.id, offset: p.direction.map((v) => v * state.distance) })) ?? []
   );
 }
+/** Stable row identity shared by the B04 grouping and B05 drawing parts list.
+ * A defined component groups by definition plus execution; a standalone part
+ * remains one unique instance row. */
+export function partRowIdentity(row) {
+  if (row?.definitionId) {
+    // Defined component: group by definitionId + execution (partNumber, variant, material, density, recipe size)
+    return JSON.stringify([
+      'def',
+      row.definitionId,
+      row.partNumber ?? '',
+      row.variant ?? '',
+      row.material ?? '',
+      row.densityGcm3 ?? null,
+      row.recipe?.size ?? null,
+    ]);
+  }
+  // Standalone parts without definitionId are never merged: unique per instance
+  return JSON.stringify(['standalone', row?.id]);
+}
+
 export function groupPartRows(rows) {
   if (!Array.isArray(rows)) return [];
   const groups = new Map();
 
   for (const row of rows) {
-    let key;
-    if (row.definitionId) {
-      // Defined component: group by definitionId + execution (partNumber, variant, material, density, recipe size)
-      key = JSON.stringify([
-        'def',
-        row.definitionId,
-        row.partNumber ?? '',
-        row.variant ?? '',
-        row.material ?? '',
-        row.densityGcm3 ?? null,
-        row.recipe?.size ?? null,
-      ]);
-    } else {
-      // Standalone parts without definitionId are never merged: unique per instance
-      key = JSON.stringify(['standalone', row.id]);
-    }
+    const key = partRowIdentity(row);
 
     let group = groups.get(key);
     if (!group) {
@@ -240,7 +245,7 @@ export function groupPartRows(rows) {
   }
 
   const groupedRows = [];
-  for (const group of groups.values()) {
+  for (const [identityKey, group] of groups) {
     const first = group[0];
     const count = group.reduce((sum, r) => sum + (r.count ?? 1), 0);
     const instanceIds = group.flatMap((r) => (r.instanceIds ? r.instanceIds : [r.id]));
@@ -275,6 +280,7 @@ export function groupPartRows(rows) {
 
     groupedRows.push({
       id: first.definitionId ?? first.id,
+      identityKey,
       definitionId: first.definitionId ?? null,
       instanceIds,
       count,

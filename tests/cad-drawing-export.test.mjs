@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DOMParser} from '@xmldom/xmldom';
-import {createCadDrawingSheet,cadDrawingViewFrame} from '../src/cad-drawing-data.js';
+import {createCadDrawingSheet,cadDrawingViewFrame,createCadDrawingPartsList,cadDrawingPartsListDefaultPosition} from '../src/cad-drawing-data.js';
+import {summarizeParts} from '../src/cad-part-properties.js';
 import {cadDrawingSvg,cadDrawingDxf,cadDrawingBezierPolyline,cadDrawingAnnotationGeometry} from '../src/cad-drawing-export.js';
 const signature='a'.repeat(64),near=(a,b,tol=1e-10)=>assert.ok(Math.abs(a-b)<=tol,`${a} != ${b}`);
 const curves=[{id:'line',kind:'line',hidden:false,a:[-5,2],b:[35,2]},{id:'up',kind:'line',hidden:false,a:[-5,2],b:[-5,32]},{id:'circle',kind:'circle',hidden:false,center:[10,20],radius:4.125},{id:'arc',kind:'arc',hidden:false,center:[12,15],radius:3,startAngle:0,endAngle:Math.PI/2,clockwise:false},{id:'ellipse',kind:'ellipse',hidden:false,center:[0,5],radii:[2,5],xAxis:[1,0],yAxis:[0,-1],startAngle:.2,endAngle:2.4,clockwise:true,closed:false},{id:'bezier',kind:'bezier',hidden:false,poles:[[0,0],[1,1],[2,0]],weights:[1,.7,1]}];
@@ -175,4 +176,24 @@ test('dimension tolerance exports identical text to SVG, PDF and DXF in deviatio
  assert.equal(gNegLim.text,'Ø 9.98 / 9.92 mm');
  const dxfNegLim=dxf(cadDrawingDxf(s));
  assert.ok(dxfNegLim.entities.some(e=>e.type==='TEXT'&&get(e,8)==='ANNOTATIONS'&&get(e,1)==='\\U+00D8 9.98 / 9.92 mm'));
+});
+test('B05-01: grouped parts-list table renders one bolt row with quantity 4 in SVG, PDF input and DXF',async()=>{
+ const {createRequire}=await import('node:module');
+ const {drawingPdfInput}=createRequire(import.meta.url)('../backend/drawing-pdf.cjs');
+ const screws=[1,2,3,4].map(number=>({id:'s'+number,definitionId:'def-screw',name:'Zylinderschraube M5x20',partNumber:'ISO4762-M5-20',material:'Stahl',densityGcm3:7.85,volumeMm3:400,massG:3.14,centerMm:[number,0,10]})),
+  rows=summarizeParts(screws,{mode:'grouped'}).rows,
+  s=sheet();
+ s.partsList=createCadDrawingPartsList(rows,{position:cadDrawingPartsListDefaultPosition(s,rows.length)});
+ const svg=cadDrawingSvg(s);
+ assert.match(svg,/Stückliste/);
+ assert.match(svg,/Zylinderschraube M5x20/);
+ assert.match(svg,/ISO4762-M5-20/);
+ assert.match(svg,/>4<\/text>/);
+ assert.doesNotThrow(()=>drawingPdfInput({svg,widthMm:297,heightMm:210}));
+ assert.match(cadDrawingSvg(s,{interactive:true}),/data-drawing-parts-list=/);
+ const read=dxf(cadDrawingDxf(s)),
+  texts=read.entities.filter(entity=>entity.type==='TEXT'&&get(entity,8)==='ANNOTATIONS').map(entity=>get(entity,1));
+ assert.ok(texts.includes('St\\U+00FCckliste'));
+ assert.ok(texts.includes('Zylinderschraube M5x20'));
+ assert.ok(texts.includes('ISO4762-M5-20'));
 });
