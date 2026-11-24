@@ -81,7 +81,7 @@ app.whenReady().then(async () => {
   if(pythonVerifyArg||autoDimensionsVerifyArg||drawingsVerifyArg||linkedContoursVerifyArg)mixedDialogs.exportDialog.showSaveDialog=async()=>({filePath:mixedDialogs.files.save});
   require('./backend/drawing-pdf.cjs').installDrawingPdf(win);
   require('./backend/files.cjs').installFiles(win,{ipcMain:require('electron').ipcMain,dialog:require('electron').dialog,sequenceFile:path.join(dataPath,'export-series.json'),...(mixedDialogs?{ipcMain:require('electron').ipcMain,dialog:mixedDialogs.exportDialog}:stlVerifyArg?{ipcMain:require('electron').ipcMain,dialog:{showSaveDialog:async(_win,options)=>{if(globalThis.__cancelStlVerificationSave)return {canceled:true};const directory=path.join(path.dirname(verifyPath),'exports');fs.mkdirSync(directory,{recursive:true});return {filePath:path.join(directory,path.basename(options.defaultPath))};}}}:{} )});
-  const converterDirectory=app.isPackaged?path.join(process.resourcesPath,'converter'):path.join(__dirname,'converter/runtime-v010-security');
+  const converterDirectory=app.isPackaged?path.join(process.resourcesPath,'converter'):require('./backend/stl-converter.cjs').runtimeDirectory({root:__dirname});
   const stlConverter=require('./backend/stl-converter.cjs').installStlConverter(win,{directory:converterDirectory,...(practiceChild?{tempRoot:practiceDirectory,waitForClose:true}:{})});
   const {installProjects,projectDirectory}=require('./backend/projects.cjs');
   const performanceFixtures=cadMiniPerformanceVerifyArg&&process.env.FORMNARO_PERFORMANCE_FIXTURES;
