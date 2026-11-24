@@ -490,6 +490,7 @@
   {"file":"tests/mesh-remesh-ui.test.mjs","referencedBy":["scripts/legacy/package-curved-remesh.mjs","test:curved-remesh","test:mesh-remesh"],"kind":"node","status":"pass","seconds":0.452},
   {"file":"tests/mesh-remesh.test.mjs","referencedBy":["scripts/legacy/package-curved-remesh.mjs","scripts/legacy/package-inspection.mjs","scripts/legacy/package-mesh-sculpt.mjs","scripts/legacy/package-step-thickness.mjs","test:curved-remesh","test:mesh-remesh"],"kind":"node","status":"pass","seconds":5.835},
   {"file":"tests/mesh-repair-budget.test.mjs","referencedBy":[],"kind":"node","status":"pass"},
+  {"file":"tests/mesh-outer-skin.test.mjs","referencedBy":[],"kind":"node","status":"pass"},
   {"file":"tests/mesh-sculpt-controller.test.mjs","referencedBy":["scripts/legacy/package-curved-remesh.mjs","scripts/legacy/package-inspection.mjs","scripts/legacy/package-mesh-sculpt.mjs","scripts/legacy/package-step-thickness.mjs","test:curved-remesh","test:mesh-sculpt"],"kind":"node","status":"pass","seconds":11.906},
   {"file":"tests/mesh-sculpt.test.mjs","referencedBy":["scripts/legacy/package-curved-remesh.mjs","scripts/legacy/package-inspection.mjs","scripts/legacy/package-mesh-sculpt.mjs","scripts/legacy/package-step-thickness.mjs","test:curved-remesh","test:mesh-sculpt"],"kind":"node","status":"pass","seconds":9.617},
   {"file":"tests/mesh-section-contours.test.mjs","referencedBy":[],"kind":"node","status":"pass","seconds":0.52},
