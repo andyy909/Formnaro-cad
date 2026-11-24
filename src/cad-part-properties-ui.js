@@ -10,6 +10,7 @@ import {
   partSurfaceState,
   validateExplosion,
   explosionOffsets,
+  summarizeParts,
   partsCsv,
 } from './cad-part-properties.js';
 import { createPartPropertiesService } from './cad-part-properties-service.js';
@@ -329,6 +330,52 @@ export function createCadPartPropertiesUI({
       if (active === s) s.applying = false;
     }
   }
+  function renderSummaryTable(result) {
+    const isGrouped = result.mode === 'grouped';
+    const table = document.createElement('table'),
+      head = table.createTHead().insertRow();
+    const headers = [
+      isGrouped ? 'Kennung / Definition' : 'Teil-ID',
+      'Teilenummer',
+      'Name',
+      'Materialgruppe',
+      'Menge',
+      'Volumen mm³',
+      'Masse g',
+      'Status',
+    ];
+    for (const title of headers) {
+      const th = document.createElement('th');
+      th.textContent = title;
+      head.append(th);
+    }
+    for (const row of result.rows) {
+      const tr = table.createTBody().insertRow();
+      const cells = [
+        row.definitionId ?? row.id,
+        row.partNumber ?? '',
+        row.name,
+        row.material ?? 'offen',
+        row.count ?? 1,
+        fmt(row.volumeMm3),
+        fmt(row.massG),
+        row.status,
+      ];
+      for (const value of cells) tr.insertCell().textContent = value;
+    }
+    $('part-summary').replaceChildren(table);
+    $('part-total').textContent = result.complete
+      ? 'Gesamtmasse: ' +
+        fmt(result.totalMassG) +
+        ' g · Schwerpunkt (Montage): ' +
+        result.centerMm.map(fmt).join(' / ') +
+        ' mm'
+      : 'Gesamtmasse und Gesamtschwerpunkt offen. Bekannte Teilmasse: ' +
+        fmt(result.knownMassG) +
+        ' g. Dichte oder gültiger Körpernachweis fehlt.';
+    $('part-csv').disabled = false;
+    status(result.scope);
+  }
   async function summary() {
     const s = active;
     if (!current(s) || s.busy) return;
@@ -336,33 +383,11 @@ export function createCadPartPropertiesUI({
     s.busy = true;
     status('Native Volumen und Schwerpunkte werden geprüft …');
     try {
-      const result = await service.measure();
+      const mode = $('part-bom-mode')?.value ?? 'single';
+      const result = await service.measure({ mode });
       if (!current(s) || ticket !== s.ticket) return;
       s.summary = result;
-      const table = document.createElement('table'),
-        head = table.createTHead().insertRow();
-      for (const title of ['Teil', 'Materialgruppe', 'Volumen mm³', 'Masse g', 'Status']) {
-        const th = document.createElement('th');
-        th.textContent = title;
-        head.append(th);
-      }
-      for (const row of result.rows) {
-        const tr = table.createTBody().insertRow();
-        for (const value of [row.name, row.material ?? 'offen', fmt(row.volumeMm3), fmt(row.massG), row.status])
-          tr.insertCell().textContent = value;
-      }
-      $('part-summary').replaceChildren(table);
-      $('part-total').textContent = result.complete
-        ? 'Gesamtmasse: ' +
-          fmt(result.totalMassG) +
-          ' g · Schwerpunkt (Montage): ' +
-          result.centerMm.map(fmt).join(' / ') +
-          ' mm'
-        : 'Gesamtmasse und Gesamtschwerpunkt offen. Bekannte Teilmasse: ' +
-          fmt(result.knownMassG) +
-          ' g. Dichte oder gültiger Körpernachweis fehlt.';
-      $('part-csv').disabled = false;
-      status(result.scope);
+      renderSummaryTable(result);
     } finally {
       if (active === s) s.busy = false;
     }
@@ -425,7 +450,7 @@ export function createCadPartPropertiesUI({
       values.map((n) => '<option value="' + escape(n.id) + '">' + escape(n.name) + '</option>').join('') +
       '</select></label><div id="part-editor"><div id="part-material-fields"><label>Teilenummer (optional)<input id="part-number" maxlength="' +
       PART_NUMBER_MAX_LENGTH +
-      '"></label><label>Materialgruppe<input id="part-material" maxlength="120" placeholder="Eigene Materialbezeichnung"></label><label>Dichte (g/cm³)<input id="part-density" inputmode="decimal" placeholder="ausdrücklich eingeben oder offen lassen"></label><p class="small-note">Ein homogenes Material je fertigem Teil. Flächenfarbe setzt keine Dichte. Ohne Dichte bleibt die Masse offen.</p></div><div id="part-surface-fields"><label>Flächengruppe<input id="part-group-name" value="Flächengruppe" maxlength="120"></label><label>Farbe<input id="part-color" type="color" value="#278fa4"></label><p id="part-faces"></p><button id="part-use-selection" type="button">Übernommene Netz-Flächenauswahl verwenden</button><button id="part-clear-faces" type="button">Flächenwahl leeren</button><button id="part-clear-groups" type="button">Eigene Flächengruppen entfernen …</button><p class="small-note">CAD-Flächen sind an das unveränderte BRep gebunden; Netzgruppen an die gespeicherten Dreiecke. Nach Geometrieänderung neu wählen.</p></div><div class="edge-actions"><button id="part-preview">Vorschau</button><button id="part-apply" class="primary" disabled>Übernehmen</button></div></div><div id="part-summary-fields"><p>Sichtbare fertige Teile in Montageposition, unabhängig von der Explosionsansicht. Keine Vereinigung überlappender Teile.</p><button id="part-measure">Teile prüfen / Stückliste aktualisieren</button><div id="part-summary" class="part-table-scroll"></div><p id="part-total"></p><button id="part-csv" disabled>Stückliste als CSV exportieren</button></div><div id="part-explosion-fields"><p>Reine Anzeigeverschiebung. Quellen, Montage, Gelenke und Modell-Exporte bleiben in Einbaulage.</p><button id="explosion-create">Richtungen aus aktueller Baugruppe erzeugen</button><label>Abstand <output id="explosion-value"></output><input id="explosion-distance" type="range" min="0" max="300" step="1" value="40"></label><button id="explosion-show">Gespeicherte Explosion anzeigen</button><button id="explosion-assembly">Montage anzeigen</button><button id="explosion-clear">Gespeicherte Explosion entfernen</button><p class="small-note">Richtungen und Abstand werden im Arbeitsplatz mitgespeichert. Während der Explosion ist Modellbearbeitung gesperrt.</p></div><p id="part-status" role="status" aria-live="polite"></p>';
+      '"></label><label>Materialgruppe<input id="part-material" maxlength="120" placeholder="Eigene Materialbezeichnung"></label><label>Dichte (g/cm³)<input id="part-density" inputmode="decimal" placeholder="ausdrücklich eingeben oder offen lassen"></label><p class="small-note">Ein homogenes Material je fertigem Teil. Flächenfarbe setzt keine Dichte. Ohne Dichte bleibt die Masse offen.</p></div><div id="part-surface-fields"><label>Flächengruppe<input id="part-group-name" value="Flächengruppe" maxlength="120"></label><label>Farbe<input id="part-color" type="color" value="#278fa4"></label><p id="part-faces"></p><button id="part-use-selection" type="button">Übernommene Netz-Flächenauswahl verwenden</button><button id="part-clear-faces" type="button">Flächenwahl leeren</button><button id="part-clear-groups" type="button">Eigene Flächengruppen entfernen …</button><p class="small-note">CAD-Flächen sind an das unveränderte BRep gebunden; Netzgruppen an die gespeicherten Dreiecke. Nach Geometrieänderung neu wählen.</p></div><div class="edge-actions"><button id="part-preview">Vorschau</button><button id="part-apply" class="primary" disabled>Übernehmen</button></div></div><div id="part-summary-fields"><p>Sichtbare fertige Teile in Montageposition, unabhängig von der Explosionsansicht. Keine Vereinigung überlappender Teile.</p><label>Stücklisten-Ansicht<select id="part-bom-mode"><option value="single">Einzelteile</option><option value="grouped">Gruppiert nach Bauteildefinition</option></select></label><button id="part-measure">Teile prüfen / Stückliste aktualisieren</button><div id="part-summary" class="part-table-scroll"></div><p id="part-total"></p><button id="part-csv" disabled>Stückliste als CSV exportieren</button></div><div id="part-explosion-fields"><p>Reine Anzeigeverschiebung. Quellen, Montage, Gelenke und Modell-Exporte bleiben in Einbaulage.</p><button id="explosion-create">Richtungen aus aktueller Baugruppe erzeugen</button><label>Abstand <output id="explosion-value"></output><input id="explosion-distance" type="range" min="0" max="300" step="1" value="40"></label><button id="explosion-show">Gespeicherte Explosion anzeigen</button><button id="explosion-assembly">Montage anzeigen</button><button id="explosion-clear">Gespeicherte Explosion entfernen</button><p class="small-note">Richtungen und Abstand werden im Arbeitsplatz mitgespeichert. Während der Explosion ist Modellbearbeitung gesperrt.</p></div><p id="part-status" role="status" aria-live="polite"></p>';
     $('part-mode').value = mode;
     if (selected && values.some((n) => n.id === selected)) $('part-target').value = selected;
     $('part-close').onclick = close;
@@ -453,7 +478,21 @@ export function createCadPartPropertiesUI({
     $('part-preview').onclick = () => run(preview);
     $('part-apply').onclick = () => run(apply);
     $('part-measure').onclick = () => run(summary);
-    $('part-csv').onclick = () => run(() => download(partsCsv(active.summary), 'Stueckliste.csv', 'text/csv'));
+    $('part-bom-mode').onchange = () => {
+      const s = active;
+      if (!s?.summary) return;
+      const mode = $('part-bom-mode').value;
+      s.summary = summarizeParts(s.summary.rawRows ?? s.summary.rows, { mode });
+      renderSummaryTable(s.summary);
+    };
+    $('part-csv').onclick = () =>
+      run(() =>
+        download(
+          partsCsv(active.summary, { grouped: $('part-bom-mode')?.value === 'grouped' }),
+          'Stueckliste.csv',
+          'text/csv',
+        ),
+      );
     $('explosion-create').onclick = () => run(createExplosion);
     $('explosion-distance').oninput = () =>
       run(() => {
