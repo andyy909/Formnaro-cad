@@ -1569,7 +1569,7 @@ export function createCadCommandRouter({
         project.nodes.push(service.nativeNode(operation.recipe, operation.options));
         break;
       case 'meshToCad': {
-        fields(operation, ['kind', 'target', 'sourceDigest', 'bytes', 'id', 'notes']);
+        fields(operation, ['kind', 'target', 'sourceDigest', 'bytes', 'id', 'notes', 'repair']);
         if (cadProjectRevision(project) !== cadProjectRevision(baseline))
           fail('UNCONFIRMED_PROJECT', 'Die CAD-Kopie benötigt das bestätigte Quellnetz.');
         project.nodes.push(meshToCadNative(service, project, operation));

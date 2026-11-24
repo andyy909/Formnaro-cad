@@ -1,6 +1,35 @@
 const fs=require('node:fs/promises'),path=require('node:path'),os=require('node:os'),crypto=require('node:crypto'),{spawn}=require('node:child_process');
 const LIMIT=50*1024*1024,ENGINE='0.10.0',PROTOCOL=2;
 const JSON_LIMIT=5*1024*1024;
+const finite=value=>typeof value==='number'&&Number.isFinite(value);
+const integer=(value,min,max)=>Number.isSafeInteger(value)&&value>=min&&value<=max;
+const point=value=>Array.isArray(value)&&value.length===3&&value.every(finite);
+function validateRepairAdmission(report,options){
+ const repairs=report?.repairs;
+ if(!repairs||repairs.applied!==true)return null;
+ const a=repairs.admission;
+ if(!a||typeof a!=='object'||Array.isArray(a))throw Error('Reparatur abgelehnt: Der Bericht enthält keine Abweichungsprüfung.');
+ if(a.accepted!==true)throw Error(`Reparatur abgelehnt: ${typeof a.reason==='string'?a.reason:'Abweichungsprüfung nicht bestanden'}.`);
+ if(!finite(a.threshold_mm)||Math.abs(a.threshold_mm-options.tolerance)>1e-12)throw Error(`Reparatur abgelehnt: Der Bericht prüft die Schwelle ${a.threshold_mm} mm statt des Abweichungsbudgets ${options.tolerance} mm.`);
+ const directions=a.measurement?.directions,first=directions?.original_to_repaired,second=directions?.repaired_to_original;
+ for(const [name,direction] of [['Original→Reparatur',first],['Reparatur→Original',second]]){
+  if(!direction||!integer(direction.points,500,120000)||!finite(direction.max_mm)||direction.max_mm<0||!point(direction.max_point_mm)||direction.unit!=='mm')throw Error(`Reparatur abgelehnt: Die beidseitige Oberflächenstichprobe in Richtung ${name} fehlt im Bericht.`);
+ }
+ if(!integer(a.measurement?.samples_per_direction,500,120000))throw Error('Reparatur abgelehnt: Die Zahl der Prüfpunkte fehlt im Bericht.');
+ for(const phase of ['before','after']){
+  const topology=a.topology?.[phase];
+  if(!topology||!integer(topology.faces,1,10000000)||!integer(topology.edges,0,30000000)||!integer(topology.openings,0,1000000))throw Error('Reparatur abgelehnt: Topologie (Flächen/Kanten/Löcher) fehlt im Bericht.');
+ }
+ if(a.openings?.bridged===true)throw Error(`Reparatur abgelehnt: Eine Öffnung wurde überbrückt (Löcher ${a.topology.before.openings}→${a.topology.after.openings}, Randkanten ${a.openings.boundary_edges_before}→${a.openings.boundary_edges_after}).`);
+ if(a.outside_repair_region?.preserved!==true)throw Error(`Reparatur abgelehnt: Außerhalb des Reparaturbereichs sind nur ${a.outside_repair_region?.faces??0} Flächen erhalten.`);
+ const worst=first.max_mm>=second.max_mm?first:second,direction=first.max_mm>=second.max_mm?'Original→Reparatur':'Reparatur→Original';
+ if(worst.max_mm>options.tolerance+1e-9)throw Error(`Reparatur abgelehnt: Formabweichung ${worst.max_mm.toFixed(6)} mm in Richtung ${direction} über der Schwelle ${options.tolerance} mm (Stichprobe ${worst.points} Punkte, Lage [${worst.max_point_mm.map(v=>v.toFixed(3)).join(', ')}]); gemessen Original→Reparatur ${first.max_mm.toFixed(6)} mm, Reparatur→Original ${second.max_mm.toFixed(6)} mm.`);
+ const fassung=a.fassung;
+ if(!fassung||fassung.version!==1||!['id','origin_sha256','result_sha256'].every(key=>typeof fassung[key]==='string'&&/^[a-f0-9]{64}$/.test(fassung[key])))throw Error('Reparatur abgelehnt: Die Fassungskennung der Reparatur fehlt im Bericht.');
+ if(!finite(fassung.budget_mm)||!integer(fassung.samples,500,120000))throw Error('Reparatur abgelehnt: Die Fassungsangaben sind unvollständig.');
+ return fassung;
+}
+
 function boundedJSON(value,label){
  if(!value||typeof value!=='object'||Array.isArray(value)||Buffer.byteLength(JSON.stringify(value))>JSON_LIMIT)throw Error('Ungültige '+label+'.');
 }
@@ -53,16 +82,22 @@ function createStlConverter({command,prefix=[],tempRoot=os.tmpdir(),timeoutMs=60
     aborted();return {analysis:a};
    }
    if(result.report?.valid!==true||result.report.version!==ENGINE||!Number.isInteger(result.report.solids)||result.report.solids<1)throw Error('Ungültiges Konverterergebnis.');
+   const repairFassung=validateRepairAdmission(result.report,options);
    const file=path.join(directory,'result.step');if((await fs.stat(file)).size>30*1024*1024)throw Error('STEP-Ergebnis überschreitet Formnaros 30-MB-Importlimit.');
    const bytes=new Uint8Array(await fs.readFile(file));aborted();
    if(crypto.createHash('sha256').update(bytes).digest('hex')!==result.step_sha256||!Buffer.from(bytes.subarray(0,100)).toString().includes('ISO-10303-21'))throw Error('STEP-Ergebnis konnte nicht bestätigt werden.');
-   const allowedArtifacts={preview:'result.vorschau.stl',repaired_stl:'result.repariert.stl',repaired_3mf:'result.repariert.3mf'},artifacts={};let size=bytes.length;
+   const allowedArtifacts={preview:'result.vorschau.stl',repaired_stl:'result.repariert.stl',repaired_3mf:'result.repariert.3mf'},artifacts={},artifactHashes={};let size=bytes.length;
    for(const [key,value] of Object.entries(result.artifacts??{})){
     if(!allowedArtifacts[key]||value.file!==allowedArtifacts[key]||!Number.isSafeInteger(value.size)||value.size<0||value.size>64*1024*1024)throw Error('Ungültige Konverter-Netzdatei.');
     const target=path.join(directory,value.file),stat=await fs.stat(target);if(stat.size!==value.size||(size+=stat.size)>128*1024*1024)throw Error('Konverterdateien überschreiten das Limit.');
     const data=new Uint8Array(await fs.readFile(target));
     if(crypto.createHash('sha256').update(data).digest('hex')!==value.sha256)throw Error('Konverter-Netzdatei konnte nicht bestätigt werden.');
-    artifacts[key]=data;
+    artifacts[key]=data;artifactHashes[key]=value.sha256;
+   }
+   if(repairFassung){
+    const fassung={...repairFassung,input:args.name,input_sha256:crypto.createHash('sha256').update(args.bytes).digest('hex')};
+    if(artifactHashes.repaired_stl)fassung.repaired_stl_sha256=artifactHashes.repaired_stl;
+    result.report.repair_fassung=fassung;
    }
    const deviation=result.deviation;
    if(deviation&&(!Array.isArray(deviation.face_indices)||!Array.isArray(deviation.distances_mm)||deviation.face_indices.length!==deviation.distances_mm.length||deviation.face_indices.length>20000||deviation.face_indices.some(v=>!Number.isSafeInteger(v)||v<0)||deviation.distances_mm.some(v=>!Number.isFinite(v)||v<0)||deviation.unit!=='mm'))throw Error('Ungültige Abweichungsansicht.');

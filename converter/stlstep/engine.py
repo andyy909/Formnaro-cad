@@ -159,41 +159,25 @@ def load_mesh(path: str | Path, options: Options, progress=None):
 
 def surface_points(mesh: trimesh.Trimesh, count: int, seed: int):
     """Include vertices, triangle centres, edge midpoints and area samples."""
-    rng = np.random.default_rng(seed)
-    def subset(values, budget):
-        if len(values) <= budget:
-            return values
-        return values[rng.choice(len(values), budget, replace=False)]
-    vertices = subset(mesh.vertices, count)
-    centres = subset(mesh.triangles_center, count)
-    edges = mesh.edges_unique
-    edge_points = subset(mesh.vertices[edges].mean(axis=1), count)
-    random_points, _ = trimesh.sample.sample_surface(mesh, count=count, seed=seed)
-    return np.vstack((vertices, centres, edge_points, random_points))
+    from .surface_check import sample_points
+    return sample_points(mesh, count, seed)
 
 
 def _distances(mesh, points):
-    # Chunked queries avoid the large point x candidate-triangle allocations
-    # produced by Trimesh's vectorised nearest-surface implementation.
-    result = []
-    for start in range(0, len(points), 512):
-        _, distance, _ = trimesh.proximity.closest_point(mesh, points[start:start + 512])
-        result.append(distance)
-    values = np.concatenate(result)
-    if not np.isfinite(values).all():
-        raise ConversionError("Die Abweichungsprüfung ergab ungültige Werte.")
-    return values
+    from .surface_check import distances
+    try:
+        return distances(mesh, points)
+    except ValueError as exc:
+        raise ConversionError(str(exc)) from exc
 
 
 def compare_meshes(reference, candidate, samples):
-    a = _distances(candidate, surface_points(reference, samples, 481))
-    b = _distances(reference, surface_points(candidate, samples, 947))
-    def stats(values):
-        return {"max_mm": float(values.max()), "p95_mm": float(np.percentile(values, 95)),
-                "mean_mm": float(values.mean()), "points": len(values)}
-    return {"stl_to_cad": stats(a), "cad_to_stl": stats(b),
-            "sampled_max_mm": float(max(a.max(), b.max())),
-            "kind": "deterministic_surface_samples_not_a_mathematical_bound"}
+    """Both sampled directions with reference label, maximum and its location."""
+    from .surface_check import compare_surfaces
+    try:
+        return compare_surfaces(reference, candidate, samples)
+    except ValueError as exc:
+        raise ConversionError(str(exc)) from exc
 
 
 def shape_mesh(shape: cq.Shape, tolerance: float):

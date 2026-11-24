@@ -59,6 +59,15 @@ sperrt den Export. Projekte mit Detailansicht oder eigenem Ansichtsmaßstab
 verlangen Format 38; ältere Zeichnungsdateien ohne diese Angaben behalten ihr
 bisheriges Mindestformat.
 
+## Gespeicherte Reparaturfassungen (Format 38)
+
+Eine akzeptierte Netzreparatur kann als Herkunfts- und Ergebnisnachweis an
+einem CAD-Körper gespeichert werden (`metadata.meshRepair`, Herkunfts- und
+Ergebnis-Hash, Schwelle, Stichprobe und Prüfergebnis). Solche Projekte
+verlangen ebenfalls Projektformat 38; eine Reparaturfassung ist nur an
+CAD-Körpern zulässig, nicht an reinen Netzen. Ältere Projektdateien ohne
+diesen Nachweis behalten ihr bisheriges Mindestformat.
+
 ## Gespeicherte Kantenschritte ändern
 
 Im Objektbaum eines ausgewählten CAD-Wurzelkörpers öffnet die gespeicherte
