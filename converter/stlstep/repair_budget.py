@@ -180,12 +180,35 @@ def _measurement(deviation):
     }
 
 
-def _outer_skin_measurement(reference, candidate, budget_mm, samples, raw_measurement):
-    """Let outer-skin-v1 decide, but always keep the raw comparison in the report."""
+def _reusable_outer_skin(result, budget_mm, samples):
+    """True when ``result`` is an outer-skin run for exactly these settings."""
+    from .outer_skin import OUTER_SKIN_METHOD
+
+    if not isinstance(result, dict):
+        return False
+    runs = result.get("runs")
+    report = result.get("report")
+    return (
+        isinstance(runs, list) and len(runs) == 1
+        and isinstance(report, dict) and report.get("method") == OUTER_SKIN_METHOD
+        and float(result.get("budget", math.nan)) == float(budget_mm)
+        and int(runs[0].get("samples", -1)) == int(samples)
+    )
+
+
+def _outer_skin_measurement(reference, candidate, budget_mm, samples, raw_measurement,
+                            result=None):
+    """Let outer-skin-v1 decide, but always keep the raw comparison in the report.
+
+    ``result`` may be a run already computed by the repair path. It is reused
+    only when it was measured with the same rule, budget and sample count, so
+    the admission and the earlier budget gate cannot disagree.
+    """
     from .outer_skin import OUTER_SKIN_METHOD, evaluate_outer_skin
 
-    result = evaluate_outer_skin(original=reference, candidate=candidate,
-                                 samples=(int(samples),), budget=budget_mm)
+    if not _reusable_outer_skin(result, budget_mm, samples):
+        result = evaluate_outer_skin(original=reference, candidate=candidate,
+                                     samples=(int(samples),), budget=budget_mm)
     run = result["runs"][0]
     summary = {
         "method": result["report"]["method"],
@@ -229,7 +252,7 @@ def _outer_skin_measurement(reference, candidate, budget_mm, samples, raw_measur
 
 def assess_repair_candidate(reference, candidate, *, budget_mm, samples=6000,
                             adds_new_surface=False, deviation=None, changed=None,
-                            outer_skin=True):
+                            outer_skin=True, outer_skin_result=None):
     """Return an admission report for a repair candidate without modifying it.
 
     ``adds_new_surface`` marks backends that may close an opening by adding a
@@ -238,7 +261,9 @@ def assess_repair_candidate(reference, candidate, *, budget_mm, samples=6000,
     or reorient existing triangles pass this check. ``deviation`` may reuse an
     already measured :func:`surface_check.compare_surfaces` result. With
     ``outer_skin`` the admitted ``outer-skin-v1`` proof decides when it exists;
-    the raw comparison stays in the report either way.
+    the raw comparison stays in the report either way. ``outer_skin_result``
+    lets the repair path hand over a run it already measured, so the gate and
+    the admission cannot disagree and the expensive probe is not repeated.
     """
     if not isinstance(budget_mm, (int, float)) or not math.isfinite(budget_mm) or budget_mm <= 0:
         raise RepairBudgetError("Das Reparaturbudget muss eine positive Zahl in mm sein.")
@@ -259,7 +284,8 @@ def assess_repair_candidate(reference, candidate, *, budget_mm, samples=6000,
     measurement = raw_measurement
     if outer_skin:
         measurement, _ = _outer_skin_measurement(
-            reference, candidate, budget_mm, samples, raw_measurement)
+            reference, candidate, budget_mm, samples, raw_measurement,
+            result=outer_skin_result)
     bounds_change = float(np.max(np.abs(np.asarray(candidate.bounds) - np.asarray(reference.bounds))))
     bridged = bool(adds_new_surface and (
         after["boundary_edges"] < before["boundary_edges"] or after["openings"] < before["openings"]))

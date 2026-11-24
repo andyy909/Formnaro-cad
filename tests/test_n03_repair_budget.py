@@ -12,6 +12,7 @@ import json
 import math
 import sys
 import unittest
+from unittest import mock
 
 import numpy as np
 import trimesh
@@ -19,6 +20,8 @@ import trimesh
 ROOT = Path(__file__).parents[1]
 sys.path.insert(0, str(ROOT / "converter"))
 
+from stlstep.repair import RepairError, repair_mesh  # noqa: E402
+import stlstep.repair as repair_module  # noqa: E402
 from stlstep.repair_budget import assess_repair_candidate, topology_summary  # noqa: E402
 from stlstep.surface_check import compare_surfaces  # noqa: E402
 
@@ -67,6 +70,12 @@ def shift_vertex(mesh, index, offset):
 
 def split_one_face(mesh):
     """Subdivide one triangle in its plane; coordinates and surface stay equal."""
+    repaired, _ = subdivide_first_face(mesh)
+    return repaired
+
+
+def subdivide_first_face(mesh):
+    """Subdivide one triangle and return the new centre vertex index too."""
     face = np.asarray(mesh.faces[0])
     centroid = mesh.vertices[face].mean(axis=0)
     vertices = np.vstack((mesh.vertices, centroid))
@@ -78,7 +87,41 @@ def split_one_face(mesh):
     ])))
     repaired = trimesh.Trimesh(vertices, faces, process=False)
     repaired.fix_normals(multibody=True)
-    return repaired
+    return repaired, middle
+
+
+def split_side_plate():
+    """Closed 40×40×20 plate with an internal wall at z=10 (outer-skin case)."""
+    verts = [
+        [0, 0, 0], [40, 0, 0], [40, 40, 0], [0, 40, 0],
+        [0, 0, 10], [40, 0, 10], [40, 40, 10], [0, 40, 10],
+        [0, 0, 20], [40, 0, 20], [40, 40, 20], [0, 40, 20],
+    ]
+    faces = [
+        [0, 2, 1], [0, 3, 2],
+        [8, 9, 10], [8, 10, 11],
+        [0, 1, 5], [0, 5, 4], [1, 2, 6], [1, 6, 5],
+        [2, 3, 7], [2, 7, 6], [3, 0, 4], [3, 4, 7],
+        [4, 5, 9], [4, 9, 8], [5, 6, 10], [5, 10, 9],
+        [6, 7, 11], [6, 11, 10], [7, 4, 8], [7, 8, 11],
+        [4, 6, 5], [4, 7, 6],
+    ]
+    mesh = trimesh.Trimesh(np.asarray(verts, dtype=float), np.asarray(faces), process=False)
+    mesh.fix_normals(multibody=True)
+    return mesh
+
+
+def duplicate_first_face(mesh):
+    """Non-manifold defect (one face repeated) that forces the repair backend.
+
+    A genuine boundary hole would be refused by the unchanged
+    ``opening_bridged`` rule of ``_admit``; the real repair path is therefore
+    exercised with a non-manifold opening that has no boundary loop.
+    """
+    faces = np.vstack((mesh.faces, mesh.faces[[0]]))
+    damaged = trimesh.Trimesh(mesh.vertices.copy(), faces, process=False)
+    damaged.fix_normals(multibody=True)
+    return damaged
 
 
 class N03RepairBudgetTests(unittest.TestCase):
@@ -170,6 +213,65 @@ class N03RepairBudgetTests(unittest.TestCase):
         self.assertIsNotNone(admission["fassung"])
         self.assertTrue(math.isfinite(admission["bounds_change_max_mm"]))
         self.assertLessEqual(admission["bounds_change_max_mm"], 1e-6)
+
+
+class N03RepairPathTests(unittest.TestCase):
+    """N03-C: the real ``repair_mesh`` path must reach the outer-skin decision."""
+
+    def _repair_with_backend(self, original, candidate, samples=1200):
+        """Run ``repair_mesh`` with only the geometry backend replaced.
+
+        The defect, the budget gate, admission and report stay the production
+        code. A fixed candidate keeps the synthetic outcome deterministic.
+        """
+        with mock.patch.object(repair_module, "_windows_available", return_value=False), \
+                mock.patch.object(repair_module, "_meshfix_candidate",
+                                  side_effect=lambda part, pymeshfix, method: candidate.copy()):
+            return repair_mesh(original, budget_mm=0.15, samples=samples)
+
+    def test_internal_wall_with_defect_is_admitted_via_outer_skin(self):
+        original = duplicate_first_face(split_side_plate())
+        candidate = trimesh.creation.box(bounds=([0, 0, 0], [40, 40, 20]))
+        repaired, report = self._repair_with_backend(original, candidate)
+        admission = report["admission"]
+        self.assertTrue(report["applied"])
+        self.assertIn("pymeshfix", report["backend"])
+        self.assertTrue(admission["accepted"], admission["reasons"])
+        self.assertEqual(admission["measurement"]["decided_by"], "outer-skin")
+        self.assertEqual(admission["measurement"]["outer_skin"]["method"], "outer-skin-v1")
+        self.assertEqual(admission["measurement"]["outer_skin"]["excluded_faces"], 2)
+        # The raw comparison stays visible in the report and exceeds the budget.
+        self.assertGreater(report["deviation"]["sampled_max_mm"], 0.15)
+        raw = admission["measurement"]["raw"]["directions"]["original_to_repaired"]["max_mm"]
+        self.assertGreater(raw, 0.15)
+        self.assertLessEqual(admission["measurement"]["max_mm"], 0.15)
+        self.assertLessEqual(admission["measurement"]["directions"]["original_to_repaired"]["max_mm"],
+                             0.15)
+        self.assertLessEqual(admission["measurement"]["directions"]["repaired_to_original"]["max_mm"],
+                             0.15)
+        self.assertIsNotNone(admission["fassung"])
+        self.assertTrue(repaired.is_watertight)
+
+    def test_shifted_outer_face_without_exclusion_keeps_raw_rejection(self):
+        base = trimesh.creation.box(extents=[40, 40, 20])
+        subdivided, middle = subdivide_first_face(base)
+        candidate = subdivided.copy()
+        # Move the new centre point into the body; bounds do not change.
+        candidate.vertices[middle] = (
+            candidate.vertices[middle] - 0.3 * np.asarray(base.face_normals[0], dtype=float))
+        original = duplicate_first_face(subdivided)
+        with self.assertRaises(RepairError) as raised:
+            self._repair_with_backend(original, candidate)
+        message = str(raised.exception)
+        self.assertIn("Netzreparatur abgelehnt: Formabweichung", message)
+        self.assertIn("Große Löcher werden nicht ungeprüft geschlossen.", message)
+
+    def test_closed_through_hole_is_still_refused_as_bridged(self):
+        original = plate_with_square_hole()
+        candidate = trimesh.creation.box(bounds=([-5, -5, 0], [5, 5, 2]))
+        with self.assertRaises(RepairError) as raised:
+            self._repair_with_backend(original, candidate)
+        self.assertIn("opening_bridged", str(raised.exception))
 
 
 if __name__ == "__main__":
