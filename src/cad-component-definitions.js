@@ -3,6 +3,7 @@
 
 import { cloneCadSources } from './cad-source-clone.js';
 import { validateAffineMatrix, cadProjectSnapshot } from './cad-project.js';
+import { flags } from './organization.js';
 
 export const COMPONENT_DEFINITIONS_VERSION = 1;
 export const COMPONENT_DEFINITION_LIMITS = Object.freeze({
@@ -486,5 +487,381 @@ export function createComponentDefinitionFromNode(project, nodeOrId, definitionD
     }),
     definition: def,
     node: updatedNode,
+  };
+}
+
+/**
+ * Check whether a node or its containers (layer/folder/hierarchy) are locked.
+ */
+export function isNodeLocked(node, project) {
+  if (!node) return false;
+  if (node.locked) return true;
+  const org = project?.organization ?? (Array.isArray(project?.layers) ? project : null);
+  if (org && Array.isArray(org.layers) && Array.isArray(org.folders)) {
+    try {
+      if (flags(node, org).locked) return true;
+    } catch {
+      // fallback
+    }
+  }
+  if (org?.layers && node.layerId) {
+    const layer = org.layers.find((l) => l.id === node.layerId);
+    if (layer?.locked) return true;
+  }
+  if (org?.folders && node.folderId) {
+    let fid = node.folderId;
+    const seen = new Set();
+    while (fid && !seen.has(fid)) {
+      seen.add(fid);
+      const f = org.folders.find((x) => x.id === fid);
+      if (f?.locked) return true;
+      fid = f?.parentId;
+    }
+  }
+  if (Array.isArray(node.children)) {
+    for (const child of node.children) {
+      if (isNodeLocked(child, project)) return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Validate that a component operation on a definition and its instances is safe,
+ * ensuring no locks or broken dependencies prevent atomic execution.
+ */
+export function assertValidComponentOperation(rawProject, definitionId, { targetInstanceId = null } = {}) {
+  const project = rawProject?.project ?? rawProject;
+  if (!project || typeof project !== 'object') fail('Projekt erforderlich.');
+  if (typeof definitionId !== 'string' || !definitionId.trim()) fail('Definitionskennung erforderlich.');
+  const trimmedDefId = definitionId.trim();
+
+  const definition = findComponentDefinition(project, trimmedDefId);
+  if (!definition) {
+    fail(`Referenzierte Definition ${trimmedDefId} ist im Projekt nicht definiert.`);
+  }
+
+  if (definition.locked || definition.metadata?.locked) {
+    fail(`Definition ${trimmedDefId} ist gesperrt.`);
+  }
+
+  // Validate directory consistency against nodes
+  if (project.componentDefinitions) {
+    validateComponentDefinitions(project.componentDefinitions, project.nodes);
+  }
+
+  const instances = findComponentInstances(project, trimmedDefId);
+
+  if (targetInstanceId) {
+    const target =
+      instances.find((i) => i.id === targetInstanceId) ??
+      (project.nodes ?? []).find((n) => n.id === targetInstanceId);
+    if (!target) {
+      fail(`Instanz ${targetInstanceId} nicht im Projekt gefunden.`);
+    }
+    if (target.definitionId !== trimmedDefId) {
+      fail(`Instanz ${targetInstanceId} gehört nicht zur Definition ${trimmedDefId}.`);
+    }
+    if (isNodeLocked(target, project)) {
+      fail(`Platzierung ${targetInstanceId} ist gesperrt und kann nicht geändert oder gelöst werden.`);
+    }
+    if (target.unresolved || target.brokenReference) {
+      fail(`Platzierung ${targetInstanceId} besitzt eine unauflösbare Abhängigkeit.`);
+    }
+  } else {
+    for (const inst of instances) {
+      if (isNodeLocked(inst, project)) {
+        fail(`Platzierung ${inst.id} der Definition ${trimmedDefId} ist gesperrt.`);
+      }
+      if (inst.unresolved || inst.brokenReference) {
+        fail(`Platzierung ${inst.id} besitzt eine unauflösbare Abhängigkeit.`);
+      }
+    }
+  }
+
+  return { definition, instances };
+}
+
+/**
+ * Atomically update a component definition and synchronize all active placements.
+ * Each placement maintains its own node.id and independent transform matrix.
+ * Unrelated and foreign parts with the same name remain untouched.
+ *
+ * @param {object} project - Validated CAD project snapshot
+ * @param {string} definitionId - ID of the component definition to update
+ * @param {object|function} updaterOrPatch - Patch object or updater function
+ * @param {object} [options] - Options (e.g. syncNodeNames)
+ * @returns {object} Updated project snapshot (with .project, .definition, .instances)
+ */
+export function updateComponentDefinition(rawProject, definitionId, updaterOrPatch, options = {}) {
+  const project = rawProject?.project ?? rawProject;
+  const { definition, instances } = assertValidComponentOperation(project, definitionId);
+  const trimmedDefId = definitionId.trim();
+
+  if (!updaterOrPatch || (typeof updaterOrPatch !== 'function' && !isPlainObject(updaterOrPatch))) {
+    fail('Ungültige Aktualisierungsangaben für Bauteildefinition.');
+  }
+
+  let defPatch = {};
+  let nodePatch = {};
+  let customFn = null;
+
+  if (typeof updaterOrPatch === 'function') {
+    customFn = updaterOrPatch;
+  } else {
+    const allowedDef = ['id', 'name', 'sourceNodeId', 'partNumber', 'description', 'metadata'];
+    for (const [k, v] of Object.entries(updaterOrPatch)) {
+      if (allowedDef.includes(k) && k !== 'id') {
+        defPatch[k] = v;
+      }
+    }
+    if (updaterOrPatch.definition && isPlainObject(updaterOrPatch.definition)) {
+      Object.assign(defPatch, updaterOrPatch.definition);
+    }
+    if (updaterOrPatch.recipe !== undefined) nodePatch.recipe = updaterOrPatch.recipe;
+    if (updaterOrPatch.brep !== undefined) nodePatch.brep = updaterOrPatch.brep;
+    if (updaterOrPatch.stats !== undefined) nodePatch.stats = updaterOrPatch.stats;
+    if (updaterOrPatch.solid !== undefined) nodePatch.solid = updaterOrPatch.solid;
+    if (updaterOrPatch.nodePatch !== undefined) {
+      if (typeof updaterOrPatch.nodePatch === 'function') {
+        nodePatch.customNodePatch = updaterOrPatch.nodePatch;
+      } else if (isPlainObject(updaterOrPatch.nodePatch)) {
+        Object.assign(nodePatch, updaterOrPatch.nodePatch);
+      }
+    }
+  }
+
+  let updatedDef = { ...definition, ...defPatch };
+
+  if (customFn) {
+    const fnResult = customFn(definition, instances, project);
+    if (fnResult && isPlainObject(fnResult)) {
+      if (fnResult.definition) updatedDef = { ...updatedDef, ...fnResult.definition };
+      if (fnResult.nodePatch) {
+        if (typeof fnResult.nodePatch === 'function') {
+          nodePatch.customNodePatch = fnResult.nodePatch;
+        } else if (isPlainObject(fnResult.nodePatch)) {
+          Object.assign(nodePatch, fnResult.nodePatch);
+        }
+      }
+      if (fnResult.recipe !== undefined) nodePatch.recipe = fnResult.recipe;
+      if (fnResult.brep !== undefined) nodePatch.brep = fnResult.brep;
+      if (fnResult.stats !== undefined) nodePatch.stats = fnResult.stats;
+      if (fnResult.partNumber !== undefined) updatedDef.partNumber = fnResult.partNumber;
+      if (fnResult.name !== undefined) updatedDef.name = fnResult.name;
+    }
+  }
+
+  updatedDef = validateComponentDefinition(updatedDef);
+
+  const updateNode = (n) => {
+    if (n.definitionId === trimmedDefId) {
+      let copy = { ...n };
+      if (nodePatch.recipe !== undefined) {
+        copy.recipe = structuredClone(nodePatch.recipe);
+      }
+      if (nodePatch.brep !== undefined) {
+        copy.brep = structuredClone(nodePatch.brep);
+      }
+      if (nodePatch.stats !== undefined) {
+        copy.stats = structuredClone(nodePatch.stats);
+      }
+      if (nodePatch.solid !== undefined) {
+        copy.solid = nodePatch.solid;
+      }
+      if (updatedDef.name && (copy.name === definition.name || options.syncNodeNames)) {
+        copy.name = updatedDef.name;
+      }
+      if (updatedDef.partNumber !== undefined) {
+        const existingProps = copy.metadata?.partProperties ?? { version: 1 };
+        copy.metadata = {
+          ...copy.metadata,
+          partProperties: {
+            ...existingProps,
+            version: 1,
+            partNumber: updatedDef.partNumber,
+          },
+        };
+      }
+      if (nodePatch.customNodePatch) {
+        copy = nodePatch.customNodePatch(copy);
+      }
+      return copy;
+    }
+    if (Array.isArray(n.children)) {
+      return { ...n, children: n.children.map(updateNode) };
+    }
+    return n;
+  };
+
+  const updatedNodes = (project.nodes ?? []).map(updateNode);
+  const existingDefs = project.componentDefinitions?.definitions ?? [];
+  const updatedDefs = existingDefs.map((d) => (d.id === trimmedDefId ? updatedDef : d));
+
+  const updatedProject = cadProjectSnapshot({
+    ...project,
+    nodes: updatedNodes,
+    componentDefinitions: {
+      version: COMPONENT_DEFINITIONS_VERSION,
+      definitions: updatedDefs,
+    },
+  });
+
+  const updatedInstances = findComponentInstances(updatedProject, trimmedDefId);
+
+  return {
+    project: updatedProject,
+    definition: updatedDef,
+    instances: updatedInstances,
+  };
+}
+
+/**
+ * Unlink a single component instance into its own independent definition (or standalone part).
+ * The unlinked instance receives a new unique definitionId and decoupled data,
+ * so subsequent changes to the original definition only affect the remaining linked instances.
+ *
+ * @param {object} rawProject - Validated CAD project snapshot or wrapper
+ * @param {string} instanceId - Node ID of the instance to unlink
+ * @param {object} [options] - Options (newDefinitionId, name, partNumber, standalone, etc.)
+ * @returns {object} Updated project snapshot (with .project, .definition, .instance)
+ */
+export function unlinkComponentInstance(rawProject, instanceId, options = {}) {
+  const project = rawProject?.project ?? rawProject;
+  if (!project || typeof project !== 'object') fail('Projekt erforderlich.');
+  if (typeof instanceId !== 'string' || !instanceId.trim()) fail('Instanzkennung erforderlich.');
+  const trimmedInstanceId = instanceId.trim();
+
+  let targetNode = null;
+  const findNodeRecursive = (nodes) => {
+    for (const n of nodes ?? []) {
+      if (n.id === trimmedInstanceId) return n;
+      if (Array.isArray(n.children)) {
+        const f = findNodeRecursive(n.children);
+        if (f) return f;
+      }
+    }
+    return null;
+  };
+  targetNode = findNodeRecursive(project.nodes);
+  if (!targetNode) {
+    fail(`Instanz ${trimmedInstanceId} nicht im Projekt gefunden.`);
+  }
+  if (!targetNode.definitionId) {
+    fail(`Knoten ${trimmedInstanceId} ist keiner Bauteildefinition zugeordnet.`);
+  }
+
+  const { definition: oldDef } = assertValidComponentOperation(project, targetNode.definitionId, {
+    targetInstanceId: trimmedInstanceId,
+  });
+
+  if (options.standalone) {
+    const detachNode = (n) => {
+      if (n.id === trimmedInstanceId) {
+        const copy = { ...n };
+        delete copy.definitionId;
+        return copy;
+      }
+      if (Array.isArray(n.children)) {
+        return { ...n, children: n.children.map(detachNode) };
+      }
+      return n;
+    };
+    const updatedNodes = (project.nodes ?? []).map(detachNode);
+    const updatedProject = cadProjectSnapshot({
+      ...project,
+      nodes: updatedNodes,
+    });
+    const detachedInstance = findNodeRecursive(updatedProject.nodes);
+    return {
+      project: updatedProject,
+      definition: null,
+      instance: detachedInstance,
+    };
+  }
+
+  const existingDefIds = new Set(project.componentDefinitions?.definitions?.map((d) => d.id) ?? []);
+  let newDefId = options.newDefinitionId ?? options.id;
+  if (!newDefId) {
+    if (typeof options.makeId === 'function') {
+      newDefId = options.makeId();
+    } else {
+      newDefId = `def-${targetNode.id}`;
+      if (existingDefIds.has(newDefId)) {
+        newDefId = `${oldDef.id}-unlinked-${targetNode.id}`;
+      }
+      let counter = 1;
+      while (existingDefIds.has(newDefId)) {
+        newDefId = `${oldDef.id}-unlinked-${targetNode.id}-${counter++}`;
+      }
+    }
+  }
+  if (existingDefIds.has(newDefId)) {
+    fail(`Definitionskennung ${newDefId} existiert bereits im Projekt.`);
+  }
+
+  const newDefName = options.name ?? options.newDefinitionName ?? `${oldDef.name} (gelöst)`;
+  const newPartNumber = options.partNumber !== undefined ? options.partNumber : oldDef.partNumber;
+
+  const newDef = validateComponentDefinition({
+    id: newDefId,
+    name: newDefName,
+    sourceNodeId: targetNode.id,
+    ...(newPartNumber !== undefined ? { partNumber: newPartNumber } : {}),
+    ...(options.description !== undefined
+      ? { description: options.description }
+      : oldDef.description
+        ? { description: oldDef.description }
+        : {}),
+    ...(options.metadata !== undefined
+      ? { metadata: options.metadata }
+      : oldDef.metadata
+        ? { metadata: structuredClone(oldDef.metadata) }
+        : {}),
+  });
+
+  const updateNode = (n) => {
+    if (n.id === trimmedInstanceId) {
+      const copy = { ...n, definitionId: newDef.id };
+      if (options.name || options.instanceName) {
+        copy.name = options.instanceName ?? options.name;
+      }
+      if (newDef.partNumber) {
+        const existingProps = copy.metadata?.partProperties ?? { version: 1 };
+        copy.metadata = {
+          ...copy.metadata,
+          partProperties: {
+            ...existingProps,
+            version: 1,
+            partNumber: newDef.partNumber,
+          },
+        };
+      }
+      return copy;
+    }
+    if (Array.isArray(n.children)) {
+      return { ...n, children: n.children.map(updateNode) };
+    }
+    return n;
+  };
+
+  const updatedNodes = (project.nodes ?? []).map(updateNode);
+  const updatedDefs = [...(project.componentDefinitions?.definitions ?? []), newDef];
+
+  const updatedProject = cadProjectSnapshot({
+    ...project,
+    nodes: updatedNodes,
+    componentDefinitions: {
+      version: COMPONENT_DEFINITIONS_VERSION,
+      definitions: updatedDefs,
+    },
+  });
+
+  const updatedInstance = findNodeRecursive(updatedProject.nodes);
+
+  return {
+    project: updatedProject,
+    definition: newDef,
+    instance: updatedInstance,
   };
 }

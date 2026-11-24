@@ -17,6 +17,9 @@ import {
   moveComponentInstance,
   removeComponentInstance,
   createComponentDefinitionFromNode,
+  updateComponentDefinition,
+  unlinkComponentInstance,
+  isNodeLocked,
 } from '../src/cad-component-definitions.js';
 import {
   createCadProject,
@@ -28,6 +31,7 @@ import {
   PART_NUMBER_PROJECT_VERSION,
 } from '../src/cad-project.js';
 import { createCadPersistence } from '../src/cad-persistence.js';
+import { createCadTransactions } from '../src/cad-transactions.js';
 import {
   encodeFnpackProject,
   createFnpackResolver,
@@ -632,4 +636,427 @@ test('B02-05: Wiederhole den Rundlauf mit nachgeladenen FNPACK-Blöcken', async 
   // Beide Platzierungen teilen dieselbe Definition
   assert.equal(isSameComponent(materialized, materialized.nodes[0], materialized.nodes[1]), true);
   assert.equal(isSameComponent(materialized, materialized.nodes[0], materialized.nodes[2]), false);
+});
+
+test('B03-01: Ändere die Länge einer Definition mit vier platzierten Distanzhülsen', () => {
+  // 4 Distanzhülsen mit unabhängigen Positionen (Transform-Matrizen)
+  const sleeves = [0, 25, 50, 75].map((xOffset, idx) => {
+    const node = sampleCube(`huelse-${idx + 1}`, 'Distanzhülse');
+    node.transform = [...identity];
+    node.transform[12] = xOffset;
+    node.recipe = { type: 'cylinder', size: [12, 12, 20] };
+    node.stats = { volume: 2261.9, bounds: { min: [-6, -6, 0], max: [6, 6, 20] }, solids: 1 };
+    attachComponentDefinition(node, 'def-distanz');
+    return node;
+  });
+
+  // Fremdteil mit gleichem Namen 'Distanzhülse', aber ohne Bauteildefinition
+  const foreignSleeve = sampleCube('huelse-fremd', 'Distanzhülse');
+  foreignSleeve.transform = [...identity];
+  foreignSleeve.transform[13] = 100;
+  foreignSleeve.recipe = { type: 'cylinder', size: [16, 16, 15] };
+  foreignSleeve.stats = { volume: 3015.9, bounds: { min: [-8, -8, 0], max: [8, 8, 15] }, solids: 1 };
+
+  const project = cadProjectSnapshot({
+    format: 'OfflineCAD',
+    version: 36,
+    name: 'Baugruppe Distanzhülsen B03-01',
+    nodes: [...sleeves, foreignSleeve],
+    componentDefinitions: {
+      version: 1,
+      definitions: [{ id: 'def-distanz', name: 'Distanzhülse', partNumber: 'DH-020' }],
+    },
+    bed: [200, 200],
+    workplane: { origin: [0, 0, 0], orientation: [0, 0, 0, 1], reference: null },
+    coordinateMode: 'plane',
+    layers: [{ id: 'default', name: 'Standard', hidden: false, locked: false }],
+    folders: [],
+    activeLayerId: 'default',
+    activeFolderId: null,
+    ruler: null,
+  });
+
+  const foreignSnapshotBefore = JSON.stringify(project.nodes[4]);
+
+  // Gemeinsame Änderung der Definition: Länge von 20 auf 35 mm (size[2])
+  const { project: updatedProject } = updateComponentDefinition(project, 'def-distanz', {
+    name: 'Distanzhülse 35mm',
+    partNumber: 'DH-035',
+    recipe: { type: 'cylinder', size: [12, 12, 35] },
+    stats: { volume: 3958.4, bounds: { min: [-6, -6, 0], max: [6, 6, 35] }, solids: 1 },
+  });
+
+  // Verifikation B03-01:
+  // 1. Alle 4 Längen ändern sich synchron
+  for (let i = 0; i < 4; i++) {
+    const node = updatedProject.nodes[i];
+    assert.equal(node.id, `huelse-${i + 1}`);
+    assert.equal(node.definitionId, 'def-distanz');
+    assert.equal(node.recipe.size[2], 35);
+    assert.equal(node.stats.volume, 3958.4);
+    assert.equal(node.metadata?.partProperties?.partNumber, 'DH-035');
+    // 2. Die vier Platzierungen (Transforms) bleiben exakt erhalten
+    assert.equal(node.transform[12], i * 25);
+  }
+
+  // 3. Fremdteil bleibt unberührt
+  assert.equal(JSON.stringify(updatedProject.nodes[4]), foreignSnapshotBefore);
+  assert.equal(updatedProject.nodes[4].recipe.size[2], 15);
+  assert.equal(isSameComponent(updatedProject, updatedProject.nodes[0], updatedProject.nodes[4]), false);
+});
+
+test('B03-02: Löse eine einzelne Platzierung in eine eigene Definition', () => {
+  // 4 Distanzhülsen auf Format 36
+  const sleeves = [0, 25, 50, 75].map((xOffset, idx) => {
+    const node = sampleCube(`huelse-${idx + 1}`, 'Distanzhülse');
+    node.transform = [...identity];
+    node.transform[12] = xOffset;
+    node.recipe = { type: 'cylinder', size: [12, 12, 35] };
+    node.stats = { volume: 3958.4, bounds: { min: [-6, -6, 0], max: [6, 6, 35] }, solids: 1 };
+    attachComponentDefinition(node, 'def-distanz');
+    return node;
+  });
+
+  const foreignSleeve = sampleCube('huelse-fremd', 'Distanzhülse');
+  foreignSleeve.transform = [...identity];
+  foreignSleeve.transform[13] = 100;
+  foreignSleeve.recipe = { type: 'cylinder', size: [16, 16, 15] };
+
+  let project = cadProjectSnapshot({
+    format: 'OfflineCAD',
+    version: 36,
+    name: 'Baugruppe Distanzhülsen B03-02',
+    nodes: [...sleeves, foreignSleeve],
+    componentDefinitions: {
+      version: 1,
+      definitions: [{ id: 'def-distanz', name: 'Distanzhülse', partNumber: 'DH-035' }],
+    },
+    bed: [200, 200],
+    workplane: { origin: [0, 0, 0], orientation: [0, 0, 0, 1], reference: null },
+    coordinateMode: 'plane',
+    layers: [{ id: 'default', name: 'Standard', hidden: false, locked: false }],
+    folders: [],
+    activeLayerId: 'default',
+    activeFolderId: null,
+    ruler: null,
+  });
+
+  // 1. Löse eine einzelne Platzierung (huelse-4) in eine eigene Definition
+  const unlinkedResult = unlinkComponentInstance(project, 'huelse-4', {
+    newDefinitionId: 'def-distanz-huelse-4',
+    name: 'Distanzhülse Sonderlänge',
+    partNumber: 'DH-SONDER',
+  });
+
+  const projectAfterUnlink = unlinkedResult.project ?? unlinkedResult;
+
+  // Verifikation des Lösens:
+  assert.equal(projectAfterUnlink.componentDefinitions.definitions.length, 2);
+  const def1 = findComponentDefinition(projectAfterUnlink, 'def-distanz');
+  const def2 = findComponentDefinition(projectAfterUnlink, 'def-distanz-huelse-4');
+  assert.ok(def1);
+  assert.ok(def2);
+  assert.equal(def2.partNumber, 'DH-SONDER');
+
+  // Genau 3 verknüpfte Hülsen und 1 gelöste Hülse
+  const instancesDef1 = findComponentInstances(projectAfterUnlink, 'def-distanz');
+  const instancesDef2 = findComponentInstances(projectAfterUnlink, 'def-distanz-huelse-4');
+  assert.equal(instancesDef1.length, 3);
+  assert.equal(instancesDef2.length, 1);
+  assert.equal(instancesDef2[0].id, 'huelse-4');
+
+  // Identitätsprüfung: huelse-1..3 teilen Identität, huelse-4 hat neue Identität
+  assert.equal(isSameComponent(projectAfterUnlink, projectAfterUnlink.nodes[0], projectAfterUnlink.nodes[1]), true);
+  assert.equal(isSameComponent(projectAfterUnlink, projectAfterUnlink.nodes[0], projectAfterUnlink.nodes[3]), false);
+
+  // 2. Zweite Längenänderung an der ursprünglichen Definition (Länge 35 -> 50 mm)
+  const { project: projectAfterSecondUpdate } = updateComponentDefinition(projectAfterUnlink, 'def-distanz', {
+    name: 'Distanzhülse 50mm',
+    partNumber: 'DH-050',
+    recipe: { type: 'cylinder', size: [12, 12, 50] },
+    stats: { volume: 5654.8, bounds: { min: [-6, -6, 0], max: [6, 6, 50] }, solids: 1 },
+  });
+
+  // Verifikation B03-02:
+  // Die zweite Längenänderung erreicht genau die 3 verknüpften Hülsen:
+  for (let i = 0; i < 3; i++) {
+    const node = projectAfterSecondUpdate.nodes[i];
+    assert.equal(node.recipe.size[2], 50);
+    assert.equal(node.stats.volume, 5654.8);
+    assert.equal(node.metadata?.partProperties?.partNumber, 'DH-050');
+  }
+
+  // Die 1 gelöste Hülse (huelse-4) bleibt unverändert auf Länge 35 mm!
+  const unlinkedNode = projectAfterSecondUpdate.nodes[3];
+  assert.equal(unlinkedNode.id, 'huelse-4');
+  assert.equal(unlinkedNode.definitionId, 'def-distanz-huelse-4');
+  assert.equal(unlinkedNode.recipe.size[2], 35);
+  assert.equal(unlinkedNode.stats.volume, 3958.4);
+  assert.equal(unlinkedNode.metadata?.partProperties?.partNumber, 'DH-SONDER');
+
+  // Fremdteil bleibt unberührt
+  assert.equal(projectAfterSecondUpdate.nodes[4].recipe.size[2], 15);
+});
+
+test('B03-03: Prüfe Undo und Wiederöffnen für die gelöste Verwendung', async () => {
+  // Basis-Projekt mit 4 Distanzhülsen
+  const sleeves = [0, 25, 50, 75].map((xOffset, idx) => {
+    const node = sampleCube(`huelse-${idx + 1}`, 'Distanzhülse');
+    node.transform = [...identity];
+    node.transform[12] = xOffset;
+    node.recipe = { type: 'cylinder', size: [12, 12, 20] };
+    node.stats = { volume: 2261.9, bounds: { min: [-6, -6, 0], max: [6, 6, 20] }, solids: 1 };
+    attachComponentDefinition(node, 'def-distanz');
+    return node;
+  });
+
+  const foreignSleeve = sampleCube('huelse-fremd', 'Distanzhülse');
+  foreignSleeve.transform = [...identity];
+  foreignSleeve.transform[13] = 100;
+  foreignSleeve.recipe = { type: 'cylinder', size: [16, 16, 15] };
+
+  const initialProject = cadProjectSnapshot({
+    format: 'OfflineCAD',
+    version: 36,
+    name: 'Baugruppe Distanzhülsen B03-03',
+    nodes: [...sleeves, foreignSleeve],
+    componentDefinitions: {
+      version: 1,
+      definitions: [{ id: 'def-distanz', name: 'Distanzhülse', partNumber: 'DH-020' }],
+    },
+    bed: [200, 200],
+    workplane: { origin: [0, 0, 0], orientation: [0, 0, 0, 1], reference: null },
+    coordinateMode: 'plane',
+    layers: [{ id: 'default', name: 'Standard', hidden: false, locked: false }],
+    folders: [],
+    activeLayerId: 'default',
+    activeFolderId: null,
+    ruler: null,
+  });
+
+  // Transaktionsspeicher mit Snapshot-Undo
+  const store = createCadTransactions({
+    initial: initialProject,
+    build: async (draft) => draft,
+  });
+
+  // Schritt 1: Längenänderung aller 4 Hülsen auf 35 mm
+  const { project: pStep1 } = updateComponentDefinition(store.snapshot(), 'def-distanz', {
+    recipe: { type: 'cylinder', size: [12, 12, 35] },
+    stats: { volume: 3958.4, bounds: { min: [-6, -6, 0], max: [6, 6, 35] }, solids: 1 },
+  });
+  const preview1 = await store.preview({ revision: store.revision(), project: pStep1, label: 'Länge 35mm' });
+  store.apply(preview1);
+  assert.equal(store.snapshot().nodes[0].recipe.size[2], 35);
+  assert.equal(store.snapshot().nodes[3].recipe.size[2], 35);
+
+  // Schritt 2: Eine Hülse (huelse-4) lösen
+  const { project: pStep2 } = unlinkComponentInstance(store.snapshot(), 'huelse-4', {
+    newDefinitionId: 'def-distanz-huelse-4',
+    name: 'Distanzhülse Sonderlänge',
+    partNumber: 'DH-SONDER',
+  });
+  const preview2 = await store.preview({ revision: store.revision(), project: pStep2, label: 'Hülse 4 lösen' });
+  store.apply(preview2);
+  assert.equal(store.snapshot().componentDefinitions.definitions.length, 2);
+  assert.equal(store.snapshot().nodes[3].definitionId, 'def-distanz-huelse-4');
+
+  // Schritt 3: Zweite Längenänderung für def-distanz auf 50 mm
+  const { project: pStep3 } = updateComponentDefinition(store.snapshot(), 'def-distanz', {
+    recipe: { type: 'cylinder', size: [12, 12, 50] },
+    stats: { volume: 5654.8, bounds: { min: [-6, -6, 0], max: [6, 6, 50] }, solids: 1 },
+  });
+  const preview3 = await store.preview({ revision: store.revision(), project: pStep3, label: 'Länge 50mm' });
+  store.apply(preview3);
+  assert.equal(store.snapshot().nodes[0].recipe.size[2], 50);
+  assert.equal(store.snapshot().nodes[3].recipe.size[2], 35);
+
+  // --- UNDO PRÜFUNG ---
+  // Undo Schritt 3: stellt Stand nach Schritt 2 wieder her (Länge der verknüpften Hülsen wieder 35)
+  const undoResult1 = store.undo();
+  assert.equal(undoResult1.changed, true);
+  assert.equal(store.snapshot().nodes[0].recipe.size[2], 35);
+  assert.equal(store.snapshot().nodes[3].recipe.size[2], 35);
+  assert.equal(store.snapshot().nodes[3].definitionId, 'def-distanz-huelse-4');
+
+  // Undo Schritt 2: stellt frühere Zuordnung wieder her (alle 4 wieder verknüpft mit def-distanz)
+  const undoResult2 = store.undo();
+  assert.equal(undoResult2.changed, true);
+  assert.equal(store.snapshot().componentDefinitions.definitions.length, 1);
+  assert.equal(store.snapshot().nodes[3].definitionId, 'def-distanz');
+  assert.equal(isSameComponent(store.snapshot(), store.snapshot().nodes[0], store.snapshot().nodes[3]), true);
+
+  // --- REDO PRÜFUNG ---
+  // Redo Schritt 2: Hülse 4 wieder gelöst
+  store.redo();
+  assert.equal(store.snapshot().componentDefinitions.definitions.length, 2);
+  assert.equal(store.snapshot().nodes[3].definitionId, 'def-distanz-huelse-4');
+
+  // Redo Schritt 3: Länge 50mm für die 3 verknüpften
+  store.redo();
+  assert.equal(store.snapshot().nodes[0].recipe.size[2], 50);
+  assert.equal(store.snapshot().nodes[3].recipe.size[2], 35);
+
+  // --- WIEDERÖFFNEN PRÜFUNG (OCAD Rundlauf) ---
+  // Die gespeicherte gelöste Fassung öffnet exakt mit 3 verknüpften + 1 gelösten Verwendung
+  const serialized = serializeCadProject(store.snapshot());
+  const reopened = parseCadProject(serialized);
+
+  assert.equal(reopened.version, 36);
+  assert.equal(reopened.componentDefinitions.definitions.length, 2);
+
+  // 3 verknüpfte Hülsen
+  const def1Instances = findComponentInstances(reopened, 'def-distanz');
+  assert.equal(def1Instances.length, 3);
+  for (const inst of def1Instances) {
+    assert.equal(inst.recipe.size[2], 50);
+  }
+
+  // 1 gelöste Hülse
+  const def2Instances = findComponentInstances(reopened, 'def-distanz-huelse-4');
+  assert.equal(def2Instances.length, 1);
+  assert.equal(def2Instances[0].id, 'huelse-4');
+  assert.equal(def2Instances[0].recipe.size[2], 35);
+  assert.equal(def2Instances[0].metadata?.partProperties?.partNumber, 'DH-SONDER');
+
+  // Fremdteil intakt
+  const foreignNode = reopened.nodes.find((n) => n.id === 'huelse-fremd');
+  assert.ok(foreignNode);
+  assert.equal(foreignNode.definitionId, undefined);
+  assert.equal(foreignNode.recipe.size[2], 15);
+});
+
+test('B03-04: Prüfe eine gesperrte Abhängigkeit und ein gleichnamiges Fremdteil', () => {
+  // 4 Distanzhülsen mit Organization (Layer und Folder)
+  const sleeves = [0, 25, 50, 75].map((xOffset, idx) => {
+    const node = sampleCube(`huelse-${idx + 1}`, 'Distanzhülse');
+    node.transform = [...identity];
+    node.transform[12] = xOffset;
+    node.recipe = { type: 'cylinder', size: [12, 12, 20] };
+    node.stats = { volume: 2261.9, bounds: { min: [-6, -6, 0], max: [6, 6, 20] }, solids: 1 };
+    attachComponentDefinition(node, 'def-distanz');
+    return node;
+  });
+
+  const foreignSleeve = sampleCube('huelse-fremd', 'Distanzhülse');
+  foreignSleeve.transform = [...identity];
+  foreignSleeve.transform[13] = 100;
+  foreignSleeve.recipe = { type: 'cylinder', size: [16, 16, 15] };
+  foreignSleeve.stats = { volume: 3015.9, bounds: { min: [-8, -8, 0], max: [8, 8, 15] }, solids: 1 };
+
+  const project = cadProjectSnapshot({
+    format: 'OfflineCAD',
+    version: 36,
+    name: 'Baugruppe Distanzhülsen B03-04',
+    nodes: [...sleeves, foreignSleeve],
+    componentDefinitions: {
+      version: 1,
+      definitions: [{ id: 'def-distanz', name: 'Distanzhülse', partNumber: 'DH-020' }],
+    },
+    bed: [200, 200],
+    workplane: { origin: [0, 0, 0], orientation: [0, 0, 0, 1], reference: null },
+    coordinateMode: 'plane',
+    layers: [
+      { id: 'default', name: 'Standard', hidden: false, locked: false },
+      { id: 'locked-layer', name: 'Gesperrter Layer', hidden: false, locked: true },
+    ],
+    folders: [
+      { id: 'locked-folder', name: 'Gesperrter Ordner', layerId: 'default', parentId: null, hidden: false, locked: true },
+    ],
+    activeLayerId: 'default',
+    activeFolderId: null,
+    ruler: null,
+  });
+
+  const projectSnapshotOriginal = JSON.stringify(project);
+
+  // 1. Gesperrter Knoten: node.locked = true
+  const projectWithLockedNode = structuredClone(project);
+  projectWithLockedNode.nodes[1].locked = true; // huelse-2 ist gesperrt
+  const lockedNodeSnapshotBefore = JSON.stringify(projectWithLockedNode);
+
+  assert.throws(
+    () =>
+      updateComponentDefinition(projectWithLockedNode, 'def-distanz', {
+        recipe: { type: 'cylinder', size: [12, 12, 99] },
+      }),
+    /Platzierung huelse-2 der Definition def-distanz ist gesperrt/
+  );
+  // Atomare Ablehnung: Projekt bleibt byteidentisch
+  assert.equal(JSON.stringify(projectWithLockedNode), lockedNodeSnapshotBefore);
+
+  // 2. Gesperrter Layer: Node auf gesperrtem Layer
+  const projectWithLockedLayer = structuredClone(project);
+  projectWithLockedLayer.nodes[2].layerId = 'locked-layer'; // huelse-3 liegt auf gesperrtem Layer
+  const lockedLayerSnapshotBefore = JSON.stringify(projectWithLockedLayer);
+
+  assert.throws(
+    () =>
+      updateComponentDefinition(projectWithLockedLayer, 'def-distanz', {
+        recipe: { type: 'cylinder', size: [12, 12, 99] },
+      }),
+    /Platzierung huelse-3 der Definition def-distanz ist gesperrt/
+  );
+  assert.equal(JSON.stringify(projectWithLockedLayer), lockedLayerSnapshotBefore);
+
+  // 3. Gesperrter Ordner: Node in gesperrtem Ordner
+  const projectWithLockedFolder = structuredClone(project);
+  projectWithLockedFolder.nodes[2].folderId = 'locked-folder'; // huelse-3 in gesperrtem Ordner
+  const lockedFolderSnapshotBefore = JSON.stringify(projectWithLockedFolder);
+
+  assert.throws(
+    () =>
+      updateComponentDefinition(projectWithLockedFolder, 'def-distanz', {
+        recipe: { type: 'cylinder', size: [12, 12, 99] },
+      }),
+    /Platzierung huelse-3 der Definition def-distanz ist gesperrt/
+  );
+  assert.equal(JSON.stringify(projectWithLockedFolder), lockedFolderSnapshotBefore);
+
+  // 4. Gesperrter Knoten beim Lösen: unlinkComponentInstance verweigert atomar
+  const projectToUnlinkLocked = structuredClone(project);
+  projectToUnlinkLocked.nodes[3].locked = true; // huelse-4 gesperrt
+  const unlinkedLockedBefore = JSON.stringify(projectToUnlinkLocked);
+
+  assert.throws(
+    () => unlinkComponentInstance(projectToUnlinkLocked, 'huelse-4'),
+    /Platzierung huelse-4 ist gesperrt und kann nicht geändert oder gelöst werden/
+  );
+  assert.equal(JSON.stringify(projectToUnlinkLocked), unlinkedLockedBefore);
+
+  // 5. Unauflösbare Abhängigkeit (unbekannte Definition / defekte Referenz)
+  assert.throws(
+    () => updateComponentDefinition(project, 'def-unbekannt', { recipe: { type: 'cylinder', size: [12, 12, 99] } }),
+    /Referenzierte Definition def-unbekannt ist im Projekt nicht definiert/
+  );
+
+  assert.throws(
+    () => unlinkComponentInstance(project, 'huelse-fremd'),
+    /Knoten huelse-fremd ist keiner Bauteildefinition zugeordnet/
+  );
+
+  assert.throws(
+    () => unlinkComponentInstance(project, 'unbekannter-knoten'),
+    /Instanz unbekannter-knoten nicht im Projekt gefunden/
+  );
+
+  const projectWithBrokenNode = structuredClone(project);
+  projectWithBrokenNode.nodes[0].brokenReference = true;
+  assert.throws(
+    () => updateComponentDefinition(projectWithBrokenNode, 'def-distanz', { recipe: { type: 'cylinder', size: [12, 12, 99] } }),
+    /Platzierung huelse-1 besitzt eine unauflösbare Abhängigkeit/
+  );
+
+  // 6. Gleichnamiges Fremdteil: wird niemals mitgeändert
+  const { project: validUpdateProject } = updateComponentDefinition(project, 'def-distanz', {
+    recipe: { type: 'cylinder', size: [12, 12, 42] },
+  });
+  const foreignAfter = validUpdateProject.nodes.find((n) => n.id === 'huelse-fremd');
+  assert.ok(foreignAfter);
+  assert.equal(foreignAfter.recipe.size[2], 15); // Behält sein Maß 15 mm!
+  assert.equal(foreignAfter.stats.volume, 3015.9);
+  assert.equal(foreignAfter.definitionId, undefined);
+
+  // Ursprungsprojekt bleibt vollkommen unberührt
+  assert.equal(JSON.stringify(project), projectSnapshotOriginal);
 });
