@@ -156,6 +156,16 @@ export function cadDrawingAnnotationGeometry(sheet, a) {
         [cp, [cp[0] + r * Math.cos(start + span), cp[1] + r * Math.sin(start + span)]],
       );
     } else lines.push([p(c.a), a.position], [p(d.a), a.position]);
+  } else if (a.kind === 'centermark') {
+    const c = curves[0],
+      center = p(c.center),
+      overshoot = 2,
+      r = c.radius * sheet.scale + overshoot;
+    lines.push(
+      [[center[0] - r, center[1]], [center[0] + r, center[1]]],
+      [[center[0], center[1] - r], [center[0], center[1] + r]],
+    );
+    return { text: '', position: center, lines, arcs: [] };
   } else {
     const c = curves[0],
       center = p(c.center),
@@ -227,7 +237,7 @@ export function cadDrawingSvg(value, options = {}) {
     const lines = g.lines.map(([p, q]) => `<path d="M${pathPoint(p)} L${pathPoint(q)}"/>`).join(''),
       arcs = g.arcs.map((c) => curveSvg({ kind: 'arc', ...c }, 0.01)).join('');
     content.push(
-      `<g${attrs('annotation', a.id)}><g fill="none" stroke="#333" stroke-width="0.18">${lines}${arcs}</g><text x="${num(g.position[0])}" y="${num(g.position[1] - 0.7)}" text-anchor="middle" fill="#111" stroke="white" stroke-width="0.8" paint-order="stroke" font-family="Arial, sans-serif" font-size="3.5">${esc(g.text)}</text></g>`,
+      `<g${attrs('annotation', a.id)}><g fill="none" stroke="#333" stroke-width="0.18">${lines}${arcs}</g>${g.text ? `<text x="${num(g.position[0])}" y="${num(g.position[1] - 0.7)}" text-anchor="middle" fill="#111" stroke="white" stroke-width="0.8" paint-order="stroke" font-family="Arial, sans-serif" font-size="3.5">${esc(g.text)}</text>` : ''}</g>`,
     );
   }
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}mm" height="${height}mm" viewBox="0 0 ${width} ${height}" data-formnaro-drawing="1" role="img" aria-label="${esc(sheet.name)}">${content.join('')}</svg>`;
@@ -496,7 +506,7 @@ export function cadDrawingDxf(value, options = {}) {
           [0, 0],
           'ANNOTATIONS',
         );
-      label(g.text, toModel(g.position));
+      if (g.text) label(g.text, toModel(g.position));
     }
     cursor += width + 20;
   }

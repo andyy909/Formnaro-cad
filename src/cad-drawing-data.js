@@ -1,6 +1,8 @@
 import { cadSourceGeometryDigest } from './cad-geometry-digest.js';
 import { CAD_DRAWING_POINT_ROLES, cadDrawingCurvePoint } from './cad-drawing-measure.js';
 
+export const cadDrawingPaperPoint = (view, scale, p) => [view.position[0] + p[0] * scale, view.position[1] - p[1] * scale];
+
 // Drawing data is deliberately kernel-free. Validation, paper layout and text
 // movement never schedule a projection or alter a confirmed source body.
 const fail = (message) => {
@@ -256,7 +258,7 @@ export function validateCadDrawingSheet(value) {
     ]);
     const item = {
       id: id(a.id),
-      kind: enumeration(a.kind, ['length', 'angle', 'radius', 'diameter', 'distance']),
+      kind: enumeration(a.kind, ['length', 'angle', 'radius', 'diameter', 'distance', 'centermark']),
       viewId: id(a.viewId),
       curveIds: list(a.curveIds, 2, 'Maßbezüge').map(id),
       position: point(a.position),
@@ -457,13 +459,20 @@ export function cadDrawingDimension(sheet, annotation) {
     if (!['circle', 'arc'].includes(c.kind)) fail('Radius- und Durchmessermaße benötigen einen Kreis oder Kreisbogen.');
     value = c.radius * (a.kind === 'diameter' ? 2 : 1);
     points = [c.center, [c.center[0] + c.radius, c.center[1]]];
+  } else if (a.kind === 'centermark') {
+    const c = curves[0];
+    if (!['circle', 'arc'].includes(c.kind)) fail('Mittelpunktmarken benötigen einen Kreis oder Kreisbogen.');
+    value = c.radius;
+    points = [c.center];
   } else fail('Unbekannte Maßart.');
   return {
     value,
     text:
-      (a.kind === 'radius' ? 'R ' : a.kind === 'diameter' ? 'Ø ' : '') +
-      fmt(value) +
-      (a.kind === 'angle' ? '°' : ' mm'),
+      a.kind === 'centermark'
+        ? ''
+        : (a.kind === 'radius' ? 'R ' : a.kind === 'diameter' ? 'Ø ' : '') +
+          fmt(value) +
+          (a.kind === 'angle' ? '°' : ' mm'),
     points,
     view,
     curves,
@@ -515,7 +524,10 @@ export function updateCadDrawingProjection(sheet, viewId, projection) {
     annotation.curveIds = matches.map((curves) => curves[0].id);
     annotation.sourceSignatures = structuredClone(next.sourceSignatures);
     try {
-      cadDrawingDimension(out, annotation);
+      const dim = cadDrawingDimension(out, annotation);
+      if (annotation.kind === 'centermark') {
+        annotation.position = cadDrawingPaperPoint(view, out.scale, dim.curves[0].center);
+      }
     } catch {
       annotation.unresolved = true;
     }

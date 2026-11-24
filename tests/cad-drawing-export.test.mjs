@@ -42,3 +42,34 @@ test('dragged radius and diameter text leaders attach to their selected circular
  const s=sheet(),v=s.views[0],arc=v.projection.curves.find(c=>c.id==='arc'),center=[v.position[0]+arc.center[0],v.position[1]-arc.center[1]];
  for(const kind of ['radius','diameter']){const a={id:kind,kind,viewId:v.id,curveIds:['arc'],position:[center[0]-20,center[1]+5]},geometry=cadDrawingAnnotationGeometry(s,a),anchor=geometry.lines.at(-1)[0],dx=anchor[0]-center[0],dy=-(anchor[1]-center[1]),angle=Math.atan2(dy,dx);near(Math.hypot(dx,dy),arc.radius);assert.ok(angle>=-1e-12&&angle<=Math.PI/2+1e-12,'leader points beyond the selected arc');}
 });
+test('centermark exports cross lines to SVG at paper position and 1:1 model coordinates in DXF on ANNOTATIONS layer',()=>{
+ const s=sheet(2),view=s.views[0],circle=view.projection.curves.find(c=>c.id==='circle');
+ const centermark={id:'cm',kind:'centermark',viewId:view.id,curveIds:['circle'],position:[view.position[0]+circle.center[0]*2,view.position[1]-circle.center[1]*2]};
+ s.annotations.push(centermark);
+ const g=cadDrawingAnnotationGeometry(s,centermark);
+ assert.equal(g.text,'');
+ assert.equal(g.lines.length,2);
+ const paperCenter=[view.position[0]+circle.center[0]*2,view.position[1]-circle.center[1]*2],rPaper=circle.radius*2+2;
+ near(g.lines[0][0][0],paperCenter[0]-rPaper);
+ near(g.lines[0][0][1],paperCenter[1]);
+ near(g.lines[0][1][0],paperCenter[0]+rPaper);
+ near(g.lines[0][1][1],paperCenter[1]);
+ near(g.lines[1][0][0],paperCenter[0]);
+ near(g.lines[1][0][1],paperCenter[1]-rPaper);
+ near(g.lines[1][1][0],paperCenter[0]);
+ near(g.lines[1][1][1],paperCenter[1]+rPaper);
+ const svg=cadDrawingSvg(s,{interactive:true});
+ assert.match(svg,/data-drawing-annotation="cm"/);
+ assert.doesNotMatch(svg,/<text[^>]*><\/text>/);
+ const text=cadDrawingDxf(s),read=dxf(text);
+ const annLines=read.entities.filter(e=>e.type==='LINE'&&get(e,8)==='ANNOTATIONS');
+ assert.ok(annLines.length>=2);
+ const bounds=view.projection.bounds,offset=[0-bounds.min[0],-bounds.min[1]];
+ const expectedCenterModel=[circle.center[0]+offset[0],circle.center[1]+offset[1]];
+ const hLine=annLines.find(e=>Math.abs(Number(get(e,20))-expectedCenterModel[1])<1e-4&&Math.abs(Number(get(e,21))-expectedCenterModel[1])<1e-4);
+ const vLine=annLines.find(e=>Math.abs(Number(get(e,10))-expectedCenterModel[0])<1e-4&&Math.abs(Number(get(e,11))-expectedCenterModel[0])<1e-4);
+ assert.ok(hLine,'horizontal centermark line in DXF');
+ assert.ok(vLine,'vertical centermark line in DXF');
+ near(Number(get(hLine,10)),expectedCenterModel[0]-rPaper/2);
+ near(Number(get(hLine,11)),expectedCenterModel[0]+rPaper/2);
+});

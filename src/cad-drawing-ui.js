@@ -275,7 +275,12 @@ export function createCadDrawingUI({
         const option = document.createElement('option');
         option.value = a.id;
         try {
-          option.textContent = a.kind === 'label' ? a.text : cadDrawingDimension(value, a).text;
+          option.textContent =
+            a.kind === 'label'
+              ? a.text
+              : a.kind === 'centermark'
+                ? t('Mittelpunktmarke') + ' (' + a.curveIds[0] + ')'
+                : cadDrawingDimension(value, a).text;
         } catch {
           option.textContent = t('Bezug verloren') + ' · ' + a.kind;
         }
@@ -309,7 +314,7 @@ export function createCadDrawingUI({
       .map(([kind, label]) => `<option value="${kind}">${t(label)}</option>`)
       .join(
         '',
-      )}</select><button data-drawing-add-view data-drawing-edit>${t('Hinzufügen')}</button></div><div class="drawing-row"><button data-drawing-sources data-drawing-edit>${t('Auswahl verwenden')}</button><button data-drawing-remove-view data-drawing-edit>${t('Ansicht löschen')}</button></div><p data-drawing-source-list class="small-note"></p><div data-drawing-section-controls><div class="drawing-row"><label>${t('Schnittachse')}<select data-drawing-section-axis data-drawing-edit><option value="0">X</option><option value="1">Y</option><option value="2">Z</option></select></label><label>${t('Schnittlage (mm)')}<input data-drawing-section-offset data-drawing-edit inputmode="decimal"></label></div></div><hr><label>${t('Blattwerkzeug')}<select data-drawing-tool><option value="move">${t('Ansichten und Maßtexte verschieben')}</option><option value="length">${t('Längenmaß · Linie anklicken')}</option><option value="angle">${t('Winkelmaß · zwei Linien anklicken')}</option><option value="radius">${t('Radiusmaß · Kreis oder Bogen anklicken')}</option><option value="diameter">${t('Durchmesser · Kreis oder Bogen anklicken')}</option><option value="label">${t('Beschriftung · Blatt anklicken')}</option></select></label><label data-drawing-label-control hidden>${t('Beschriftung')}<input data-drawing-label maxlength="500"></label><button data-drawing-remove-annotation data-drawing-edit disabled>${t('Gewählte Beschriftung löschen')}</button><p class="small-note" data-drawing-tool-hint></p></aside><main class="drawing-workspace"><div class="drawing-toolbar"><button data-drawing-zoom-out aria-label="${t('Verkleinern')}">−</button><span data-drawing-zoom-value></span><button data-drawing-zoom-in aria-label="${t('Vergrößern')}">+</button><button data-drawing-fit>${t('Blatt einpassen')}</button><span data-drawing-freshness role="status"></span></div><div class="drawing-viewport" data-drawing-viewport tabindex="0" aria-label="${t('Zeichnungsblatt')} "><div class="drawing-paper" data-drawing-paper></div></div></main></div><footer class="drawing-footer"><p data-drawing-status role="status" aria-live="polite"></p><div class="drawing-actions"><button data-drawing-update>${t('Blatt aktualisieren')}</button><button data-drawing-stop hidden>${t('Berechnung abbrechen')}</button><button data-drawing-export="pdf">PDF</button><button data-drawing-export="svg">SVG</button><button data-drawing-export="dxf">DXF 1:1</button><button data-drawing-apply class="primary">${t('Blatt übernehmen')}</button><button data-drawing-cancel>${t('Abbrechen')}</button></div></footer>`;
+      )}</select><button data-drawing-add-view data-drawing-edit>${t('Hinzufügen')}</button></div><div class="drawing-row"><button data-drawing-sources data-drawing-edit>${t('Auswahl verwenden')}</button><button data-drawing-remove-view data-drawing-edit>${t('Ansicht löschen')}</button></div><p data-drawing-source-list class="small-note"></p><div data-drawing-section-controls><div class="drawing-row"><label>${t('Schnittachse')}<select data-drawing-section-axis data-drawing-edit><option value="0">X</option><option value="1">Y</option><option value="2">Z</option></select></label><label>${t('Schnittlage (mm)')}<input data-drawing-section-offset data-drawing-edit inputmode="decimal"></label></div></div><hr><label>${t('Blattwerkzeug')}<select data-drawing-tool><option value="move">${t('Ansichten und Maßtexte verschieben')}</option><option value="length">${t('Längenmaß · Linie anklicken')}</option><option value="angle">${t('Winkelmaß · zwei Linien anklicken')}</option><option value="radius">${t('Radiusmaß · Kreis oder Bogen anklicken')}</option><option value="diameter">${t('Durchmesser · Kreis oder Bogen anklicken')}</option><option value="centermark">${t('Mittelpunktmarke · Kreis oder Bogen anklicken')}</option><option value="label">${t('Beschriftung · Blatt anklicken')}</option></select></label><label data-drawing-label-control hidden>${t('Beschriftung')}<input data-drawing-label maxlength="500"></label><button data-drawing-remove-annotation data-drawing-edit disabled>${t('Gewählte Beschriftung löschen')}</button><p class="small-note" data-drawing-tool-hint></p></aside><main class="drawing-workspace"><div class="drawing-toolbar"><button data-drawing-zoom-out aria-label="${t('Verkleinern')}">−</button><span data-drawing-zoom-value></span><button data-drawing-zoom-in aria-label="${t('Vergrößern')}">+</button><button data-drawing-fit>${t('Blatt einpassen')}</button><span data-drawing-freshness role="status"></span></div><div class="drawing-viewport" data-drawing-viewport tabindex="0" aria-label="${t('Zeichnungsblatt')} "><div class="drawing-paper" data-drawing-paper></div></div></main></div><footer class="drawing-footer"><p data-drawing-status role="status" aria-live="polite"></p><div class="drawing-actions"><button data-drawing-update>${t('Blatt aktualisieren')}</button><button data-drawing-stop hidden>${t('Berechnung abbrechen')}</button><button data-drawing-export="pdf">PDF</button><button data-drawing-export="svg">SVG</button><button data-drawing-export="dxf">DXF 1:1</button><button data-drawing-apply class="primary">${t('Blatt übernehmen')}</button><button data-drawing-cancel>${t('Abbrechen')}</button></div></footer>`;
     const autoControls = document.createElement('div');
     autoControls.className = 'drawing-auto-controls';
     autoControls.innerHTML = `<label>${t('Automatische Bemaßung')}<select data-drawing-auto-mode data-drawing-edit><option value="basic">${t('Grundbemaßung')}</option><option value="detailed">${t('Detaillierte Bemaßung')}</option></select></label><button data-drawing-auto>${t('Automatisch bemaßen')}</button><p class="small-note">${t('Ergänzt Maße auf dem ganzen Blatt. Vorhandene Maße bleiben erhalten. Vorschläge lassen sich verschieben, löschen und ergänzen.')}</p><p class="small-note" data-drawing-auto-report role="status" hidden></p>`;
@@ -596,7 +601,9 @@ export function createCadDrawingUI({
               ? 'Text eingeben und die gewünschte Position auf dem Blatt anklicken.'
               : s.tool === 'length'
                 ? 'Eine gerade Kante anklicken. Gemessen wird ihre projizierte Länge in Millimetern.'
-                : 'Einen unverzerrten Kreis oder Kreisbogen anklicken.',
+                : s.tool === 'centermark'
+                  ? 'Einen Kreis oder Kreisbogen anklicken, um eine Mittelpunktmarke zu setzen.'
+                  : 'Einen unverzerrten Kreis oder Kreisbogen anklicken.',
     );
   }
   function autoMessage(report) {
@@ -705,7 +712,7 @@ export function createCadDrawingUI({
         if (s.tool === 'length' || s.tool === 'angle') {
           if (curve?.kind !== 'line') throw Error('Für dieses Maß gerade Konturkanten wählen.');
         } else if (!['circle', 'arc'].includes(curve?.kind))
-          throw Error('Für Radius und Durchmesser einen unverzerrten Kreis oder Kreisbogen wählen.');
+          throw Error(s.tool === 'centermark' ? 'Für eine Mittelpunktmarke einen Kreis oder Kreisbogen wählen.' : 'Für Radius und Durchmesser einen unverzerrten Kreis oder Kreisbogen wählen.');
         if (s.tool === 'angle') {
           if (!s.picks.length) {
             s.picks = [{ viewId: item.id, curveId }];
@@ -716,14 +723,24 @@ export function createCadDrawingUI({
           if (s.picks[0].viewId !== item.id) throw Error('Beide Kanten in derselben Ansicht auswählen.');
           if (s.picks[0].curveId === curveId) throw Error('Eine andere gerade Kante wählen.');
         }
+        const curveIds = s.tool === 'angle' ? [s.picks[0].curveId, curveId] : [curveId];
+        const selectedCurves = curveIds.map((id) => item.projection?.curves.find((c) => c.id === id));
         const annotation = {
           id: makeId(),
           kind: s.tool,
           viewId: item.id,
           sourceSignatures: copy(item.projection.sourceSignatures),
-          curveIds: s.tool === 'angle' ? [s.picks[0].curveId, curveId] : [curveId],
-          position: measurePosition(value, point),
+          curveIds,
+          position:
+            s.tool === 'centermark' && curve?.center
+              ? [item.position[0] + curve.center[0] * value.scale, item.position[1] - curve.center[1] * value.scale]
+              : measurePosition(value, point),
         };
+        if (selectedCurves.every((c) => c?.sourceReferences)) {
+          annotation.curveReferences = selectedCurves.map((c) => ({
+            sourceReferences: copy(c.sourceReferences),
+          }));
+        }
         value.annotations.push(annotation);
         const issues = problems(value).filter((p) => p.annotationId === annotation.id);
         if (issues.length) {
