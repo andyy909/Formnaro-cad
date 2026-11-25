@@ -17,35 +17,42 @@ exports.verifyDrawings=async(win,{directory,files}={})=>{
  }
 
  async function verifyBalloons() {
-  await proof('B06 native fixture has two identical screws and a same-named length variant', `
+  await proof('B06 native STEP fixture has two simplified screws and a same-named variant', `
    await a.resetProject();
    a.workbenchUI.setMode('normal');
    const specifications = [
-     { length: 5, x: -30, definitionId: 'base-screw' },
-     { length: 5, x: 0, definitionId: 'base-screw' },
-     { length: 7, x: 30, definitionId: 'variant-screw' },
+     { length: 18, head: 12, x: -30, definitionId: 'base-screw' },
+     { length: 18, head: 12, x: 0, definitionId: 'base-screw' },
+     { length: 22, head: 14, x: 30, definitionId: 'variant-screw' },
    ];
-   await a.controller.execute({ kind: 'batch', commands: specifications.map(({ length, x }) => ({
-     op: 'create',
-     type: 'thread',
-     size: [13, 13, length + 4],
-     params: { head: 'hex', headDiameter: 13, headHeight: 4, diameter: 8, length, pitch: 1.25, leadIn: 0 },
-     pos: [x, 0, 4],
-   })) });
+   const commands = specifications.flatMap(({ length, head, x }, index) => [
+     { op: 'create', type: 'cylinder', size: [8, 8, length], pos: [x, 0, length / 2], as: 'shaft' + index },
+     { op: 'create', type: 'hexagon', size: [head, head, 4], pos: [x, 0, length + 1], as: 'head' + index },
+     { op: 'group', targets: ['$shaft' + index, '$head' + index], as: 'screw' + index, name: 'Screw ' + index },
+   ]);
+   await a.controller.execute({ kind: 'batch', commands });
    await a.settled();
+   const stepFiles = [];
+   for (const node of a.getModel().nodes)
+     stepFiles.push((await a.controller.exportModel({ format: 'step', ids: [node.id] })).data);
+   await a.resetProject();
+   for (const [index, bytes] of stepFiles.entries())
+     await a.controller.execute({ kind: 'importStep', bytes, options: { name: 'B06 screw ' + index + '.step' } });
+   await a.settled();
+   const xCenter = (node) => node.transform[12] + (node.stats.bounds.min[0] + node.stats.bounds.max[0]) / 2;
+   const ids = [...a.getModel().nodes].sort((left, right) => xCenter(left) - xCenter(right)).map(node => node.id);
+   check(ids.length === 3, 'missing native fixture');
    await a.mutate(model => {
      model.componentDefinitions = { version: 1, definitions: [
-       { id: 'base-screw', name: 'Test screw', partNumber: 'M8-L5' },
-       { id: 'variant-screw', name: 'Test screw', partNumber: 'M8-L7' },
+       { id: 'base-screw', name: 'Test screw', partNumber: 'M8-L18' },
+       { id: 'variant-screw', name: 'Test screw', partNumber: 'M8-L22' },
      ] };
-     for (const [index, node] of model.nodes.entries()) {
+     for (const node of model.nodes) {
        node.name = 'Test screw';
-       node.definitionId = specifications[index].definitionId;
+       node.definitionId = specifications[ids.indexOf(node.id)].definitionId;
      }
    });
    await a.settled();
-   const ids = a.getModel().nodes.map(node => node.id);
-   check(ids.length === 3, 'missing native fixture');
    a.select(ids.map(rootId => ({ rootId, path: [] })));
    window.__drawingProof = { ids, source: canonical(a.getModel().nodes) };
   `);
