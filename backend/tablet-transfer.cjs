@@ -73,6 +73,17 @@ function assistantInput(value) {
   return {profile,question:question.trim(),context:{revision:context.revision,unit:'mm',
     part:part?{id:part.id,name:part.name,size:part.size}:null}};
 }
+function agentInput(value) {
+  const {action,requestId,prompt}=value??{};
+  const invalid=()=>error('Ungültiger Chat-Auftrag.',400);
+  if(!value||typeof value!=='object'||Array.isArray(value)||
+    typeof requestId!=='string'||!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(requestId))
+    throw invalid();
+  if(action==='cancel'&&Object.keys(value).length===2)return {action,requestId};
+  if(action==='send'&&Object.keys(value).length===3&&typeof prompt==='string'&&prompt.trim()&&prompt.length<=10000)
+    return {action,requestId,prompt:prompt.trim()};
+  throw invalid();
+}
 async function commitInbox(directory,{id,kind,bytes,target,sourceRevision,digest,desktopCopy,requireAccess}) {
   await mkdir(directory,{recursive:true});
   const name='Tablet-'+id.slice(0,24);
@@ -97,7 +108,7 @@ async function commitInbox(directory,{id,kind,bytes,target,sourceRevision,digest
   }
 }
 
-async function startTabletTransfer({bind,identity,directory,getTarget,confirmPair,validateProject,provider,live,
+async function startTabletTransfer({bind,identity,directory,getTarget,confirmPair,validateProject,provider,live,agent,allowAgent=false,
   peerStore,listenPort=0,allowLoopback=false,testGateway=false}) {
   if(!(allowLoopback&&(bind==='127.0.0.1'||bind==='127.0.0.2'))&&!tabletAddresses().includes(bind))
     throw error('Eine lokale PC-Adresse wählen.');
@@ -107,28 +118,33 @@ async function startTabletTransfer({bind,identity,directory,getTarget,confirmPai
   const incoming=new Map(),sessions=new Map();
   const lifetime=30*60*1000,end=peerStore?Infinity:Date.now()+lifetime;
   const pcName=hostname().slice(0,80)||'Formnaro-PC';
-  let invitation,closed=false,requests=0;
+  let invitation,closed=false,requests=0,agentTurn,pendingTurn;
+  const agentIds=new Map();
   let port;
-  async function invite({remember=false,allowProvider=!!provider,allowLive=!!live}={}){
+  async function invite({remember=false,allowProvider=!!provider,allowLive=!!live,allowAgent:shareAgent=allowAgent}={}){
     const target=targetInfo(await getTarget());
     if(closed)throw error('Diese Tablet-Verbindung wurde beendet.',409);
     const key=secret(),expires=Date.now()+120000;
     const code='FMP1.'+Buffer.from(JSON.stringify({host,port,fingerprint,key})).toString('base64url');
     invitation={key,expires,code,target,remember:!!peerStore&&remember,
-      live:!!live&&allowLive,assistant:!!provider&&allowProvider,pairing:false};
+      live:!!live&&allowLive,assistant:!!provider&&allowProvider,agent:!!agent&&shareAgent===true,pairing:false};
     return {code,expires,target};
   }
   function closeSession(session){
     sessions.delete(session.token);
+    for(const turn of [agentTurn,pendingTurn]){
+      if(turn?.session===session)
+        void turn.submission.then(()=>agent({action:'cancel',requestId:turn.id},session.target.id),()=>{}).catch(()=>{});
+    }
     for(const response of session.pending)response.destroy();
   }
   function connection(target,caps,deviceId){
     if(deviceId)for(const session of sessions.values())if(session.deviceId===deviceId)closeSession(session);
     if(sessions.size>=32)throw error('Zu viele laufende Tablet-Verbindungen.',429);
-    const token=secret(),session={token,target,deviceId,owner:deviceId??randomUUID(),live:caps.live,assistant:caps.assistant,
+    const token=secret(),session={token,target,deviceId,owner:deviceId??randomUUID(),live:caps.live,assistant:caps.assistant,agent:caps.agent,
       expires:Date.now()+lifetime,pending:new Set()};
     sessions.set(token,session);
-    return {token,target,live:session.live,assistant:session.assistant,pcName,connectionStatus:true};
+    return {token,target,live:session.live,assistant:session.assistant,agent:session.agent,pcName,connectionStatus:true};
   }
   function revoke(deviceId){
     if(!peerStore?.revoke(deviceId))return false;
@@ -157,7 +173,7 @@ async function startTabletTransfer({bind,identity,directory,getTarget,confirmPai
           if(typeof input?.device!=='string'||input.device.length<1||input.device.length>80)
             throw error('Ungültiger Gerätename.');
           const remember=entry.remember&&input.remember===true;
-          if(!await confirmPair(input.device,{remember,live:entry.live,assistant:entry.assistant}))
+          if(!await confirmPair(input.device,{remember,live:entry.live,assistant:entry.assistant,agent:entry.agent}))
             throw error('Kopplung wurde am PC abgelehnt.',403);
           if(closed||invitation!==entry||Date.now()>=entry.expires||res.destroyed)
             throw error('Kopplung ist abgelaufen.',401);
@@ -179,7 +195,8 @@ async function startTabletTransfer({bind,identity,directory,getTarget,confirmPai
         const grant=peerStore.authorize(key);
         if(!grant||grant.id!==before.id)throw error('Dieses Tablet wurde entkoppelt.',403);
         if(closed||res.destroyed)return;
-        reply(200,connection(current,{live:!!live&&grant.live,assistant:!!provider&&grant.assistant},grant.id));
+        reply(200,connection(current,{live:!!live&&grant.live,assistant:!!provider&&grant.assistant,
+          agent:!!agent&&grant.agent===true},grant.id));
         return;
       }
       const token=supplied.match(/^Bearer ([A-Za-z0-9_-]{43})$/)?.[1];
@@ -286,6 +303,53 @@ async function startTabletTransfer({bind,identity,directory,getTarget,confirmPai
         }else reply(200,{applied:true});
         return;
       }
+      if(req.url==='/tablet/v1/agent-chat') {
+        if(!session.agent)throw error('Der Agentenchat ist für dieses Tablet nicht freigegeben.',403);
+        let input;
+        if(req.method==='GET')input={action:'state'};
+        else if(req.method==='POST'){
+          const raw=await body(req,64*1024);
+          try{input=agentInput(JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(raw)));}
+          catch(reason){if(reason.status)throw reason;throw error('Ungültiger Chat-Auftrag.',400);}
+        }else throw error('Unbekannter Tablet-Befehl.',404);
+        const current=targetInfo(await getTarget());
+        requireAccess();
+        if(res.destroyed)return;
+        if(current.id!==offered.id)throw error('Am PC ist ein anderes Projekt geöffnet. Tablet erneut verbinden.',409);
+        if(input.action==='cancel'&&agentIds.get(input.requestId)?.session!==session)
+          throw error('Dieser Chat-Auftrag gehört nicht zu dieser Tablet-Verbindung.',403);
+        let result;
+        try {
+          if(input.action==='send'){
+            const owner=agentIds.get(input.requestId);
+            if(owner&&owner.session!==session)throw error('Diese Chat-Auftragskennung ist schon vergeben.',409);
+            if(owner){
+              if(owner.prompt!==input.prompt)throw error('Diese Chat-Auftragskennung ist schon vergeben.',409);
+              result=await owner.submission;
+            }else{
+              if(pendingTurn)throw error('Der Agent nimmt bereits einen Auftrag entgegen.',409);
+              const turn={session,id:input.requestId,prompt:input.prompt,submission:Promise.resolve().then(()=>{
+                requireAccess();
+                return agent(input,offered.id);
+              })};
+              pendingTurn=turn;
+              try{
+                result=await turn.submission;
+                agentTurn=turn;
+                agentIds.set(turn.id,turn);
+                if(agentIds.size>100)agentIds.delete(agentIds.keys().next().value);
+              }finally{pendingTurn=undefined;}
+            }
+          }else result=await agent(input,offered.id);
+        }catch(reason){throw error(reason.message,reason.status??409);}
+        requireAccess();
+        if(input.action==='state'){
+          const canCancel=!!result.requestId&&agentIds.get(result.requestId)?.session===session;
+          result={...result,requestId:canCancel?result.requestId:null,canCancel,project:current.name};
+        }
+        reply(200,{chat:result});
+        return;
+      }
       if(req.url==='/tablet/v1/assistant') {
         if(!session.assistant)throw error('Der KI-Anbieter ist für diese Verbindung ausgeschaltet.',403);
         if(req.method==='GET') {
@@ -364,6 +428,7 @@ async function startTabletTransfer({bind,identity,directory,getTarget,confirmPai
     if(closed)return Promise.resolve();
     closed=true;
     clearTimeout(timer);
+    for(const session of sessions.values())closeSession(session);
     server.closeAllConnections();
     return new Promise(resolve=>server.close(resolve));
   }
@@ -373,7 +438,7 @@ async function startTabletTransfer({bind,identity,directory,getTarget,confirmPai
   }catch(error){await close();throw error;}
 }
 
-function installTabletTransfer(win,{ipcMain,dialog,shell,clipboard,directory,peerDirectory,protection,getTarget,provider,live}) {
+function installTabletTransfer(win,{ipcMain,dialog,shell,clipboard,directory,peerDirectory,protection,getTarget,provider,live,agent}) {
   const peers=peerDirectory&&require('./tablet-peer-store.cjs').createTabletPeerStore(peerDirectory,protection);
   const knownPort=49321;
   let active,invitation,starting=false,generation=0,listenError='';
@@ -384,16 +449,16 @@ function installTabletTransfer(win,{ipcMain,dialog,shell,clipboard,directory,pee
     await server?.close();
     return true;
   };
-  const confirmPair=async(device,{remember,live})=>{
+  const confirmPair=async(device,{remember,live,agent})=>{
     const access=live
       ?'Das Tablet darf am PC Teile auswählen, ein- und ausblenden, isolieren, die Ansicht wechseln, Modellbilder abrufen sowie Skizzen, einzelne CAD-Teile zur Vorschau, Skizzenblockseiten und Projektkopien senden.'
       :'Das Tablet kann Kopien an das ausgewählte CAD-Projekt senden.';
     const result=await dialog.showMessageBox(win,{type:'question',buttons:['Ablehnen','Tablet koppeln'],
       defaultId:0,cancelId:0,title:'Formnaro · Tablet koppeln',message:'Tablet „'+device+'“ verbinden?',
-      detail:access+(remember?' Diese Freigabe gilt auch für spätere Verbindungen, bis du das Tablet entkoppelst.':'')});
+      detail:access+(agent?' Das Tablet kann den Agentenchat auf diesem PC lesen und Aufträge mit den Berechtigungen des PC-Agenten ausführen, einschließlich Modelländerungen und Exporten.':'')+(remember?' Diese Freigabe gilt auch für spätere Verbindungen, bis du das Tablet entkoppelst.':'')});
     return result.response===1;
   };
-  async function openServer(bind,{known,allowProvider,allowLive}){
+  async function openServer(bind,{known,allowProvider,allowLive,allowAgent}){
     const attempt=generation;
     const bundled=join(__dirname,'tablet-project-validator.cjs');
     const {parseCadProject,hasGeometryRefs}=existsSync(bundled)
@@ -410,7 +475,8 @@ function installTabletTransfer(win,{ipcMain,dialog,shell,clipboard,directory,pee
     }
     const server=await startTabletTransfer({bind,identity,directory,getTarget,validateProject,confirmPair,
       ...(known?{peerStore:peers,listenPort:knownPort}:{}),
-      provider:known||allowProvider===true?provider:undefined,live:known||allowLive===true?live:undefined});
+      provider:known||allowProvider===true?provider:undefined,live:known||allowLive===true?live:undefined,
+      agent,allowAgent:allowAgent===true});
     if(attempt!==generation||win.isDestroyed()){
       await server.close();
       throw Error('Tablet-Verbindung wurde geschlossen.');
@@ -445,7 +511,7 @@ function installTabletTransfer(win,{ipcMain,dialog,shell,clipboard,directory,pee
       else peers.revoke(id);
       return true;
     },
-    begin:async({bind,allowProvider,allowLive,remember})=>{
+    begin:async({bind,allowProvider,allowLive,allowAgent,remember})=>{
       if(starting)throw Error('Die Tablet-Verbindung wird schon vorbereitet.');
       starting=true;
       try {
@@ -457,14 +523,14 @@ function installTabletTransfer(win,{ipcMain,dialog,shell,clipboard,directory,pee
           const stopped=close(),attempt=generation;
           await stopped;
           if(attempt!==generation)throw Error('Tablet-Verbindung wurde geschlossen.');
-          await openServer(bind,{known,allowProvider,allowLive});
+          await openServer(bind,{known,allowProvider,allowLive,allowAgent});
           if(known){
             try{peers.setNetwork(network);}
             catch(error){await close();throw error;}
           }
         }
         invitation=known?await active.invite({remember:remember===true,allowProvider:allowProvider===true,
-          allowLive:allowLive===true}):active;
+          allowLive:allowLive===true,allowAgent:allowAgent===true}):active;
         let qr=null;
         try{
           const encoder=require('qrcode-generator')(0,'M');

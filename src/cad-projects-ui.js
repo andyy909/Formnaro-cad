@@ -17,7 +17,7 @@ export function createCadProjectsUI({
     if (!desktop?.beginTabletTransfer) return;
     const panel = dialog.ownerDocument.createElement('details');
     panel.innerHTML =
-      '<summary>Tablet verbinden</summary><label>Lokale PC-Adresse <select id="tablet-pc-address"></select></label> <label><input type="checkbox" id="tablet-pc-allow-ai"> KI-Anbieter für diese Verbindung freigeben</label><div class="project-shortcuts"><button id="tablet-pc-begin" disabled>Kopplungscode erzeugen</button><button id="tablet-pc-copy" disabled>Code kopieren</button><button id="tablet-pc-stop">Verbindung trennen</button><button id="tablet-pc-inbox">Tablet-Eingang öffnen</button></div><p id="tablet-pc-status" role="status" class="small-note"></p>';
+      '<summary>Tablet verbinden</summary><label>Lokale PC-Adresse <select id="tablet-pc-address"></select></label> <label><input type="checkbox" id="tablet-pc-allow-ai"> KI-Anbieter für diese Verbindung freigeben</label><label><input type="checkbox" id="tablet-pc-allow-agent"> Formnaro-Agentenchat teilen (einschließlich Modelländerungen und Exporten)</label><div class="project-shortcuts"><button id="tablet-pc-begin" disabled>Kopplungscode erzeugen</button><button id="tablet-pc-copy" disabled>Code kopieren</button><button id="tablet-pc-stop">Verbindung trennen</button><button id="tablet-pc-inbox">Tablet-Eingang öffnen</button></div><p id="tablet-pc-status" role="status" class="small-note"></p>';
     const liveLabel = dialog.ownerDocument.createElement('label');
     liveLabel.innerHTML =
       '<input type="checkbox" id="tablet-pc-allow-live"> Teile und Ansichten am Tablet steuern lassen';
@@ -79,10 +79,10 @@ export function createCadProjectsUI({
             : info.enabled
               ? 'Warte auf die gespeicherte Netzwerkverbindung.'
               : 'Gespeicherte Tablets sind gerade nicht erreichbar.');
-        const rows = info.devices.map(({ id, name }) => {
+        const rows = info.devices.map(({ id, name, agent }) => {
           const button = dialog.ownerDocument.createElement('button');
           button.type = 'button';
-          button.textContent = name + ' · ' + id.slice(0, 6) + ' entkoppeln';
+          button.textContent = name + ' · ' + id.slice(0, 6) + (agent ? ' · Agent freigegeben' : '') + ' entkoppeln';
           button.dataset.tabletDevice = id;
           button.onclick = () =>
             safe(async () => {
@@ -124,6 +124,7 @@ export function createCadProjectsUI({
             bind: address.value,
             allowProvider: $('allow-ai').checked,
             allowLive: $('allow-live').checked,
+            allowAgent: $('allow-agent').checked,
             remember: $('remember').checked,
           });
           await refreshKnown();

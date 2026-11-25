@@ -210,6 +210,12 @@ function installDesktopAI(win,{settingsFile=path.join(app.getPath('userData'),'a
   },
  };
  return {publicSettings,syncBridge,tabletTarget:(request)=>rpc('privateTabletTarget',request),
-  tabletLive:request=>rpc('privateTabletLive',request),tabletProvider};
+  tabletLive:request=>rpc('privateTabletLive',request),tabletProvider,
+  tabletAgent:async(request,target)=>{
+   if(request.action==='send'&&!bridge)throw Error('Am PC zuerst die lokale KI-Schnittstelle aktivieren.');
+   const result=await rpc('privateTabletAgent',{request,target});
+   return request.action==='state'&&!bridge?{...result,ready:false,
+     status:'Am PC zuerst die lokale KI-Schnittstelle aktivieren.'}:result;
+  }};
 }
 module.exports={installDesktopAI};

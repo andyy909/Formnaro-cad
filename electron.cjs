@@ -94,7 +94,7 @@ app.whenReady().then(async () => {
     require('./backend/tablet-transfer.cjs').installTabletTransfer(win,{ipcMain,dialog,shell,clipboard,
       directory:path.join(projects,'Tablet-Eingang'),getTarget:desktopAI.tabletTarget,
       peerDirectory:dataPath,protection:require('electron').safeStorage,
-      provider:desktopAI.tabletProvider,live:desktopAI.tabletLive});
+      provider:desktopAI.tabletProvider,live:desktopAI.tabletLive,agent:desktopAI.tabletAgent});
   }
   let quittingSources=false,sourceCleanupDone=false;app.on('before-quit',event=>{if(!win.isDestroyed()||!projectStore.hasPackageSources()||sourceCleanupDone)return;event.preventDefault();if(quittingSources)return;quittingSources=true;projectStore.close().catch(error=>console.error('Private package source cleanup: '+error.message)).finally(()=>{sourceCleanupDone=true;app.quit();});});
   const {installLayouts,layoutDirectory}=require('./backend/layouts.cjs');

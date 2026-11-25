@@ -63,6 +63,23 @@ export function moveSketchPoints(sketch, indices, delta) {
     out.points[i] = out.points[i].map((v, k) => String(Number((Number(v) + delta[k]).toPrecision(14))));
   return out;
 }
+export function sketchViewport(box, width, height) {
+  if (!(width > 0 && height > 0)) return box;
+  const [x, y, w, h] = box;
+  const aspect = width / height;
+  const nextWidth = Math.max(w, h * aspect);
+  const nextHeight = Math.max(h, w / aspect);
+  return [x - (nextWidth - w) / 2, y - (nextHeight - h) / 2, nextWidth, nextHeight];
+}
+
+export function sketchVisibleGridStep(span, spacing) {
+  const fallback = 10 ** Math.floor(Math.log10(span / 10));
+  if (!(spacing > 0 && Number.isFinite(spacing))) return fallback;
+  const multiplier = Math.ceil(span / spacing / 80);
+  const step = spacing * Math.max(1, multiplier);
+  return Number.isFinite(step) ? step : fallback;
+}
+
 export function createSketchCamera() {
   let box = null;
   return {

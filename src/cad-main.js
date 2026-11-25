@@ -1047,7 +1047,14 @@ async function privateTabletLive(command) {
       inheritedHidden:ancestors(node,p).some(container=>container.hidden),suppressed:!!node.suppressed,
       loaded:assemblyDisplay.isLoaded(node.id),canSetVisibility:allowed(node),canIsolate:canIsolate(node)}))};
 }
-const tabletRpc={privateTabletTarget,privateTabletLive};
+function privateTabletAgent({request,target}){
+  const ensureTarget=()=>{
+    if(target!==controller.projectScope())throw Error('Am PC ist ein anderes Projekt geöffnet.');
+  };
+  if(request.action!=='cancel')ensureTarget();
+  return aiUI.externalAgentRequest(request,request.action==='cancel'?undefined:ensureTarget);
+}
+const tabletRpc={privateTabletTarget,privateTabletLive,privateTabletAgent};
 tabletSketchUI=createCadTabletSketchUI({
   controller, view, ready:()=>{
     if(activeEasyKind())throw Error('Tablet-Skizzen sind in der normalen CAD-Oberfläche verfügbar.');

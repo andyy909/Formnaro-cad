@@ -5,6 +5,10 @@ import { installSketchProfileUI } from './sketch-profile-ui.js';
 import { moveProfilePoints, profileGaps } from './sketch-profile.js';
 import { mountSketchPractice } from './cad-sketch-practice-ui.js';
 import { createSketchViewCache } from './sketch-view-cache.js';
+import { drawingSize, drawnMeasurement, resizeDrawnShape } from './sketch-draw-dimensions.js';
+import { createSketchCanvasDimensions } from './sketch-canvas-dimensions.js';
+import { createSketchMoveReadout } from './sketch-move-readout.js';
+import { alignSketchPoints, sketchContourHandles } from './sketch-align.js';
 import { commonFrame } from './common-tool-operations.js';
 import { meshSourceAtPath } from './cad-mesh-source-tree.js';
 import { resolveSketch, defaultSketch } from './mesh-engine/mesh-sketch.js';
@@ -13,8 +17,26 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { defaultCadSketch, resolveCadSketch, cadSketchExpression } from './cad-sketch.js';
 import { cadSelectionContext } from './cad-interface-state.js';
 import { cadContourLinkProblems } from './cad-linked-contours-data.js';
-import { createSketchHistory, sketchSnap, moveSketchPoints, createSketchCamera } from './sketch-interaction.js';
+import {
+  createSketchHistory,
+  sketchSnap,
+  moveSketchPoints,
+  createSketchCamera,
+  sketchViewport,
+  sketchVisibleGridStep,
+} from './sketch-interaction.js';
 import './cad-sketch.css';
+
+const quickSketchTools = [
+  ['select', 'Auswahl', 'V'],
+  ['line', 'Linie', 'L'],
+  ['rectangle', 'Rechteck', 'R'],
+  ['circle', 'Kreis', 'K'],
+  ['arc', 'Bogen', 'B'],
+  ['construction', 'Hilfslinie', 'H'],
+  ['move', 'Kontur verschieben', 'M'],
+  ['align', 'Ausrichten', 'A'],
+];
 
 export function createCadSketchUI({
   controller,
@@ -135,7 +157,7 @@ export function createCadSketchUI({
       template ? 'Skizzenvorlage: ' + template.name : 'Bearbeitbare Skizze',
       `<div class="sketch-editor"><div><label class="dialog-label">${t('Kontur')}<select id="sketch-kind"><option value="rectangle">${t('Rechteck')}</option><option value="circle">${t('Kreis')}</option><option value="polygon">${t('Geschlossene Kontur')}</option></select></label><p class="small-note">${t('Im Zeichenfeld ziehen: Rechteck / Kreis. Einfache Kontur: Punkte anklicken, automatisch geschlossen. Erweiterte Konturen unten einschalten. Maße in mm; Formeln mit + − * / und Klammern.')}</p><svg id="sketch-board" viewBox="-50 -50 100 100" role="application" aria-label="${t('Skizzenfläche in Millimetern')}" tabindex="0"></svg><div class="ai-controls"><button id="sketch-clear">${t('Kontur leeren')}</button><button id="sketch-last">${t('Letzten Punkt entfernen')}</button></div><div id="sketch-points"></div></div><div><fieldset><legend>${t('Feste Maße / Maßbeziehungen')}</legend><div id="sketch-dimensions"></div></fieldset><fieldset><legend>${t('Benannte Maße')}</legend><p class="small-note">${t('Beispiel: innen = breite − 2 * wand. Namen ohne Leerzeichen, z. B. breite, wand.')}</p><div id="sketch-variables"></div><button id="sketch-variable-add">＋ ${t('Maß')}</button></fieldset><div id="sketch-preview-3d" aria-label="${t('Native 3D-Vorschau der Extrusion')}"></div><p id="sketch-message" role="status"></p><div class="modal-actions"><button id="sketch-preview">${t('Vorschau berechnen')}</button><button id="sketch-apply" class="primary" disabled>${t(edit ? 'Skizze ändern' : 'Extrudieren und hinzufügen')}</button><button id="sketch-cancel">${t('Abbrechen')}</button></div></div></div>`,
     );
-    $('modal').classList.add('sketch-modal');
+    $('modal').classList.add('sketch-modal', 'sketch-workspace');
     $('sketch-kind').value = s.sketch.kind;
     if (s.linked) {
       const linkPanel = document.createElement('fieldset');
@@ -240,11 +262,99 @@ export function createCadSketchUI({
       tool = s.linked ? 'pan' : 'draw',
       profileUI,
       constraintsUI;
+    let heldDimension, editTarget, alignmentSource, moveTimer;
+    const measurements = createSketchCanvasDimensions(board, { edit: openDimension });
+    const moveReadout = createSketchMoveReadout(board);
+    const dimensionEditor = document.createElement('form');
+    dimensionEditor.className = 'sketch-dimension-entry';
+    dimensionEditor.setAttribute('popover', 'manual');
+    const measureField = document.createElement('input');
+    measureField.type = 'text';
+    measureField.inputMode = 'decimal';
+    measureField.required = true;
+    const measureUnit = document.createElement('span');
+    measureUnit.textContent = 'mm';
+    const acceptMeasure = document.createElement('button');
+    acceptMeasure.textContent = t('OK');
+    const cancelMeasure = document.createElement('button');
+    cancelMeasure.type = 'button';
+    cancelMeasure.textContent = t('Abbrechen');
+    cancelMeasure.onclick = () => closeDimension(true);
+    dimensionEditor.append(measureField, measureUnit, acceptMeasure, cancelMeasure);
+    board.after(dimensionEditor);
+    const alignment = document.createElement('div');
+    alignment.className = 'sketch-align-controls';
+    alignment.hidden = true;
+    const alignAxes = document.createElement('select');
+    alignAxes.setAttribute('aria-label', t('Ausrichtungsachse'));
+    for (const [value, label] of [['xy', 'X und Y'], ['x', 'Nur X'], ['y', 'Nur Y']])
+      alignAxes.add(new Option(t(label), value));
+    const alignHint = document.createElement('span');
+    alignHint.setAttribute('role', 'status');
+    alignment.append(alignAxes, alignHint);
+    board.before(alignment);
+    const modeSwitch = document.createElement('div');
+    modeSwitch.className = 'sketch-workspace-mode';
+    modeSwitch.setAttribute('role', 'group');
+    modeSwitch.setAttribute('aria-label', t('Skizzenmodus'));
+    for (const [value, label] of [['simple', 'Einfach'], ['advanced', 'Erweitert']]) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.dataset.sketchModeChoice = value;
+      button.textContent = t(label);
+      button.onclick = () => setWorkspaceMode(value);
+      modeSwitch.append(button);
+    }
+    $('sketch-kind').parentElement.before(modeSwitch);
+    function setWorkspaceMode(mode) {
+      $('modal').dataset.sketchMode = mode;
+      for (const button of modeSwitch.children)
+        button.setAttribute('aria-pressed', String(button.dataset.sketchModeChoice === mode));
+      syncTransformTools();
+    }
+    setWorkspaceMode(s.sketch.version >= 2 ? 'advanced' : 'simple');
     const toolbar = document.createElement('div');
     toolbar.className = 'sketch-canvas-toolbar';
     toolbar.innerHTML =
-      '<label>Werkzeug<select id="sketch-tool"><option value="draw">Zeichnen</option><option value="select">Punkte wählen / ziehen</option><option value="pan">Ansicht verschieben</option></select></label><label>Fangraster (mm)<input id="sketch-grid" type="number" min="0" step="0.1" value="1"></label><button id="sketch-fit">Einpassen</button><button id="sketch-undo" title="Strg+Z">Zurück</button><button id="sketch-redo" title="Strg+Umschalt+Z">Vor</button><button id="sketch-expand">Vergrößern</button>';
+      '<label>Werkzeug<select id="sketch-tool"><option value="draw">Zeichnen</option><option value="select">Punkte wählen / ziehen</option><option value="pan">Ansicht verschieben</option></select></label><label>Rasterweite (mm)<input id="sketch-grid" type="number" min="0" step="any" value="1"></label><label class="sketch-toggle"><input id="sketch-show-grid" type="checkbox" checked> Raster</label><label class="sketch-toggle"><input id="sketch-grid-snap" type="checkbox" checked> Rasterfang</label><label class="sketch-toggle"><input id="sketch-point-snap" type="checkbox" checked> Punktfang</label><button id="sketch-fit">Einpassen</button><button id="sketch-undo" title="Strg+Z">Zurück</button><button id="sketch-redo" title="Strg+Umschalt+Z">Vor</button><button id="sketch-expand" aria-pressed="false">Vergrößern</button>';
+    const quickToolbar = document.createElement('div');
+    quickToolbar.className = 'sketch-quick-tools';
+    quickToolbar.hidden = s.linked;
+    quickToolbar.setAttribute('role', 'group');
+    quickToolbar.setAttribute('aria-label', t('Skizzenwerkzeuge'));
+    for (const [value, label, shortcut] of quickSketchTools) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.dataset.sketchQuickTool = value;
+      button.textContent = t(label);
+      button.title = t(label) + ' (' + shortcut + ')';
+      button.setAttribute('aria-keyshortcuts', shortcut);
+      button.setAttribute('aria-pressed', 'false');
+      button.onclick = () => chooseQuickTool(value);
+      quickToolbar.append(button);
+    }
+    const relations = document.createElement('button');
+    relations.id = 'sketch-open-relations';
+    relations.type = 'button';
+    relations.disabled = s.linked;
+    relations.textContent = t('Abhängigkeiten');
+    relations.onclick = () => {
+      if (s.sketch.version < 2) profileUI.enable();
+      if (s.sketch.version < 3) $('sketch-constraints-enable').click();
+      setTool('select');
+      $('sketch-constraints').scrollIntoView({ block: 'nearest' });
+    };
+    quickToolbar.append(relations);
+    board.before(quickToolbar);
     board.before(toolbar);
+    const toolSelect = $('sketch-tool');
+    toolSelect.add(new Option(t('Kontur verschieben'), 'move'), toolSelect.options[2]);
+    toolSelect.add(new Option(t('Ausrichten'), 'align'), toolSelect.options[3]);
+    syncTransformTools();
+    const boardResize = new ResizeObserver(() => {
+      if (state === s) draw();
+    });
+    boardResize.observe(board);
     function disposePreview() {
       cancelAnimationFrame(raf);
       controls?.dispose();
@@ -260,11 +370,17 @@ export function createCadSketchUI({
     };
     $('modal').addEventListener('close', closed);
     s.dispose = () => {
+      clearMoveReadout();
+      moveReadout.dispose();
+      closeDimension();
+      measurements.clear();
       disposePreview();
       renderer?.dispose();
       renderer?.forceContextLoss();
+      boardResize.disconnect();
       $('modal').removeEventListener('close', closed);
-      $('modal').classList.remove('sketch-modal', 'sketch-profile-active');
+      $('modal').classList.remove('sketch-modal', 'sketch-profile-active', 'sketch-workspace', 'sketch-expanded');
+      delete $('modal').dataset.sketchMode;
     };
     s.message = (message, error = false) => {
       if (state !== s) return;
@@ -272,6 +388,10 @@ export function createCadSketchUI({
       $('sketch-message').classList.toggle('ai-error', error);
     };
     function changed({ record = true, solved = false } = {}) {
+      heldDimension = undefined;
+      closeDimension();
+      alignmentSource = undefined;
+      syncAlignHint();
       constraintsUI?.dirty();
       draftView.invalidate();
       if (record && (s.sketch.version < 3 || solved)) draftHistory.record(s.sketch);
@@ -383,6 +503,7 @@ export function createCadSketchUI({
       profileUI?.refresh();
       constraintsUI?.refresh();
       readonlyProfile();
+      syncQuickTools();
     }
     function readonlyProfile() {
       if (!s.linked) return;
@@ -400,8 +521,7 @@ export function createCadSketchUI({
           for (const input of $(id).querySelectorAll('input,select,button')) input.disabled = true;
         }
       for (const option of $('sketch-tool').options) option.disabled = option.value !== 'pan';
-      $('sketch-tool').value = 'pan';
-      board.dataset.tool = 'pan';
+      setTool('pan');
     }
     function svg(kind, attrs) {
       const el = document.createElementNS(ns, kind);
@@ -424,21 +544,31 @@ export function createCadSketchUI({
         (data.geometry ? data.handles.map((handle) => handle.point) : null) ??
         (s.sketch.points ?? []).map((p) => p.map(Number)).filter((p) => p.every(Number.isFinite));
       s.drawPoints = points;
-      const box = camera2d.view() ?? camera2d.fit(points, r?.diameter ?? 0),
-        extent = box[2] / 2;
+      const viewport = board.getBoundingClientRect();
+      const square = camera2d.view() ?? camera2d.fit(points, r?.diameter ?? 0);
+      const box = sketchViewport(square, viewport.width, viewport.height);
+      const extent = Math.min(box[2], box[3]) / 2;
       board.setAttribute('viewBox', box.join(' '));
-      const step = 10 ** Math.floor(Math.log10(box[2] / 10));
+      const step = sketchVisibleGridStep(Math.max(box[2], box[3]), Number($('sketch-grid').value));
+      const showGrid = $('sketch-show-grid').checked;
       for (const horizontal of [true, false]) {
         const lo = horizontal ? box[1] : box[0],
           hi = lo + (horizontal ? box[3] : box[2]);
-        for (let p = Math.ceil(lo / step) * step; p <= hi; p += step)
+        const drawGridLine = (p, style) =>
           svg('line', {
             x1: horizontal ? box[0] : p,
             y1: horizontal ? p : box[1],
             x2: horizontal ? box[0] + box[2] : p,
             y2: horizontal ? p : box[1] + box[3],
-            class: p === 0 ? 'axis' : 'grid',
+            class: style,
           });
+        if (showGrid) {
+          const first = Math.ceil(lo / step);
+          const count = Math.min(100, Math.max(0, Math.floor(hi / step) - first + 1));
+          for (let offset = 0; offset < count; offset++)
+            if (first + offset !== 0) drawGridLine((first + offset) * step, 'grid');
+        }
+        if (lo <= 0 && hi >= 0) drawGridLine(0, 'axis');
       }
       if ([2, 3, 4].includes(s.sketch.version))
         s.drawPoints = profileUI.render(extent, { resolved: data.geometry, handles: data.handles }) ?? [];
@@ -459,6 +589,11 @@ export function createCadSketchUI({
         for (const handle of board.querySelectorAll('[data-point-index]'))
           handle.classList.toggle('selected', selected.has(Number(handle.dataset.pointIndex)));
       constraintsUI?.render(data.geometry, data.handles, [...selected], extent);
+      const anchor = s.drawPoints[alignmentSource];
+      if (anchor)
+        svg('circle', { cx: anchor[0], cy: -anchor[1], r: 8 / boardScale(), class: 'sketch-align-anchor' });
+      measurements.render(heldDimension);
+      if (editTarget) positionDimensionEditor();
     }
     function point(e) {
       const p = board.createSVGPoint();
@@ -467,18 +602,274 @@ export function createCadSketchUI({
       const q = p.matrixTransform(board.getScreenCTM().inverse());
       return [q.x, -q.y];
     }
-    const tolerance = () => (camera2d.view()[2] / Math.max(1, board.getBoundingClientRect().width)) * 9;
-    function snap(p, exclude = []) {
-      const midpoints = [2, 3, 4].includes(s.sketch.version) ? draftView.read(s.sketch).midpoints : undefined;
+    function boardScale() {
+      const transform = board.getScreenCTM();
+      return Math.hypot(transform?.a ?? 0, transform?.b ?? 0) || 1;
+    }
+    const tolerance = () => 9 / boardScale();
+    function snapResult(p, exclude = []) {
+      const pointSnap = $('sketch-point-snap').checked;
+      const midpoints = pointSnap && [2, 3, 4].includes(s.sketch.version) ? draftView.read(s.sketch).midpoints : undefined;
       return sketchSnap(p, {
-        points: s.drawPoints ?? [],
+        points: pointSnap ? (s.drawPoints ?? []) : [],
         midpoints,
-        grid: Number($('sketch-grid').value),
+        grid: $('sketch-grid-snap').checked ? Number($('sketch-grid').value) : 0,
         tolerance: tolerance(),
         exclude,
-      }).point;
+      });
+    }
+    const snap = (p, exclude) => snapResult(p, exclude).point;
+    function closeDimension(restoreFocus = false) {
+      if (!editTarget) return;
+      const { anchor } = editTarget;
+      editTarget = undefined;
+      dimensionEditor.hidePopover();
+      if (restoreFocus && anchor.isConnected) anchor.focus({ preventScroll: true });
+    }
+    function positionDimensionEditor() {
+      const label = editTarget.anchor.getBoundingClientRect();
+      const surface = board.getBoundingClientRect();
+      const width = dimensionEditor.offsetWidth, height = dimensionEditor.offsetHeight;
+      dimensionEditor.style.left = Math.max(surface.left, Math.min(label.left, surface.right - width)) + 'px';
+      dimensionEditor.style.top = Math.max(surface.top, Math.min(label.top, surface.bottom - height)) + 'px';
+    }
+    function openDimension(anchor, key, measurement) {
+      editTarget = { anchor, key, measurement };
+      measureField.setAttribute('aria-label', anchor.getAttribute('aria-label'));
+      measureField.value = String(measurement.values[key]);
+      measureField.setCustomValidity('');
+      if (!dimensionEditor.matches(':popover-open')) dimensionEditor.showPopover();
+      positionDimensionEditor();
+      measureField.focus({ preventScroll: true });
+      measureField.select();
+    }
+    measureField.oninput = () => measureField.setCustomValidity('');
+    dimensionEditor.onkeydown = (event) => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      event.stopPropagation();
+      closeDimension(true);
+    };
+    dimensionEditor.onsubmit = (event) => {
+      event.preventDefault();
+      if (!editTarget) return;
+      const numeral = measureField.value.trim().replace(',', '.');
+      if (!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(numeral)) {
+        measureField.setCustomValidity(t('Bitte ein Maß in Millimetern eingeben.'));
+        measureField.reportValidity();
+        return;
+      }
+      const { key, measurement } = editTarget;
+      closeDimension(true);
+      run(() => measurement.resize(key, Number(numeral)));
+    };
+    function showDraggedMeasurements(origin, end) {
+      const shape = s.sketch.version >= 2 ? $('sketch-profile-shape').value : s.sketch.kind;
+      const from = shape === 'line' ? profileUI.lineStart(origin) : origin;
+      const values = drawingSize(shape, from, end);
+      board.querySelector('.sketch-drawing-preview')?.remove();
+      if (!values) return;
+      if (values.radius !== undefined)
+        svg('circle', { cx: from[0], cy: -from[1], r: values.radius, class: 'sketch-drawing-preview' });
+      else if (values.x !== undefined)
+        svg('rect', { x: Math.min(from[0], end[0]), y: -Math.max(from[1], end[1]), width: values.x, height: values.y,
+          class: 'sketch-drawing-preview' });
+      measurements.render({ shape, start: from, end, values });
+    }
+    function showDrawnMeasure(target) {
+      const shape = target.ids ? $('sketch-profile-shape').value : s.sketch.kind;
+      if (state !== s || start || tool !== 'draw' || shape !== target.shape) return;
+      const data = draftView.read(s.sketch);
+      const measured = drawnMeasurement(target, data);
+      if (!measured?.values || Object.values(measured.values).some((value) => !Number.isFinite(value) || value <= 0)) return;
+      const ticket = s.ticket;
+      heldDimension = {
+        ...measured,
+        shape,
+        async resize(key, value) {
+          if (state !== s || ticket !== s.ticket || start || tool !== 'draw')
+            throw Error(t('Die Zeichnung wurde inzwischen geändert.'));
+          const draft = resizeDrawnShape(s.sketch, target, data, key, value);
+          if (draft.version >= 3) {
+            const accepted = await constraintsUI.solve({ draft, affected: target.ids });
+            if (!accepted) {
+              showDrawnMeasure(target);
+              return;
+            }
+          } else {
+            s.sketch = draft;
+            fields();
+            changed();
+          }
+          if (target.shape === 'line') {
+            const line = draftView.read(s.sketch).geometry?.elements.find((element) => element.id === target.ids[0]);
+            if (line) profileUI.updateLineEnd(target.ids[0], line.end);
+          }
+          showDrawnMeasure(target);
+        },
+      };
+      measurements.render(heldDimension);
+    }
+    function clearMoveReadout() {
+      clearTimeout(moveTimer);
+      moveReadout.clear();
+    }
+    function finishMoveReadout(delta) {
+      if (!delta?.some((value) => Math.abs(value) > 1e-8)) return;
+      clearTimeout(moveTimer);
+      moveReadout.show(delta, { active: false });
+      moveTimer = setTimeout(() => moveReadout.clear(), 4200);
+    }
+    function movementAnchor(index) {
+      const ref = draftView.read(s.sketch).handles[index]?.references[0];
+      return ref && { ...ref, origin: [...s.drawPoints[index]] };
+    }
+    function finishSolvedMovement(anchor) {
+      if (!anchor) return;
+      const { geometry } = draftView.read(s.sketch);
+      const point = geometry?.elements.find(({ id }) => id === anchor.id)?.[anchor.field];
+      if (point) finishMoveReadout(point.map((value, axis) => value - anchor.origin[axis]));
+    }
+    function syncTransformTools() {
+      const select = $('sketch-tool');
+      if (!select) return;
+      const advanced = $('modal').dataset.sketchMode === 'advanced';
+      if (!advanced && ['move', 'align'].includes(tool)) setTool('select');
+      for (const option of select.options)
+        if (['move', 'align'].includes(option.value)) option.hidden = !advanced;
+    }
+    function nearestPoint(p, radius = tolerance()) {
+      let best = radius, nearest;
+      for (const [index, q] of (s.drawPoints ?? []).entries()) {
+        const distance = Math.hypot(q[0] - p[0], q[1] - p[1]);
+        if (distance <= radius && (nearest === undefined || distance < best)) {
+          best = distance;
+          nearest = index;
+        }
+      }
+      return nearest;
+    }
+    function contourIndices(anchor) {
+      if (s.sketch.version >= 2)
+        return sketchContourHandles(s.sketch, draftView.read(s.sketch).handles, anchor);
+      return s.sketch.kind === 'polygon' ? (s.drawPoints ?? []).map((_, index) => index) : [];
+    }
+    function outerContourAnchor() {
+      if (s.sketch.version < 2) return s.sketch.kind === 'polygon' ? 0 : undefined;
+      const outer = s.sketch.loops.find((loop) => loop.role === 'outer');
+      if (!outer) return undefined;
+      const index = draftView.read(s.sketch).handles.findIndex((handle) =>
+        handle.references.some(({ id }) => outer.elements.includes(id)),
+      );
+      return index < 0 ? undefined : index;
+    }
+    function syncAlignHint() {
+      alignment.hidden = tool !== 'align';
+      alignHint.textContent = t(alignmentSource === undefined ? 'Punkt an der zu verschiebenden Kontur wählen.'
+        : 'Bezugspunkt oder Ursprung wählen.');
+    }
+    async function alignAt(p) {
+      const hit = nearestPoint(p);
+      if (alignmentSource === undefined) {
+        if (hit === undefined || !contourIndices(hit).length) {
+          alignHint.textContent = t('Punkt einer bearbeitbaren Kontur wählen.');
+          return;
+        }
+        alignmentSource = hit;
+        syncAlignHint();
+        draw();
+        return;
+      }
+      const source = alignmentSource;
+      const target = hit ?? (Math.hypot(...p) <= tolerance() ? [0, 0] : undefined);
+      const indices = selected.size > 1 && selected.has(source) ? [...selected] : contourIndices(source);
+      try {
+        const result = alignSketchPoints(s.sketch,
+          { points: s.drawPoints, source, target, axes: alignAxes.value, selected: indices }, cadSketchExpression);
+        selected.clear();
+        alignmentSource = undefined;
+        if (result.sketch.version >= 3) {
+          const anchor = movementAnchor(source);
+          if (!await constraintsUI.solve({ draft: result.sketch })) {
+            alignHint.textContent = t('Ausrichtung passt nicht zu den vorhandenen Skizzenbedingungen.');
+            return;
+          }
+          if (state === s && tool === 'align') finishSolvedMovement(anchor);
+        } else {
+          s.sketch = result.sketch;
+          fields();
+          changed();
+          finishMoveReadout(result.delta);
+        }
+      } catch (error) {
+        alignHint.textContent = t(error.message);
+      }
+    }
+    function clearPointerGuides() {
+      board.querySelector('.sketch-snap-guide')?.remove();
+      profileUI?.drawPreview?.(null);
+    }
+    function drawPointerGuides(event) {
+      const aim = snapResult(point(event));
+      profileUI?.drawPreview?.(aim.point, camera2d.view()[2] / 2, start ? snap(start.p) : undefined);
+      let marker = board.querySelector('.sketch-snap-guide');
+      if (!aim.kind) {
+        marker?.remove();
+        return;
+      }
+      marker ??= svg('circle', { class: 'sketch-snap-guide', 'aria-hidden': 'true' });
+      marker.setAttribute('data-kind', aim.kind);
+      marker.setAttribute('cx', aim.point[0]);
+      marker.setAttribute('cy', -aim.point[1]);
+      marker.setAttribute('r', 5 / boardScale());
+    }
+    function syncQuickTools() {
+      const shape = $('sketch-profile-shape')?.value;
+      const value = tool !== 'draw' ? tool : s.sketch.version >= 2 ? shape : null;
+      quickToolbar.dataset.profile = String(s.sketch.version >= 2);
+      for (const button of quickToolbar.querySelectorAll('[data-sketch-quick-tool]'))
+        button.setAttribute('aria-pressed', String(button.dataset.sketchQuickTool === value));
+    }
+    function setTool(value) {
+      if (tool !== value) profileUI?.cancelDrawing?.();
+      tool = value;
+      $('sketch-tool').value = value;
+      board.dataset.tool = value;
+      clearPointerGuides();
+      heldDimension = undefined;
+      closeDimension();
+      measurements.clear();
+      clearMoveReadout();
+      alignmentSource = undefined;
+      syncAlignHint();
+      syncQuickTools();
+      draw();
+    }
+    function chooseQuickTool(value) {
+      if (s.linked) return;
+      if (['select', 'move', 'align'].includes(value)) {
+        if (value !== 'select') setWorkspaceMode('advanced');
+        setTool(value);
+      }
+      else {
+        if (['arc', 'construction'].includes(value) || s.sketch.version < 2) setWorkspaceMode('advanced');
+        const initial = s.sketch.version < 2;
+        if (initial) {
+          profileUI.enable();
+          if (!edit && !draft && !imported && !attachment && !template && value !== 'construction')
+            $('sketch-profile-role').value = 'outer';
+        }
+        const shape = $('sketch-profile-shape');
+        if (shape.value !== value) {
+          shape.value = value;
+          shape.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+        setTool('draw');
+      }
+      board.focus({ preventScroll: true });
     }
     function restoreDraft(direction) {
+      clearMoveReadout();
       s.sketch = draftHistory[direction]();
       constraintsUI?.restore();
       selected.clear();
@@ -489,10 +880,10 @@ export function createCadSketchUI({
     }
     $('sketch-undo').onclick = () => restoreDraft('undo');
     $('sketch-redo').onclick = () => restoreDraft('redo');
-    $('sketch-tool').onchange = () => {
-      tool = $('sketch-tool').value;
-      board.dataset.tool = tool;
-    };
+    $('sketch-tool').onchange = () => setTool($('sketch-tool').value);
+    $('sketch-grid').oninput = draw;
+    $('sketch-show-grid').onchange = draw;
+    for (const id of ['sketch-grid-snap', 'sketch-point-snap']) $(id).onchange = clearPointerGuides;
     $('sketch-fit').onclick = () => {
       const r = draftView.read(s.sketch).resolved;
       camera2d.fit(
@@ -504,7 +895,10 @@ export function createCadSketchUI({
     };
     $('sketch-expand').onclick = () => {
       $('modal').classList.toggle('sketch-expanded');
-      $('sketch-expand').textContent = $('modal').classList.contains('sketch-expanded') ? 'Verkleinern' : 'Vergrößern';
+      const expanded = $('modal').classList.contains('sketch-expanded');
+      $('sketch-expand').textContent = expanded ? 'Verkleinern' : 'Vergrößern';
+      $('sketch-expand').setAttribute('aria-pressed', String(expanded));
+      draw();
     };
     board.onwheel = (e) => {
       e.preventDefault();
@@ -514,10 +908,28 @@ export function createCadSketchUI({
     };
     board.oncontextmenu = (e) => e.preventDefault();
     board.onkeydown = (e) => {
-      if ((e.ctrlKey || e.metaKey) && ['z', 'y'].includes(e.key.toLowerCase())) {
+      const key = e.key.toLowerCase();
+      let handled = false;
+      if ((e.ctrlKey || e.metaKey) && ['z', 'y'].includes(key)) {
+        restoreDraft(key === 'y' || e.shiftKey ? 'redo' : 'undo');
+        handled = true;
+      } else if (!s.linked && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        const shortcut = quickSketchTools.find(([, , letter]) => letter.toLowerCase() === key);
+        if (shortcut) {
+          chooseQuickTool(shortcut[0]);
+          handled = true;
+        } else if (key === 'escape' && tool === 'align') {
+          alignmentSource = undefined;
+          syncAlignHint();
+          draw();
+          handled = true;
+        } else if (key === 'escape') handled = !!profileUI?.cancelDrawing();
+        else if (key === 'enter' && tool === 'draw') handled = !!profileUI?.finishOpen();
+        if (handled) clearPointerGuides();
+      }
+      if (handled) {
         e.preventDefault();
         e.stopPropagation();
-        restoreDraft(e.key.toLowerCase() === 'y' || e.shiftKey ? 'redo' : 'undo');
       }
     };
     board.onpointerdown = (e) => {
@@ -526,13 +938,27 @@ export function createCadSketchUI({
       board.focus({ preventScroll: true });
       const p = point(e),
         pan = s.linked || e.button === 1 || tool === 'pan';
-      start = { p, screen: [e.clientX, e.clientY], pan, before: structuredClone(s.sketch), moved: false };
+      closeDimension();
+      heldDimension = undefined;
+      measurements.clear();
+      clearMoveReadout();
+      if (!pan && e.button === 0 && profileUI?.handleLineEdit?.(p, tolerance())) return;
+      if (!pan && tool === 'align') {
+        void alignAt(p);
+        return;
+      }
+      start = { p, screen: [e.clientX, e.clientY], pan, tool, before: structuredClone(s.sketch), moved: false };
+      if (!pan && tool === 'move') {
+        const hit = nearestPoint(p);
+        const anchor = hit ?? (e.target.closest('.contour:not(.contour-open)') ? outerContourAnchor() : undefined);
+        if (anchor !== undefined) {
+          start.drag = contourIndices(anchor);
+          if (hit !== undefined) start.p = [...s.drawPoints[hit]];
+        }
+        if (!start.drag?.length) s.message('Eine bearbeitbare Kontur wählen.', true);
+      }
       if (!pan && tool === 'select') {
-        const hits = (s.drawPoints ?? [])
-            .map((q, i) => ({ i, d: Math.hypot(q[0] - p[0], q[1] - p[1]) }))
-            .filter((q) => q.d <= tolerance())
-            .sort((a, b) => a.d - b.d),
-          hit = hits[0]?.i;
+        const hit = nearestPoint(p);
         if (!e.shiftKey && !e.ctrlKey) constraintsUI?.clearElementSelection();
         if (hit !== undefined && (s.sketch.kind === 'polygon' || [2, 3, 4].includes(s.sketch.version))) {
           if (e.shiftKey || e.ctrlKey) {
@@ -544,12 +970,16 @@ export function createCadSketchUI({
         } else if (!e.shiftKey && !e.ctrlKey) selected.clear();
         draw();
       }
+      if (start.drag?.length && s.sketch.version >= 3) start.anchor = movementAnchor(start.drag[0]);
       board.setPointerCapture(e.pointerId);
     };
     board.onpointermove = (e) => {
-      if (!start) return;
+      if (!start) {
+        if (tool === 'draw' && !s.linked) drawPointerGuides(e);
+        return;
+      }
       if (start.pan) {
-        const scale = camera2d.view()[2] / Math.max(1, board.getBoundingClientRect().width);
+        const scale = 1 / boardScale();
         camera2d.pan((start.screen[0] - e.clientX) * scale, (start.screen[1] - e.clientY) * scale);
         start.screen = [e.clientX, e.clientY];
         draw();
@@ -563,34 +993,56 @@ export function createCadSketchUI({
             ? moveProfilePoints(start.before, start.drag, delta, cadSketchExpression)
             : moveSketchPoints(start.before, start.drag, delta);
           start.moved = true;
+          start.delta = delta;
           changed({ record: false });
+          moveReadout.show(delta, { active: true });
         } catch (error) {
           s.message(error.message, true);
         }
+      } else if (start.tool === 'draw') {
+        drawPointerGuides(e);
+        showDraggedMeasurements(snap(start.p), snap(point(e)));
       }
+    };
+    board.onpointerleave = () => {
+      if (!start) clearPointerGuides();
     };
     board.onpointerup = (e) => {
       if (!start) return;
       const gesture = start;
       start = null;
+      clearPointerGuides();
+      measurements.clear();
+      board.querySelector('.sketch-drawing-preview')?.remove();
       if (gesture.pan) return;
-      if (tool === 'select') {
+      if (gesture.tool === 'select' || gesture.tool === 'move') {
         if (gesture.moved) {
           if (s.sketch.version >= 3) {
-            void constraintsUI.solve({ before: gesture.before });
+            moveReadout.clear();
+            void constraintsUI.solve({ before: gesture.before }).then((accepted) => {
+              if (accepted && state === s && !start && tool === gesture.tool) finishSolvedMovement(gesture.anchor);
+            });
             return;
           }
           draftHistory.record(s.sketch);
           fields();
           changed({ record: false });
+          finishMoveReadout(gesture.delta);
         }
         return;
       }
       const end = snap(point(e)),
         origin = snap(gesture.p);
       if ([2, 3, 4].includes(s.sketch.version)) {
-        profileUI.pointerUp(origin, end);
-        if (s.sketch.version >= 3) void constraintsUI.solve();
+        const shape = $('sketch-profile-shape').value;
+        const added = profileUI.pointerUp(origin, end);
+        const solved = added && s.sketch.version >= 3 ? constraintsUI.solve() : null;
+        if (Array.isArray(added) && ['line', 'construction', 'circle', 'rectangle'].includes(shape)) {
+          const direction = end.map((value, axis) => value < origin[axis] ? -1 : 1);
+          const measure = () => showDrawnMeasure({ shape, ids: added, direction });
+          if (solved) void solved.then((accepted) => { if (accepted) measure(); });
+          else measure();
+        }
         return;
       }
       if (s.sketch.kind === 'polygon') {
@@ -608,6 +1060,7 @@ export function createCadSketchUI({
         );
       fields();
       changed();
+      if (s.sketch.kind !== 'polygon') showDrawnMeasure({ shape: s.sketch.kind });
     };
     board.onpointercancel = () => {
       if (start?.moved) {
@@ -616,10 +1069,15 @@ export function createCadSketchUI({
         changed({ record: false });
       }
       start = null;
+      clearPointerGuides();
+      measurements.clear();
+      clearMoveReadout();
+      board.querySelector('.sketch-drawing-preview')?.remove();
     };
     $('sketch-kind').onchange = () => {
       const kind = $('sketch-kind').value;
       if (kind === 'profile') {
+        setWorkspaceMode('advanced');
         profileUI.enable();
         return;
       }
@@ -954,7 +1412,12 @@ export function createCadSketchUI({
       message: s.message,
       controller,
       isCurrent: () => state === s,
+      desktop: true,
+      prepareLineEdit: () => setTool('draw'),
     });
+    $('sketch-profile-shape').addEventListener('change', syncQuickTools);
+    $('sketch-profile-enable').addEventListener('click', () => setWorkspaceMode('advanced'));
+    syncQuickTools();
     constraintsUI = installSketchConstraintsUI({
       s,
       properties: $('sketch-profile-properties'),

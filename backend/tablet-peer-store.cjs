@@ -16,7 +16,8 @@ function createTabletPeerStore(directory,protection){
       if(state.version!==1||!Array.isArray(state.devices)||state.devices.length>16||
         state.devices.some(device=>!deviceIdPattern.test(device?.id??'')||
           !/^[0-9a-f]{64}$/.test(device.digest??'')||typeof device.name!=='string'||device.name.length>80||
-          typeof device.live!=='boolean'||typeof device.assistant!=='boolean')||
+          typeof device.live!=='boolean'||typeof device.assistant!=='boolean'||
+          (device.agent!==undefined&&typeof device.agent!=='boolean'))||
         (state.network!==null&&(typeof state.network!=='string'||!state.network||state.network.length>200))||
         (state.identity!==null&&(typeof state.identity?.cert!=='string'||typeof state.identity?.key!=='string')))
         throw Error();
@@ -46,13 +47,13 @@ function createTabletPeerStore(directory,protection){
     if(state.identity)throw Error('Der PC hat bereits eine gespeicherte Identität.');
     save({...state,identity:{cert:cert.toString('utf8'),key:protection.encryptString(key.toString('utf8')).toString('base64')}});
   }
-  function grant(name,{live,assistant}){
+  function grant(name,{live,assistant,agent=false}){
     const state=read();
     if(state.devices.length>=16)throw Error('Vor einer neuen Kopplung ein bekanntes Tablet entkoppeln.');
     const key=randomBytes(32).toString('base64url'),id=randomUUID();
-    const device={id,name,live,assistant,digest:keyDigest(key).toString('hex')};
+    const device={id,name,live,assistant,agent,digest:keyDigest(key).toString('hex')};
     save({...state,devices:[...state.devices,device]});
-    return {id,key,live,assistant};
+    return {id,key,live,assistant,agent};
   }
   function authorize(key){
     if(typeof key!=='string'||!deviceKeyPattern.test(key))return null;
@@ -68,7 +69,7 @@ function createTabletPeerStore(directory,protection){
   return {identity,saveIdentity,grant,authorize,revoke,network:()=>read().network,
     has:id=>read().devices.some(device=>device.id===id),
     setNetwork:network=>{const state=read();if(network!==state.network)save({...state,network});},
-    list:()=>read().devices.map(({id,name,live,assistant})=>({id,name,live,assistant}))};
+    list:()=>read().devices.map(({id,name,live,assistant,agent=false})=>({id,name,live,assistant,agent}))};
 }
 
 module.exports={createTabletPeerStore};
