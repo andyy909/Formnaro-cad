@@ -405,6 +405,8 @@ export function installSketchProfileUI({
           return;
         }
         const { center, radius } = sketchCircleFromThreePoints(pending[0], pending[1], end);
+        if (radius < 0.005 || radius > 5000)
+          throw Error('Kreisdurchmesser außerhalb 0,01–10000 mm. Einen anderen Punkt wählen.');
         const entities = profilePrimitive('circle', center, [center[0] + radius, center[1]]);
         s.sketch = appendProfileLoop(s.sketch, entities, role);
         activeId = entities[0].id;
@@ -639,7 +641,7 @@ export function installSketchProfileUI({
       if (cursor && pending.length === 2) {
         try {
           const circle = sketchCircleFromThreePoints(...pending, cursor);
-          if (circle.radius <= 5000) preview = circle;
+          if (circle.radius >= 0.005 && circle.radius <= 5000) preview = circle;
         } catch {
           // The user can choose another point until a valid circle is possible.
         }
