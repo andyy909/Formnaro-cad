@@ -34,7 +34,6 @@ button:focus-visible,.object-item:focus-visible,summary:focus-visible{outline:2p
 #align-panel[data-cad-align] #align-reset,#align-panel[data-cad-align] #align-close{grid-column:1/-1}
 @media(max-width:1000px){body.show-right-panel .right-panel{display:block}}
 #startup-phase{position:absolute;left:50%;top:48px;transform:translateX(-50%);z-index:12;padding:8px 14px;border-radius:7px;background:#243b4e;color:#fff;font-size:13px;pointer-events:none}#startup-phase[hidden]{display:none}
-dialog.cad-corner-dialog{position:fixed;inset:72px 16px auto auto;margin:0;max-width:min(560px,calc(100vw - 32px));z-index:40}
 .cad-scale-dimensions .cad-scale-dimension:disabled{opacity:1}
 .cad-scale-dimensions[data-editable] .cad-scale-dimension{pointer-events:auto}
 .cad-scale-dimensions[data-editable] button.cad-scale-dimension:is(:hover,:focus-visible){outline:2px solid #3983af;outline-offset:2px}

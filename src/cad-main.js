@@ -33,7 +33,7 @@ import {hasGeometryRefs,isGeometryRef} from './cad-geometry-ref.js';
 import './cad-assembly-display.css';
 import {createCadAssemblyDisplay} from './cad-assembly-display.js';
 import {createCadJointsUI} from './cad-joints-ui.js';
-import {formatUiNumber,preserveUiNumber} from './ui-numbers.js';
+import {preserveUiNumber} from './ui-numbers.js';
 import {createCadThicknessUI} from './cad-thickness-ui.js';
 import './mesh-import.css';
 import {combinedPlacementBounds,modelPlacementDelta} from './model-placement.js';
@@ -432,17 +432,12 @@ async function resize({target,size,corner,revision}){
 function scalingPending(){return !!cornerSession||scaleApplyPending||view.isScalePending();}
 function dimensions({target,corner,item}){
  const sizes=item.localBounds.size.map((v,k)=>v*Math.hypot(item.transform[k*4],item.transform[k*4+1],item.transform[k*4+2]));
- modal('Eckmaße','<p>Die gegenüberliegende Ecke und der lokale Boden bleiben stehen.</p><div class="input-row">'+sizes.map((value,k)=>'<label>'+['X','Y','Z'][k]+'<input id="corner-size-'+k+'" type="text" inputmode="decimal" value="'+formatUiNumber(value,preferences.language)+'"></label>').join('')+'</div><div class="modal-actions"><button id="corner-apply" class="primary">Übernehmen</button></div>',{modeless:true});
- const revision=controller.revision(),scope=controller.projectScope(),dialog=$('modal'),button=$('corner-apply');
- const inputs=sizes.map((_,k)=>$('corner-size-'+k));
- const inputSize=()=>inputs.map((input,k)=>preserveUiNumber(Number(input.value.trim().replace(',','.')),sizes[k]));
+ const revision=controller.revision(),scope=controller.projectScope();
+ const sizeFor=(axis,value)=>sizes.map((original,k)=>axis===k?preserveUiNumber(value,original):original);
  const equalSize=(left,right)=>left.every((value,k)=>value===right[k]);
- const valid=size=>size.every(value=>Number.isFinite(value)&&value>=.01&&value<=10000);
  const ownsRevision=()=>scope===controller.projectScope()&&revision===controller.revision();
- let sequence=0,timer=null,running=null,latest=null,prepared=null,failure=null,exactShown=false,closed=false;
- const dialogSequence=modalSequence;
- dialog.classList.add('cad-corner-dialog');
- const current=()=>!closed&&cornerSession===session&&dialog.open&&dialogSequence===modalSequence&&ownsRevision();
+ let sequence=0,timer=null,running=null,latest=null,prepared=null,failure=null,exactShown=false,closed=false,applying=false;
+ const current=()=>!closed&&cornerSession===session&&ownsRevision();
  function discardPrepared(){
   if(exactShown&&ownsRevision())view.clearPreview();
   exactShown=false;
@@ -477,39 +472,27 @@ function dimensions({target,corner,item}){
  function requestSize(size){
   sequence++;clearTimeout(timer);timer=null;latest=null;failure=null;requestedSize=null;
   discardPrepared();
-  if(!current()||!valid(size)||equalSize(size,sizes)){view.clearCornerPreview();return;}
+  if(!current()||!size||equalSize(size,sizes)){view.clearCornerPreview();return;}
   requestedSize=size;
   view.previewCornerSize({item,corner,size});
   latest={size,sequence};
   timer=setTimeout(()=>{timer=null;startLatest();},150);
  }
- function finish({abort=true,close=true}={}){
+ function finish({abort=true}={}){
   if(closed)return;
   closed=true;sequence++;clearTimeout(timer);timer=null;latest=null;
   if(cornerSession===session)cornerSession=null;
   discardPrepared();view.setCornerDimensions(null);view.clearCornerPreview();
   if(abort&&running&&ownsRevision()&&controller.cancel()){lastDisplayed=null;preparedDisplay=null;void safe(scheduleRefresh);}
-  dialog.classList.remove('cad-corner-dialog');
-  if(close&&dialog.open&&dialogSequence===modalSequence)dialog.close();
   updateState();
  }
- const session={finish,ownsRevision};cornerSession=session;
- dialog.addEventListener('close',()=>finish({close:false}),{once:true});
- view.setCornerDimensions({item,sizes,onEdit:(axis,value)=>{
-  if(!current()||button.disabled)return;
-  inputs[axis].value=String(value);
-  button.click();
- }});
- updateState();
- button.onclick=()=>safe(async()=>{
-  if(button.disabled)return;
-  const size=inputSize();
-  if(equalSize(size,sizes)){dialog.close();return;}
-  if(!valid(size))throw Error('Ungültige Eckmaße.');
-  if(!current())throw Error('Das Projekt wurde inzwischen geändert.');
+ const apply=(axis,value)=>safe(async()=>{
+  if(applying||!current())return;
+  const size=sizeFor(axis,value);
+  if(equalSize(size,sizes)){finish();return;}
   if(!requestedSize||!equalSize(size,requestedSize)||failure)requestSize(size);
   clearTimeout(timer);timer=null;startLatest();
-  button.disabled=true;for(const input of inputs)input.disabled=true;
+  applying=true;
   try{
    while(running)await running;
    if(!current())return;
@@ -519,12 +502,14 @@ function dimensions({target,corner,item}){
    scaleApplyPending=true;
    try{await applyProposal(proposal);}finally{scaleApplyPending=false;}
    finish({abort:false});
-  }finally{button.disabled=false;for(const input of inputs)input.disabled=false;}
+  }finally{applying=false;}
  });
- for(const input of inputs){
-  input.oninput=()=>requestSize(inputSize());
-  input.onkeydown=event=>{if(event.key==='Enter'){event.preventDefault();button.click();}};
- }
+ const session={finish,ownsRevision};cornerSession=session;
+ view.setCornerDimensions({item,sizes,controls:{
+  preview:(axis,value)=>{if(current()&&!applying)requestSize(value===null?null:sizeFor(axis,value));},
+  apply,cancel:()=>finish(),isApplying:()=>applying,
+ }});
+ updateState();
 }
 
 const view=createCadRenderer({host:$('canvas-host'),viewport:$('viewport'),getProject:project,getScene,getSelection,select,canEdit:()=>!!window.__cadReady&&!cornerSession&&!scaleApplyPending&&(!partPropertiesUI?.editing()||partPropertiesUI?.picking())&&!partPropertiesUI?.exploded()&&(!referenceRebindUI?.state()||referenceRebindUI.state().picking)&&!jointsUI?.state()&&!busy&&nativeSceneScope===controller.projectScope()&&nativeScene?.revision===controller.revision()&&(!selection.some(t=>t.path.length)||sourceDisplayKey===sourceViewKey()),onGesture:gesture,onSnapGesture:previewGearGesture,onResize:resize,onDimensions:dimensions,onError:error=>safe(()=>{throw error;}),getPreferences:()=>preferences,onViewUpdate:()=>{alignmentMarks?.draw();tools?.draw?.();marksView?.draw();}});
@@ -1148,7 +1133,7 @@ document.addEventListener('click',event=>{
   if(event.target.closest('button,input,select,textarea,[role="button"]')){event.preventDefault();event.stopImmediatePropagation();}
   return;
  }
- if(!scalingPending()||event.target.closest('.cad-corner-dialog,.cad-scale-dimensions[data-editable]'))return;
+ if(!scalingPending()||event.target.closest('.cad-scale-dimensions[data-editable]'))return;
  if(scaleNavigation.has(name)||scaleInterruptions.has(name))return;
  if(event.target.closest('button,input,select,textarea,[role="button"]')){event.preventDefault();event.stopImmediatePropagation();}
 },true);
@@ -1164,13 +1149,13 @@ document.querySelectorAll('[data-view]').forEach(button=>button.onclick=()=>view
 for(const name of Object.keys(actions))if(!['measure','section','fit','projection','save','save-as','export','copy'].includes(name)&&typeof actions[name]==='function'){
  const action=actions[name];actions[name]=(...args)=>{inspectionUI?.close();thicknessUI?.close();return action(...args);};
 }
-$('ai-open').onclick=()=>safe(()=>aiUI.openChat());$('magnet-mode').onclick=()=>safe(magnet);$('modal-close').onclick=()=>{if(cornerSession){cornerSession.finish();return;}functionsUI?.cancel();if($("modal").classList.contains("ai-modal")){$("modal").close();return;}if(localStlTask)escape();$('modal').close();if(activePreview)escape();};$('modal').addEventListener('cancel',()=>{if(!$('modal').classList.contains('ai-modal'))escape();});$('open-file').onchange=()=>safe(async()=>{const file=$('open-file').files[0];$('open-file').value='';if(file)await openFile(file);});$('import-file').onchange=()=>safe(()=>{const files=Array.from($('import-file').files);$('import-file').value='';if(files.length)return importDialog(exchangeMainFile(files,{freecad:true}),{files});});
+$('ai-open').onclick=()=>safe(()=>aiUI.openChat());$('magnet-mode').onclick=()=>safe(magnet);$('modal-close').onclick=()=>{functionsUI?.cancel();if($("modal").classList.contains("ai-modal")){$("modal").close();return;}if(localStlTask)escape();$('modal').close();if(activePreview)escape();};$('modal').addEventListener('cancel',()=>{if(!$('modal').classList.contains('ai-modal'))escape();});$('open-file').onchange=()=>safe(async()=>{const file=$('open-file').files[0];$('open-file').value='';if(file)await openFile(file);});$('import-file').onchange=()=>safe(()=>{const files=Array.from($('import-file').files);$('import-file').value='';if(files.length)return importDialog(exchangeMainFile(files,{freecad:true}),{files});});
 
 for(const [id,key]of [['toggle-left','library'],['toggle-right','inspector']])$(id).onclick=()=>safe(()=>layoutUI.togglePanel(key));
 
 $('viewport').addEventListener('dragover',event=>{event.preventDefault();event.dataTransfer.dropEffect='copy';});$('viewport').addEventListener('drop',event=>{event.preventDefault();void safe(async()=>{if(event.dataTransfer.files.length){const files=Array.from(event.dataTransfer.files);return importDialog(exchangeMainFile(files,{freecad:true}),{files});}const plugin=event.dataTransfer.getData('application/x-offlinecad-plugin');if(plugin){const [id,shapeId]=JSON.parse(plugin),pack=plugins.find(pack=>pack.manifest.id===id);if(!pack)throw Error('Plugin fehlt.');return addPlugin(pack.manifest,shapeId,event);}const type=event.dataTransfer.getData('text/plain');if(type)return addShape(type,event);});});
 
-document.addEventListener('keydown',event=>{if(!window.__cadReady)return;if(event.key==='Escape'){if(functionsUI?.state()?.projectPreview)event.preventDefault();escape();return;}if(event.target.closest('input,textarea,select,[contenteditable="true"]')||$('modal').open&&!cornerSession||layoutUI.isActive()||drawingUI?.state()||projectParametersUI?.state())return;const ctrl=event.ctrlKey||event.metaKey,key=event.key.toLowerCase();if(scalingPending()){const action=ctrl?{z:event.shiftKey?'redo':'undo',y:'redo',o:'open'}[key]:key==='f'?'fit':null;if(action){event.preventDefault();void safe(actions[action]);}return;}if(referenceRebindUI?.state()){if(!ctrl&&key==='f'){event.preventDefault();view.fit();return;}event.preventDefault();toast('Bezugsneuzuordnung zuerst übernehmen oder abbrechen.');return;}if(partPropertiesUI?.editing()){if(!ctrl&&key==='f'){event.preventDefault();view.fit();return;}if(ctrl||['delete','backspace','arrowleft','arrowright','arrowup','arrowdown','pageup','pagedown','t','s','r','l','m','d','w'].includes(key)){event.preventDefault();toast('Teileeigenschaften zuerst übernehmen oder schließen.');return;}}if(meshHoleFillUI?.state()||meshRepairUI?.state()||(meshReduceUI?.state()||meshRemeshUI?.state()||(meshSmoothUI?.state()||meshSculptUI?.state())||meshEraseFillUI?.state()||meshMakeSolidUI?.state()||(meshHollowUI?.state()||meshFeaturesUI?.state()))||meshPartitionDraft()){if(!ctrl&&key==='f'){event.preventDefault();view.fit();return;}if(ctrl||['delete','backspace','arrowleft','arrowright','arrowup','arrowdown','pageup','pagedown','t','s','r','l','m','d','w'].includes(key)){event.preventDefault();toast('Netzbearbeitung zuerst übernehmen oder abbrechen.');return;}}if(meshSelectionUI?.state()){if(ctrl&&['z','y'].includes(key)){event.preventDefault();void safe(()=>key==='y'||event.shiftKey?meshSelectionUI.redo():meshSelectionUI.undo());return;}if(!ctrl&&key==='f'){event.preventDefault();view.fit();return;}if(ctrl||['delete','backspace','arrowleft','arrowright','arrowup','arrowdown','pageup','pagedown','t','s','r','l','m','d','w'].includes(key)){event.preventDefault();toast('Netz-Flächenauswahl zuerst übernehmen oder abbrechen.');return;}}if(modelingUI?.state()||advancedFreeCADUI?.state()){if(!ctrl&&key==='f'){event.preventDefault();view.fit();return;}if(ctrl||['delete','backspace','arrowleft','arrowright','arrowup','arrowdown','pageup','pagedown','t','s','r','l','m','d','w'].includes(key)){event.preventDefault();toast('CAD-Bearbeitung zuerst übernehmen oder abbrechen.');return;}}if(ctrl&&key==="a"){event.preventDefault();select((nativeScene?.objects??[]).filter(item=>!item.target.path.length&&!item.hidden&&view.allows(item.target.rootId)).map(item=>item.target));return;}if(!ctrl&&["t","s","r"].includes(key)){event.preventDefault();setMode({t:"translate",s:"scale",r:"rotate"}[key]);return;}let action;if(ctrl)action={z:event.shiftKey?'redo':'undo',y:'redo',d:'duplicate',c:'copy',v:'paste',g:event.shiftKey?'ungroup':'group',s:event.shiftKey?'save-as':'save',o:'open'}[key];else action={delete:'delete',backspace:'delete',f:'fit',l:'align',m:'mirror',d:'drop',w:'workplane-set'}[key];if(action){event.preventDefault();void safe(actions[action]);return;}if(['arrowleft','arrowright','arrowup','arrowdown','pageup','pagedown'].includes(key)){event.preventDefault();const step=preferences.snap||1,delta={arrowleft:[-step,0,0],arrowright:[step,0,0],arrowup:[0,step,0],arrowdown:[0,-step,0],pageup:[0,0,step],pagedown:[0,0,-step]}[key],frame=activeFrame(),world=new THREE.Vector3(...delta).transformDirection(new THREE.Matrix4().fromArray(frame)).multiplyScalar(step);void safe(()=>gesture({targets:selected({editable:true}).map(value=>value.target),delta:translate(world.toArray()),revision:controller.revision()}));}});
+document.addEventListener('keydown',event=>{if(!window.__cadReady)return;if(event.key==='Escape'){if(functionsUI?.state()?.projectPreview)event.preventDefault();escape();return;}if(event.target.closest('input,textarea,select,[contenteditable="true"]')||$('modal').open||layoutUI.isActive()||drawingUI?.state()||projectParametersUI?.state())return;const ctrl=event.ctrlKey||event.metaKey,key=event.key.toLowerCase();if(scalingPending()){const action=ctrl?{z:event.shiftKey?'redo':'undo',y:'redo',o:'open'}[key]:key==='f'?'fit':null;if(action){event.preventDefault();void safe(actions[action]);}return;}if(referenceRebindUI?.state()){if(!ctrl&&key==='f'){event.preventDefault();view.fit();return;}event.preventDefault();toast('Bezugsneuzuordnung zuerst übernehmen oder abbrechen.');return;}if(partPropertiesUI?.editing()){if(!ctrl&&key==='f'){event.preventDefault();view.fit();return;}if(ctrl||['delete','backspace','arrowleft','arrowright','arrowup','arrowdown','pageup','pagedown','t','s','r','l','m','d','w'].includes(key)){event.preventDefault();toast('Teileeigenschaften zuerst übernehmen oder schließen.');return;}}if(meshHoleFillUI?.state()||meshRepairUI?.state()||(meshReduceUI?.state()||meshRemeshUI?.state()||(meshSmoothUI?.state()||meshSculptUI?.state())||meshEraseFillUI?.state()||meshMakeSolidUI?.state()||(meshHollowUI?.state()||meshFeaturesUI?.state()))||meshPartitionDraft()){if(!ctrl&&key==='f'){event.preventDefault();view.fit();return;}if(ctrl||['delete','backspace','arrowleft','arrowright','arrowup','arrowdown','pageup','pagedown','t','s','r','l','m','d','w'].includes(key)){event.preventDefault();toast('Netzbearbeitung zuerst übernehmen oder abbrechen.');return;}}if(meshSelectionUI?.state()){if(ctrl&&['z','y'].includes(key)){event.preventDefault();void safe(()=>key==='y'||event.shiftKey?meshSelectionUI.redo():meshSelectionUI.undo());return;}if(!ctrl&&key==='f'){event.preventDefault();view.fit();return;}if(ctrl||['delete','backspace','arrowleft','arrowright','arrowup','arrowdown','pageup','pagedown','t','s','r','l','m','d','w'].includes(key)){event.preventDefault();toast('Netz-Flächenauswahl zuerst übernehmen oder abbrechen.');return;}}if(modelingUI?.state()||advancedFreeCADUI?.state()){if(!ctrl&&key==='f'){event.preventDefault();view.fit();return;}if(ctrl||['delete','backspace','arrowleft','arrowright','arrowup','arrowdown','pageup','pagedown','t','s','r','l','m','d','w'].includes(key)){event.preventDefault();toast('CAD-Bearbeitung zuerst übernehmen oder abbrechen.');return;}}if(ctrl&&key==="a"){event.preventDefault();select((nativeScene?.objects??[]).filter(item=>!item.target.path.length&&!item.hidden&&view.allows(item.target.rootId)).map(item=>item.target));return;}if(!ctrl&&["t","s","r"].includes(key)){event.preventDefault();setMode({t:"translate",s:"scale",r:"rotate"}[key]);return;}let action;if(ctrl)action={z:event.shiftKey?'redo':'undo',y:'redo',d:'duplicate',c:'copy',v:'paste',g:event.shiftKey?'ungroup':'group',s:event.shiftKey?'save-as':'save',o:'open'}[key];else action={delete:'delete',backspace:'delete',f:'fit',l:'align',m:'mirror',d:'drop',w:'workplane-set'}[key];if(action){event.preventDefault();void safe(actions[action]);return;}if(['arrowleft','arrowright','arrowup','arrowdown','pageup','pagedown'].includes(key)){event.preventDefault();const step=preferences.snap||1,delta={arrowleft:[-step,0,0],arrowright:[step,0,0],arrowup:[0,step,0],arrowdown:[0,-step,0],pageup:[0,0,step],pagedown:[0,0,-step]}[key],frame=activeFrame(),world=new THREE.Vector3(...delta).transformDirection(new THREE.Matrix4().fromArray(frame)).multiplyScalar(step);void safe(()=>gesture({targets:selected({editable:true}).map(value=>value.target),delta:translate(world.toArray()),revision:controller.revision()}));}});
 
 const externalAutomation=createCadAutomationSession({onStart:(method,id)=>window.offlinecadDesktop?.automationProgress?.({id,phase:method,revision:controller.revision()}),dispatch:(method,args)=>access.dispatch(method,args),cancel:method=>{controller.cancel();if(method==='preview')clearPreview();},discard:id=>access.discard(id),completedPreview:async(result,id)=>{if(!activePreview||activePreview.aiInProgress&&activePreview.automationRequestId===id)await showPreview(result);},failedPreview:id=>{if(activePreview?.aiInProgress&&activePreview.automationRequestId===id)clearPreview();}});
 window.offlinecadDesktop?.onAutomationCancel?.(id=>externalAutomation.cancel(id));

@@ -765,11 +765,12 @@ export function createCadRenderer({
   scalePreviewStatus.setAttribute('role', 'status');
   viewport.append(scalePreviewStatus);
   let cornerDimensions = null,
+    cornerClick = null,
     cornerPreview = null,
     pendingScale = null;
   function setCornerDimensions(data) {
     cornerDimensions = data;
-    if (data) scaleDimensions.update({ bounds: data.item.localBounds, worldMatrix: data.item.worldMatrix, sizes: data.sizes, onEdit: data.onEdit });
+    if (data) scaleDimensions.update({ bounds: data.item.localBounds, worldMatrix: data.item.worldMatrix, sizes: data.sizes, controls: data.controls });
     else scaleDimensions.hide();
     invalidate('corner-dimensions');
   }
@@ -796,7 +797,7 @@ export function createCadRenderer({
     const next = multiplyCadMatrices(parent, resized.transform),
       delta = matrix(multiplyCadMatrices(next, inverseCadMatrix(data.item.worldMatrix)));
     if (showDimensions)
-      scaleDimensions.update({ bounds: data.item.localBounds, worldMatrix: next, sizes, onEdit: data === cornerPreview ? cornerDimensions?.onEdit : undefined });
+      scaleDimensions.update({ bounds: data.item.localBounds, worldMatrix: next, sizes, controls: data === cornerPreview ? cornerDimensions?.controls : undefined });
     for (const [mesh, original] of data.matrices) {
       mesh.matrix.copy(delta).multiply(original);
       mesh.matrixWorldNeedsUpdate = true;
@@ -1205,6 +1206,11 @@ export function createCadRenderer({
     cast(event);
     return cadVisibleRayHit(raycaster, sources.children, [...bodies.children, ...assemblyBoxes.proxies]);
   }
+  function freeCornerSpace(event) {
+    if (visualHit(event)) return false;
+    const visible = [...preview.children, ...handles.children].filter((object) => object.visible);
+    return raycaster.intersectObjects(visible, false).length === 0;
+  }
   function visualTargets(event) {
     cast(event);
     return cadVisibleRayTargets(raycaster, sources.children, [...bodies.children, ...assemblyBoxes.proxies]);
@@ -1299,6 +1305,12 @@ export function createCadRenderer({
     'pointerdown',
     (event) => {
       if (event.button !== 0 || gizmo.dragging) return;
+      if (cornerDimensions) {
+        cornerClick = freeCornerSpace(event) ? { x: event.clientX, y: event.clientY, id: event.pointerId, session: cornerDimensions } : null;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        return;
+      }
       if (pendingCommit || !canEdit()) {
         event.preventDefault();
         event.stopImmediatePropagation();
@@ -1511,6 +1523,14 @@ export function createCadRenderer({
     }
   });
   renderer.domElement.addEventListener('pointerup', (event) => {
+    if (cornerClick?.id === event.pointerId && event.button === 0) {
+      const click = cornerClick;
+      cornerClick = null;
+      if (cornerDimensions === click.session && Math.hypot(event.clientX - click.x, event.clientY - click.y) < 4 && freeCornerSpace(event)) {
+        if (!scaleDimensions.commit() && !cornerDimensions.controls.isApplying()) cornerDimensions.controls.cancel();
+      }
+      return;
+    }
     if (interactionDrag) {
       const completed = interactionDrag;
       interactionDrag = null;
@@ -1555,6 +1575,7 @@ export function createCadRenderer({
     updateMarquee(start, event);
   });
   function cancel() {
+    cornerClick = null;
     clearCornerPreview();
     if (pendingScale) {
       if (pendingScale.revision === getScene()?.revision)
@@ -1601,6 +1622,7 @@ export function createCadRenderer({
     return active;
   }
   renderer.domElement.addEventListener('pointercancel', () => {
+    cornerDimensions?.controls.cancel();
     cancel();
     document.getElementById('selection-marquee')?.style.setProperty('display', 'none');
   });

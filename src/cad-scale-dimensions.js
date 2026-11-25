@@ -25,18 +25,40 @@ export function createScaleDimensions({ viewport, projectPoint, getPreferences }
   let state = null,
     lastDraw = null,
     editor = null;
-  function closeEditor({ focus = false } = {}) {
+  function closeEditor() {
     if (!editor) return;
     const { axis, input } = editor;
     editor = null;
     input.remove();
     const { label } = rows[axis];
     label.style.visibility = '';
-    if (focus) label.focus();
+  }
+  function readValue(input) {
+    const text = input.value.trim().replace(',', '.');
+    const value = Number(text);
+    return /^(?:\d+(?:\.\d*)?|\.\d+)$/.test(text) && value >= 0.01 && value <= 10000 ? value : null;
+  }
+  function commit() {
+    if (!editor || !state?.controls) return false;
+    const { axis, input } = editor, value = readValue(input);
+    if (value === null) {
+      input.setAttribute('aria-invalid', 'true');
+      input.focus();
+      input.select();
+      return true;
+    }
+    const { apply } = state.controls;
+    closeEditor();
+    apply(axis, value);
+    return true;
   }
   function edit(axis) {
-    if (!state?.onEdit) return;
-    closeEditor();
+    if (!state?.controls || state.controls.isApplying()) return;
+    if (editor?.axis === axis) return editor.input.focus();
+    if (editor) {
+      closeEditor();
+      state.controls.preview(axis, null);
+    }
     const { label } = rows[axis], input = document.createElement('input');
     input.type = 'text';
     input.inputMode = 'decimal';
@@ -49,33 +71,24 @@ export function createScaleDimensions({ viewport, projectPoint, getPreferences }
     label.style.visibility = 'hidden';
     overlay.append(input);
     editor = { axis, input };
-    input.addEventListener('blur', () => {
-      if (editor?.input === input) closeEditor();
+    input.addEventListener('input', () => {
+      input.removeAttribute('aria-invalid');
+      state?.controls?.preview(axis, readValue(input));
     });
-    input.addEventListener('input', () => input.removeAttribute('aria-invalid'));
     input.addEventListener('keydown', (event) => {
       if (event.isComposing || (event.key !== 'Enter' && event.key !== 'Escape')) return;
       event.preventDefault();
       event.stopPropagation();
-      if (event.key === 'Escape') return closeEditor({ focus: true });
-      const text = input.value.trim().replace(',', '.');
-      const value = Number(text);
-      if (!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(text) || value < 0.01 || value > 10000) {
-        input.setAttribute('aria-invalid', 'true');
-        input.select();
-        return;
-      }
-      const submit = state.onEdit;
-      closeEditor();
-      submit(axis, value);
+      if (event.key === 'Escape') state?.controls?.cancel();
+      else commit();
     });
     input.focus();
     input.select();
   }
-  function update({ bounds, worldMatrix, sizes, onEdit }) {
-    if (!onEdit) closeEditor();
-    state = { bounds, worldMatrix, sizes, onEdit };
-    overlay.toggleAttribute('data-editable', !!onEdit);
+  function update({ bounds, worldMatrix, sizes, controls }) {
+    if (!controls) closeEditor();
+    state = { bounds, worldMatrix, sizes, controls };
+    overlay.toggleAttribute('data-editable', !!controls);
     draw();
   }
   function draw() {
@@ -97,7 +110,7 @@ export function createScaleDimensions({ viewport, projectPoint, getPreferences }
       rect.width,
       rect.height,
       sizes,
-      !!state.onEdit,
+      !!state.controls,
       getPreferences().language,
     ]);
     if (signature === lastDraw) return;
@@ -155,7 +168,7 @@ export function createScaleDimensions({ viewport, projectPoint, getPreferences }
         x = Math.max(...corners.map((p) => p.x)) - rect.left + 76;
         y = center.y - rect.top + axis * 44;
       }
-      label.disabled = !state.onEdit;
+      label.disabled = !state.controls;
       label.dataset.value = String(sizes[axis]);
       label.textContent = `${'XYZ'[axis]} · ${names[axis]} ${sizes[axis].toLocaleString(english ? 'en-US' : 'de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} mm`;
       const halfWidth = label.offsetWidth / 2,
@@ -195,6 +208,7 @@ export function createScaleDimensions({ viewport, projectPoint, getPreferences }
   return {
     update,
     draw,
+    commit,
     hide() {
       closeEditor();
       state = null;
