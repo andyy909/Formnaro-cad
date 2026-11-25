@@ -140,7 +140,7 @@
     },
     {
       "path": "backend/desktop-ai.cjs",
-      "sha256": "0eaa2972f616b6ffe9aeb0a5941f43c17c29a011f630f4a190f4624d9b4e17f7"
+      "sha256": "3b3f261cbb51587f0eb642054fe758083fa9fc138034c5e51e8ec2cdbd5ec1e1"
     },
     {
       "path": "backend/ai-lab-storage.cjs",
