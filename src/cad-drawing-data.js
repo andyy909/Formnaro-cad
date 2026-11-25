@@ -318,9 +318,10 @@ function circleIntersections(cx, cy, radius, R) {
   const distance = Math.hypot(cx, cy);
   if (distance < DETAIL_EPS) return [];
   if (distance > radius + R + DETAIL_EPS || distance < Math.abs(radius - R) - DETAIL_EPS) return [];
-  const along = (radius * radius - R * R + distance * distance) / (2 * distance),
-    heightSquared = radius * radius - along * along,
-    tolerance = DETAIL_EPS * Math.max(1, radius * radius);
+  // Locate the shared chord from the aperture origin along the source-centre direction.
+  const along = (R * R - radius * radius + distance * distance) / (2 * distance),
+    heightSquared = R * R - along * along,
+    tolerance = DETAIL_EPS * Math.max(1, R * R);
   if (heightSquared < -tolerance) return [];
   const height = Math.sqrt(Math.max(0, heightSquared)),
     ux = cx / distance,
@@ -364,14 +365,13 @@ function clipDetailLine(curve, R) {
 function clipDetailCircle(curve, R) {
   const [cx, cy] = curve.center,
     radius = curve.radius,
-    intersections = circleIntersections(cx, cy, radius, R);
-  if (!intersections.length)
-    return pointRadius([cx + radius, cy], R) ? [{ kind: 'circle' }] : [];
-  const angles = [...new Set(intersections.map((p) => modAngle(Math.atan2(p[1] - cy, p[0] - cx))))].sort(
-    (a, b) => a - b,
-  );
-  if (angles.length < 2)
-    return pointRadius([cx + radius, cy], R) ? [{ kind: 'circle' }] : [];
+    distance = Math.hypot(cx, cy);
+  if (distance + radius <= R + DETAIL_EPS) return [{ kind: 'circle' }];
+  const intersections = circleIntersections(cx, cy, radius, R),
+    angles = [...new Set(intersections.map((p) => modAngle(Math.atan2(p[1] - cy, p[0] - cx))))].sort(
+      (a, b) => a - b,
+    );
+  if (angles.length < 2) return [];
   const out = [];
   for (let i = 0; i < angles.length; i++) {
     const start = angles[i],

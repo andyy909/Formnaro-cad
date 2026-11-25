@@ -168,6 +168,31 @@ test('Z05-02: analytic bore circle and cut line are clipped to the cutout and ke
   );
 });
 
+test('Z05: an off-axis flange arc stays inside the aperture and a tangent leaves no curve', () => {
+  const parent = frontProjection(),
+    cutout = { sourceViewId: 'front', center: [31, 12], radius: 10 },
+    outline = { id: 'flange-outline', kind: 'circle', center: [0, 0], radius: 40, hidden: false },
+    tangent = { id: 'external-tangent', kind: 'circle', center: [18, 12], radius: 3, hidden: false },
+    bore = { id: 'bore-in-detail', kind: 'circle', center: [31, 12], radius: 3, hidden: false };
+  for (const contour of [outline, {
+    ...outline, kind: 'arc', startAngle: -Math.PI / 2, endAngle: Math.PI / 2, clockwise: false,
+  }]) {
+    const { curves } = cadDrawingDetailProjection({ ...parent, curves: [contour, tangent, bore] }, cutout);
+    const [arc, circle] = curves;
+    assert.equal(curves.length, 2, 'An isolated tangency is not a curve');
+    assert.equal(arc.kind, 'arc');
+    assert.equal(arc.radius, 40);
+    assert.equal(circle.kind, 'circle');
+    assert.equal(circle.radius, 3);
+    const endpointRadius = (angle) => Math.hypot(
+      arc.center[0] + arc.radius * Math.cos(angle), arc.center[1] + arc.radius * Math.sin(angle),
+    );
+    near(endpointRadius(arc.startAngle), cutout.radius);
+    near(endpointRadius(arc.endAngle), cutout.radius);
+    assert.ok(endpointRadius((arc.startAngle + arc.endAngle) / 2) < cutout.radius);
+  }
+});
+
 test('Z05-04: saving and reopening keeps the 2:1 detail, and moving the parent adds no second scale', () => {
   const { sheet } = fixture(),
     project = createCadProject({ drawings: { version: 1, sheets: [sheet] } });
