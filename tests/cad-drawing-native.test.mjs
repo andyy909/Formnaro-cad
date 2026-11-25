@@ -10,7 +10,8 @@ import {cadSourceGeometryDigest} from '../src/cad-geometry-digest.js';
 import {createCadWorkerClient} from '../src/cad-worker-client.js';
 import {buildCadContours} from '../src/cad-recipes.js';
 import {validateCadSolid,writeCadBrep} from '../src/cad-native-kernel.js';
-import {cadDrawingDimension,createCadDrawingSheet,updateCadDrawingProjection,validateCadDrawingProjection} from '../src/cad-drawing-data.js';
+import {cadDrawingDimension,createCadDrawingSheet,updateCadDrawingProjection,validateCadDrawingProjection,cadDrawingBalloon,createCadDrawingBalloon,createCadDrawingPartsList} from '../src/cad-drawing-data.js';
+import {summarizeParts} from '../src/cad-part-properties.js';
 const oc=await loader({print:()=>{},printErr:()=>{}});
 const near=(a,b,tolerance=1e-6)=>assert.ok(Math.abs(a-b)<=tolerance,`${a} != ${b}`);
 const size=projection=>projection.bounds.max.map((v,k)=>v-projection.bounds.min[k]);
@@ -174,4 +175,44 @@ test('persistent worker exposes revision-bound drawing query and remains reusabl
   await assert.rejects(client.run(request(),{revision:'stale'}),{code:'STALE_REVISION'});
   const abort=new AbortController(),pending=client.run(request(),{revision,signal:abort.signal});abort.abort();await assert.rejects(pending,{name:'AbortError'});const next=await client.run(request(),{revision});assert.deepEqual(next,result);assert.equal(workers,2);
  }finally{client.dispose();}
+});
+
+test('B06 native helical screw head retains its exact edge and balloon after placement movement', () => {
+  const service = createCadService({ oc });
+  try {
+    const screw = service.nativeNode({
+      type: 'thread',
+      size: [13, 13, 4.5],
+      params: { head: 'hex', headDiameter: 13, headHeight: 4, diameter: 8, length: 0.5, pitch: 1.25, leadIn: 0 },
+    }, { id: 'screw' });
+    const project = createCadProject({ nodes: [screw] }),
+      query = createCadDrawingNative({ oc, service }),
+      projectTop = () => query(project, { ids: ['screw'], view: 'top' }),
+      sheet = createCadDrawingSheet({ sourceIds: ['screw'] }),
+      view = sheet.views.find((item) => item.kind === 'top');
+    sheet.views = [view];
+    view.projection = projectTop();
+    const edge = view.projection.curves.find((curve) =>
+      !curve.hidden && curve.sourceReferences?.length && curve.sourceReferences.every(({ source, role, geometrySignature }) =>
+        source.rootId === 'screw' && !source.path.length && role.startsWith('screw.edge.exact.') && geometrySignature,
+      ),
+    );
+    assert.ok(edge);
+    const rows = summarizeParts([{ id: 'screw', name: 'Screw', partNumber: 'M8-trial' }], { mode: 'grouped' }).rows;
+    sheet.partsList = createCadDrawingPartsList(rows);
+    const balloon = createCadDrawingBalloon(sheet, { id: 'balloon', viewId: view.id, curveId: edge.id, position: [100, 100] });
+    sheet.annotations = [balloon];
+    const target = cadDrawingBalloon(sheet, balloon).target;
+
+    project.nodes[0].transform[12] += 6;
+    const updated = updateCadDrawingProjection(sheet, view.id, projectTop()),
+      moved = cadDrawingBalloon(updated, updated.annotations[0]);
+    assert.equal(moved.row.position, 1);
+    assert.equal(updated.annotations[0].instanceId, screw.id);
+    assert.notEqual(moved.curveId, edge.id);
+    near(moved.target[0] - target[0], 6);
+    near(moved.target[1], target[1]);
+  } finally {
+    service.dispose();
+  }
 });
