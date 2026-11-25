@@ -4,6 +4,7 @@ import {
   cadDrawingPaperPoint,
   cadDrawingProblems,
   cadDrawingDimension,
+  cadDrawingBalloon,
   cadDrawingViewScale,
   cadDrawingPartsListSize,
   CAD_DRAWING_PARTS_LIST_COLUMNS,
@@ -156,8 +157,21 @@ function curveSvg(c, tolerance) {
   return `<path d="${d}"/>`;
 }
 
-export function cadDrawingAnnotationGeometry(sheet, a) {
+export function cadDrawingAnnotationGeometry(sheet, a, options) {
   if (a.kind === 'label') return { text: a.text, position: a.position, lines: [], arcs: [] };
+  if (a.kind === 'balloon') {
+    const { row, target } = cadDrawingBalloon(sheet, a, options),
+      text = String(row.position),
+      radius = Math.max(3.2, text.length + 1),
+      delta = target.map((coordinate, axis) => coordinate - a.position[axis]),
+      length = Math.hypot(...delta),
+      lines = [];
+    if (length > radius) {
+      const rim = a.position.map((coordinate, axis) => coordinate + (delta[axis] * radius) / length);
+      lines.push([target, rim]);
+    }
+    return { text, position: a.position, lines, arcs: [], radius };
+  }
   const result = cadDrawingDimension(sheet, a),
     { view, curves } = result,
     viewScale = cadDrawingViewScale(view, sheet),
@@ -324,14 +338,25 @@ export function cadDrawingSvg(value, options = {}) {
   for (const a of sheet.annotations) {
     let g;
     try {
-      g = cadDrawingAnnotationGeometry(sheet, a);
+      g = cadDrawingAnnotationGeometry(sheet, a, options);
     } catch (error) {
       if (!options.allowStale) throw error;
-      g = { text: 'Bezug verloren', position: a.position, lines: [], arcs: [] };
+      g = a.kind === 'balloon'
+        ? { text: '?', position: a.position, lines: [], arcs: [], radius: 3.2, lost: true }
+        : { text: 'Bezug verloren', position: a.position, lines: [], arcs: [] };
     }
     const lines = g.lines.map(([p, q]) => `<path d="M${pathPoint(p)} L${pathPoint(q)}"/>`).join(''),
       arcs = g.arcs.map((c) => curveSvg({ kind: 'arc', ...c }, 0.01)).join(''),
       strokeDash = g.dash ? ` stroke-dasharray="${g.dash}"` : '';
+    if (a.kind === 'balloon') {
+      const [x, y] = g.position.map(num),
+        color = g.lost ? '#a12222' : '#222',
+        title = g.lost ? `<title>${esc(options.lostBalloonLabel ?? 'Positionsballon: Bezug verloren')}</title>` : '';
+      content.push(
+        `<g${attrs('annotation', a.id)}>${title}<g fill="none" stroke="${color}" stroke-width="0.25">${lines}<circle cx="${x}" cy="${y}" r="${num(g.radius)}" fill="white"/></g><text x="${x}" y="${num(g.position[1] + 1.15)}" fill="${color}" text-anchor="middle" font-family="Arial, sans-serif" font-size="3.5">${esc(g.text)}</text></g>`,
+      );
+      continue;
+    }
     content.push(
       `<g${attrs('annotation', a.id)}><g fill="none" stroke="#333" stroke-width="0.18"${strokeDash}>${lines}${arcs}</g>${g.text ? `<text x="${num(g.position[0])}" y="${num(g.position[1] - 0.7)}" text-anchor="middle" fill="#111" stroke="white" stroke-width="0.8" paint-order="stroke" font-family="Arial, sans-serif" font-size="3.5">${esc(g.text)}</text>` : ''}</g>`,
     );
@@ -536,10 +561,16 @@ export function cadDrawingDxf(value, options = {}) {
     point(10, a);
     point(11, b);
   };
-  const label = (text, p, layer = 'ANNOTATIONS', height = 2.5) => {
+  const label = (text, p, layer = 'ANNOTATIONS', height = 2.5, centered = false) => {
     entity('TEXT', layer, 'AcDbText');
     point(10, p);
-    put(40, height, 1, dxfText(text), 50, 0, 100, 'AcDbText');
+    put(40, height, 1, dxfText(text), 50, 0);
+    if (centered) {
+      put(72, 1);
+      point(11, p);
+    }
+    put(100, 'AcDbText');
+    if (centered) put(73, 2);
   };
   function writeCurve(c, offset, layer) {
     const p = (v) => v.map((x, k) => x + offset[k]);
@@ -635,7 +666,7 @@ export function cadDrawingDxf(value, options = {}) {
       layer,
     );
     for (const a of sheet.annotations.filter((a) => a.kind !== 'label' && a.viewId === view.id)) {
-      const g = cadDrawingAnnotationGeometry(sheet, a),
+      const g = cadDrawingAnnotationGeometry(sheet, a, options),
         toModel = (p) => [
           (p[0] - view.position[0]) / viewScale + offset[0],
           -(p[1] - view.position[1]) / viewScale + offset[1],
@@ -655,7 +686,10 @@ export function cadDrawingDxf(value, options = {}) {
           [0, 0],
           'ANNOTATIONS',
         );
-      if (g.text) label(g.text, toModel(g.position));
+      if (a.kind === 'balloon') {
+        writeCurve({ kind: 'circle', center: toModel(g.position), radius: g.radius / viewScale }, [0, 0], 'ANNOTATIONS');
+        label(g.text, toModel(g.position), 'ANNOTATIONS', 3.5 / viewScale, true);
+      } else if (g.text) label(g.text, toModel(g.position));
     }
     cursor += width + 20;
   }

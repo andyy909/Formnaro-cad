@@ -4,7 +4,7 @@
 import { cadIdentity, cadPoint, inverseCadMatrix, multiplyCadMatrices } from './cad-affine.js';
 import { findAssociativeDrillBox } from './cad-associative-drill.js';
 import { remapCadBoxFaceAnchor } from './cad-box-face-anchor.js';
-import { cadBounds, readCadBrep, transformCad } from './cad-native-kernel.js';
+import { cadBounds, readCadBrep, transformCad, writeCadBrep } from './cad-native-kernel.js';
 import { cadGeometryDigest, cadSourceGeometryDigest } from './cad-geometry-digest.js';
 import {
   uniqueCadEdgesNative,
@@ -239,12 +239,13 @@ function drawingSourceReferences(oc, nodes, inverse) {
     if (node.kind !== 'cad' || node.suppressed) return;
     const world = multiplyCadMatrices(parent, node.transform),
       bore = throughBoreEntry(node),
-      originalSource =
-        node.source === 'step' ||
+      screwSource = node.source === 'native' && ['thread', 'nut'].includes(node.recipe?.type),
+      exactGeometry = node.source === 'step' || screwSource,
+      originalSource = exactGeometry ||
         (node.source === 'native' && ['box', 'cylinder', 'sketch'].includes(node.recipe?.type));
     if (originalSource || bore) {
       const shape = readCadBrep(oc, node.brep.data),
-        brepSignature = node.source === 'step' ? cadGeometryDigest(node.brep.data) : null;
+        brepSignature = exactGeometry ? cadGeometryDigest(node.brep.data) : null;
       let edges = [];
       try {
         edges = uniqueCadEdgesNative(oc, shape);
@@ -274,7 +275,9 @@ function drawingSourceReferences(oc, nodes, inverse) {
             if (!bucket) continue;
             let role;
             try {
-              role = bore ? CAD_DRAWING_BORE_ROLE : cadContourEdgeSourceKey(oc, node, edge);
+              if (bore) role = CAD_DRAWING_BORE_ROLE;
+              else if (screwSource) role = 'screw.edge.exact.' + cadGeometryDigest(writeCadBrep(oc, edge));
+              else role = cadContourEdgeSourceKey(oc, node, edge);
             } catch (error) {
               if (error.code === 'CONTOUR_REBIND_REQUIRED') continue;
               throw error;
@@ -298,7 +301,7 @@ function drawingSourceReferences(oc, nodes, inverse) {
                 source: structuredClone(target),
                 role,
                 ...(elementId ? { elementId } : {}),
-                ...(node.source === 'step' ? { geometrySignature: brepSignature } : {}),
+                ...(exactGeometry ? { geometrySignature: brepSignature } : {}),
               },
               list = buckets.get(bucket) ?? [];
             if (list.length < 100) list.push({ curve, ref });

@@ -84,8 +84,8 @@ const sourceReferences = (value) => {
       if (!/^[a-f0-9]{64}$/.test(reference.geometrySignature)) fail('Ungültige STEP-Geometriesignatur.');
       out.geometrySignature = reference.geometrySignature;
     }
-    if (out.role.startsWith('step.edge.exact.') && !out.geometrySignature)
-      fail('STEP-Kanten benötigen den unveränderten Originalkörper.');
+    if (/^(step|screw)\.edge\.exact\./.test(out.role) && !out.geometrySignature)
+      fail('Exakte Kantenbezüge benötigen den unveränderten Originalkörper.');
     return out;
   });
   if (!out.length) fail('Mindestens ein stabiler Kantenbezug erforderlich.');
@@ -770,6 +770,22 @@ export function validateCadDrawingSheet(value) {
       record(a, ['id', 'kind', 'text', 'position']);
       return { id: id(a.id), kind: a.kind, text: text(a.text, 1000), position: point(a.position) };
     }
+    if (a?.kind === 'balloon') {
+      record(a, ['id', 'kind', 'viewId', 'curveId', 'instanceId', 'sourceReferences', 'position']);
+      const references = sourceReferences(a.sourceReferences),
+        instanceId = id(a.instanceId);
+      if (balloonInstanceId(references) !== instanceId)
+        fail('Ein Positionsballon benötigt einen eindeutigen Bezug zu seiner Platzierung.');
+      return {
+        id: id(a.id),
+        kind: a.kind,
+        viewId: id(a.viewId),
+        curveId: id(a.curveId),
+        instanceId,
+        sourceReferences: references,
+        position: point(a.position),
+      };
+    }
     record(a, [
       'id',
       'kind',
@@ -935,6 +951,70 @@ export function cadDrawingSourceSignatures(project, ids) {
 }
 const signatureAt = (sourceSignatures, id) =>
   sourceSignatures instanceof Map ? sourceSignatures.get(id) : sourceSignatures?.[id];
+function balloonInstanceId(references) {
+  const rootId = references?.[0]?.source?.rootId;
+  return rootId && references.every(({ source }) => source?.rootId === rootId && source.path?.length === 0)
+    ? rootId
+    : null;
+}
+
+const balloonLost = () =>
+  fail('Positionsballon: Bezug verloren. Platzierung, Ansicht und Stückliste prüfen oder den Ballon entfernen.');
+
+export function cadDrawingBalloon(sheet, annotation, { sourceSignatures } = {}) {
+  const { viewId, instanceId, curveId, sourceReferences: references } = annotation,
+    view = sheet.views.find((candidate) => candidate.id === viewId);
+  if (
+    !view?.projection ||
+    !view.sourceIds.includes(instanceId) ||
+    (sourceSignatures !== undefined && typeof signatureAt(sourceSignatures, instanceId) !== 'string')
+  )
+    balloonLost();
+
+  const rows = sheet.partsList?.rows.filter((row) => row.instanceIds.includes(instanceId));
+  if (rows?.length !== 1) balloonLost();
+
+  const key = referenceKey(references),
+    matchesReference = (curve) =>
+      balloonInstanceId(curve?.sourceReferences) === instanceId && referenceKey(curve.sourceReferences) === key;
+  let curve = view.projection.curves.find((candidate) => candidate.id === curveId);
+  if (!matchesReference(curve)) {
+    const matches = view.projection.curves.filter(matchesReference);
+    if (matches.length !== 1) balloonLost();
+    curve = matches[0];
+  }
+
+  // Choose a witness on the projected curve, including fitted and imported edge types.
+  const target =
+    curve.kind === 'line'
+      ? curve.a.map((value, index) => (value + curve.b[index]) / 2)
+      : curve.kind === 'polyline'
+        ? curve.points[Math.floor(curve.points.length / 2)]
+        : curve.kind === 'bezier'
+          ? curve.poles[0]
+          : cadDrawingCurvePoint(curve, 'maxX');
+  return { row: rows[0], curveId: curve.id, target: cadDrawingPaperPoint(view, cadDrawingViewScale(view, sheet), target) };
+}
+
+export function createCadDrawingBalloon(sheet, { id: annotationId, viewId, curveId, position }, options) {
+  if (!sheet.partsList) fail('Zuerst eine Stückliste auf das Blatt setzen.');
+  const view = sheet.views.find((candidate) => candidate.id === viewId),
+    curve = view?.projection?.curves.find((candidate) => candidate.id === curveId),
+    instanceId = balloonInstanceId(curve?.sourceReferences);
+  if (!instanceId) fail('Eine projizierte Kante mit eindeutigem Platzierungsbezug wählen.');
+  const annotation = {
+    id: id(annotationId),
+    kind: 'balloon',
+    viewId,
+    curveId,
+    instanceId,
+    sourceReferences: structuredClone(curve.sourceReferences),
+    position: point(position),
+  };
+  cadDrawingBalloon(sheet, annotation, options);
+  return annotation;
+}
+
 export function cadDrawingProblems(sheet, { sourceSignatures } = {}) {
   const problems = [];
   for (const v of sheet.views) {
@@ -1039,10 +1119,11 @@ export function cadDrawingProblems(sheet, { sourceSignatures } = {}) {
   for (const a of sheet.annotations)
     if (a.kind !== 'label')
       try {
-        cadDrawingDimension(sheet, a);
+        if (a.kind === 'balloon') cadDrawingBalloon(sheet, a, { sourceSignatures });
+        else cadDrawingDimension(sheet, a);
       } catch (error) {
         problems.push({
-          code: 'LOST_DIMENSION_REFERENCE',
+          code: a.kind === 'balloon' ? 'LOST_BALLOON_REFERENCE' : 'LOST_DIMENSION_REFERENCE',
           annotationId: a.id,
           viewId: a.viewId,
           message: error.message,
@@ -1160,8 +1241,14 @@ export function updateCadDrawingProjection(sheet, viewId, projection) {
   if (view.kind === 'exploded' && !sameDrawingValue(view.explosion, next.explosion))
     fail('Projektion gehört zu einer anderen Explosionsdarstellung.');
   view.projection = next;
+  for (const balloon of out.annotations.filter((annotation) => annotation.kind === 'balloon' && annotation.viewId === viewId))
+    try {
+      balloon.curveId = cadDrawingBalloon(out, balloon).curveId;
+    } catch {
+      // Preserve the placement reference so the sheet continues to report the loss.
+    }
   for (const annotation of out.annotations.filter(
-    (annotation) => annotation.kind !== 'label' && annotation.viewId === viewId,
+    (annotation) => !['label', 'balloon'].includes(annotation.kind) && annotation.viewId === viewId,
   )) {
     if (annotation.unresolved) continue;
     let references = annotation.curveReferences;
@@ -1284,6 +1371,10 @@ export function remapCadDrawings(value, idMap, makeId = cadDrawingId) {
     for (const a of sheet.annotations) {
       a.id = identity(a.id, 'annotation');
       if (a.kind !== 'label') a.viewId = views.get(a.viewId) ?? a.viewId;
+      if (a.kind === 'balloon') {
+        a.instanceId = get(a.instanceId);
+        a.sourceReferences = remap(a.sourceReferences);
+      }
       if (a.sourceSignatures) a.sourceSignatures = a.sourceSignatures.map((s) => ({ ...s, id: get(s.id) }));
       for (const reference of a.curveReferences ?? []) reference.sourceReferences = remap(reference.sourceReferences);
     }
@@ -1306,6 +1397,7 @@ export function selectCadDrawings(value, ids) {
       ) &&
       sheet.annotations.every(
         (a) =>
+          (a.kind !== 'balloon' || wanted.has(a.instanceId)) &&
           selected(a.sourceSignatures) &&
           (a.curveReferences ?? []).every((reference) => owned(reference.sourceReferences)),
       ),

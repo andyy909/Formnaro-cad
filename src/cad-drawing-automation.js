@@ -6,6 +6,8 @@ import {
   cadDrawingPaperSize,
   cadDrawingProblems,
   cadDrawingDimension,
+  cadDrawingBalloon,
+  createCadDrawingBalloon,
   cadDrawingViewScale,
   cadDrawingProjectionOptions,
   updateCadDrawingDetailViews,
@@ -158,6 +160,20 @@ const annotationSchema = {
     {
       type: 'object',
       additionalProperties: false,
+      required: ['id', 'kind', 'viewId', 'curveId', 'instanceId', 'sourceReferences', 'position'],
+      properties: {
+        id: idSchema,
+        kind: { const: 'balloon' },
+        viewId: idSchema,
+        curveId: idSchema,
+        instanceId: idSchema,
+        sourceReferences: curveReferencesSchema.items.properties.sourceReferences,
+        position: pointSchema,
+      },
+    },
+    {
+      type: 'object',
+      additionalProperties: false,
       required: ['id', 'kind', 'viewId', 'curveIds', 'position'],
       properties: { ...measuredProperties, kind: { enum: ['length', 'angle', 'radius', 'diameter'] } },
     },
@@ -209,6 +225,7 @@ const sheetSchema = {
     },
     views: { type: 'array', maxItems: 32, items: viewSchema },
     annotations: { type: 'array', maxItems: 1000, items: annotationSchema },
+    partsList: { type: 'object', description: 'Saved drawing parts list. Retain it when editing a sheet with item balloons.' },
   },
 };
 export const CAD_DRAWING_COMMAND_SCHEMAS = [
@@ -310,8 +327,27 @@ export async function previewCadDrawingCommands(
           view.position = cadDrawingRescaledPosition(view.position, old.projection, prior.scale, sheet.scale);
       }
       for (const annotation of sheet.annotations.filter((annotation) => annotation.kind !== 'label')) {
-        const old = prior?.annotations.find((item) => item.id === annotation.id && item.kind === annotation.kind),
-          same =
+        const old = prior?.annotations.find((item) => item.id === annotation.id && item.kind === annotation.kind);
+        if (annotation.kind === 'balloon') {
+          if (
+            !old ||
+            old.viewId !== annotation.viewId ||
+            old.curveId !== annotation.curveId ||
+            old.instanceId !== annotation.instanceId ||
+            JSON.stringify(old.sourceReferences) !== JSON.stringify(annotation.sourceReferences)
+          ) {
+            const checked = createCadDrawingBalloon(sheet, annotation, {
+              sourceSignatures: cadDrawingSourceSignatures(initial, [annotation.instanceId]),
+            });
+            if (
+              checked.instanceId !== annotation.instanceId ||
+              JSON.stringify(checked.sourceReferences) !== JSON.stringify(annotation.sourceReferences)
+            )
+              fail('Positionsballons benötigen die bestätigte Platzierung und die nativen Kantenbezüge.');
+          }
+          continue;
+        }
+        const same =
             old &&
             old.viewId === annotation.viewId &&
             JSON.stringify(old.curveIds) === JSON.stringify(annotation.curveIds) &&
@@ -503,9 +539,13 @@ export function cadDrawingPreviewSummary(project) {
       const value = { ...annotation };
       if (annotation.kind !== 'label')
         try {
-          const measured = cadDrawingDimension(sheet, annotation);
-          value.value = measured.value;
-          value.text = measured.text;
+          if (annotation.kind === 'balloon') {
+            value.text = String(cadDrawingBalloon(sheet, annotation, { sourceSignatures: signatures }).row.position);
+          } else {
+            const measured = cadDrawingDimension(sheet, annotation);
+            value.value = measured.value;
+            value.text = measured.text;
+          }
         } catch (error) {
           value.problem = error.message;
         }

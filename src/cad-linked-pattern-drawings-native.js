@@ -99,7 +99,7 @@ export function updateCadPatternDrawings(project, views, { oc, service, signal }
         code: 'PATTERN_DRAWING_SOURCE_LOST',
       });
     for (const annotation of next.annotations)
-      if (annotation.kind !== 'label' && annotation.viewId === view.id)
+      if (!['label', 'balloon'].includes(annotation.kind) && annotation.viewId === view.id)
         try {
           cadDrawingDimension(next, annotation);
         } catch {

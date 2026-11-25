@@ -29,6 +29,7 @@ import {
   DRAWING_DETAIL_PROJECT_VERSION,
   DRAWING_PARTS_LIST_PROJECT_VERSION,
   DRAWING_EXPLOSION_PROJECT_VERSION,
+  DRAWING_BALLOON_PROJECT_VERSION,
 } from './cad-project.js';
 import { validateCadTemplateData, cadTemplateVariables } from './cad-template-data.js';
 import { createCadRecovery, CAD_AUTOSAVE_KEY } from './cad-recovery.js';
@@ -57,13 +58,13 @@ function library(value) {
     value.format !== LIBRARY_FORMAT ||
     ![
       5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 35, 36, 37,
-      38, 39, 40,
+      38, 39, 40, 41,
     ].includes(value.version) ||
     !Array.isArray(value.items) ||
     value.items.length > 500
   )
     throw Error(
-      'Nur Teilebibliotheken Version 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 35, 36, 37, 38, 39 und 40 sind kompatibel.',
+      'Nur Teilebibliotheken Version 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 35, 36, 37, 38, 39, 40 und 41 sind kompatibel.',
     );
   const ids = new Set();
   return {
@@ -82,6 +83,8 @@ function library(value) {
       if (ids.has(id)) throw Error('Doppelte CAD-Vorlagenkennung.');
       ids.add(id);
       let project = parseCadProject(item.project);
+      if (project.version >= DRAWING_BALLOON_PROJECT_VERSION && value.version < DRAWING_BALLOON_PROJECT_VERSION)
+        throw Error('Positionsballons in Zeichnungen benötigen Bibliotheksversion 41.');
       if (project.version >= DRAWING_EXPLOSION_PROJECT_VERSION && value.version < DRAWING_EXPLOSION_PROJECT_VERSION)
         throw Error('Explosionsansichten in Zeichnungen benötigen Bibliotheksversion 40.');
       if (project.version >= DRAWING_PARTS_LIST_PROJECT_VERSION && value.version < DRAWING_PARTS_LIST_PROJECT_VERSION)

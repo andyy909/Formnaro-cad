@@ -15,6 +15,8 @@ Project files retain editable construction sources and model metadata. Native CA
 
 Project format 40 stores each exploded drawing view with a snapshot of its source parts’ explosion directions and distance. Native projection applies those saved offsets for the drawing. The view refresh uses its own snapshot, and assembly placement stays in the model. The local AI context reports the project parser’s supported formats.
 
+Project and library format 41 stores item balloons with a projected edge reference and the placement ID. The balloon reads its number from the active parts-list row, including after projection refresh. The sheet marks a lost placement or edge reference and blocks technical export until it is resolved.
+
 [Mini Mesh](../mini) and [Mini CAD](../mini-cad) are separate applications. The former SolidCraft integration is documented under [parametric](../parametric) for older saved projects.
 
 For dated development and verification notes, see the [technical project history](PROJEKTKONTEXT.md). For the portable Windows package, see the [current release](AKTUELLER-STAND.md).

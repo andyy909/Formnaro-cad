@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {createCadDrawingSheet,cadDrawingViewFrame,validateCadDrawingProjection,validateCadDrawingSheet,cadDrawingDimension,cadDrawingProblems,updateCadDrawingProjection,remapCadDrawings,selectCadDrawings,createCadDrawingPartsList,validateCadDrawingPartsList,cadDrawingPartsListDefaultPosition} from '../src/cad-drawing-data.js';
+import {createCadDrawingSheet,cadDrawingViewFrame,validateCadDrawingProjection,validateCadDrawingSheet,cadDrawingDimension,cadDrawingProblems,updateCadDrawingProjection,remapCadDrawings,selectCadDrawings,createCadDrawingPartsList,validateCadDrawingPartsList,cadDrawingPartsListDefaultPosition,createCadDrawingBalloon,cadDrawingBalloon} from '../src/cad-drawing-data.js';
 import {summarizeParts} from '../src/cad-part-properties.js';
 import {createCadProject,serializeCadProject,parseCadProject,cadProjectStoredVersion,DRAWING_CENTERMARK_PROJECT_VERSION,DRAWING_PARTS_LIST_PROJECT_VERSION} from '../src/cad-project.js';
 const signature='a'.repeat(64),reference=(role='box.edge.x.y.min.z.max')=>({source:{rootId:'body',path:['child']},role}),line=(id,length=40,references=[reference()])=>({id,kind:'line',hidden:false,a:[0,0],b:[length,0],...(references?{sourceReferences:references}:{})});
@@ -304,4 +304,94 @@ test('B05-03: removing the last use removes active rows and keeps reserved numbe
  }finally{
   await pack?.close();
  }
+});
+
+test('B06 retains exact placement across remapping, active BOM changes, and project/library/package roundtrips', async (t) => {
+  const placement = (rootId, path = []) => ({ source: { rootId, path }, role: 'box.edge.x.y.min.z.max' });
+  const duplicate = { ...placement('body'), role: 'box.edge.x.y.min.z.min' };
+  const sheet = fixture([
+    line('old', 40, [placement('body'), duplicate]),
+    line('ambiguous', 20, [placement('body'), placement('neighbor')]),
+    line('nested', 30, [placement('body', ['child'])]),
+    line('unmapped', 30, null),
+  ]);
+  const view = sheet.views[0];
+  view.sourceIds.push('neighbor');
+  view.projection.sourceSignatures.push({ id: 'neighbor', signature });
+  const properties = { definitionId: 'same-definition', partNumber: 'M8-20', name: 'Test screw' },
+    rows = summarizeParts([{ ...properties, id: 'body' }, { ...properties, id: 'neighbor' }], { mode: 'grouped' }).rows;
+  sheet.partsList = createCadDrawingPartsList(rows, { position: [78, 135] });
+  const params = { id: 'balloon', viewId: view.id, position: [20, 30] };
+  const balloon = createCadDrawingBalloon(sheet, { ...params, curveId: 'old' });
+  sheet.annotations = [balloon];
+
+  assert.equal(balloon.instanceId, 'body');
+  assert.equal(cadDrawingBalloon(sheet, balloon).row.position, 1);
+  for (const curveId of ['ambiguous', 'nested', 'unmapped'])
+    assert.throws(() => createCadDrawingBalloon(sheet, { ...params, curveId }), /eindeutigem Platzierungsbezug/);
+  assert.throws(() => validateCadDrawingSheet({
+    ...sheet,
+    annotations: [{ ...balloon, instanceId: 'neighbor' }],
+  }), /eindeutigen Bezug/);
+
+  const drawings = { version: 1, sheets: [sheet] };
+  const { loadCadKernel } = await import('../src/cad-kernel-loader.js');
+  const { createCadService } = await import('../src/cad-service.js');
+  const service = createCadService({ oc: await loadCadKernel({ print: () => {}, printErr: () => {} }) });
+  t.after(() => service.dispose());
+  const nodes = ['body', 'neighbor'].map((id) => service.nativeNode({ type: 'box', size: [10, 8, 8] }, { id }));
+  const project = createCadProject({ drawings, nodes });
+  assert.equal(project.version, 41);
+  assert.throws(() => parseCadProject({ ...project, version: 40 }), /Projektformat 41/);
+  assert.deepEqual(parseCadProject(serializeCadProject(project)).drawings, project.drawings);
+  const { createCadPersistence } = await import('../src/cad-persistence.js');
+  const values = new Map();
+  const persistence = createCadPersistence({
+    storage: { getItem: (key) => values.get(key) ?? null, setItem: (key, value) => values.set(key, value) },
+    transactions: { snapshot() {}, preview() {} },
+    verify: async (value) => value,
+  });
+  const library = { format: 'FormnaroCADLibrary', version: 41, items: [{ id: 'sheet-item', name: 'Assembly', project }] };
+  await assert.rejects(persistence.importLibrary(JSON.stringify({ ...library, version: 40 })), /Bibliotheksversion 41/);
+  await persistence.importLibrary(JSON.stringify(library));
+  assert.deepEqual(JSON.parse(persistence.exportLibrary()).items[0].project.drawings, project.drawings);
+  const copied = remapCadDrawings(drawings, new Map([['body', 'copied'], ['neighbor', 'copied-neighbor']]),
+    (prefix) => prefix + '-copy').sheets[0];
+  const copiedBalloon = copied.annotations[0];
+  assert.equal(copiedBalloon.instanceId, 'copied');
+  assert.equal(copiedBalloon.sourceReferences[0].source.rootId, 'copied');
+  assert.deepEqual(cadDrawingBalloon(copied, copiedBalloon).row.instanceIds, ['copied', 'copied-neighbor']);
+
+  const renewed = updateCadDrawingProjection(sheet, view.id, {
+    ...view.projection,
+    curves: [line('moved', 50, [duplicate, placement('body')]), line('old', 40, [placement('neighbor')])],
+  });
+  assert.equal(renewed.annotations[0].curveId, 'moved');
+  assert.deepEqual(cadDrawingBalloon(renewed, renewed.annotations[0]).target, [85, 60]);
+  assert.equal(cadDrawingBalloon(renewed, renewed.annotations[0]).row.position, 1);
+  renewed.partsList.rows[0].position = 12;
+  assert.equal(cadDrawingBalloon(renewed, renewed.annotations[0]).row.position, 12);
+  const activeRow = renewed.partsList.rows[0];
+  renewed.partsList = createCadDrawingPartsList([], { previous: renewed.partsList });
+  assert.equal(renewed.partsList.retainedPositions[0].position, activeRow.position);
+  assert.equal(cadDrawingProblems(renewed)[0].code, 'LOST_BALLOON_REFERENCE');
+  const reusedId = updateCadDrawingProjection(sheet, view.id, {
+    ...view.projection,
+    curves: [line('old', 40, [placement('neighbor')])],
+  });
+  assert.equal(cadDrawingProblems(reusedId)[0].code, 'LOST_BALLOON_REFERENCE');
+
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'formnaro-balloon-'));
+  t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+  const file = path.join(directory, 'assembly.fnpack'),
+    { encodeFnpackProject } = await import('../src/cad-fnpack-data.js'),
+    { writeFnpack, openFnpack } = await import('../backend/fnpack.cjs');
+  await writeFnpack(file, encodeFnpackProject(project));
+  const pack = await openFnpack(file);
+  try {
+    assert.equal(pack.index.project.version, 41);
+    assert.deepEqual(pack.index.project.drawings, project.drawings);
+  } finally {
+    await pack.close();
+  }
 });

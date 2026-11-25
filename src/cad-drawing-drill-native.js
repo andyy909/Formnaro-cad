@@ -43,7 +43,7 @@ export function prepareCadDrillDrawingRefresh(project, rootId, path, { oc, servi
       signal?.throwIfAborted();
       if (view.kind === 'section' || view.sourceIds.length !== 1 || problems.some(problem => problem.viewId === view.id))
         return null;
-      const annotations = sheet.annotations.filter(annotation => annotation.viewId === view.id && annotation.kind !== 'label');
+      const annotations = sheet.annotations.filter(annotation => annotation.viewId === view.id && !['label', 'balloon'].includes(annotation.kind));
       const measures = [];
       if (annotations.length) {
         const native = projectView(project, view, drawingProjection);

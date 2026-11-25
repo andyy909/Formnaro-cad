@@ -867,6 +867,13 @@ Wanddickenkarte|Wall thickness map
 Ansicht & Prüfen|View & Inspect
 Ansichten|Views
 Schnittansicht|Section view
+Positionsballon|Item balloon
+Positionsballon · Bauteilkante anklicken|Item balloon · click a part edge
+Eine Kante des Bauteils anklicken. Die Nummer kommt aus der Stückliste auf dem Blatt.|Click a part edge. The number comes from the parts list on the sheet.
+Positionsballon: Bezug verloren|Item balloon: reference lost
+Zeichnung: Positionsballon: Bezug verloren. Platzierung, Ansicht und Stückliste prüfen oder den Ballon entfernen.|Drawing: Item balloon reference lost. Check the placement, view and parts list, or remove the balloon.
+Zeichnung: Zuerst eine Stückliste auf das Blatt setzen.|Drawing: Add a parts list to the sheet first.
+Zeichnung: Eine projizierte Kante mit eindeutigem Platzierungsbezug wählen.|Drawing: Choose a projected edge with an unambiguous placement reference.
 Explosionsansicht|Exploded view
 Für eine Explosionsansicht zuerst eine Montageansicht wählen.|Choose an assembly view first to add an exploded view.
 Zeichnung: Eine gespeicherte Explosionsdarstellung mit Abstand wird benötigt.|Drawing: A saved exploded arrangement with a positive distance is required.

@@ -2,6 +2,7 @@ import {
   validateCadDrawingSheet,
   cadDrawingProblems,
   cadDrawingDimension,
+  cadDrawingBalloon,
   cadDrawingPaperSize,
   cadDrawingId,
   cadDrawingViewScale,
@@ -59,7 +60,7 @@ function linearKey(view, axis, points) {
   ]);
 }
 function key(sheet, a) {
-  if (a.kind === 'label' || a.unresolved) return null;
+  if (a.kind === 'label' || a.kind === 'balloon' || a.unresolved) return null;
   try {
     const d = cadDrawingDimension(sheet, a),
       v = d.view;
@@ -202,7 +203,12 @@ export function autoDimensionCadDrawing(
   obstacles.push({ min: [width - 10 - Math.min(180, width - 20), height - 40], max: [width - 10, height - 10] });
   const occupied = sheet.annotations.map((a) => {
       try {
-        return textBox(a.kind === 'label' ? a.text : cadDrawingDimension(sheet, a).text, a.position);
+        const text = a.kind === 'label'
+          ? a.text
+          : a.kind === 'balloon'
+            ? String(cadDrawingBalloon(sheet, a).row.position)
+            : cadDrawingDimension(sheet, a).text;
+        return textBox(text, a.position);
       } catch {
         return textBox('Bezug verloren', a.position);
       }

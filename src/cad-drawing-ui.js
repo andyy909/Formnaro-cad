@@ -9,6 +9,8 @@ import {
   cadDrawingPaperSize,
   cadDrawingProblems,
   cadDrawingDimension,
+  cadDrawingBalloon,
+  createCadDrawingBalloon,
   cadDrawingDefaultDetailCutout,
   cadDrawingDetailProjection,
   cadDrawingViewScale,
@@ -68,10 +70,10 @@ export function createCadDrawingUI({
     return active?.combined && active.proposal ? active.proposal.project : controller.readSnapshot();
   }
   function sourceSignatures(sheet, project = draftProject()) {
-    const signatures = {};
+    const signatures = Object.create(null);
     for (const id of new Set(sheet.views.flatMap((v) => v.sourceIds))) {
       const node = project.nodes.find((n) => n.id === id);
-      if (node) {
+      if (node?.kind === 'cad') {
         let digest = signatureCache.get(node);
         if (!digest) {
           digest = cadSourceGeometryDigest(node);
@@ -251,11 +253,13 @@ export function createCadDrawingUI({
     const canvas = q('[data-drawing-paper]');
     if (!canvas) return;
     resizePaper();
+    const signatures = sourceSignatures(value);
     canvas.innerHTML = cadDrawingSvg(value, {
       allowStale: true,
-      sourceSignatures: sourceSignatures(value),
+      sourceSignatures: signatures,
       interactive: true,
       explodedViewLabel: t(labels.exploded),
+      lostBalloonLabel: t('Positionsballon: Bezug verloren'),
     });
     const svg = canvas.querySelector('svg');
     if (svg) {
@@ -272,8 +276,9 @@ export function createCadDrawingUI({
       pendingCommit = pendingSourceCommit(value);
     const state = q('[data-drawing-freshness]');
     if (state) {
+      const issue = stale.find((problem) => problem.code === 'LOST_BALLOON_REFERENCE') ?? stale[0];
       state.textContent = stale.length
-        ? t('Aktualisierung nötig') + ' · ' + stale[0].message
+        ? t('Aktualisierung nötig') + ' · ' + t(issue.message)
         : pendingCommit
           ? t('Berechnete Quellen mit „Blatt übernehmen“ bestätigen.')
           : t('Blatt aktuell');
@@ -297,13 +302,15 @@ export function createCadDrawingUI({
           option.textContent =
             a.kind === 'label'
               ? a.text
-              : a.kind === 'centermark'
-                ? t('Mittelpunktmarke') + ' (' + a.curveIds[0] + ')'
-                : a.kind === 'centerline'
-                  ? t('Mittellinie') + ' (' + a.curveIds.join(' · ') + ')'
-                  : cadDrawingDimension(value, a).text;
+              : a.kind === 'balloon'
+                ? t('Positionsballon') + ' ' + cadDrawingBalloon(value, a, { sourceSignatures: signatures }).row.position
+                : a.kind === 'centermark'
+                  ? t('Mittelpunktmarke') + ' (' + a.curveIds[0] + ')'
+                  : a.kind === 'centerline'
+                    ? t('Mittellinie') + ' (' + a.curveIds.join(' · ') + ')'
+                    : cadDrawingDimension(value, a).text;
         } catch {
-          option.textContent = t('Bezug verloren') + ' · ' + a.kind;
+          option.textContent = a.kind === 'balloon' ? t('Positionsballon: Bezug verloren') : t('Bezug verloren') + ' · ' + a.kind;
         }
         annotationList.append(option);
       }
@@ -341,7 +348,7 @@ export function createCadDrawingUI({
       .map(([kind, label]) => `<option value="${kind}">${t(label)}</option>`)
       .join(
         '',
-      )}</select><button data-drawing-add-view data-drawing-edit>${t('Hinzufügen')}</button></div><div class="drawing-row"><button data-drawing-sources data-drawing-edit>${t('Auswahl verwenden')}</button><button data-drawing-remove-view data-drawing-edit>${t('Ansicht löschen')}</button></div><p data-drawing-source-list class="small-note"></p><div data-drawing-section-controls><div class="drawing-row"><label>${t('Schnittachse')}<select data-drawing-section-axis data-drawing-edit><option value="0">X</option><option value="1">Y</option><option value="2">Z</option></select></label><label>${t('Schnittlage (mm)')}<input data-drawing-section-offset data-drawing-edit inputmode="decimal"></label></div></div><div data-drawing-detail-controls hidden><p class="small-note">${t('Detailansicht: Ausschnitt in Modellkoordinaten der Quellansicht. Der Detailmaßstab gilt nur für dieses Detail; die Modellmaße und die DXF-Ausgabe bleiben 1:1.')}</p><div class="drawing-row"><label>${t('Ausschnitt X (mm)')}<input data-drawing-detail-x data-drawing-edit inputmode="decimal"></label><label>${t('Ausschnitt Y (mm)')}<input data-drawing-detail-y data-drawing-edit inputmode="decimal"></label></div><div class="drawing-row"><label>${t('Ausschnittradius (mm)')}<input data-drawing-detail-radius data-drawing-edit inputmode="decimal"></label><label>${t('Detailmaßstab')}<select data-drawing-detail-scale data-drawing-edit></select></label></div></div><hr><label>${t('Blattwerkzeug')}<select data-drawing-tool><option value="move">${t('Ansichten und Maßtexte verschieben')}</option><option value="length">${t('Längenmaß · Linie anklicken')}</option><option value="angle">${t('Winkelmaß · zwei Linien anklicken')}</option><option value="radius">${t('Radiusmaß · Kreis oder Bogen anklicken')}</option><option value="diameter">${t('Durchmesser · Kreis oder Bogen anklicken')}</option><option value="centermark">${t('Mittelpunktmarke · Kreis oder Bogen anklicken')}</option><option value="centerline">${t('Mittellinie · zwei Kreise oder Bögen anklicken')}</option><option value="label">${t('Beschriftung · Blatt anklicken')}</option></select></label><label data-drawing-label-control hidden>${t('Beschriftung')}<input data-drawing-label maxlength="500"></label><label data-drawing-centerline-control hidden>${t('Überstand (mm)')}<input data-drawing-overhang type="number" min="0" max="100" step="1" inputmode="decimal"></label><div data-drawing-tolerance-control hidden><label>${t('Toleranzanzeige')}<select data-drawing-tolerance-mode data-drawing-edit><option value="none">${t('Keine Toleranz')}</option><option value="deviation">${t('Abweichung (+/−)')}</option><option value="limits">${t('Grenzmaße')}</option></select></label><div data-drawing-tolerance-inputs class="drawing-row" hidden><label>${t('Obere Abweichung (mm)')}<input data-drawing-tolerance-upper type="number" step="0.01" inputmode="decimal"></label><label>${t('Untere Abweichung (mm)')}<input data-drawing-tolerance-lower type="number" step="0.01" inputmode="decimal"></label></div></div><button data-drawing-remove-annotation data-drawing-edit disabled>${t('Gewählte Beschriftung löschen')}</button><p class="small-note" data-drawing-tool-hint></p></aside><main class="drawing-workspace"><div class="drawing-toolbar"><button data-drawing-zoom-out aria-label="${t('Verkleinern')}">−</button><span data-drawing-zoom-value></span><button data-drawing-zoom-in aria-label="${t('Vergrößern')}">+</button><button data-drawing-fit>${t('Blatt einpassen')}</button><span data-drawing-freshness role="status"></span></div><div class="drawing-viewport" data-drawing-viewport tabindex="0" aria-label="${t('Zeichnungsblatt')} "><div class="drawing-paper" data-drawing-paper></div></div></main></div><footer class="drawing-footer"><p data-drawing-status role="status" aria-live="polite"></p><div class="drawing-actions"><button data-drawing-update>${t('Blatt aktualisieren')}</button><button data-drawing-stop hidden>${t('Berechnung abbrechen')}</button><button data-drawing-export="pdf">PDF</button><button data-drawing-export="svg">SVG</button><button data-drawing-export="dxf">DXF 1:1</button><button data-drawing-apply class="primary">${t('Blatt übernehmen')}</button><button data-drawing-cancel>${t('Abbrechen')}</button></div></footer>`;
+      )}</select><button data-drawing-add-view data-drawing-edit>${t('Hinzufügen')}</button></div><div class="drawing-row"><button data-drawing-sources data-drawing-edit>${t('Auswahl verwenden')}</button><button data-drawing-remove-view data-drawing-edit>${t('Ansicht löschen')}</button></div><p data-drawing-source-list class="small-note"></p><div data-drawing-section-controls><div class="drawing-row"><label>${t('Schnittachse')}<select data-drawing-section-axis data-drawing-edit><option value="0">X</option><option value="1">Y</option><option value="2">Z</option></select></label><label>${t('Schnittlage (mm)')}<input data-drawing-section-offset data-drawing-edit inputmode="decimal"></label></div></div><div data-drawing-detail-controls hidden><p class="small-note">${t('Detailansicht: Ausschnitt in Modellkoordinaten der Quellansicht. Der Detailmaßstab gilt nur für dieses Detail; die Modellmaße und die DXF-Ausgabe bleiben 1:1.')}</p><div class="drawing-row"><label>${t('Ausschnitt X (mm)')}<input data-drawing-detail-x data-drawing-edit inputmode="decimal"></label><label>${t('Ausschnitt Y (mm)')}<input data-drawing-detail-y data-drawing-edit inputmode="decimal"></label></div><div class="drawing-row"><label>${t('Ausschnittradius (mm)')}<input data-drawing-detail-radius data-drawing-edit inputmode="decimal"></label><label>${t('Detailmaßstab')}<select data-drawing-detail-scale data-drawing-edit></select></label></div></div><hr><label>${t('Blattwerkzeug')}<select data-drawing-tool><option value="move">${t('Ansichten und Maßtexte verschieben')}</option><option value="length">${t('Längenmaß · Linie anklicken')}</option><option value="angle">${t('Winkelmaß · zwei Linien anklicken')}</option><option value="radius">${t('Radiusmaß · Kreis oder Bogen anklicken')}</option><option value="diameter">${t('Durchmesser · Kreis oder Bogen anklicken')}</option><option value="centermark">${t('Mittelpunktmarke · Kreis oder Bogen anklicken')}</option><option value="centerline">${t('Mittellinie · zwei Kreise oder Bögen anklicken')}</option><option value="balloon">${t('Positionsballon · Bauteilkante anklicken')}</option><option value="label">${t('Beschriftung · Blatt anklicken')}</option></select></label><label data-drawing-label-control hidden>${t('Beschriftung')}<input data-drawing-label maxlength="500"></label><label data-drawing-centerline-control hidden>${t('Überstand (mm)')}<input data-drawing-overhang type="number" min="0" max="100" step="1" inputmode="decimal"></label><div data-drawing-tolerance-control hidden><label>${t('Toleranzanzeige')}<select data-drawing-tolerance-mode data-drawing-edit><option value="none">${t('Keine Toleranz')}</option><option value="deviation">${t('Abweichung (+/−)')}</option><option value="limits">${t('Grenzmaße')}</option></select></label><div data-drawing-tolerance-inputs class="drawing-row" hidden><label>${t('Obere Abweichung (mm)')}<input data-drawing-tolerance-upper type="number" step="0.01" inputmode="decimal"></label><label>${t('Untere Abweichung (mm)')}<input data-drawing-tolerance-lower type="number" step="0.01" inputmode="decimal"></label></div></div><button data-drawing-remove-annotation data-drawing-edit disabled>${t('Gewählte Beschriftung löschen')}</button><p class="small-note" data-drawing-tool-hint></p></aside><main class="drawing-workspace"><div class="drawing-toolbar"><button data-drawing-zoom-out aria-label="${t('Verkleinern')}">−</button><span data-drawing-zoom-value></span><button data-drawing-zoom-in aria-label="${t('Vergrößern')}">+</button><button data-drawing-fit>${t('Blatt einpassen')}</button><span data-drawing-freshness role="status"></span></div><div class="drawing-viewport" data-drawing-viewport tabindex="0" aria-label="${t('Zeichnungsblatt')} "><div class="drawing-paper" data-drawing-paper></div></div></main></div><footer class="drawing-footer"><p data-drawing-status role="status" aria-live="polite"></p><div class="drawing-actions"><button data-drawing-update>${t('Blatt aktualisieren')}</button><button data-drawing-stop hidden>${t('Berechnung abbrechen')}</button><button data-drawing-export="pdf">PDF</button><button data-drawing-export="svg">SVG</button><button data-drawing-export="dxf">DXF 1:1</button><button data-drawing-apply class="primary">${t('Blatt übernehmen')}</button><button data-drawing-cancel>${t('Abbrechen')}</button></div></footer>`;
     const autoControls = document.createElement('div');
     autoControls.className = 'drawing-auto-controls';
     autoControls.innerHTML = `<label>${t('Automatische Bemaßung')}<select data-drawing-auto-mode data-drawing-edit><option value="basic">${t('Grundbemaßung')}</option><option value="detailed">${t('Detaillierte Bemaßung')}</option></select></label><button data-drawing-auto>${t('Automatisch bemaßen')}</button><p class="small-note">${t('Ergänzt Maße auf dem ganzen Blatt. Vorhandene Maße bleiben erhalten. Vorschläge lassen sich verschieben, löschen und ergänzen.')}</p><p class="small-note" data-drawing-auto-report role="status" hidden></p>`;
@@ -815,7 +822,9 @@ export function createCadDrawingUI({
             ? 'Zwei gerade Kanten derselben Ansicht nacheinander anklicken.'
             : s.tool === 'centerline'
               ? 'Zwei Kreise oder Kreisbögen derselben Ansicht nacheinander anklicken.'
-              : s.tool === 'label'
+              : s.tool === 'balloon'
+                ? 'Eine Kante des Bauteils anklicken. Die Nummer kommt aus der Stückliste auf dem Blatt.'
+                : s.tool === 'label'
                 ? 'Text eingeben und die gewünschte Position auf dem Blatt anklicken.'
                 : s.tool === 'length'
                   ? 'Eine gerade Kante anklicken. Gemessen wird ihre projizierte Länge in Millimetern.'
@@ -970,6 +979,21 @@ export function createCadDrawingUI({
         if (!item || !curveElement) throw Error('Eine geeignete Konturkante der Ansicht anklicken.');
         const curveId = curveElement.dataset.drawingCurve,
           curve = item.projection?.curves.find((c) => c.id === curveId);
+        if (s.tool === 'balloon') {
+          if (value.annotations.length >= CAD_DRAWING_LIMITS.annotations) throw Error('Die Maßgrenze wurde erreicht.');
+          const issue = problems(value).find((problem) => problem.viewId === item.id && !problem.annotationId);
+          if (issue) throw Error(issue.message);
+          const size = cadDrawingPaperSize(value),
+            position = measurePosition(value, point).map((coordinate, axis) =>
+              Math.max(15, Math.min(size[axis] - 15, coordinate)),
+            );
+          const balloon = createCadDrawingBalloon(value, { id: makeId(), viewId: item.id, curveId, position }, {
+            sourceSignatures: sourceSignatures(value),
+          });
+          value.annotations.push(balloon);
+          edited();
+          return;
+        }
         if (s.tool === 'length' || s.tool === 'angle') {
           if (curve?.kind !== 'line') throw Error('Für dieses Maß gerade Konturkanten wählen.');
         } else if (!['circle', 'arc'].includes(curve?.kind))
