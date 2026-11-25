@@ -29,6 +29,8 @@ async function verifyPhotoModeInRenderer(mode) {
   find('#photo-project-open').click();
   await wait(() => find('#photo-project-dialog[open]'), 'Project photos did not open');
   check(!find('[data-photo-profile]'), 'The CAD action was offered without a contour');
+  check(typeof window.offlinecadDesktop?.openCutout === 'function' && find('#photo-project-cutout')?.checkVisibility(),
+    'The optional Cutout entry is missing in project photos');
   checks.push('CAD profile action requires a confirmed contour');
 
   const canvas = document.createElement('canvas');
@@ -46,6 +48,8 @@ async function verifyPhotoModeInRenderer(mode) {
   input.files = transfer.files;
   input.dispatchEvent(new Event('change'));
   await wait(() => find('#photo-assistant[open]'), 'Photo measurement assistant did not open');
+  check(find('#photo-cutout')?.checkVisibility(), 'The optional Cutout entry is missing in the photo assistant');
+  checks.push('Both photo dialogs expose the optional Cutout action');
   check(find('#photo-canvas path[stroke="#aa21c7"]'), 'Alpha proposal was not drawn');
   check(find('#photo-edit-group').value === 'suggestion', 'The unconfirmed proposal is not ready to edit');
   check(!find('#photo-canvas path[stroke="#008949"]'), 'The proposal was confirmed automatically');
@@ -133,7 +137,7 @@ async function verifyPhotoModeInRenderer(mode) {
   check(cad.serialize() === empty && cad.undoDepth() === emptyUndo, 'Photo Undo did not restore the fresh project');
   checks.push('Undo restores the byte-identical photo-only project and then the fresh project');
 
-  return { checks, accepted, volumeMm3: node.stats.volume, solids: node.stats.solids,
+  return { checks, accepted, buildLabel: find('#app-version')?.textContent, volumeMm3: node.stats.volume, solids: node.stats.solids,
     sketchKind: node.recipe.sketch.kind, previewCancelUnchanged: true, undoExact: true };
 }
 
