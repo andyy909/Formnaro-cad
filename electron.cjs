@@ -60,6 +60,7 @@ app.whenReady().then(async () => {
   if(maintenanceVerifyArg&&verifyPath){const change=programStore.changeRecovery;programStore.changeRecovery=args=>{if(!maintenanceWriteFailed&&args.key.startsWith('offlinecad-autosave-')){maintenanceWriteFailed=true;throw Error('Synthetic initial autosave disk failure');}return change(args);};}
   const toolLibrary=require('./backend/ai-tool-library.cjs').installToolLibrary(win,{directory:path.join(dataPath,'KI-Werkzeuge'),ipcMain:require('electron').ipcMain});
   if(!practiceChild)require('./backend/about-links.cjs').installAboutLinks(win,require('electron'));
+  if(!practiceChild)require('./backend/photo-cutout.cjs').installPhotoCutout(win,{...require('electron'),directory:dataPath});
   require('./backend/error-log.cjs').installErrorLog(win,{directory:path.join(dataPath,'Fehlerprotokolle'),version:app.getVersion()});
   if(!verifyPath&&!practiceChild)require('./backend/renderer-recovery.cjs').installRendererRecovery(win,{reload:win.reload.bind(win)});
   const flashProfile=verifyPath&&aiResultChecksVerifyArg&&process.env.FORMNARO_VERIFY_PRACTICE_ONLY==='1'&&process.env.FORMNARO_VERIFY_PRACTICE_FLASH_PROFILE;

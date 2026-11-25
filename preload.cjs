@@ -9,6 +9,7 @@ contextBridge.exposeInMainWorld('offlinecadDesktop',{
  developmentEvidence:value=>invoke('cad-ai:development-evidence',value),
  diagnostics:value=>invoke('cad-ai:diagnostics',value),onDiagnosticEvent:callback=>{const fn=(_event,value)=>callback(value);ipcRenderer.on('cad-ai:diagnostic-event',fn);return ()=>ipcRenderer.removeListener('cad-ai:diagnostic-event',fn);},
  ...(!process.argv.includes('--formnaro-practice')?{openAboutLink:key=>invoke('cad-about:open',key)}:{}),
+ ...(!process.argv.includes('--formnaro-practice')?{openCutout:()=>invoke('cad-photo:open-cutout')}:{}),
  automationState:value=>ipcRenderer.send('cad-ai:model-state',value),
  automationProgress:value=>ipcRenderer.send('cad-ai:progress',value),
  automationCommitted:value=>ipcRenderer.send('cad-ai:committed',value),

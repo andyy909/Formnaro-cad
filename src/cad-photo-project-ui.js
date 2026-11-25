@@ -3,6 +3,7 @@ import { editPhotoReference } from './cad-photo-ui.js';
 import { loadPhotoImage } from './cad-photo-images.js';
 import { readCadAIImage } from './cad-ai-attachments.js';
 import { showPhotoMultiView } from './cad-photo-multiview-ui.js';
+import { createPhotoCutoutControl } from './cad-photo-cutout.js';
 export async function showProjectPhotos(store, { onAttach } = {}) {
   const dialog = document.createElement('dialog');
   dialog.id = 'photo-project-dialog';
@@ -42,8 +43,11 @@ export async function showProjectPhotos(store, { onAttach } = {}) {
   close.textContent = 'Schließen';
   close.onclick = () => dialog.close();
   dialog.append(title, intro);
-  if (!store.practice) dialog.append(add, file);
-  else intro.textContent = 'Vermessene Fotos dieser Projektkopie für die technische Rekonstruktion verwenden.';
+  if (!store.practice) {
+    dialog.append(add, file);
+    const cutout = createPhotoCutoutControl('photo-project-cutout');
+    if (cutout) dialog.append(cutout);
+  } else intro.textContent = 'Vermessene Fotos dieser Projektkopie für die technische Rekonstruktion verwenden.';
   dialog.append(multi, list, status, close);
   let closed = false,
     blocked = false;
