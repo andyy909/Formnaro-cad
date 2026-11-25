@@ -42,6 +42,36 @@ app.whenReady().then(async()=>{
    if(cancel==='escape')await win.webContents.debugger.sendCommand('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});else await run(`window.__cadTest.view.canvas.dispatchEvent(new PointerEvent('pointercancel',{pointerId:1}))`);
    await mouse('mouseReleased',p);await run(`(async()=>{const a=window.__cadTest,b=window.scaleBefore;await a.settled();if(a.serialize()!==b.model||a.undoDepth()!==b.undo||document.querySelector('.cad-scale-dimensions').checkVisibility())throw Error('Cancel changed original or kept overlay');})()`);
   }
+  const direct=await setup('box',0,1);
+  await mouse('mouseMoved',direct.p);await mouse('mousePressed',direct.p);await mouse('mouseReleased',direct.p);
+  const labelPoint=await run(`(()=>{
+   const labels=[...document.querySelectorAll('.cad-scale-dimensions button.cad-scale-dimension')];
+   if(labels.length!==3||labels.some(label=>label.disabled||!label.checkVisibility()))throw Error('Clickable dimensions disappeared after the grip click');
+   const box=labels[0].getBoundingClientRect();return {x:box.x+box.width/2,y:box.y+box.height/2};
+  })()`);
+  const clickLabel=async()=>{await mouse('mouseMoved',labelPoint);await mouse('mousePressed',labelPoint);await mouse('mouseReleased',labelPoint);};
+  const key=async(key,code,windowsVirtualKeyCode)=>win.webContents.debugger.sendCommand('Input.dispatchKeyEvent',{type:'keyDown',key,code,windowsVirtualKeyCode});
+  await clickLabel();
+  if(!await run(`document.activeElement.matches('.cad-scale-dimensions input[data-axis="0"]')`))throw Error('Clicking the model dimension did not focus its own input');
+  await win.webContents.debugger.sendCommand('Input.insertText',{text:'-1'});
+  await key('Enter','Enter',13);
+  if(!await run(`document.activeElement.matches('.cad-scale-input[aria-invalid="true"]')`))throw Error('Invalid direct dimension was accepted');
+  await key('Escape','Escape',27);
+  if(!await run(`document.activeElement.matches('.cad-scale-dimensions button[data-axis="0"]')&&window.__cadTest.serialize()===window.scaleBefore.model&&window.__cadTest.undoDepth()===window.scaleBefore.undo`))throw Error('Cancelling the direct input changed the model or lost focus');
+  await clickLabel();
+  const requested=direct.sizes[0]+7.25;
+  await win.webContents.debugger.sendCommand('Input.insertText',{text:String(requested).replace('.',',')});
+  await key('Enter','Enter',13);
+  await run(`(async()=>{
+   const a=window.__cadTest,b=window.scaleBefore,start=performance.now();
+   while(a.controller.revision()===b.revision){if(performance.now()-start>15000)throw Error('Direct dimension did not commit');await new Promise(r=>setTimeout(r,10));}
+   await a.settled();
+   const item=a.getScene().objects.find(o=>o.id===b.target.rootId),sizes=item.localBounds.size.map((v,k)=>v*Math.hypot(...item.transform.slice(k*4,k*4+3)));
+   const expected=${JSON.stringify([requested,...direct.sizes.slice(1)])};
+   if(sizes.some((v,k)=>Math.abs(v-expected[k])>1e-7)||a.undoDepth()!==b.undo+1)throw Error('Direct dimension changed the wrong axes or Undo');
+   if(document.querySelector('.cad-scale-dimensions').checkVisibility())throw Error('Direct dimension controls remained after applying');
+   await a.actions.undo();if(a.serialize()!==b.model)throw Error('Direct dimension Undo differs');
+  })()`);
   const {p,sizes}=await setup('box');
   const open=async()=>{await mouse('mouseMoved',p);await mouse('mousePressed',p);await mouse('mouseReleased',p);};
   await open();
@@ -122,6 +152,6 @@ app.whenReady().then(async()=>{
     }finally{release?.();a.controller.preview=original;a.view.setPreview=paint;}
    })()`);
   }
-  if(errors.length||external.length)throw Error(JSON.stringify({errors,external}));const result={ok:true,cases,escape:true,pointercancel:true,clickDimensions:true,errors,external};fs.writeFileSync(path.join(output,'result.json'),JSON.stringify(result,null,2));console.log(JSON.stringify(result));app.exit(0);
+  if(errors.length||external.length)throw Error(JSON.stringify({errors,external}));const result={ok:true,cases,escape:true,pointercancel:true,clickDimensions:true,directModelDimension:true,errors,external};fs.writeFileSync(path.join(output,'result.json'),JSON.stringify(result,null,2));console.log(JSON.stringify(result));app.exit(0);
  }catch(error){fs.writeFileSync(path.join(output,'result.json'),JSON.stringify({ok:false,error:error.message,errors,external},null,2));console.error(error.stack);app.exit(1);}
 });

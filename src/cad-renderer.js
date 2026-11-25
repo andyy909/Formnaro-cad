@@ -764,8 +764,15 @@ export function createCadRenderer({
   scalePreviewStatus.hidden = true;
   scalePreviewStatus.setAttribute('role', 'status');
   viewport.append(scalePreviewStatus);
-  let cornerPreview = null,
+  let cornerDimensions = null,
+    cornerPreview = null,
     pendingScale = null;
+  function setCornerDimensions(data) {
+    cornerDimensions = data;
+    if (data) scaleDimensions.update({ bounds: data.item.localBounds, worldMatrix: data.item.worldMatrix, sizes: data.sizes, onEdit: data.onEdit });
+    else scaleDimensions.hide();
+    invalidate('corner-dimensions');
+  }
   function scalePreviewVisible(visible, ready = false) {
     scalePreviewStatus.hidden = !visible;
     if (visible) {
@@ -788,7 +795,8 @@ export function createCadRenderer({
     const parent = multiplyCadMatrices(data.item.worldMatrix, inverseCadMatrix(data.item.transform));
     const next = multiplyCadMatrices(parent, resized.transform),
       delta = matrix(multiplyCadMatrices(next, inverseCadMatrix(data.item.worldMatrix)));
-    if (showDimensions) scaleDimensions.update({ bounds: data.item.localBounds, worldMatrix: next, sizes });
+    if (showDimensions)
+      scaleDimensions.update({ bounds: data.item.localBounds, worldMatrix: next, sizes, onEdit: data === cornerPreview ? cornerDimensions?.onEdit : undefined });
     for (const [mesh, original] of data.matrices) {
       mesh.matrix.copy(delta).multiply(original);
       mesh.matrixWorldNeedsUpdate = true;
@@ -805,7 +813,7 @@ export function createCadRenderer({
       mesh.matrixWorldNeedsUpdate = true;
     }
     cornerPreview = null;
-    scaleDimensions.hide();
+    setCornerDimensions(cornerDimensions);
     scalePreviewVisible(false);
     setSelection(getSelection(), getScene());
     invalidate('scale-preview-clear');
@@ -1951,6 +1959,7 @@ export function createCadRenderer({
       invalidate('view');
     },
     isScalePending: () => !!(pendingScale || (handleDrag?.moved && !handleDrag.lift)),
+    setCornerDimensions,
     previewCornerSize,
     clearCornerPreview,
     markCornerPreviewReady: () => {

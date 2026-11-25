@@ -486,7 +486,7 @@ function dimensions({target,corner,item}){
   if(closed)return;
   closed=true;sequence++;clearTimeout(timer);timer=null;latest=null;
   if(cornerSession===session)cornerSession=null;
-  discardPrepared();view.clearCornerPreview();
+  discardPrepared();view.setCornerDimensions(null);view.clearCornerPreview();
   if(abort&&running&&ownsRevision()&&controller.cancel()){lastDisplayed=null;preparedDisplay=null;void safe(scheduleRefresh);}
   dialog.classList.remove('cad-corner-dialog');
   if(close&&dialog.open&&dialogSequence===modalSequence)dialog.close();
@@ -494,6 +494,11 @@ function dimensions({target,corner,item}){
  }
  const session={finish,ownsRevision};cornerSession=session;
  dialog.addEventListener('close',()=>finish({close:false}),{once:true});
+ view.setCornerDimensions({item,sizes,onEdit:(axis,value)=>{
+  if(!current()||button.disabled)return;
+  inputs[axis].value=String(value);
+  button.click();
+ }});
  updateState();
  button.onclick=()=>safe(async()=>{
   if(button.disabled)return;
@@ -1109,7 +1114,7 @@ document.addEventListener('click',event=>{
   if(event.target.closest('button,input,select,textarea,[role="button"]')){event.preventDefault();event.stopImmediatePropagation();}
   return;
  }
- if(!scalingPending()||event.target.closest('.cad-corner-dialog'))return;
+ if(!scalingPending()||event.target.closest('.cad-corner-dialog,.cad-scale-dimensions[data-editable]'))return;
  if(scaleNavigation.has(name)||scaleInterruptions.has(name))return;
  if(event.target.closest('button,input,select,textarea,[role="button"]')){event.preventDefault();event.stopImmediatePropagation();}
 },true);
