@@ -507,11 +507,15 @@ export function createCadDrawingUI({
         } else if (kind === 'exploded') {
           if (!parent || !['front', 'side', 'top'].includes(parent.kind))
             throw Error('Für eine Explosionsansicht zuerst eine Montageansicht wählen.');
+          const paper = cadDrawingPaperSize(value);
+          const position = value.views.some((item) => item.kind === 'exploded')
+            ? cadDrawingNewViewPosition(value.views.length, paper)
+            : [paper[0] * 0.65, paper[1] * 0.25];
           entry = {
             id: makeId(),
             kind,
             sourceIds: [...parent.sourceIds],
-            position: cadDrawingNewViewPosition(value.views.length, cadDrawingPaperSize(value)),
+            position,
             assemblyViewId: parent.id,
             explosion: cadDrawingExplosion(getExplosion(), parent.sourceIds, { capture: true }),
           };
