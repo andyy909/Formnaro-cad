@@ -113,6 +113,7 @@ export const CAD_DRAWING_LIMITS = Object.freeze({
   curves: 20000,
   points: 200000,
   partsRows: 500,
+  partsRetained: 2000,
 });
 export const cadDrawingId = (prefix) => prefix + '-' + globalThis.crypto.randomUUID();
 
@@ -156,8 +157,19 @@ export function cadDrawingPartsListDefaultPosition(sheet, rowCount = 0) {
     );
   return [paperWidth - margin - width, margin + height];
 }
+const partsIdentityKey = (value) => {
+  if (typeof value !== 'string' || !value || value.length > 4000 || /[\r\n]/.test(value))
+    fail('Ungültige Stücklistenidentität.');
+  return value;
+};
+const partsInstanceIds = (value) => {
+  const instanceIds = list(value, CAD_DRAWING_LIMITS.partsRows, 'Stücklisten-Instanzen').map(id);
+  if (!instanceIds.length) fail('Stücklistenposition benötigt mindestens eine Instanz.');
+  unique(instanceIds, 'Stücklisten-Instanzen');
+  return instanceIds;
+};
 export function validateCadDrawingPartsList(value) {
-  record(value, ['id', 'title', 'position', 'rows']);
+  record(value, ['id', 'title', 'position', 'rows', 'retainedPositions']);
   const out = {
       id: id(value.id),
       title: text(value.title, 200),
@@ -174,16 +186,11 @@ export function validateCadDrawingPartsList(value) {
           'quantity',
         ]);
         const optional = (entry, max) => (entry === null || entry === undefined ? null : text(entry, max));
-        if (typeof row.identityKey !== 'string' || !row.identityKey || row.identityKey.length > 4000 || /[\r\n]/.test(row.identityKey))
-          fail('Ungültige Stücklistenidentität.');
-        const instanceIds = list(row.instanceIds, CAD_DRAWING_LIMITS.partsRows, 'Stücklisten-Instanzen').map(id);
-        if (!instanceIds.length) fail('Stücklistenposition benötigt mindestens eine Instanz.');
-        unique(instanceIds, 'Stücklisten-Instanzen');
         return {
           position: integer(row.position, 1, 1e6),
-          identityKey: row.identityKey,
+          identityKey: partsIdentityKey(row.identityKey),
           definitionId: row.definitionId === null || row.definitionId === undefined ? null : id(row.definitionId),
-          instanceIds,
+          instanceIds: partsInstanceIds(row.instanceIds),
           name: text(row.name, 200),
           partNumber: optional(row.partNumber, 120),
           material: optional(row.material, 120),
@@ -193,32 +200,58 @@ export function validateCadDrawingPartsList(value) {
     },
     ordered = out.rows.sort((a, b) => a.position - b.position);
   out.rows = ordered;
+  // A number that was once assigned stays attached to its B04 identity even
+  // while the part is hidden or deleted. Such reservations are stored apart
+  // from `rows`, so no export or sheet report can mistake them for an active
+  // table position. The field is optional: format-39 sheets from before this
+  // extension remain readable and simply carry no reservations.
+  if (value.retainedPositions !== undefined) {
+    out.retainedPositions = list(
+      value.retainedPositions,
+      CAD_DRAWING_LIMITS.partsRetained,
+      'Zurückbehaltene Stücklistenpositionen',
+    )
+      .map((row) => {
+        record(row, ['position', 'identityKey', 'instanceIds']);
+        return {
+          position: integer(row.position, 1, 1e6),
+          identityKey: partsIdentityKey(row.identityKey),
+          instanceIds: partsInstanceIds(row.instanceIds),
+        };
+      })
+      .sort((a, b) => a.position - b.position);
+  }
+  const reserved = [...out.rows, ...(out.retainedPositions ?? [])];
   unique(
-    out.rows.map((row) => row.position),
+    reserved.map((row) => row.position),
     'Stücklisten-Positionsnummern',
   );
   unique(
-    out.rows.map((row) => row.identityKey),
+    reserved.map((row) => row.identityKey),
     'Stücklistenidentitäten',
   );
   return out;
 }
 /** Rebuild the paper table from B04 grouped rows. Existing definition/execution
  * identities keep their stored position number even when the incoming row order
- * changes; new identities receive the next free number. */
+ * changes; new identities receive the next free number. Identities that are no
+ * longer present are kept as non-exported reservations so hiding and showing
+ * the same part again never assigns a different number. */
 export function createCadDrawingPartsList(
   rows,
   { id: tableId, title = 'Stückliste', position, previous = null } = {},
 ) {
   const old = previous ? validateCadDrawingPartsList(previous) : null,
-    positions = new Map(old?.rows.map((row) => [row.identityKey, row.position]) ?? []),
+    reservations = new Map(
+      [...(old?.rows ?? []), ...(old?.retainedPositions ?? [])].map((row) => [row.identityKey, row.position]),
+    ),
     tableRows = list(rows, CAD_DRAWING_LIMITS.partsRows, 'Stücklistenpositionen').map((row) => {
       const identityKey = row?.identityKey ?? partRowIdentity(row);
       if (typeof identityKey !== 'string' || !identityKey || identityKey.length > 4000 || /[\r\n]/.test(identityKey))
         fail('Ungültige Stücklistenidentität.');
       const instanceIds = row?.instanceIds ?? [row?.id];
       return {
-        position: positions.get(identityKey) ?? 0,
+        position: reservations.get(identityKey) ?? 0,
         identityKey,
         definitionId: row?.definitionId ?? null,
         instanceIds: [...instanceIds],
@@ -228,17 +261,27 @@ export function createCadDrawingPartsList(
         quantity: row?.count ?? row?.quantity ?? 1,
       };
     });
-  let next = Math.max(0, ...positions.values());
+  let next = Math.max(0, ...reservations.values());
   for (const row of tableRows)
     if (!row.position) {
       row.position = ++next;
-      positions.set(row.identityKey, row.position);
+      reservations.set(row.identityKey, row.position);
     }
+  const active = new Set(tableRows.map((row) => row.identityKey)),
+    retained = new Map();
+  for (const row of [...(old?.rows ?? []), ...(old?.retainedPositions ?? [])])
+    if (!active.has(row.identityKey) && !retained.has(row.identityKey))
+      retained.set(row.identityKey, {
+        position: row.position,
+        identityKey: row.identityKey,
+        instanceIds: [...row.instanceIds],
+      });
   return validateCadDrawingPartsList({
     id: tableId ?? old?.id ?? cadDrawingId('parts'),
     title: old?.title ?? title,
     position: position ?? old?.position ?? [10, 100],
     rows: tableRows,
+    ...(retained.size ? { retainedPositions: [...retained.values()].sort((a, b) => a.position - b.position) } : {}),
   });
 }
 
@@ -1102,7 +1145,7 @@ export function remapCadDrawings(value, idMap, makeId = cadDrawingId) {
     }
     if (sheet.partsList) {
       sheet.partsList.id = identity(sheet.partsList.id, 'parts');
-      for (const row of sheet.partsList.rows) {
+      const remapRow = (row) => {
         row.instanceIds = row.instanceIds.map(get);
         let identityValue;
         try {
@@ -1110,7 +1153,9 @@ export function remapCadDrawings(value, idMap, makeId = cadDrawingId) {
         } catch {}
         if (Array.isArray(identityValue) && identityValue[0] === 'standalone')
           row.identityKey = JSON.stringify(['standalone', row.instanceIds[0]]);
-      }
+      };
+      for (const row of sheet.partsList.rows) remapRow(row);
+      for (const row of sheet.partsList.retainedPositions ?? []) remapRow(row);
     }
     for (const a of sheet.annotations) {
       a.id = identity(a.id, 'annotation');
@@ -1143,14 +1188,31 @@ export function selectCadDrawings(value, ids) {
   );
   out.sheets = out.sheets.map((sheet) => {
     if (!sheet.partsList) return sheet;
-    const { partsList, ...rest } = sheet;
+    const { partsList: current, ...rest } = sheet,
+      { retainedPositions: reserved = [], ...partsList } = current;
     const rows = partsList.rows.flatMap((row) => {
       const instanceIds = row.instanceIds.filter((id) => wanted.has(id));
       if (!instanceIds.length) return [];
       if (instanceIds.length === row.instanceIds.length) return [row];
       return [{ ...row, instanceIds, quantity: instanceIds.length }];
     });
-    return rows.length ? { ...sheet, partsList: { ...partsList, rows } } : rest;
+    // A reservation belongs to a part, not to the table alone. Selecting a
+    // subset keeps only reservations of selected instances; the omitted
+    // identities stay untouched in the original sheet.
+    const retainedPositions = reserved.flatMap((row) => {
+      const instanceIds = row.instanceIds.filter((id) => wanted.has(id));
+      return instanceIds.length ? [{ ...row, instanceIds }] : [];
+    });
+    return rows.length || retainedPositions.length
+      ? {
+          ...sheet,
+          partsList: {
+            ...partsList,
+            rows,
+            ...(retainedPositions.length ? { retainedPositions } : {}),
+          },
+        }
+      : rest;
   });
   return out;
 }

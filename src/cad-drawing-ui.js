@@ -342,7 +342,7 @@ export function createCadDrawingUI({
     q('[data-drawing-tool]').parentElement.before(autoControls);
     const partsControls = document.createElement('div');
     partsControls.className = 'drawing-parts-controls';
-    partsControls.innerHTML = `<label>${t('Stückliste')}<button data-drawing-parts data-drawing-edit type="button">${t('Gruppierte Stückliste setzen / aktualisieren')}</button></label><p class="small-note" data-drawing-parts-report role="status"></p><p class="small-note">${t('Gruppiert nach Bauteildefinition. Bestehende Positionsnummern bleiben beim Umsortieren und Wiederöffnen erhalten.')}</p>`;
+    partsControls.innerHTML = `<label>${t('Stückliste')}<button data-drawing-parts data-drawing-edit type="button">${t('Gruppierte Stückliste setzen / aktualisieren')}</button></label><p class="small-note" data-drawing-parts-report role="status"></p><p class="small-note">${t('Gruppiert nach Bauteildefinition. Bestehende Positionsnummern bleiben beim Umsortieren, Aus-/Einblenden und Wiederöffnen erhalten.')}</p>`;
     autoControls.after(partsControls);
     q('[data-drawing-parts]').id = 'drawing-parts';
     q('[data-drawing-parts]').onclick = () => run(updatePartsList);
@@ -839,7 +839,7 @@ export function createCadDrawingUI({
     try {
       const summary = await partService.measure({ mode: 'grouped' });
       if (active !== s || ticket !== s.ticket || s.revision !== revision || controller.revision() !== revision) return;
-      if (!summary.rows.length)
+      if (!summary.rows.length && !value.partsList)
         throw Error('Keine sichtbaren fertigen Teile für die Stückliste. Zuerst Teile einblenden und erneut prüfen.');
       const previous = value.partsList ?? null,
         table = createCadDrawingPartsList(summary.rows, {
@@ -852,7 +852,9 @@ export function createCadDrawingUI({
       s.changed = true;
       edited(
         previous
-          ? `Stückliste aktualisiert: ${table.rows.length} Positionen. Vorhandene Positionsnummern bleiben erhalten.`
+          ? summary.rows.length
+            ? `Stückliste aktualisiert: ${table.rows.length} Positionen. Vorhandene Positionsnummern bleiben erhalten.`
+            : 'Stückliste aktualisiert: keine sichtbaren Teile. Entfernte Positionsnummern bleiben für ein späteres Einblenden reserviert.'
           : `Stückliste mit ${table.rows.length} Positionen auf das Blatt gesetzt.`,
       );
       return copy(table);

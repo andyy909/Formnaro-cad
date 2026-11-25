@@ -1,5 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import {createCadDrawingSheet,cadDrawingViewFrame,validateCadDrawingProjection,validateCadDrawingSheet,cadDrawingDimension,cadDrawingProblems,updateCadDrawingProjection,remapCadDrawings,selectCadDrawings,createCadDrawingPartsList,validateCadDrawingPartsList,cadDrawingPartsListDefaultPosition} from '../src/cad-drawing-data.js';
 import {summarizeParts} from '../src/cad-part-properties.js';
 import {createCadProject,serializeCadProject,parseCadProject,cadProjectStoredVersion,DRAWING_CENTERMARK_PROJECT_VERSION,DRAWING_PARTS_LIST_PROJECT_VERSION} from '../src/cad-project.js';
@@ -222,4 +225,83 @@ test('B05-01/B05-02: grouped bolts form one table row with quantity 4 and keep t
  assert.throws(()=>parseCadProject(JSON.stringify(invalidLow)),/Projektformat 39/);
  const legacy=createCadProject({drawings:{version:1,sheets:[fixture()]}});
  assert.ok(cadProjectStoredVersion(legacy)<DRAWING_PARTS_LIST_PROJECT_VERSION);
+});
+test('B05-03: removing the last use removes active rows and keeps reserved numbers across later updates, undo, selection, remap and OCAD/FNPACK reopen',async t=>{
+ const part=(id,definitionId,name,partNumber,extra={})=>({id,definitionId,name,partNumber,material:'Stahl',densityGcm3:7.85,volumeMm3:400,massG:3.14,centerMm:[0,0,10],...extra}),
+  screws=[1,2,3,4].map(number=>part('s'+number,'def-screw','Zylinderschraube M5x20','ISO4762-M5-20',{centerMm:[number,0,10]})),
+  washer=part('w1','def-washer','Scheibe M5','DIN125-M5'),
+  nut=part('n1','def-nut','Mutter M5','DIN934-M5'),
+  sheet=fixture(),
+  rows=summarizeParts([...screws,washer,nut],{mode:'grouped'}).rows,
+  table=createCadDrawingPartsList(rows,{position:cadDrawingPartsListDefaultPosition(sheet,rows.length)});
+ assert.deepEqual(table.rows.map(row=>[row.position,row.definitionId]),[[1,'def-screw'],[2,'def-washer'],[3,'def-nut']]);
+ const washerKey=table.rows.find(row=>row.definitionId==='def-washer').identityKey,
+  nutKey=table.rows.find(row=>row.definitionId==='def-nut').identityKey,
+  withoutNutAndWasher=rows.filter(row=>!['def-nut','def-washer'].includes(row.definitionId)),
+  reduced=createCadDrawingPartsList(withoutNutAndWasher,{previous:table,position:table.position});
+ assert.deepEqual(reduced.rows.map(row=>[row.position,row.definitionId]),[[1,'def-screw']]);
+ assert.equal(reduced.rows.some(row=>row.identityKey===nutKey),false,'entfernte Position ist nicht mehr als vorhandenes Teil aktiv');
+ assert.deepEqual(reduced.retainedPositions.map(row=>[row.position,row.identityKey]),[[2,washerKey],[3,nutKey]],'alle entfernten Zeilen bleiben reserviert');
+ assert.equal(validateCadDrawingPartsList(reduced).rows.length,1);
+
+ const insert=part('b1','def-bolt','Bolzen','BOLT-1'),
+  laterRows=summarizeParts([...withoutNutAndWasher,nut,insert],{mode:'grouped'}).rows,
+  later=createCadDrawingPartsList(laterRows,{previous:reduced,position:reduced.position});
+ assert.equal(later.rows.find(row=>row.definitionId==='def-nut').position,3,'wieder eingeblendete Identität behält ihre Nummer');
+ assert.equal(later.rows.find(row=>row.definitionId==='def-bolt').position,4,'neue Identität erhält die nächste freie Nummer');
+ assert.deepEqual(later.retainedPositions.map(row=>[row.position,row.identityKey]),[[2,washerKey]]);
+
+ const shown=createCadDrawingPartsList(summarizeParts([...withoutNutAndWasher,washer,nut,insert],{mode:'grouped'}).rows,{previous:later,position:later.position});
+ assert.equal(shown.rows.find(row=>row.definitionId==='def-washer').position,2,'Scheibe erhält beim Wiedereinblenden wieder Position 2');
+ assert.equal(shown.retainedPositions,undefined);
+
+ const undone=createCadDrawingPartsList(summarizeParts([...withoutNutAndWasher,washer,nut,insert],{mode:'grouped'}).rows,{previous:structuredClone(shown),position:shown.position});
+ assert.deepEqual(undone,shown,'Rückgängig führt zum selben Tabellenstand');
+ const empty=createCadDrawingPartsList([],{previous:shown,position:shown.position});
+ assert.deepEqual(empty.rows,[],'nach dem Löschen der letzten Verwendung bleibt keine aktive Zeile');
+ assert.deepEqual(empty.retainedPositions.map(row=>row.position),[1,2,3,4]);
+
+ const legacyTable=structuredClone(reduced);
+ delete legacyTable.retainedPositions;
+ assert.doesNotThrow(()=>validateCadDrawingSheet({...sheet,partsList:legacyTable}),'alte Stückliste ohne Reservierungsfeld bleibt lesbar');
+ assert.deepEqual(validateCadDrawingPartsList(legacyTable).rows.map(row=>row.position),[1]);
+ const clash=structuredClone(reduced);
+ clash.retainedPositions[0].position=1;
+ assert.throws(()=>validateCadDrawingPartsList(clash),/Doppelte Stücklisten-Positionsnummern/);
+
+ const subset=selectCadDrawings({version:1,sheets:[{...sheet,partsList:reduced}]},['body','s1','w1']).sheets[0].partsList;
+ assert.deepEqual(subset.rows.map(row=>[row.position,row.quantity,row.instanceIds]),[[1,1,['s1']]]);
+ assert.deepEqual(subset.retainedPositions.map(row=>[row.position,row.instanceIds]),[[2,['w1']]],'Auswahl behält nur Reservierungen gewählter Instanzen');
+
+ const standalone={id:'p1',name:'Blech',partNumber:'BLE-1',material:'Stahl',densityGcm3:7.85,volumeMm3:100,massG:0.8,centerMm:[0,0,1]},
+  mixedRows=summarizeParts([screws[0],standalone],{mode:'grouped'}).rows,
+  mixed=createCadDrawingPartsList(mixedRows,{position:cadDrawingPartsListDefaultPosition(sheet,mixedRows.length)}),
+  mixedWithout=createCadDrawingPartsList(mixedRows.filter(row=>row.id!=='p1'),{previous:mixed,position:mixed.position}),
+  mapped=remapCadDrawings({version:1,sheets:[{...sheet,partsList:mixedWithout}]},new Map([['body','copy'],['s1','s1c'],['p1','p1c']]),prefix=>prefix+'-x'),
+  mappedList=mapped.sheets[0].partsList;
+ assert.deepEqual(mappedList.rows[0].instanceIds,['s1c']);
+ assert.deepEqual(mappedList.retainedPositions.map(row=>[row.instanceIds,row.identityKey]),[[['p1c'],JSON.stringify(['standalone','p1c'])]],'Remap schreibt auch reservierte Instanz- und Identitätsbezüge um');
+ assert.doesNotThrow(()=>validateCadDrawingSheet(mapped.sheets[0]));
+
+ const project=createCadProject({drawings:{version:1,sheets:[{...sheet,partsList:later}]}});
+ assert.equal(cadProjectStoredVersion(project),DRAWING_PARTS_LIST_PROJECT_VERSION);
+ assert.equal(project.version,39);
+ const reopened=parseCadProject(serializeCadProject(project));
+ assert.equal(reopened.version,39);
+ assert.deepEqual(reopened.drawings.sheets[0].partsList,later,'OCAD-Speichern und Wiederöffnen erhält aktive und reservierte Positionen');
+
+ const directory=fs.mkdtempSync(path.join(os.tmpdir(),'formnaro-parts-'));
+ t.after(()=>fs.rmSync(directory,{recursive:true,force:true}));
+ const file=path.join(directory,'parts.fnpack'),
+  {encodeFnpackProject}=await import('../src/cad-fnpack-data.js'),
+  {writeFnpack,openFnpack}=await import('../backend/fnpack.cjs');
+ await writeFnpack(file,encodeFnpackProject(project));
+ let pack;
+ try{
+  pack=await openFnpack(file);
+  assert.equal(pack.index.project.version,DRAWING_PARTS_LIST_PROJECT_VERSION);
+  assert.deepEqual(pack.index.project.drawings.sheets[0].partsList,later,'FNPACK-Speichern und Wiederöffnen erhält aktive und reservierte Positionen');
+ }finally{
+  await pack?.close();
+ }
 });

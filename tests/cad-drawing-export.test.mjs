@@ -197,3 +197,37 @@ test('B05-01: grouped parts-list table renders one bolt row with quantity 4 in S
  assert.ok(texts.includes('Zylinderschraube M5x20'));
  assert.ok(texts.includes('ISO4762-M5-20'));
 });
+test('B05-04: SVG, PDF path and DXF print position and quantity from the sheet and hide reserved inactive rows',async()=>{
+ const {createRequire}=await import('node:module');
+ const {drawingPdfInput}=createRequire(import.meta.url)('../backend/drawing-pdf.cjs');
+ const part=(id,definitionId,name,partNumber,extra={})=>({id,definitionId,name,partNumber,material:'Stahl',densityGcm3:7.85,volumeMm3:400,massG:3.14,centerMm:[0,0,10],...extra}),
+  screws=[1,2,3,4].map(number=>part('s'+number,'def-screw','Zylinderschraube M5x20','ISO4762-M5-20',{centerMm:[number,0,10]})),
+  washer=part('w1','def-washer','Scheibe M5','DIN125-M5'),
+  nut=part('n1','def-nut','Mutter M5','DIN934-M5'),
+  rows=summarizeParts([...screws,washer,nut],{mode:'grouped'}).rows,
+  s=sheet(),
+  table=createCadDrawingPartsList(rows,{position:cadDrawingPartsListDefaultPosition(s,rows.length)}),
+  active=createCadDrawingPartsList(rows.filter(row=>row.definitionId!=='def-washer'),{previous:table,position:table.position});
+ assert.deepEqual(active.rows.map(row=>[row.position,row.quantity,row.name]),[[1,4,'Zylinderschraube M5x20'],[3,1,'Mutter M5']]);
+ assert.deepEqual(active.retainedPositions.map(row=>row.position),[2]);
+ s.partsList=active;
+ const svg=cadDrawingSvg(s),
+  doc=new DOMParser({onError:e=>{throw Error(e);}}).parseFromString(svg,'image/svg+xml'),
+  texts=Array.from(doc.getElementsByTagName('text'),node=>node.textContent);
+ for(const expected of ['1','4','3'])assert.ok(texts.includes(expected),`SVG table cell ${expected}`);
+ assert.ok(!texts.includes('Scheibe M5'),'entfernte Position bleibt aus dem SVG');
+ const pdfSvg=drawingPdfInput({svg,widthMm:297,heightMm:210}).svg;
+ for(const expected of ['1','4','3'])assert.match(pdfSvg,new RegExp(`>${expected}</text>`),`PDF-Weg enthält Tabellenzelle ${expected}`);
+ assert.doesNotMatch(pdfSvg,/Scheibe M5/);
+ const read=dxf(cadDrawingDxf(s)),
+  dxfTexts=read.entities.filter(entity=>entity.type==='TEXT'&&get(entity,8)==='ANNOTATIONS').map(entity=>get(entity,1));
+ for(const expected of ['1','4','3'])assert.ok(dxfTexts.includes(expected),`DXF-Tabellenzelle ${expected}`);
+ assert.ok(!dxfTexts.some(value=>value.includes('Scheibe')),'entfernte Position bleibt aus dem DXF');
+ const cleared=createCadDrawingPartsList([],{previous:active,position:active.position});
+ assert.deepEqual(cleared.rows,[]);
+ s.partsList=cleared;
+ const clearedSvg=cadDrawingSvg(s);
+ assert.doesNotThrow(()=>drawingPdfInput({svg:clearedSvg,widthMm:297,heightMm:210}),'Blatt ohne sichtbare Positionen bleibt druckbar');
+ assert.doesNotMatch(clearedSvg,/Zylinderschraube M5x20|Mutter M5/);
+ assert.ok(dxf(cadDrawingDxf(s)).entities.some(entity=>entity.type==='TEXT'&&get(entity,1)==='Pos.'),'Kopfzeile bleibt lesbar');
+});
