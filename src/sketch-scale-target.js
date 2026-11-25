@@ -1,28 +1,18 @@
 import { drawnMeasurement } from './sketch-draw-dimensions.js';
 import { resizeSelectedCircle } from './sketch-selected-circle.js';
-import { resizeSelectedRectangle } from './sketch-selected-rectangle.js';
+import { resizeSelectedRectangle, sketchRectangleGeometry } from './sketch-selected-rectangle.js';
 import { appendProfileLoop, profilePrimitive } from './sketch-profile.js';
 import { sketchLiteral } from './sketch-constraints-data.js';
 
 const distance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const cornerDirections = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
 
-function rectangles(sketch, data) {
-  const result = [];
-  for (const { elements: ids } of sketch.loops ?? []) {
-    if (ids.length !== 4) continue;
-    const lines = ids.map((id) => data.geometry?.elements.find((element) => element.id === id));
-    if (lines.some((line) => line?.type !== 'line' || line.construction)) continue;
-    const [first, , opposite] = lines;
-    const [x, y] = first.start, [right, top] = opposite.start;
-    if (!(right > x && top > y)) continue;
-    const corners = [[x, y], [right, y], [right, top], [x, top]];
-    if (lines.every((line, i) => distance(line.start, corners[i]) <= 1e-7 &&
-        distance(line.end, corners[(i + 1) % 4]) <= 1e-7)) {
-      result.push({ shape: 'rectangle', ids });
-    }
-  }
-  return result;
+function measuredGeometry(target, data) {
+  if (target.shape !== 'rectangle' || !target.ids) return drawnMeasurement(target, data);
+  const rectangle = sketchRectangleGeometry(target.ids, data);
+  if (!rectangle) return null;
+  const { min: start, max: end } = rectangle;
+  return { start, end, values: { x: end[0] - start[0], y: end[1] - start[1] } };
 }
 
 export function sketchScaleTarget(sketch, data, point, tolerance) {
@@ -40,9 +30,11 @@ export function sketchScaleTarget(sketch, data, point, tolerance) {
   }
   if (candidates.length) return candidates.sort((a, b) => a.score - b.score)[0].target;
   const shapes = sketch.version === 1 && sketch.kind === 'rectangle' && data.resolved
-    ? [{ shape: 'rectangle' }] : rectangles(sketch, data);
+    ? [{ shape: 'rectangle' }] : (sketch.loops ?? []).map(({ elements: ids }) => ({ shape: 'rectangle', ids }));
   for (const target of shapes) {
-    const { start: [x, y], end: [right, top] } = drawnMeasurement(target, data);
+    const measurement = measuredGeometry(target, data);
+    if (!measurement) continue;
+    const { start: [x, y], end: [right, top] } = measurement;
     if (point[0] < x - tolerance || point[0] > right + tolerance ||
         point[1] < y - tolerance || point[1] > top + tolerance) continue;
     const corner = point.map((value, axis) => value < [x + right, y + top][axis] / 2 ? -1 : 1);
@@ -52,7 +44,7 @@ export function sketchScaleTarget(sketch, data, point, tolerance) {
 }
 
 export function sketchScaleHandles(target, data) {
-  const measured = drawnMeasurement(target, data);
+  const measured = measuredGeometry(target, data);
   if (!measured) return [];
   const { start, end, values } = measured;
   if (target.shape === 'circle') {
@@ -65,7 +57,7 @@ export function sketchScaleHandles(target, data) {
 }
 
 export function sketchScaleMeasurement(target, data) {
-  const measured = drawnMeasurement(target, data);
+  const measured = measuredGeometry(target, data);
   if (target.shape !== 'circle' || !measured) return measured;
   const { start, values: { radius } } = measured;
   return {
@@ -82,7 +74,7 @@ export function resizeSketchScaleTarget(sketch, target, data, key, value) {
 }
 
 export function sketchScaleDrag(target, data, point, origin) {
-  const { start, end, values } = drawnMeasurement(target, data);
+  const { start, end, values } = measuredGeometry(target, data);
   if (target.shape === 'circle') {
     const diameter = 2 * (values.radius + distance(start, point) - distance(start, origin));
     return { diameter };

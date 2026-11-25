@@ -806,6 +806,7 @@ export function createCadSketchUI({
       }
     }
     function movedDraft(gesture, delta) {
+      if (gesture.dragSource && delta.every((distance) => distance === 0)) return structuredClone(gesture.before);
       const source = gesture.dragSource ?? gesture.before;
       return source.version >= 2
         ? moveProfilePoints(source, gesture.drag, delta, cadSketchExpression)
@@ -822,19 +823,27 @@ export function createCadSketchUI({
       if (editable) {
         measurement.resize = async (key, value) => {
           if (state !== s || ticket !== s.ticket || start || tool !== gesture.tool)
-            throw Error('Die Zeichnung wurde inzwischen geÃ¤ndert.');
+            throw Error('Die Zeichnung wurde inzwischen geändert.');
           if (constraintsUI?.busy()) throw Error('Die Skizzenbedingungen werden noch gelöst.');
           const next = [...delta];
           next[key === 'dx' ? 0 : 1] = value;
           if (next.every((distance, axis) => distance === delta[axis])) return;
           const draft = movedDraft(gesture, next);
           if (draft.version >= 3) {
-            const accepted = await constraintsUI.solve({ draft, historyGroup: gesture });
+            const accepted = await constraintsUI.solve({
+              draft, historyGroup: gesture,
+              validate: (solved) => {
+                const actual = movementDelta(gesture.anchor, next, solved);
+                if (actual.some((distance, axis) => Math.abs(distance - next[axis]) > 1e-5))
+                  throw Error('Die vorhandenen Skizzenbedingungen verhindern diesen Zielversatz.');
+              },
+            });
             if (state !== s || start || tool !== gesture.tool) return;
             showMoveDimensions(gesture, accepted ? movementDelta(gesture.anchor, next) : delta, true);
             if (!accepted) throw Error('Der Versatz passt nicht zu den vorhandenen Skizzenbedingungen.');
           } else {
             s.sketch = draft;
+            if (gesture.dragSource) $('sketch-kind').value = draft.kind;
             fields();
             changed({ historyGroup: gesture });
             showMoveDimensions(gesture, next, true);
@@ -858,9 +867,9 @@ export function createCadSketchUI({
       const ref = draftView.read(s.sketch).handles[index]?.references[0];
       return ref && { ...ref, origin: [...s.drawPoints[index]] };
     }
-    function movementDelta(anchor, fallback) {
+    function movementDelta(anchor, fallback, sketch = s.sketch) {
       if (!anchor) return fallback;
-      const { geometry } = draftView.read(s.sketch);
+      const { geometry } = draftView.read(sketch);
       const point = geometry?.elements.find(({ id }) => id === anchor.id)?.[anchor.field];
       return point ? sketchMoveDelta(anchor.origin, point) : fallback;
     }
@@ -1212,6 +1221,7 @@ export function createCadSketchUI({
             return;
           }
           draftHistory.record(s.sketch, gesture);
+          if (gesture.dragSource) $('sketch-kind').value = s.sketch.kind;
           fields();
           changed({ record: false });
           showMoveDimensions(gesture, gesture.delta, true);

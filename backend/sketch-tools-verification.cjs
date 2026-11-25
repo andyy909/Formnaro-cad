@@ -186,7 +186,7 @@ exports.verifySketchTools=async(win,{directory}={})=>{
    const entry=document.querySelector('.sketch-dimension-entry:popover-open');
    entry.querySelector('input').value='24';
    entry.requestSubmit();
-   await Promise.resolve();
+   await new Promise(resolve=>setTimeout(resolve,25));
    check(document.querySelector('[data-sketch-canvas-dimension=diameter]').textContent==='Ø 24 mm','edit diameter');
    check(a.sketchUI.state().sketch.elements.at(-1).center.map(Number).join(',')==='0,0','circle center moved');
    document.getElementById('sketch-undo').click();

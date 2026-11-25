@@ -225,16 +225,6 @@ test('Invalid values, targets and side sets are rejected without changing the in
     () => resizeSelectedRectangle(sketch, { ...target, ids: [...base.ids.slice(0, 3), base.ids[0]] }, data, 'x', 20),
   );
   assert.throws(
-    () =>
-      resizeSelectedRectangle(
-        sketch,
-        { ...target, ids: [base.ids[1], base.ids[2], base.ids[3], base.ids[0]] },
-        data,
-        'x',
-        20,
-      ),
-  );
-  assert.throws(
     () => resizeSelectedRectangle(sketch, { ...target, ids: [...base.ids.slice(0, 3), 'missing'] }, data, 'x', 20),
   );
   assert.throws(() => resizeSelectedRectangle(sketch, { ...target, direction: [1] }, data, 'x', 20));
@@ -252,4 +242,23 @@ test('Invalid values, targets and side sets are rejected without changing the in
       ),
   );
   assert.deepEqual(sketch, before);
+});
+
+test('a reopened rectangle can start at any corner and run clockwise', () => {
+  const { sketch, ids } = rectangle();
+  const loop = sketch.loops[0];
+  loop.elements = [...ids.slice(1), ids[0]].reverse();
+  for (const element of sketch.elements) {
+    if (ids.includes(element.id)) [element.start, element.end] = [element.end, element.start];
+  }
+  const data = read(sketch);
+  const target = { shape: 'rectangle', ids: loop.elements, direction: [1, 1] };
+  const result = resizeSelectedRectangle(sketch, target, data, 'x', 45);
+  assert.equal(bounds(result, ids).max[0] - bounds(result, ids).min[0], 45);
+  assert.deepEqual(result.loops, sketch.loops);
+  for (const element of result.elements.filter((element) => ids.includes(element.id))) {
+    const index = loop.elements.indexOf(element.id);
+    const next = result.elements.find((other) => other.id === loop.elements[(index + 1) % 4]);
+    assert.deepEqual(next.start, element.end);
+  }
 });
