@@ -41,6 +41,7 @@ import { buildCadBoundSubset } from './cad-project-parameters-native.js';
 import {
   validateCadDrawings,
   cadDrawingViewScale,
+  cadDrawingProjectionOptions,
   updateCadDrawingDetailViews,
   updateCadDrawingProjection,
 } from './cad-drawing-data.js';
@@ -1102,17 +1103,8 @@ export async function updateCadAssociative(
         .map((view) => view.id)) {
         aborted();
         const view = sheet.views.find((view) => view.id === viewId),
-          next = projection(result.project, {
-            ids: view.sourceIds,
-            view: view.kind,
-            ...(view.kind === 'section' ? { section: view.section } : {}),
-          }),
-          position = cadDrawingUpdatedPosition(
-            view.position,
-            view.projection,
-            next,
-            cadDrawingViewScale(view, sheet),
-          );
+          next = projection(result.project, cadDrawingProjectionOptions(view)),
+          position = cadDrawingUpdatedPosition(view.position, view.projection, next, cadDrawingViewScale(view, sheet));
         sheet = updateCadDrawingProjection(sheet, viewId, next);
         sheet.views.find((view) => view.id === viewId).position = position;
         drawingReport.updatedViewIds.push(viewId);

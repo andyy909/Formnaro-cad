@@ -4,6 +4,7 @@ import {
   updateCadDrawingProjection,
   cadDrawingDimension,
   cadDrawingViewScale,
+  cadDrawingProjectionOptions,
   updateCadDrawingDetailViews,
 } from './cad-drawing-data.js';
 import { cadDrawingUpdatedPosition } from './cad-drawing-layout.js';
@@ -84,11 +85,7 @@ export function updateCadPatternDrawings(project, views, { oc, service, signal }
       deferredViews.push({ ...target, inactiveSourceIds: inactive });
       continue;
     }
-    const projection = projectView(draft, {
-        ids: view.sourceIds,
-        view: view.kind,
-        ...(view.kind === 'section' ? { section: view.section } : {}),
-      }),
+    const projection = projectView(draft, cadDrawingProjectionOptions(view)),
       position = cadDrawingUpdatedPosition(
         view.position,
         view.projection,

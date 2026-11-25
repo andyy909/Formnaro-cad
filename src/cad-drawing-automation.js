@@ -7,6 +7,7 @@ import {
   cadDrawingProblems,
   cadDrawingDimension,
   cadDrawingViewScale,
+  cadDrawingProjectionOptions,
   updateCadDrawingDetailViews,
   updateCadDrawingProjection,
 } from './cad-drawing-data.js';
@@ -70,7 +71,7 @@ const viewSchema = {
   required: ['id', 'kind', 'sourceIds', 'position'],
   properties: {
     id: idSchema,
-    kind: { enum: ['front', 'side', 'top', 'section', 'detail'] },
+    kind: { enum: ['front', 'side', 'top', 'section', 'detail', 'exploded'] },
     sourceIds: { type: 'array', minItems: 1, maxItems: 128, uniqueItems: true, items: idSchema },
     position: pointSchema,
     scale: {
@@ -97,10 +98,34 @@ const viewSchema = {
       required: ['axis', 'offset'],
       properties: { axis: { enum: [0, 1, 2] }, offset: { type: 'number', minimum: -100000, maximum: 100000 } },
     },
+    explosion: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['version', 'distance', 'parts'],
+      description: 'The saved workspace explosion restricted to this exploded view’s source IDs.',
+      properties: {
+        version: { const: 1 },
+        distance: { type: 'number', exclusiveMinimum: 0, maximum: 1000 },
+        parts: {
+          type: 'array',
+          minItems: 1,
+          maxItems: 128,
+          items: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['id', 'direction'],
+            properties: {
+              id: idSchema,
+              direction: { type: 'array', minItems: 3, maxItems: 3, items: { type: 'number' } },
+            },
+          },
+        },
+      },
+    },
     projection: {
       type: 'object',
       description:
-        'Read-only cached native projection. Omit on put: the confirmed cache of the same view kind is retained, and changed source/cut settings mark it stale until explicit update. Supplied caches must equal a previously confirmed native result.',
+        'Read-only cached native projection. Omit on put: the confirmed cache of the same view kind is retained, and changed source, cut or explosion settings mark it stale until explicit update. Supplied caches must equal a previously confirmed native result.',
     },
   },
 };
@@ -334,11 +359,7 @@ export async function previewCadDrawingCommands(
           .map((view) => view.id)) {
           const sheet = drawings.sheets[index],
             view = sheet.views.find((view) => view.id === viewId),
-            projection = await controller.query('drawingProjection', {
-              ids: view.sourceIds,
-              view: view.kind,
-              ...(view.kind === 'section' ? { section: view.section } : {}),
-            });
+            projection = await controller.query('drawingProjection', cadDrawingProjectionOptions(view));
           current();
           const position = cadDrawingUpdatedPosition(
             view.position,

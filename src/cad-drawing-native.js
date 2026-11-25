@@ -14,6 +14,8 @@ import {
 } from './cad-edge-display-native.js';
 import { createCadPrecisionNative } from './cad-precision-native.js';
 import { cadContourEdgeSourceKey } from './cad-linked-contours-native.js';
+import { cadDrawingExplosion, cadDrawingViewFrame as drawingFrame } from './cad-drawing-data.js';
+import { explodedPartPlacement } from './cad-part-display-placement.js';
 
 const TAU = 2 * Math.PI;
 export const CAD_DRAWING_BORE_ROLE = 'drill.bore.entry';
@@ -25,7 +27,7 @@ const fail = (message) => {
 const xy = (p) => p.slice(0, 2).map((v) => (v === 0 ? 0 : v));
 
 export function cadDrawingViewFrame(view, section) {
-  if (!['front', 'side', 'top', 'section'].includes(view)) fail('Unbekannte technische Zeichnungsansicht.');
+  if (!['front', 'side', 'top', 'section', 'exploded'].includes(view)) fail('Unbekannte technische Zeichnungsansicht.');
   if (
     view === 'section' &&
     (!section ||
@@ -36,15 +38,7 @@ export function cadDrawingViewFrame(view, section) {
   )
     fail('Schnittansicht benötigt Achse und gültige Lage in Millimetern.');
   if (view !== 'section' && section !== undefined) fail('Nur eine Schnittansicht besitzt eine Schnittlage.');
-  const axis = view === 'section' ? section.axis : view === 'top' ? 2 : view === 'front' ? 1 : 0;
-  const frame =
-    axis === 2
-      ? cadIdentity()
-      : axis === 1
-        ? [1, 0, 0, 0, 0, 0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1]
-        : [0, 1, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 1];
-  if (view === 'section') frame[12 + axis] = section.offset;
-  return frame;
+  return drawingFrame(view, section);
 }
 
 // Convert a native B-spline to its original rational Bézier spans. This is an
@@ -338,7 +332,7 @@ export function createCadDrawingNative({ oc, service } = {}) {
       typeof options !== 'object' ||
       Array.isArray(options) ||
       Object.keys(options).some(
-        (k) => !['ids', 'view', 'section', 'includeHidden', 'tolerance', 'maxPoints'].includes(k),
+        (k) => !['ids', 'view', 'section', 'explosion', 'includeHidden', 'tolerance', 'maxPoints'].includes(k),
       )
     )
       fail('Unbekannte Zeichnungsoption.');
@@ -363,6 +357,25 @@ export function createCadDrawingNative({ oc, service } = {}) {
       nodes = service.productionNodes(project, { ids });
     if (nodes.length !== ids.length || nodes.some((n) => n.suppressed))
       fail('Zeichnungsansichten benötigen sichtbare aktive native CAD-Materialteile.');
+    let explosion;
+    if (view === 'exploded') {
+      try {
+        explosion =
+          options.explosion === undefined
+            ? cadDrawingExplosion(project.workspace?.explosion, ids, { capture: true })
+            : cadDrawingExplosion(options.explosion, ids);
+      } catch (error) {
+        fail(error.message);
+      }
+    } else if (options.explosion !== undefined) fail('Explosionsdaten nur für Explosionsansichten.');
+    // The production nodes remain the original geometry/provenance inputs.
+    // HLR and edge matching share the same ephemeral display placements.
+    const displayNodes = explosion
+      ? nodes.map((node) => ({
+          ...node,
+          transform: explodedPartPlacement(explosion, { id: node.id, worldMatrix: node.transform }).explodedMatrix,
+        }))
+      : nodes;
     const shapes = [],
       contours = [],
       extractions = [],
@@ -411,7 +424,7 @@ export function createCadDrawingNative({ oc, service } = {}) {
     }
     try {
       const precision = view === 'section' ? createCadPrecisionNative({ oc, service }) : null;
-      for (const node of nodes) {
+      for (const node of displayNodes) {
         if (view === 'section') {
           const result = precision.section({ node, frame, side: 'negative', maxPoints });
           // The cap boundary is an internally generated wire, not a material
@@ -459,7 +472,7 @@ export function createCadDrawingNative({ oc, service } = {}) {
       for (const shape of contours) consume(shape, false);
       if (!curves.length) fail('Die Zeichnungsansicht ist leer. Schnittlage und Teile prüfen.');
       if (view !== 'section') {
-        const sourceReferences = drawingSourceReferences(oc, nodes, inverse);
+        const sourceReferences = drawingSourceReferences(oc, displayNodes, inverse);
         for (const curve of curves) {
           const references = sourceReferences(curve);
           if (references) curve.sourceReferences = references;
@@ -472,6 +485,7 @@ export function createCadDrawingNative({ oc, service } = {}) {
         curves,
         bounds: { min, max },
         sourceSignatures: nodes.map((node) => ({ id: node.id, signature: cadSourceGeometryDigest(node) })),
+        ...(explosion ? { explosion } : {}),
         tolerance,
         approximation: 'exact-native-curves',
       };

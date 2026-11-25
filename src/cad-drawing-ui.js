@@ -16,6 +16,8 @@ import {
   updateCadDrawingProjection,
   createCadDrawingPartsList,
   cadDrawingPartsListDefaultPosition,
+  cadDrawingExplosion,
+  cadDrawingProjectionOptions,
 } from './cad-drawing-data.js';
 import { createPartPropertiesService } from './cad-part-properties-service.js';
 import { cadDrawingSvg } from './cad-drawing-export.js';
@@ -34,6 +36,7 @@ const labels = {
   top: 'Draufsicht',
   section: 'Schnittansicht',
   detail: 'Detailansicht',
+  exploded: 'Explosionsansicht',
 };
 const makeId = () => globalThis.crypto.randomUUID();
 const copy = (value) => structuredClone(value);
@@ -44,6 +47,7 @@ export function createCadDrawingUI({
   controller,
   view,
   getSelection,
+  getExplosion = () => controller.readSnapshot().workspace?.explosion,
   prepare = () => {},
   refresh = async () => {},
   toast = () => {},
@@ -251,6 +255,7 @@ export function createCadDrawingUI({
       allowStale: true,
       sourceSignatures: sourceSignatures(value),
       interactive: true,
+      explodedViewLabel: t(labels.exploded),
     });
     const svg = canvas.querySelector('svg');
     if (svg) {
@@ -499,6 +504,16 @@ export function createCadDrawingUI({
             cutout,
             projection: cadDrawingDetailProjection(parent.projection, cutout),
           };
+        } else if (kind === 'exploded') {
+          if (!parent || !['front', 'side', 'top'].includes(parent.kind))
+            throw Error('Für eine Explosionsansicht zuerst eine Montageansicht wählen.');
+          entry = {
+            id: makeId(),
+            kind,
+            sourceIds: [...parent.sourceIds],
+            position: cadDrawingNewViewPosition(value.views.length, cadDrawingPaperSize(value)),
+            explosion: cadDrawingExplosion(getExplosion(), parent.sourceIds, { capture: true }),
+          };
         } else {
           const sourceIds = parent?.sourceIds ?? selectedIds();
           entry = {
@@ -531,6 +546,7 @@ export function createCadDrawingUI({
     q('[data-drawing-sources]').onclick = () =>
       run(() => {
         const item = value.views.find((v) => v.id === s.viewId);
+        if (item.kind === 'exploded') return;
         item.sourceIds = selectedIds();
         s.changed = true;
         render();
@@ -669,7 +685,7 @@ export function createCadDrawingUI({
     for (const item of value.views) {
       const option = document.createElement('option');
       option.value = item.id;
-      option.textContent = labels[item.kind] + ' ' + (value.views.indexOf(item) + 1);
+      option.textContent = t(labels[item.kind]) + ' ' + (value.views.indexOf(item) + 1);
       list.append(option);
     }
     if (!value.views.some((v) => v.id === s.viewId)) s.viewId = value.views[0]?.id;
@@ -679,6 +695,7 @@ export function createCadDrawingUI({
       renderViewControls();
     };
     const item = value.views.find((v) => v.id === s.viewId);
+    q('[data-drawing-sources]').hidden = item?.kind === 'exploded';
     q('[data-drawing-section-controls]').hidden = item?.kind !== 'section';
     const nodes = controller.readSnapshot().nodes;
     q('[data-drawing-source-list]').textContent = item
@@ -1140,11 +1157,9 @@ export function createCadDrawingUI({
         if (item.kind === 'detail') continue;
         const previous = item.projection;
         status('Native Ansicht ' + (i + 1) + ' / ' + draft.views.length + ' wird berechnet …');
-        const projection = await controller.query(
-          'drawingProjection',
-          { ids: item.sourceIds, view: item.kind, ...(item.kind === 'section' ? { section: item.section } : {}) },
-          { signal: s.abort.signal },
-        );
+        const projection = await controller.query('drawingProjection', cadDrawingProjectionOptions(item), {
+          signal: s.abort.signal,
+        });
         if (active !== s || ticket !== s.ticket || controller.revision() !== revision) return;
         const position = cadDrawingUpdatedPosition(
           item.position,

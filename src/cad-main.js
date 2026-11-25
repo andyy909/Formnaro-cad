@@ -728,7 +728,7 @@ const { importFile, importDialog, exportModel, exportDialog, saveDrawingExport }
     },
   },
 });
-drawingUI=createCadDrawingUI({controller,view,getSelection,prepare:escape,toast,t,exportDrawing:saveDrawingExport});
+drawingUI=createCadDrawingUI({controller,view,getSelection,getExplosion:partPropertiesUI.storedExplosion,prepare:escape,toast,t,exportDrawing:saveDrawingExport});
 projectParametersUI=createCadProjectParametersUI({controller,view,getSelection,prepare:escape,refresh:scheduleRefresh,toast,t});
 
 for(const action of ['lay-on-face','reference-place','sketch','split','extract']){document.querySelector('[data-action="'+action+'"]').hidden=false;document.querySelector('[data-action="'+action+'"]').disabled=false;}

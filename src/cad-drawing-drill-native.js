@@ -3,6 +3,7 @@ import {
   cadDrawingProblems,
   cadDrawingSourceSignatures,
   cadDrawingViewScale,
+  cadDrawingProjectionOptions,
   updateCadDrawingDetailViews,
   updateCadDrawingProjection,
 } from './cad-drawing-data.js';
@@ -10,7 +11,7 @@ import { cadDrawingUpdatedPosition } from './cad-drawing-layout.js';
 import { CAD_DRAWING_BORE_ROLE, createCadDrawingNative } from './cad-drawing-native.js';
 
 function projectView(project, view, drawingProjection) {
-  return drawingProjection(project, { ids: view.sourceIds, view: view.kind });
+  return drawingProjection(project, cadDrawingProjectionOptions(view));
 }
 
 function boreReference(curve, rootId, path) {

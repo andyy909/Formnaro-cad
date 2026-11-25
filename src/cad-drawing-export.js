@@ -1,6 +1,7 @@
 import {
   validateCadDrawingSheet,
   cadDrawingPaperSize,
+  cadDrawingPaperPoint,
   cadDrawingProblems,
   cadDrawingDimension,
   cadDrawingViewScale,
@@ -312,6 +313,12 @@ export function cadDrawingSvg(value, options = {}) {
       content.push(
         `<g${attrs('detail', view.id)}><circle cx="${num(view.position[0])}" cy="${num(view.position[1])}" r="${num(radius)}" fill="none" stroke="#666" stroke-width="0.25" stroke-dasharray="2 1"/><text x="${num(view.position[0] - radius)}" y="${num(view.position[1] - radius - 2)}" font-family="Arial, sans-serif" font-size="3.5" fill="#111" stroke="white" stroke-width="0.8" paint-order="stroke">${esc('Detail ' + letter + ' · ' + scaleLabel(viewScale))}</text></g>`,
       );
+    } else if (view.kind === 'exploded') {
+      const bounds = view.projection.bounds,
+        [x, y] = cadDrawingPaperPoint(view, viewScale, [bounds.min[0], bounds.max[1]]);
+      content.push(
+        `<text x="${num(x)}" y="${num(y - 2)}" pointer-events="none" font-family="Arial, sans-serif" font-size="3.5" fill="#111">${esc(options.explodedViewLabel ?? 'Explosionsansicht')}</text>`,
+      );
     }
   }
   for (const a of sheet.annotations) {
@@ -617,7 +624,13 @@ export function cadDrawingDxf(value, options = {}) {
             ) +
             ' ' +
             scaleLabel(viewScale)
-        : { front: 'Vorderansicht', side: 'Seitenansicht', top: 'Draufsicht', section: 'Schnitt' }[view.kind],
+        : {
+            front: 'Vorderansicht',
+            side: 'Seitenansicht',
+            top: 'Draufsicht',
+            section: 'Schnitt',
+            exploded: 'Explosionsansicht',
+          }[view.kind],
       [cursor, height + 8],
       layer,
     );

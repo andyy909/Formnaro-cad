@@ -5,7 +5,7 @@ import loader from '../cad-kernel-build/runtime/formnaro_cad.js';
 import {createCadService} from '../src/cad-service.js';
 import {createCadProject,serializeCadProject,cadProjectRevision} from '../src/cad-project.js';
 import {createCadDrawingNative,cadDrawingViewFrame} from '../src/cad-drawing-native.js';
-import {cadIdentity} from '../src/cad-affine.js';
+import {cadIdentity,cadPoint,inverseCadMatrix} from '../src/cad-affine.js';
 import {cadSourceGeometryDigest} from '../src/cad-geometry-digest.js';
 import {createCadWorkerClient} from '../src/cad-worker-client.js';
 import {buildCadContours} from '../src/cad-recipes.js';
@@ -29,6 +29,64 @@ test('drawing orthographic frames keep model millimetres and native sources exac
   }
   assert.equal(serializeCadProject(project),before);
  }finally{service.dispose();}
+});
+
+test('B07-02 projects the same native part IDs in their assembly and exploded positions', () => {
+  const service = createCadService({ oc });
+  try {
+    const ids = ['left', 'right'];
+    const at = (x) => {
+      const matrix = cadIdentity();
+      matrix[12] = x;
+      matrix[14] = 10;
+      return matrix;
+    };
+    const recipe = { type: 'box', size: [8, 8, 8] };
+    const project = createCadProject({
+      nodes: [
+        service.nativeNode(recipe, { id: ids[0], transform: at(-30) }),
+        service.nativeNode(recipe, { id: ids[1], transform: at(30) }),
+      ],
+    });
+    const explosion = {
+      version: 1,
+      distance: 20,
+      parts: [{ id: ids[0], direction: [-1, 0, 0] }, { id: ids[1], direction: [0, 0, 1] }],
+    };
+    const before = serializeCadProject(project);
+    const projectDrawing = createCadDrawingNative({ oc, service });
+    const assembly = projectDrawing(project, { ids, view: 'top' });
+    const exploded = projectDrawing(project, { ids, view: 'exploded', explosion });
+    assert.deepEqual(assembly.sourceSignatures.map((source) => source.id), ids);
+    assert.deepEqual(exploded.sourceSignatures, assembly.sourceSignatures);
+    assert.deepEqual(validateCadDrawingProjection(exploded), exploded);
+    assert.deepEqual(exploded.explosion, explosion);
+    for (const [projection, positions] of [
+      [assembly, [[-30, 0, 10], [30, 0, 10]]],
+      [exploded, [[-50, 0, 10], [30, 0, 30]]],
+    ]) {
+      for (const [index, id] of ids.entries()) {
+        const points = projection.curves
+          .filter((curve) => curve.sourceReferences?.some((reference) => reference.source.rootId === id))
+          .flatMap((curve) => [curve.a, curve.b]);
+        assert.ok(points.length >= 8, id);
+        const expected = cadPoint(inverseCadMatrix(projection.frame), positions[index]);
+        for (const axis of [0, 1]) {
+          const coordinates = points.map((point) => point[axis]);
+          near((Math.min(...coordinates) + Math.max(...coordinates)) / 2, expected[axis]);
+        }
+      }
+    }
+    assert.equal(serializeCadProject(project), before);
+    assert.deepEqual(projectDrawing(project, { ids, view: 'top' }), assembly);
+    assert.throws(() => projectDrawing(project, { ids, view: 'exploded' }), { code: 'INVALID_DRAWING_PROJECTION' });
+    assert.throws(
+      () => projectDrawing(project, { ids: [ids[0]], view: 'exploded', explosion }),
+      { code: 'INVALID_DRAWING_PROJECTION' },
+    );
+  } finally {
+    service.dispose();
+  }
 });
 
 test('an exact native straight edge retains its drawing dimension after nonuniform model scaling',()=>{

@@ -867,6 +867,11 @@ Wanddickenkarte|Wall thickness map
 Ansicht & Prüfen|View & Inspect
 Ansichten|Views
 Schnittansicht|Section view
+Explosionsansicht|Exploded view
+Für eine Explosionsansicht zuerst eine Montageansicht wählen.|Choose an assembly view first to add an exploded view.
+Zeichnung: Eine gespeicherte Explosionsdarstellung mit Abstand wird benötigt.|Drawing: A saved exploded arrangement with a positive distance is required.
+Zeichnung: Für die gewählten Quellen sind keine Explosionsrichtungen gespeichert.|Drawing: The selected sources have no saved explosion directions.
+Explosionsdarstellung geändert. Blatt aktualisieren.|The exploded arrangement changed. Update the sheet.
 Modell prüfen|Inspect model
 Vorlagen|Templates
 ☆ Favoriten|☆ Favorites
