@@ -129,6 +129,7 @@ async function verifyPhotoModeInRenderer(mode) {
   checks.push('Apply creates one native sketch solid with the measured opening and 4,840 mm³');
 
   find('#photo-project-close').click();
+  await wait(() => !find('#photo-project-dialog'), 'Project photo dialog did not finish closing');
   await cad.actions.undo();
   await cad.settled();
   check(projectUnchanged(), 'CAD Undo did not restore the exact photo-only project');
