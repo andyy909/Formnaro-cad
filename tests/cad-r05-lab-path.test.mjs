@@ -133,3 +133,123 @@ test('R05-03: eine Baugruppe über dem Budget bleibt gesperrt und behält Roh- u
   assert.equal(result.saved, undefined);
   assert.ok(result.runs.length >= 1);
 });
+
+test('R05: falsches Funktionsmaß sperrt auch eine maßhaltige alte Netzbaugruppe', async () => {
+  const result = await remodelStl(
+    stl,
+    { createController, generate: async () => assert.fail('kein Modellaufruf'), signal: new AbortController().signal, assembly },
+    'synthetisch.stl',
+    (_controller, _node, _result, add) => add('Funktionsmaß', false, 5),
+  );
+  assert.equal(result.passed, false);
+  assert.equal(result.saved, undefined);
+  assert.ok(result.deviation <= 0.15);
+  assert.match(result.reason, /Merkmalsprüfung/);
+  assert.deepEqual(result.failedFeatures, [{ label: 'Funktionsmaß', passed: false, actual: 5 }]);
+});
+
+async function nativeFixture() {
+  const cad = createController();
+  try {
+    const creation = await cad.execute({ kind: 'batch', commands: [
+      { op: 'create', type: 'box', size: [40, 40, 8], pos: [0, 0, 4], as: 'plate' },
+      { op: 'create', type: 'box', size: [10, 10, 40], pos: [0, 0, 20], as: 'arm' },
+      { op: 'group', name: 'Native Baugruppe', targets: ['$plate', '$arm'], as: 'body' },
+    ] });
+    return cad.snapshot().nodes.find(({ id }) => id === creation.aliases.body);
+  } finally {
+    cad.dispose();
+  }
+}
+
+function fixedNativeOptions(nativeAssembly, benchmark) {
+  return { createController, generate: async () => assert.fail('kein Modellaufruf'),
+    signal: new AbortController().signal, nativeAssembly, benchmark };
+}
+
+const probeRays = [
+  [[0, 0, 100], [0, 0, -1], 2, 40],
+  [[0, 0, -100], [0, 0, 1], 2, 0],
+  [[30, 0, 4], [-1, 0, 0], 0, 20],
+  [[-30, 0, 4], [1, 0, 0], 0, -20],
+  [[0, 30, 4], [0, -1, 0], 1, 20],
+  [[0, -30, 4], [0, 1, 0], 1, -20],
+  [[30, 0, 20], [-1, 0, 0], 0, 5],
+  [[0, 30, 20], [0, -1, 0], 1, 5],
+];
+
+async function verifyNative(cad, body, _result, add) {
+  assert.equal(body.kind, 'cad');
+  assert.equal(body.stats.solids, 1);
+  for (const [index, [origin, direction, axis, expected]] of probeRays.entries()) {
+    const hit = await cad.query('rayPick', { ids: [body.id], ray: { origin, direction } });
+    add('Messstrahl ' + (index + 1), Math.abs(hit?.point?.[axis] - expected) < 1e-4, hit?.point);
+  }
+}
+
+test('R05: native Vorschau prüft acht echte Maße und speichert den tatsächlichen Quellenbaum', async () => {
+  const body = await nativeFixture();
+  body.layerId = 'quelle-aus-anderem-projekt';
+  let recorded, applied;
+  const result = await remodelStl(stl, fixedNativeOptions(body, {
+    recordPreview: (proof) => { recorded = proof; },
+    recordApplied: (proposal) => { applied = proposal.previewId; },
+  }), 'synthetisch.stl', verifyNative);
+  assert.equal(result.passed, true, result.reason);
+  assert.equal(result.source, 'measured-native-assembly');
+  assert.equal(result.bodyId, body.id);
+  assert.equal(result.steps, 2);
+  assert.equal(result.features.length, 8);
+  assert.ok(result.deviation <= 0.15);
+  assert.ok(result.rawDeviation <= 0.15);
+  assert.equal(recorded.bodyId, body.id);
+  assert.equal(recorded.id, applied);
+  assert.equal(recorded.passed, true);
+  const originalSha256 = Buffer.from(await crypto.subtle.digest('SHA-256', stl)).toString('hex');
+  assert.equal(result.originalSha256, originalSha256);
+  assert.equal(recorded.originalSha256, originalSha256);
+  assert.ok(result.candidateTriangles > 0);
+  const project = JSON.parse(result.saved);
+  assert.equal(project.nodes.length, 2);
+  assert.equal(project.nodes.find(node => node.kind === 'mesh').name, 'STL-Vorlage');
+  const savedBody = project.nodes.find(node => node.id === body.id);
+  assert.equal(savedBody.layerId, project.activeLayerId);
+  assert.deepEqual(savedBody.children, body.children);
+});
+
+test('R05: das native Ergebnis bleibt bei fehlender oder negativer Funktionsprobe gesperrt', async () => {
+  const body = await nativeFixture();
+  for (const missing of [false, true]) {
+    const result = await remodelStl(stl, fixedNativeOptions(body), 'synthetisch.stl', (cad, candidate, data, add) =>
+      verifyNative(cad, candidate, data, (label, passed, actual) => {
+        if (label !== 'Messstrahl 8') add(label, passed, actual);
+        else if (!missing) add(label, false, actual);
+      }),
+    );
+    assert.equal(result.passed, false);
+    assert.equal(result.saved, undefined);
+    assert.ok(result.deviation <= 0.15);
+    assert.match(result.reason, missing ? /unvollständig/ : /Merkmalsprüfung/);
+    assert.equal(result.failedFeatures?.length ?? 0, missing ? 0 : 1);
+  }
+});
+
+test('R05: der native Vorschau-Export verwendet geänderte Quellen trotz altem BRep-Datensatz', async () => {
+  const body = await nativeFixture();
+  const stock = body.children.find(node => node.recipe.size[0] === 40);
+  stock.recipe.size[0] = 60;
+  let recorded;
+  const result = await remodelStl(stl, fixedNativeOptions(body, {
+    recordPreview: (proof) => { recorded = proof; },
+    recordApplied: () => assert.fail('Abweichende Vorschau angewendet'),
+  }), 'synthetisch.stl', async (cad, node, _result, add) => {
+    const hit = await cad.query('rayPick', { ids: [node.id], ray: { origin: [40, 0, 4], direction: [-1, 0, 0] } });
+    assert.ok(Math.abs(hit.point[0] - 30) < 1e-4);
+    for (const i of probeRays.keys()) add('Unabhängige Funktionsprobe ' + i, true);
+  });
+  assert.equal(result.passed, false);
+  assert.equal(recorded.passed, false);
+  assert.ok(result.deviation > 0.15);
+  assert.match(result.reason, /Budget/);
+  assert.equal(result.saved, undefined);
+});
