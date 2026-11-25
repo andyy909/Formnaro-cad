@@ -44,7 +44,7 @@ test('B07-02 saves, exports, and refreshes a separate exploded view using the wo
       explosion = { version: 1, distance: 25, parts: [{ id: 'other', direction: [1, 0, 0] }] };
     sheet.views = [
       { id: 'assembly-view', kind: 'top', sourceIds: ids, position: [60, 90] },
-      { id: 'exploded-view', kind: 'exploded', sourceIds: ids, position: [175, 90], explosion },
+      { id: 'exploded-view', kind: 'exploded', sourceIds: ids, position: [175, 90], explosion, assemblyViewId: 'assembly-view' },
     ];
     const nodes = cad.snapshot().nodes,
       before = cad.serialize(),
@@ -78,6 +78,12 @@ test('B07-02 saves, exports, and refreshes a separate exploded view using the wo
     const refreshed = await access.preview({ revision: cad.revision(), commands: [update(sheet.id)] });
     await access.apply(refreshed);
     assert.equal(cad.snapshot().drawings.sheets[0].views[1].projection.explosion.distance, 30);
+    assert.equal(exploded.assemblyViewId, assembly.id);
+    const retargeted = structuredClone(cad.snapshot().drawings.sheets[0]);
+    retargeted.views[0].sourceIds = ['body'];
+    await access.apply(await access.preview({ revision: cad.revision(), commands: [put(retargeted), update(sheet.id)] }));
+    await assert.rejects(access.export({ format: 'drawing-svg', sheetId: sheet.id }), (error) =>
+      error.problems?.some((problem) => problem.viewId === exploded.id && problem.code === 'STALE_SOURCE'));
     assert.deepEqual(cad.snapshot().nodes, nodes);
   } finally {
     cad.dispose();

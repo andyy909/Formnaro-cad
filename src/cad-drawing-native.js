@@ -15,7 +15,8 @@ import {
 import { createCadPrecisionNative } from './cad-precision-native.js';
 import { cadContourEdgeSourceKey } from './cad-linked-contours-native.js';
 import { cadDrawingExplosion, cadDrawingViewFrame as drawingFrame } from './cad-drawing-data.js';
-import { explodedPartPlacement } from './cad-part-display-placement.js';
+import { assemblyDisplayMatrix } from './cad-part-display-placement.js';
+import { explosionOffsets } from './cad-part-properties.js';
 
 const TAU = 2 * Math.PI;
 export const CAD_DRAWING_BORE_ROLE = 'drill.bore.entry';
@@ -26,7 +27,7 @@ const fail = (message) => {
 };
 const xy = (p) => p.slice(0, 2).map((v) => (v === 0 ? 0 : v));
 
-export function cadDrawingViewFrame(view, section) {
+export function cadDrawingViewFrame(view, section, explosion) {
   if (!['front', 'side', 'top', 'section', 'exploded'].includes(view)) fail('Unbekannte technische Zeichnungsansicht.');
   if (
     view === 'section' &&
@@ -38,7 +39,7 @@ export function cadDrawingViewFrame(view, section) {
   )
     fail('Schnittansicht benötigt Achse und gültige Lage in Millimetern.');
   if (view !== 'section' && section !== undefined) fail('Nur eine Schnittansicht besitzt eine Schnittlage.');
-  return drawingFrame(view, section);
+  return drawingFrame(view, section, explosion);
 }
 
 // Convert a native B-spline to its original rational Bézier spans. This is an
@@ -352,9 +353,7 @@ export function createCadDrawingNative({ oc, service } = {}) {
       maxPoints > 200000
     )
       fail('Ungültiger Umfang oder Genauigkeit der technischen Zeichnung.');
-    const frame = cadDrawingViewFrame(view, section),
-      inverse = inverseCadMatrix(frame),
-      nodes = service.productionNodes(project, { ids });
+    const nodes = service.productionNodes(project, { ids });
     if (nodes.length !== ids.length || nodes.some((n) => n.suppressed))
       fail('Zeichnungsansichten benötigen sichtbare aktive native CAD-Materialteile.');
     let explosion;
@@ -370,12 +369,15 @@ export function createCadDrawingNative({ oc, service } = {}) {
     } else if (options.explosion !== undefined) fail('Explosionsdaten nur für Explosionsansichten.');
     // The production nodes remain the original geometry/provenance inputs.
     // HLR and edge matching share the same ephemeral display placements.
-    const displayNodes = explosion
-      ? nodes.map((node) => ({
-          ...node,
-          transform: explodedPartPlacement(explosion, { id: node.id, worldMatrix: node.transform }).explodedMatrix,
-        }))
-      : nodes;
+    const frame = cadDrawingViewFrame(view, section, explosion),
+      inverse = inverseCadMatrix(frame),
+      offsets = new Map(explosionOffsets(explosion ?? null, { nodes }).map(({ id, offset }) => [id, offset])),
+      displayNodes = offsets.size
+        ? nodes.map((node) => {
+            const offset = offsets.get(node.id);
+            return offset ? { ...node, transform: assemblyDisplayMatrix(node.transform, offset) } : node;
+          })
+        : nodes;
     const shapes = [],
       contours = [],
       extractions = [],

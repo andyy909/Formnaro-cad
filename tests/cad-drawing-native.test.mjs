@@ -78,6 +78,20 @@ test('B07-02 projects the same native part IDs in their assembly and exploded po
       }
     }
     assert.equal(serializeCadProject(project), before);
+
+    // A displacement parallel to the default isometric viewing axis must
+    // remain visible on the sheet instead of projecting to zero travel.
+    const diagonal = 1 / Math.sqrt(3);
+    const diagonalExplosion = {
+      ...explosion,
+      parts: [{ id: ids[0], direction: [diagonal, -diagonal, diagonal] }],
+    };
+    const diagonalView = projectDrawing(project, { ids, view: 'exploded', explosion: diagonalExplosion });
+    const toDrawing = inverseCadMatrix(diagonalView.frame);
+    const leftOnSheet = cadPoint(toDrawing, [-30, 0, 10]);
+    const offsetOnSheet = cadPoint(toDrawing, [-30 + 20 * diagonal, -20 * diagonal, 10 + 20 * diagonal]);
+    assert.ok(Math.hypot(offsetOnSheet[0] - leftOnSheet[0], offsetOnSheet[1] - leftOnSheet[1]) > 18);
+    assert.notDeepEqual(diagonalView.frame, exploded.frame);
     assert.deepEqual(projectDrawing(project, { ids, view: 'top' }), assembly);
     assert.throws(() => projectDrawing(project, { ids, view: 'exploded' }), { code: 'INVALID_DRAWING_PROJECTION' });
     assert.throws(

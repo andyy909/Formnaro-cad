@@ -98,6 +98,7 @@ const viewSchema = {
       required: ['axis', 'offset'],
       properties: { axis: { enum: [0, 1, 2] }, offset: { type: 'number', minimum: -100000, maximum: 100000 } },
     },
+    assemblyViewId: { ...idSchema, description: 'Optional assembly view whose saved part selection this explosion shares.' },
     explosion: {
       type: 'object',
       additionalProperties: false,

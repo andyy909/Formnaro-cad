@@ -512,6 +512,7 @@ export function createCadDrawingUI({
             kind,
             sourceIds: [...parent.sourceIds],
             position: cadDrawingNewViewPosition(value.views.length, cadDrawingPaperSize(value)),
+            assemblyViewId: parent.id,
             explosion: cadDrawingExplosion(getExplosion(), parent.sourceIds, { capture: true }),
           };
         } else {

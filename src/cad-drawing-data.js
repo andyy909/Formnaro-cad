@@ -313,7 +313,7 @@ const canonicalValue = (value) =>
             .map((key) => [key, canonicalValue(value[key])]),
         )
       : value;
-const sameDetailProjection = (a, b) => JSON.stringify(canonicalValue(a)) === JSON.stringify(canonicalValue(b));
+const sameDrawingValue = (a, b) => JSON.stringify(canonicalValue(a)) === JSON.stringify(canonicalValue(b));
 function circleIntersections(cx, cy, radius, R) {
   const distance = Math.hypot(cx, cy);
   if (distance < DETAIL_EPS) return [];
@@ -716,7 +716,7 @@ export function validateCadDrawingSheet(value) {
   for (const key of ['title', 'number', 'revision', 'author', 'date'])
     out.titleBlock[key] = text(value.titleBlock[key] ?? '', key === 'title' ? 500 : 200);
   out.views = list(value.views, CAD_DRAWING_LIMITS.views, 'Ansichten').map((v) => {
-    record(v, ['id', 'kind', 'sourceIds', 'position', 'scale', 'section', 'cutout', 'explosion', 'projection']);
+    record(v, ['id', 'kind', 'sourceIds', 'position', 'scale', 'section', 'cutout', 'explosion', 'assemblyViewId', 'projection']);
     const view = {
       id: id(v.id),
       kind: enumeration(v.kind, [...projectionViews, 'detail']),
@@ -738,8 +738,14 @@ export function validateCadDrawingSheet(value) {
         offset: number(v.section.offset, -100000, 100000),
       };
     } else if (v.section !== undefined) fail('Schnittdaten nur für Schnittansichten.');
-    if (v.kind === 'exploded') view.explosion = cadDrawingExplosion(v.explosion, view.sourceIds);
-    else if (v.explosion !== undefined) fail('Explosionsdaten nur für Explosionsansichten.');
+    if (v.kind === 'exploded') {
+      view.explosion = cadDrawingExplosion(v.explosion, view.sourceIds);
+      if (v.assemblyViewId !== undefined) {
+        view.assemblyViewId = id(v.assemblyViewId);
+        if (view.assemblyViewId === view.id) fail('Eine Explosionsansicht benötigt eine andere Montageansicht.');
+      }
+    } else if (v.explosion !== undefined || v.assemblyViewId !== undefined)
+      fail('Explosionsdaten nur für Explosionsansichten.');
     if (v.projection !== undefined) {
       view.projection = validateCadDrawingProjection(v.projection);
       if (view.kind !== 'detail' && view.projection.view !== view.kind)
@@ -863,13 +869,24 @@ export function cadDrawingPaperSize(sheet) {
   const size = sheet.paper === 'A3' ? [297, 420] : [210, 297];
   return sheet.orientation === 'landscape' ? [size[1], size[0]] : size;
 }
-export function cadDrawingViewFrame(kind, section) {
+export function cadDrawingViewFrame(kind, section, explosion) {
   if (kind === 'exploded') {
-    // Isometric orthographic basis. Every principal model axis is visible.
-    const a = 1 / Math.sqrt(2),
-      b = 1 / Math.sqrt(6),
-      c = 1 / Math.sqrt(3);
-    return [a, a, 0, 0, -b, b, 2 * b, 0, c, -c, c, 0, 0, 0, 0, 1];
+    // Prefer the isometric direction that preserves the most exploded travel
+    // on paper. The tie order keeps principal-axis explosions predictable.
+    const a = 1 / Math.sqrt(2), b = 1 / Math.sqrt(6), c = 1 / Math.sqrt(3);
+    let right = 1, front = 1, leastHidden = Infinity;
+    for (const [sx, sy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) {
+      const hidden = (explosion?.parts ?? []).reduce((sum, part) => {
+        const [x, y, z] = part.direction;
+        return sum + (sx * x - sy * y + z) ** 2;
+      }, 0);
+      if (hidden < leastHidden - 1e-12) {
+        leastHidden = hidden;
+        right = sx;
+        front = sy;
+      }
+    }
+    return [front * a, right * a, 0, 0, -right * b, front * b, 2 * b, 0, right * c, -front * c, c, 0, 0, 0, 0, 1];
   }
   const axis = kind === 'section' ? section.axis : kind === 'side' ? 0 : kind === 'front' ? 1 : 2,
     frame =
@@ -974,7 +991,7 @@ export function cadDrawingProblems(sheet, { sourceSignatures } = {}) {
         });
       else
         try {
-          if (!sameDetailProjection(cadDrawingDetailProjection(parent.projection, v.cutout), v.projection))
+          if (!sameDrawingValue(cadDrawingDetailProjection(parent.projection, v.cutout), v.projection))
             problems.push({
               code: 'STALE_DETAIL_VIEW',
               viewId: v.id,
@@ -985,14 +1002,24 @@ export function cadDrawingProblems(sheet, { sourceSignatures } = {}) {
         }
       continue;
     }
-    const frame = cadDrawingViewFrame(v.kind, v.section);
+    if (v.assemblyViewId) {
+      const assembly = sheet.views.find((view) => view.id === v.assemblyViewId);
+      if (!assembly || !['front', 'side', 'top'].includes(assembly.kind) ||
+          assembly.sourceIds.length !== v.sourceIds.length || v.sourceIds.some((id) => !assembly.sourceIds.includes(id)))
+        problems.push({
+          code: 'STALE_SOURCE',
+          viewId: v.id,
+          message: 'Montagequellen geändert. Explosionsansicht aus der gewünschten Montageansicht neu erstellen.',
+        });
+    }
+    const frame = cadDrawingViewFrame(v.kind, v.section, v.explosion);
     if (v.projection.frame.some((n, i) => n !== frame[i]))
       problems.push({
         code: 'STALE_VIEW',
         viewId: v.id,
         message: 'Ansichtsrichtung oder Schnittlage geändert. Blatt aktualisieren.',
       });
-    if (v.kind === 'exploded' && !sameDetailProjection(v.explosion, v.projection.explosion))
+    if (v.kind === 'exploded' && !sameDrawingValue(v.explosion, v.projection.explosion))
       problems.push({
         code: 'STALE_VIEW',
         viewId: v.id,
@@ -1130,7 +1157,7 @@ export function updateCadDrawingProjection(sheet, viewId, projection) {
     if (!parent) fail('Detailquelle fehlt. Quellansicht erneut wählen oder Detail entfernen.');
     if (next.view !== parent.kind) fail('Projektion gehört zu einer anderen Ansichtsart.');
   } else if (next.view !== view.kind) fail('Projektion gehört zu einer anderen Ansichtsart.');
-  if (view.kind === 'exploded' && !sameDetailProjection(view.explosion, next.explosion))
+  if (view.kind === 'exploded' && !sameDrawingValue(view.explosion, next.explosion))
     fail('Projektion gehört zu einer anderen Explosionsdarstellung.');
   view.projection = next;
   for (const annotation of out.annotations.filter(
@@ -1198,7 +1225,7 @@ export function updateCadDrawingDetailViews(input) {
     } catch {
       continue;
     }
-    if (sameDetailProjection(projection, view.projection)) continue;
+    if (sameDrawingValue(projection, view.projection)) continue;
     sheet = updateCadDrawingProjection(sheet, view.id, projection);
     changed = true;
   }
@@ -1231,6 +1258,7 @@ export function remapCadDrawings(value, idMap, makeId = cadDrawingId) {
       view.sourceIds = view.sourceIds.map(get);
       for (const explosion of [view.explosion, view.projection?.explosion])
         if (explosion) for (const part of explosion.parts) part.id = get(part.id);
+      if (view.assemblyViewId) view.assemblyViewId = views.get(view.assemblyViewId) ?? view.assemblyViewId;
       if (view.kind === 'detail')
         view.cutout.sourceViewId = views.get(view.cutout.sourceViewId) ?? view.cutout.sourceViewId;
       if (view.projection) {
