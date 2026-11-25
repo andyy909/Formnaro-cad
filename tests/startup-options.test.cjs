@@ -106,6 +106,7 @@ const VERIFY_PRECEDENCE = [
   '--verify-workspace=',
   '--verify-mesh=',
   '--verify-mixed=',
+  '--verify-photo-mode=',
   '--verify-stl-integration=',
   '--verify-local=',
 ];
@@ -162,7 +163,7 @@ test('Mehrere Flags bleiben getrennt und Phasen werden gelesen', () => {
 });
 
 test('Vorrang: in jeder Paarung gewinnt das frühere Flag', () => {
-  assert.equal(VERIFY_PRECEDENCE.length, 63);
+  assert.equal(VERIFY_PRECEDENCE.length, 64);
   for (let index = 0; index < VERIFY_PRECEDENCE.length - 1; index++) {
     const first = VERIFY_PRECEDENCE[index];
     const second = VERIFY_PRECEDENCE[index + 1];
