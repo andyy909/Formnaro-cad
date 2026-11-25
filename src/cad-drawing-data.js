@@ -508,6 +508,44 @@ export function cadDrawingDetailProjection(projection, cutout) {
     approximation: 'detail-clip',
   };
 }
+// First cutout for a new detail: the view centre when it hits visible curves,
+// otherwise the nearest curve feature (preferring whole circles such as holes)
+// so parts without an edge in the middle still get a valid detail.
+export function cadDrawingDefaultDetailCutout(projection, sourceViewId) {
+  const { min, max } = projection.bounds,
+    middle = [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2],
+    radius = Math.min(max[0] - min[0], max[1] - min[1]) / 3;
+  if (!(radius > 1e-6)) detailText('Die Quellansicht ist zu klein für einen Detailausschnitt.');
+  const candidates = [{ point: middle, rank: 0 }];
+  for (const curve of projection.curves ?? []) {
+    if (curve.hidden) continue;
+    if (curve.kind === 'circle' || curve.kind === 'arc') {
+      if (curve.radius <= radius) candidates.push({ point: curve.center, rank: 1 });
+      const angle = curve.kind === 'arc' ? curve.startAngle : 0;
+      candidates.push({
+        point: [curve.center[0] + curve.radius * Math.cos(angle), curve.center[1] + curve.radius * Math.sin(angle)],
+        rank: 2,
+      });
+    } else if (curve.kind === 'line')
+      candidates.push({ point: [(curve.a[0] + curve.b[0]) / 2, (curve.a[1] + curve.b[1]) / 2], rank: 2 });
+    else if (curve.kind === 'polyline' && curve.points?.length) candidates.push({ point: curve.points[0], rank: 2 });
+    else if (curve.kind === 'ellipse') candidates.push({ point: curve.center, rank: 2 });
+    else if (curve.kind === 'bezier' && curve.poles?.length) candidates.push({ point: curve.poles[0], rank: 2 });
+  }
+  const distance = (p) => Math.hypot(p[0] - middle[0], p[1] - middle[1]);
+  candidates.sort((a, b) => a.rank - b.rank || distance(a.point) - distance(b.point));
+  let lastError;
+  for (const { point } of candidates.slice(0, 64)) {
+    const cutout = { sourceViewId, center: [point[0], point[1]], radius };
+    try {
+      if (cadDrawingDetailProjection(projection, cutout).curves.some((curve) => !curve.hidden)) return cutout;
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  if (lastError) throw lastError;
+  detailText('Der Detailausschnitt enthält keine darstellbaren Kurven.');
+}
 export function addCadDrawingDetailView(
   sheet,
   sourceViewId,

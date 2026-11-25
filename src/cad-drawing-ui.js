@@ -9,6 +9,7 @@ import {
   cadDrawingPaperSize,
   cadDrawingProblems,
   cadDrawingDimension,
+  cadDrawingDefaultDetailCutout,
   cadDrawingDetailProjection,
   cadDrawingViewScale,
   updateCadDrawingDetailViews,
@@ -488,11 +489,7 @@ export function createCadDrawingUI({
           if (parent.kind === 'detail') throw Error('Ein Detail einer Detailansicht wird nicht unterstützt.');
           if (!parent.projection)
             throw Error('Für ein Detail zuerst die Quellansicht mit „Blatt aktualisieren“ berechnen.');
-          const [min, max] = [parent.projection.bounds.min, parent.projection.bounds.max],
-            center = [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2],
-            radius = Math.min(max[0] - min[0], max[1] - min[1]) / 3;
-          if (!(radius > 1e-6)) throw Error('Die Quellansicht ist zu klein für einen Detailausschnitt.');
-          const cutout = { sourceViewId: parent.id, center, radius };
+          const cutout = cadDrawingDefaultDetailCutout(parent.projection, parent.id);
           entry = {
             id: makeId(),
             kind,

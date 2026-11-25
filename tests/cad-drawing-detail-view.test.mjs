@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 import { DOMParser } from '@xmldom/xmldom';
 import {
   addCadDrawingDetailView,
+  cadDrawingDefaultDetailCutout,
   cadDrawingDetailProjection,
   cadDrawingDimension,
   cadDrawingProblems,
@@ -249,4 +250,56 @@ test('Z05-06: detail projects require format 38 while older drawing files stay r
   const reopened = parseCadProject(serializeCadProject(legacyProject));
   assert.equal(reopened.drawings.sheets[0].views[0].id, 'front');
   assert.equal(reopened.drawings.sheets[0].views[0].scale, undefined);
+});
+
+test('first detail cutout finds a corner hole when the view centre has no edge', () => {
+  const holes = [
+    [10, 10],
+    [90, 10],
+    [10, 50],
+    [90, 50],
+  ].map((center, i) => ({ id: 'hole-' + i, kind: 'circle', hidden: false, center, radius: 3 }));
+  const plate = {
+    ...frontProjection(),
+    curves: [
+      { id: 'bottom', kind: 'line', hidden: false, a: [0, 0], b: [100, 0] },
+      { id: 'right', kind: 'line', hidden: false, a: [100, 0], b: [100, 60] },
+      { id: 'top', kind: 'line', hidden: false, a: [100, 60], b: [0, 60] },
+      { id: 'left', kind: 'line', hidden: false, a: [0, 60], b: [0, 0] },
+      ...holes,
+    ],
+    bounds: { min: [0, 0], max: [100, 60] },
+  };
+  assert.throws(
+    () => cadDrawingDetailProjection(plate, { sourceViewId: 'front', center: [50, 30], radius: 20 }),
+    /keine darstellbaren Kurven/,
+  );
+  const cutout = cadDrawingDefaultDetailCutout(plate, 'front');
+  near(cutout.radius, 20);
+  assert.ok(holes.some((hole) => hole.center[0] === cutout.center[0] && hole.center[1] === cutout.center[1]));
+  const detail = cadDrawingDetailProjection(plate, cutout);
+  assert.ok(detail.curves.some((curve) => curve.kind === 'circle' && curve.radius === 3));
+});
+
+test('first detail cutout keeps the view centre when it shows curves', () => {
+  const cutout = cadDrawingDefaultDetailCutout(frontProjection(), 'front');
+  assert.deepEqual(cutout.center, [5, 5]);
+  near(cutout.radius, 20 / 3);
+});
+
+test('first detail cutout rejects a degenerate source view', () => {
+  const flat = { ...frontProjection(), bounds: { min: [0, 0], max: [10, 0] } };
+  assert.throws(() => cadDrawingDefaultDetailCutout(flat, 'front'), /zu klein/);
+});
+
+test('first detail cutout lands on an arc even when its 0° point is not part of it', () => {
+  const arcOnly = {
+    ...frontProjection(),
+    curves: [{ id: 'arc', kind: 'arc', hidden: false, center: [0, 0], radius: 50, startAngle: Math.PI, endAngle: 1.5 * Math.PI, clockwise: false }],
+    bounds: { min: [-50, -50], max: [50, 50] },
+  };
+  const cutout = cadDrawingDefaultDetailCutout(arcOnly, 'front');
+  near(cutout.center[0], -50, 1e-9);
+  near(cutout.center[1], 0, 1e-9);
+  assert.ok(cadDrawingDetailProjection(arcOnly, cutout).curves.length > 0);
 });
