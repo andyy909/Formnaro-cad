@@ -42,6 +42,27 @@ test('Rounded noncircular profiles retain native arcs and independently sampled 
  let maximum=0;for(const curve of curves)for(const p of curve)maximum=Math.max(maximum,distance(p,sourceEdges));for(const p of original)maximum=Math.max(maximum,distance(p,curveEdges));assert.ok(maximum<=r.loops[0].fitErrorBound+2e-5,`${maximum} > ${r.loops[0].fitErrorBound}`);
 });
 
+test('A densely tessellated corner is not flattened by the section simplifier',()=>{
+  // Synthetic prism with a filleted 90° corner. The arc is sampled finely
+  // enough that every point lies within the local section tolerance, but the
+  // corner is a real 58 mm² feature. Removing all arc points at once replaces
+  // it with the chord between the two adjacent sharp vertices.
+  const radius=14.25,arcPoints=1500,polygon=[[radius,0],[radius,-50],[100,-50],[100,100],[-50,100],[-50,radius]];
+  for(let i=0;i<arcPoints;i++){const a=Math.PI+(i/arcPoints)*(Math.PI/2);polygon.push([radius+radius*Math.cos(a),radius+radius*Math.sin(a)]);}
+  const area=polygon.reduce((s,a,i)=>{const b=polygon[(i+1)%polygon.length];return s+a[0]*b[1]-a[1]*b[0];},0)/2;
+  const n=lidHousing(kernel),count=polygon.length,verts=[],triangles=[];
+  for(const [x,y] of polygon)verts.push(x,y,0);
+  for(const [x,y] of polygon)verts.push(x,y,20);
+  for(let i=1;i<count-1;i++)triangles.push(0,i+1,i);
+  for(let i=1;i<count-1;i++)triangles.push(count,count+i,count+i+1);
+  for(let i=0;i<count;i++){const j=(i+1)%count;triangles.push(i,j,count+j,i,count+j,count+i);}
+  n.mesh={verts,triangles};
+  const r=meshSectionContours(n,{normal:[0,0,1],planePoint:[0,0,10],includePoints:true}),loop=r.outerProfile;
+  assert.equal(r.complete,true);
+  assert.ok(loop.pointCount>100,`nur ${loop.pointCount} Punkte übrig`);
+  assert.ok(Math.abs(loop.area-area)<.01,`Flächenfehler ${loop.area-area} mm²`);
+});
+
 test('Measurement mode keeps independent round sections when the outer outline is open',()=>{
   const node=lidHousing(kernel);
   const {verts,triangles}=node.mesh;
