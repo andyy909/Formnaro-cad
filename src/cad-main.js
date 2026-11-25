@@ -19,6 +19,7 @@ import {createCadAIFeatureUI} from './cad-ai-feature-ui.js';
 import {createCadReferenceRebindUI} from './cad-reference-rebind-ui.js';
 import {captureCadAIFeatureScope} from './cad-ai-feature-automation.js';
 import {reviewPhotoSet,reviewStoredPhotoSet} from './cad-photo-multiview-review.js';
+import {photoProfileCommand} from './cad-photo-profile.js';
 import {createCadProgramAssistant} from './cad-program-assistant.js';
 import {captureCadPracticeCopy} from './cad-practice-project-copy.js';
 import {measurePracticePhoto,practiceFileObject} from './cad-practice-files.js';
@@ -604,7 +605,40 @@ const programAssistant=createCadProgramAssistant({access,getSelection,showPrevie
 const agentUIAccess=createAgentUIAccess({assistant:programAssistant,getRevision:()=>controller.revision(),isBusy:()=>access.isBusy(),beforeGuide:()=>{const chat=document.getElementById('ai-agent-chat'),restore=!!chat?.open;chat?.close();return ()=>{if(restore&&chat?.isConnected&&!document.querySelector('dialog[open]'))chat.showModal();};}});
 featureUI=createCadAIFeatureUI({controller,view,getSelection,select,language:()=>preferences.language,prepare:()=>{if(aiUI?.isBusy())throw Error('Laufenden KI-Auftrag zuerst abschließen oder abbrechen.');escape();},toast,openReferenceRebind:initial=>referenceRebindUI.open(initial),onAttach:reference=>aiUI?.chat.addFeatureReference(reference),onHighlight:id=>aiUI?.chat.highlightFeatureReference(id)});
 let practiceVerificationQuality;
-aiUI=createCadAIUI({prepareSketchPracticePreview:(project,revision)=>controller.restoreAITaskCandidate(project,{revision,label:'Änderungen aus der Skizzenübung'}),getPracticeQuality:()=>practiceVerificationQuality,getPracticeWorkbench:()=>workbenchUI?.mode(),capturePracticeCopy:options=>captureCadPracticeCopy(controller,getSelection,{...options,getScene}),featureStore:{open:()=>featureUI.open(),pickForChat:()=>featureUI.open({pickForChat:true}),highlight:reference=>featureUI.highlight(reference),project:()=>controller.readSnapshot(),state:()=>featureUI.state(),clearHighlight:()=>featureUI.clearHighlight(),scope:references=>captureCadAIFeatureScope(controller.readSnapshot(),references.map(r=>r.id),references)},photoStore:{practice:new URL(location.href).searchParams.has('practice'),read:()=>({revision:controller.revision(),photos:controller.snapshot().photos}),save:async(photos,{revision})=>{readyForFile();const proposal=await controller.previewPhotos(photos,{revision});return controller.apply(proposal);},reconstruct:async(plan,options)=>{readyForFile();const proposal=await controller.previewPhotoReconstruction(plan,{...options,review:reviewPhotoSet});await showPreview(proposal,[proposal.photoReconstructionReport.rootId]);view.fit([],{includePreview:true});return proposal;},reviewReconstruction:(plan,options)=>reviewStoredPhotoSet(controller,plan,options),setView:key=>view.setView(key),download,applyReconstruction:async proposal=>{const result=controller.apply(proposal);clearPreview();await scheduleRefresh();return result;},discardReconstruction:id=>{controller.discard(id);if(activePreview?.previewId===id)clearPreview();}},openTaskBasis:async(basis,binding)=>{readyForFile();if(!await confirmProjectChange())return false;fileBusy=true;try{const checked=await packFiles.registerTaskBasis(basis,binding);await openEncoded(checked.project,null,{allowCatalog:true});select(checked.selection);await scheduleRefresh();return true;}finally{fileBusy=false;}},captureCanvas:async()=>{await view.renderReady();return new Promise((resolve,reject)=>view.canvas.toBlob(blob=>blob?resolve(new File([blob],'Modellbild.png',{type:'image/png'})):reject(Error('Modellbild konnte nicht erstellt werden.')),'image/png'));},access,programAssistant,modal,download,language:()=>preferences.language,showPreview:async proposal=>{await showPreview(proposal,undefined,controller.readSnapshot().nodes.map(n=>n.id));if(activePreview?.previewId===proposal.previewId)view.fit([],{includePreview:true});},clearPreview,cancelComputation:()=>controller.cancel(),settingsOpen:()=>{ui.settings.open();document.querySelector('[data-settings-tab="ai"]')?.click();}});
+const photoProfileStore = {
+ async previewProfile(imageId, height, {revision}) {
+  readyForFile();
+  const p = project(), scope = controller.projectScope(), reference = p.photos?.items.find(item=>item.reference.imageId===imageId)?.reference;
+  if(!reference)throw Error('Die gespeicherte Fotoreferenz fehlt.');
+  const command = photoProfileCommand(reference,height,activeFrame(p));
+  const proposal = await controller.preview({kind:'batch',commands:[command]},{revision,label:'CAD-Körper aus Fotokontur'});
+  const camera = view.viewState();
+  try {
+   const rootId = proposal.aliases.photo_profile;
+   const body = proposal.project.nodes.find(node=>node.id===rootId);
+   if(body?.kind!=='cad'||body.stats.solids!==1||!(body.stats.volume>0))throw Error('Die Kontur ergibt keinen geschlossenen CAD-Körper.');
+   await showPreview(proposal,[rootId]);
+   view.setView('iso');
+   view.fit([],{includePreview:true});
+   return {proposal,rootId,image:await view.captureDataURL()};
+  } catch(error) {
+   controller.discard(proposal.previewId);
+   throw error;
+  } finally {
+   if(activePreview?.previewId===proposal.previewId)clearPreview();
+   if(controller.projectScope()===scope)view.restoreView(camera);
+  }
+ },
+ async applyProfile({proposal,rootId}) {
+  readyForFile();
+  await applyProposal(proposal);
+  if(activeEasyKind()==='mesh'&&easyDomain.set('cad'))changedEasyDomain();
+  select([{rootId,path:[]}]);
+  view.fit([{rootId,path:[]}]);
+ },
+ discardProfile:id=>controller.discard(id),
+};
+aiUI=createCadAIUI({prepareSketchPracticePreview:(project,revision)=>controller.restoreAITaskCandidate(project,{revision,label:'Änderungen aus der Skizzenübung'}),getPracticeQuality:()=>practiceVerificationQuality,getPracticeWorkbench:()=>workbenchUI?.mode(),capturePracticeCopy:options=>captureCadPracticeCopy(controller,getSelection,{...options,getScene}),featureStore:{open:()=>featureUI.open(),pickForChat:()=>featureUI.open({pickForChat:true}),highlight:reference=>featureUI.highlight(reference),project:()=>controller.readSnapshot(),state:()=>featureUI.state(),clearHighlight:()=>featureUI.clearHighlight(),scope:references=>captureCadAIFeatureScope(controller.readSnapshot(),references.map(r=>r.id),references)},photoStore:{...photoProfileStore,practice:new URL(location.href).searchParams.has('practice'),read:()=>({revision:controller.revision(),photos:controller.snapshot().photos}),save:async(photos,{revision})=>{readyForFile();const proposal=await controller.previewPhotos(photos,{revision});return controller.apply(proposal);},reconstruct:async(plan,options)=>{readyForFile();const proposal=await controller.previewPhotoReconstruction(plan,{...options,review:reviewPhotoSet});await showPreview(proposal,[proposal.photoReconstructionReport.rootId]);view.fit([],{includePreview:true});return proposal;},reviewReconstruction:(plan,options)=>reviewStoredPhotoSet(controller,plan,options),setView:key=>view.setView(key),download,applyReconstruction:async proposal=>{const result=controller.apply(proposal);clearPreview();await scheduleRefresh();return result;},discardReconstruction:id=>{controller.discard(id);if(activePreview?.previewId===id)clearPreview();}},openTaskBasis:async(basis,binding)=>{readyForFile();if(!await confirmProjectChange())return false;fileBusy=true;try{const checked=await packFiles.registerTaskBasis(basis,binding);await openEncoded(checked.project,null,{allowCatalog:true});select(checked.selection);await scheduleRefresh();return true;}finally{fileBusy=false;}},captureCanvas:async()=>{await view.renderReady();return new Promise((resolve,reject)=>view.canvas.toBlob(blob=>blob?resolve(new File([blob],'Modellbild.png',{type:'image/png'})):reject(Error('Modellbild konnte nicht erstellt werden.')),'image/png'));},access,programAssistant,modal,download,language:()=>preferences.language,showPreview:async proposal=>{await showPreview(proposal,undefined,controller.readSnapshot().nodes.map(n=>n.id));if(activePreview?.previewId===proposal.previewId)view.fit([],{includePreview:true});},clearPreview,cancelComputation:()=>controller.cancel(),settingsOpen:()=>{ui.settings.open();document.querySelector('[data-settings-tab="ai"]')?.click();}});
 
 partPropertiesUI=createCadPartPropertiesUI({controller,view,getSelection,getScene,isLoaded:assemblyDisplay.isLoaded,meshSelection:()=>meshSelectionUI?.snapshot(),prepare:escape,showPreview,clearPreview,refresh:scheduleRefresh,download,onWorkspaceChange:updateSaveState,toast});
 const partPropertiesButton=document.createElement('button');partPropertiesButton.type='button';partPropertiesButton.id='part-properties-open';partPropertiesButton.textContent='Teile & Material';partPropertiesButton.onclick=()=>safe(()=>partPropertiesUI.open());document.querySelector('.file-actions').append(partPropertiesButton);
