@@ -52,6 +52,10 @@ export function copyPortableCAD(from,to){
  fs.writeFileSync(path.join(to,'manifest.json'),JSON.stringify(manifest,null,2));
  return {files:files.length,removedFiles:removed.length,savedBytes:removed.reduce((a,r)=>a+r.size,0),removed};
 }
+// The Advanced Lab drawing oracle imports plain modules in Electron's main process.
+// This runtime closure follows the transitive imports of cad-drawing-data
+// (cad-part-properties -> mesh-appearance) and stays separate from the frozen pins.
+export const benchmarkDrawingRuntimeSources=['cad-drawing-data','cad-drawing-measure','cad-geometry-digest','cad-geometry-ref','cad-part-properties','mesh-appearance'];
 export function copyBenchmarkSources(source,stage){
  const required=new Map();
  for(const suite of ['benchmark-core-v1.json','benchmark-advanced-v2.json','benchmark-guided-v1.json']){
@@ -67,9 +71,7 @@ export function copyBenchmarkSources(source,stage){
   if(createHash('sha256').update(bytes).digest('hex')!==sha256)throw Error('Benchmark source changed: '+file);
   return {file,bytes};
  });
- // The Advanced Lab drawing oracle imports plain modules in Electron's main process.
- // Keep this runtime closure separate from the frozen benchmark source pins.
- if(fs.existsSync(path.join(source,'backend','ai-benchmark-advanced-evaluate.cjs'))) for(const name of ['cad-drawing-data','cad-drawing-measure','cad-geometry-digest','cad-geometry-ref']){
+ if(fs.existsSync(path.join(source,'backend','ai-benchmark-advanced-evaluate.cjs'))) for(const name of benchmarkDrawingRuntimeSources){
   const file='src/'+name+'.js';
   if(!required.has(file))checked.push({file,bytes:fs.readFileSync(path.join(source,file))});
  }
