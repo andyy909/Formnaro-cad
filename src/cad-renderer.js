@@ -161,7 +161,7 @@ export function createCadRenderer({
   scene.add(meshSelectionMarks, meshProtectionMarks);
   let meshSelectionBinding = null,
     meshSelectionSource = null;
-  function setMeshSelection(binding) {
+  function setMeshSelection(binding, sourceNode) {
     const node = binding ? getProject().nodes.find((n) => n.id === binding.objectId) : null,
       old = meshSelectionBinding;
     if (
@@ -183,7 +183,7 @@ export function createCadRenderer({
       refreshVisibility();
       return;
     }
-    const next = createMeshSelectionOverlay(binding, node);
+    const next = createMeshSelectionOverlay(binding, sourceNode ?? node);
     clear(meshSelectionMarks);
     meshSelectionBinding = binding ? structuredClone(binding) : null;
     meshSelectionSource = node?.mesh ?? null;

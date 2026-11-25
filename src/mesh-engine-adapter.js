@@ -478,6 +478,31 @@ export function createMeshEngineAdapter({ kernel } = {}) {
       scaled?.delete();
     }
   }
+  function assertGroupRetessellation(original, candidate) {
+    const before = original.boundingBox(),
+      after = candidate.boundingBox(),
+      distanceTolerance = Math.max(1e-9, original.tolerance()),
+      volumeTolerance = Math.max(1e-9, original.volume() * 1e-6);
+    let added, removed;
+    try {
+      added = candidate.subtract(original);
+      removed = original.subtract(candidate);
+      if (
+        ['min', 'max'].some((key) =>
+          before[key].some((coordinate, axis) => Math.abs(coordinate - after[key][axis]) > distanceTolerance),
+        ) ||
+        [added, removed].some((difference) => {
+          const volume = difference.volume();
+          return difference.status() !== 'NoError' || !Number.isFinite(volume) || Math.abs(volume) > volumeTolerance;
+        })
+      )
+        throw Error('Die Netzbereinigung würde die erzeugte Gruppengeometrie verändern.');
+    } finally {
+      added?.delete();
+      removed?.delete();
+    }
+  }
+
   function commonFromLegacy(legacy, template, transform = matrixArray(legacy)) {
     const m = localManifold(legacy);
     try {
@@ -497,17 +522,32 @@ export function createMeshEngineAdapter({ kernel } = {}) {
             smallTriangleLimit: 0,
             removeComponents: [],
           });
-        if (meshTopologyClass(fixed.mesh).type !== 'closedMesh')
+        let candidate = fixed.mesh;
+        const retessellate = meshTopologyClass(candidate).type !== 'closedMesh' && legacy.type === 'group';
+        if (retessellate) {
+          // A normalized group can retain coplanar zero-area facets that
+          // deletion alone would turn into a seam. Use the kernel's existing
+          // tolerance to retriangulate and verify the resulting material.
+          const simplified = m.simplify();
+          try {
+            candidate = meshData(positive(simplified));
+          } finally {
+            simplified.delete();
+          }
+        }
+        if (meshTopologyClass(candidate).type !== 'closedMesh')
           throw Error('Die erzeugte Netzform konnte nicht als geschlossener Körper geprüft werden.');
-        const checked = fromMesh(fixed.mesh);
+        const checked = fromMesh(candidate);
+
         try {
           positive(checked);
+          if (retessellate) assertGroupRetessellation(m, checked);
           if (Math.abs(checked.volume() - m.volume()) > Math.max(1e-9, Math.abs(m.volume()) * 1e-6))
             throw Error('Die Netzbereinigung würde das erzeugte Volumen verändern.');
         } finally {
           checked.delete();
         }
-        mesh = fixed.mesh;
+        mesh = candidate;
       }
       return {
         ...structuredClone(template),

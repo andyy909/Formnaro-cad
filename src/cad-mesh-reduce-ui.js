@@ -221,7 +221,6 @@ export function createCadMeshReduceUI({
       $('method').closest('label').hidden = true;
       for (const id of ['scope', 'mode']) $(id).closest('label').hidden = true;
       $('mode').value = 'count';
-      $('target').value = String(Math.max(4, Math.floor((n.mesh.triangles.length / 3) * 0.25)));
       $('deviation').type = 'range';
       $('deviation').min = '0';
       $('deviation').max = '100';
@@ -293,6 +292,7 @@ export function createCadMeshReduceUI({
       });
       if (!current(s, ticket)) return false;
       s.catalog = { ...catalog, regions: catalog.regions ?? [] };
+      if (s.large) $('target').value = String(Math.max(4, Math.floor(catalog.triangles * 0.25)));
       s.surface =
         surface?.objectId === s.id && surface.geometryDigest === catalog.geometryDigest && surface.triangleIds?.length
           ? structuredClone(surface)

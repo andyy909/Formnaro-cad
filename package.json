@@ -103,6 +103,7 @@
     "test:exchange-ui": "electron tests/exchange-desktop.cjs",
     "test:unification": "node --test tests/project-objects.test.mjs tests/mixed-project.test.mjs tests/cad-project.test.mjs tests/cad-transactions.test.mjs tests/cad-persistence.test.mjs tests/cad-workspace-serialization.test.mjs tests/projects.test.cjs",
     "test:unification-ui": "electron tests/mixed-project-desktop.cjs",
+    "test:fnpack-mesh-grouping-ui": "electron tests/mixed-project-desktop.cjs --fnpack-mesh-grouping",
     "test:mesh-integration": "node --test tests/mesh-integration.test.mjs tests/mesh-controller-integration.test.mjs",
     "test:mesh-integration-ui": "electron tests/mesh-integration-desktop.cjs",
     "test:shared-workspace": "node --test tests/mesh-workplane.test.mjs tests/shared-workspace-controller.test.mjs tests/cad-mesh-source-tree.test.mjs",
