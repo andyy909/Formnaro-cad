@@ -98,6 +98,10 @@ exports.verifyDrawings=async(win,{directory,files}={})=>{
  const watchdog=setInterval(()=>{run('return {ready:window.__cadReady,stage:window.__drawingStage,controller:a?.controller?.state(),state:a?.drawingUI?.state(),status:document.querySelector("[data-drawing-status]")?.textContent};').then(value=>fs.writeFileSync(path.join(directory,'drawing-health.json'),JSON.stringify(value))).catch(()=>{});},5000);
  try{
   win.setSize(1500,1000);
+  if (process.env.FORMNARO_VERIFY_B03_ONLY === '1') {
+   await require('./b03-ui-verification.cjs').verifyB03({ directory, proof, run, click, field, until, shot });
+   return { ok: true, checks };
+  }
   if(process.env.FORMNARO_VERIFY_DRAWING_BALLOONS_ONLY==='1'){await verifyBalloons();return {ok:true,checks};}
   await proof('drawing entry in Normal and Easy CAD and native bored fixture',`window.__drawingStage='reset';await a.resetProject();window.__drawingStage='menus';a.workbenchUI.setMode('normal');check(typeof a.actions.drawing==='function','drawing action missing');check(document.querySelector('[data-action=drawing]'),'Normal drawing entry missing');a.workbenchUI.setMode('easy');a.workbenchUI.setDomain('cad');check(document.querySelector('[data-action=drawing]')&&!document.querySelector('[data-action=drawing]').closest('[hidden]'),'Easy drawing entry missing');a.workbenchUI.setMode('normal');window.__drawingStage='loadDemo';await a.loadDemo();window.__drawingStage='settled';await a.settled();window.__drawingStage='fixture ready';const node=a.getModel().nodes[0];a.select([{rootId:node.id,path:[]}]);window.__drawingProof={id:node.id,before:a.serialize(),source:JSON.stringify(a.getModel().nodes),depth:a.undoDepth(),queries:0,query:a.controller.query};a.controller.query=async(...args)=>{window.__drawingProof.queries++;return window.__drawingProof.query(...args)};`);
   await click('[data-action=drawing]');

@@ -14,6 +14,12 @@ import {
   partsCsv,
 } from './cad-part-properties.js';
 import { createPartPropertiesService } from './cad-part-properties-service.js';
+import {
+  cadComponentPlacement,
+  cadComponentDefinitionLength,
+  changeCadComponentDefinitionLength,
+  unlinkComponentInstance,
+} from './cad-component-definitions.js';
 
 const number = (value) => {
   const s = String(value).trim(),
@@ -236,13 +242,69 @@ export function createCadPartPropertiesUI({
       if (active === s) s.busy = false;
     }
   }
+  async function showPartPreview(s, ticket, draft, ids, label, message) {
+    const proposal = await controller.preview(undefined, { project: draft, revision: s.revision, label });
+    if (!current(s) || ticket !== s.ticket) {
+      controller.discard(proposal.previewId);
+      return;
+    }
+    s.proposal = proposal;
+    try {
+      await showPreview(proposal, ids, ids);
+    } catch (error) {
+      if (current(s) && ticket === s.ticket) discard();
+      throw error;
+    }
+    if (!current(s) || ticket !== s.ticket) {
+      controller.discard(proposal.previewId);
+      return;
+    }
+    $('part-apply').disabled = false;
+    status(message);
+  }
+
+  async function previewDefinition(action) {
+    const s = active;
+    if (!s || !current(s) || s.busy) throw Error('Aktuelles Teil wählen.');
+    const id = target().id,
+      resize = action === 'length',
+      scope = resize ? cadComponentDefinitionLength(project(), id) : cadComponentPlacement(project(), id),
+      length = resize ? number($('part-definition-length').value) : undefined,
+      partNumber = $('part-definition-detached-number').value.trim(),
+      ids = resize ? scope.instances.map((instance) => instance.id) : [id],
+      label = resize ? 'Gemeinsame Länge ändern' : 'Verwendung lösen';
+    suspendExplosion();
+    discard();
+    const ticket = s.ticket;
+    s.busy = true;
+    status('Bauteildefinition wird geprüft …');
+    try {
+      const materialized = await controller.materialize(ids);
+      if (!current(s) || ticket !== s.ticket) return;
+      const draft = resize
+        ? changeCadComponentDefinitionLength(materialized, id, length).project
+        : unlinkComponentInstance(materialized, id, partNumber ? { partNumber } : undefined).project;
+      await showPartPreview(
+        s,
+        ticket,
+        draft,
+        ids,
+        label,
+        resize
+          ? 'Vorschau bereit. Alle verknüpften Platzierungen behalten ihre Einbaulage.'
+          : 'Vorschau bereit. Die gewählte Platzierung erhält eine eigene Definition.',
+      );
+    } finally {
+      if (active === s) s.busy = false;
+    }
+  }
+
   async function preview() {
     const s = active;
     if (!current(s) || s.busy) throw Error('Aktuelles Teil wählen.');
     suspendExplosion();
     discard();
     const id = target().id,
-      revision = s.revision,
       ticket = s.ticket;
     if (!isLoaded(id)) throw Error('Das Teil zuerst vollständig darstellen.');
     s.busy = true;
@@ -291,23 +353,12 @@ export function createCadPartPropertiesUI({
           faceIds: s.faceIds,
         });
       }
-      const proposal = await controller.preview(undefined, {
-        project: draft,
-        revision,
-        label: 'Teileigenschaften ändern',
-      });
-      if (!current(s) || ticket !== s.ticket) {
-        controller.discard(proposal.previewId);
-        return;
-      }
-      s.proposal = proposal;
-      await showPreview(proposal, [id], [id]);
-      if (!current(s) || ticket !== s.ticket) {
-        controller.discard(proposal.previewId);
-        return;
-      }
-      $('part-apply').disabled = false;
-      status(
+      await showPartPreview(
+        s,
+        ticket,
+        draft,
+        [id],
+        'Teileigenschaften ändern',
         'Vorschau bereit. Geometrie und Originalquellen bleiben unverändert; Übernehmen erzeugt einen Rückgängig-Schritt.',
       );
     } finally {
@@ -325,7 +376,9 @@ export function createCadPartPropertiesUI({
       s.revision = controller.revision();
       await refresh();
       renderMode();
-      status('Teileigenschaften übernommen.');
+      status(
+        $('part-mode').value === 'definition' ? 'Bauteildefinition übernommen.' : 'Teileigenschaften übernommen.',
+      );
     } finally {
       if (active === s) s.applying = false;
     }
@@ -392,6 +445,36 @@ export function createCadPartPropertiesUI({
       if (active === s) s.busy = false;
     }
   }
+  function renderDefinition(node) {
+    const lengthInput = $('part-definition-length'),
+      lengthButton = $('part-definition-length-preview'),
+      detachNumber = $('part-definition-detached-number'),
+      detachButton = $('part-definition-detach-preview'),
+      definitionNote = $('part-definition-note'),
+      lengthNote = $('part-definition-length-note');
+    lengthInput.value = '';
+    detachNumber.value = '';
+    lengthInput.disabled = lengthButton.disabled = detachNumber.disabled = detachButton.disabled = true;
+    lengthNote.textContent = '';
+    try {
+      const { definition, instances } = cadComponentPlacement(project(), node?.id);
+      const countLabel = instances.length === 1 ? 'Platzierung' : 'Platzierungen';
+      definitionNote.textContent = definition.name + ' · ' + instances.length + ' ' + countLabel;
+      detachNumber.placeholder = definition.partNumber ?? '';
+      detachNumber.disabled = detachButton.disabled = false;
+    } catch (error) {
+      definitionNote.textContent = error.message;
+      return;
+    }
+    try {
+      const { length } = cadComponentDefinitionLength(project(), node.id);
+      lengthInput.value = String(length).replace('.', ',');
+      lengthInput.disabled = lengthButton.disabled = false;
+    } catch (error) {
+      lengthNote.textContent = error.message;
+    }
+  }
+
   function renderMode() {
     const s = active;
     if (!s) return;
@@ -401,9 +484,25 @@ export function createCadPartPropertiesUI({
     s.clearSurfaces = false;
     s.summary = null;
     const mode = $('part-mode').value,
-      n = nodes().find((n) => n.id === $('part-target').value),
+      targetOptions = $('part-target'),
+      parts = new Map(nodes().map((node) => [node.id, node])),
+      n = parts.get(targetOptions.value),
       props = n?.metadata?.partProperties ?? {};
-    $('part-editor').hidden = !['material', 'surfaces'].includes(mode);
+    for (const [index, option] of [...targetOptions.options].entries()) {
+      const part = parts.get(option.value);
+      if (!part) continue;
+      option.textContent = part.name;
+      option.title = '';
+      if (mode === 'definition') {
+        const placement = part.transform.slice(12, 15).map((value, axis) => 'XYZ'[axis] + ' ' + fmt(value));
+        option.textContent += ' · ' + placement.join(' / ') + ' mm · #' + (index + 1);
+        option.title = part.id;
+      }
+    }
+    $('part-editor').hidden = !['material', 'surfaces', 'definition'].includes(mode);
+    $('part-definition-fields').hidden = mode !== 'definition';
+    $('part-preview').hidden = mode === 'definition';
+    if (mode === 'definition') renderDefinition(n);
     $('part-material-fields').hidden = mode !== 'material';
     $('part-surface-fields').hidden = mode !== 'surfaces';
     $('part-summary-fields').hidden = mode !== 'summary';
@@ -445,12 +544,22 @@ export function createCadPartPropertiesUI({
     };
     const selected = getSelection().find((t) => !t.path.length)?.rootId,
       values = nodes();
+    const definitionFields = `<div id="part-definition-fields">
+      <p id="part-definition-note" class="small-note"></p>
+      <label>Länge (lokale Z-Achse, mm)<input id="part-definition-length" inputmode="decimal"></label>
+      <button id="part-definition-length-preview" type="button">Gemeinsame Länge ändern …</button>
+      <p id="part-definition-length-note" class="small-note" role="status"></p>
+      <label>Teilenummer der gelösten Verwendung (optional)<input id="part-definition-detached-number" maxlength="${PART_NUMBER_MAX_LENGTH}"></label>
+      <button id="part-definition-detach-preview" type="button">Verwendung lösen …</button>
+    </div>`;
     panel.innerHTML =
-      '<div class="inspection-heading"><strong>Teile, Material und Baugruppe</strong><button id="part-close" type="button" aria-label="Schließen">×</button></div><label>Bereich<select id="part-mode"><option value="material">Teilenummer, Material und Dichte</option><option value="surfaces">Flächenfarben und Gruppen</option><option value="summary">Masse, Schwerpunkt und Stückliste</option><option value="explosion">Gespeicherte Explosionsansicht</option></select></label><label id="part-target-row">Fertiges Teil<select id="part-target">' +
+      '<div class="inspection-heading"><strong>Teile, Material und Baugruppe</strong><button id="part-close" type="button" aria-label="Schließen">×</button></div><label>Bereich<select id="part-mode"><option value="material">Teilenummer, Material und Dichte</option><option value="surfaces">Flächenfarben und Gruppen</option><option value="definition">Bauteildefinition</option><option value="summary">Masse, Schwerpunkt und Stückliste</option><option value="explosion">Gespeicherte Explosionsansicht</option></select></label><label id="part-target-row">Fertiges Teil<select id="part-target">' +
       values.map((n) => '<option value="' + escape(n.id) + '">' + escape(n.name) + '</option>').join('') +
       '</select></label><div id="part-editor"><div id="part-material-fields"><label>Teilenummer (optional)<input id="part-number" maxlength="' +
       PART_NUMBER_MAX_LENGTH +
-      '"></label><label>Materialgruppe<input id="part-material" maxlength="120" placeholder="Eigene Materialbezeichnung"></label><label>Dichte (g/cm³)<input id="part-density" inputmode="decimal" placeholder="ausdrücklich eingeben oder offen lassen"></label><p class="small-note">Ein homogenes Material je fertigem Teil. Flächenfarbe setzt keine Dichte. Ohne Dichte bleibt die Masse offen.</p></div><div id="part-surface-fields"><label>Flächengruppe<input id="part-group-name" value="Flächengruppe" maxlength="120"></label><label>Farbe<input id="part-color" type="color" value="#278fa4"></label><p id="part-faces"></p><button id="part-use-selection" type="button">Übernommene Netz-Flächenauswahl verwenden</button><button id="part-clear-faces" type="button">Flächenwahl leeren</button><button id="part-clear-groups" type="button">Eigene Flächengruppen entfernen …</button><p class="small-note">CAD-Flächen sind an das unveränderte BRep gebunden; Netzgruppen an die gespeicherten Dreiecke. Nach Geometrieänderung neu wählen.</p></div><div class="edge-actions"><button id="part-preview">Vorschau</button><button id="part-apply" class="primary" disabled>Übernehmen</button></div></div><div id="part-summary-fields"><p>Sichtbare fertige Teile in Montageposition, unabhängig von der Explosionsansicht. Keine Vereinigung überlappender Teile.</p><label>Stücklisten-Ansicht<select id="part-bom-mode"><option value="single">Einzelteile</option><option value="grouped">Gruppiert nach Bauteildefinition</option></select></label><button id="part-measure">Teile prüfen / Stückliste aktualisieren</button><div id="part-summary" class="part-table-scroll"></div><p id="part-total"></p><button id="part-csv" disabled>Stückliste als CSV exportieren</button></div><div id="part-explosion-fields"><p>Reine Anzeigeverschiebung. Quellen, Montage, Gelenke und Modell-Exporte bleiben in Einbaulage.</p><button id="explosion-create">Richtungen aus aktueller Baugruppe erzeugen</button><label>Abstand <output id="explosion-value"></output><input id="explosion-distance" type="range" min="0" max="300" step="1" value="40"></label><button id="explosion-show">Gespeicherte Explosion anzeigen</button><button id="explosion-assembly">Montage anzeigen</button><button id="explosion-clear">Gespeicherte Explosion entfernen</button><p class="small-note">Richtungen und Abstand werden im Arbeitsplatz mitgespeichert. Während der Explosion ist Modellbearbeitung gesperrt.</p></div><p id="part-status" role="status" aria-live="polite"></p>';
+      '"></label><label>Materialgruppe<input id="part-material" maxlength="120" placeholder="Eigene Materialbezeichnung"></label><label>Dichte (g/cm³)<input id="part-density" inputmode="decimal" placeholder="ausdrücklich eingeben oder offen lassen"></label><p class="small-note">Ein homogenes Material je fertigem Teil. Flächenfarbe setzt keine Dichte. Ohne Dichte bleibt die Masse offen.</p></div><div id="part-surface-fields"><label>Flächengruppe<input id="part-group-name" value="Flächengruppe" maxlength="120"></label><label>Farbe<input id="part-color" type="color" value="#278fa4"></label><p id="part-faces"></p><button id="part-use-selection" type="button">Übernommene Netz-Flächenauswahl verwenden</button><button id="part-clear-faces" type="button">Flächenwahl leeren</button><button id="part-clear-groups" type="button">Eigene Flächengruppen entfernen …</button><p class="small-note">CAD-Flächen sind an das unveränderte BRep gebunden; Netzgruppen an die gespeicherten Dreiecke. Nach Geometrieänderung neu wählen.</p></div>' +
+      definitionFields +
+      '<div class="edge-actions"><button id="part-preview">Vorschau</button><button id="part-apply" class="primary" disabled>Übernehmen</button></div></div><div id="part-summary-fields"><p>Sichtbare fertige Teile in Montageposition, unabhängig von der Explosionsansicht. Keine Vereinigung überlappender Teile.</p><label>Stücklisten-Ansicht<select id="part-bom-mode"><option value="single">Einzelteile</option><option value="grouped">Gruppiert nach Bauteildefinition</option></select></label><button id="part-measure">Teile prüfen / Stückliste aktualisieren</button><div id="part-summary" class="part-table-scroll"></div><p id="part-total"></p><button id="part-csv" disabled>Stückliste als CSV exportieren</button></div><div id="part-explosion-fields"><p>Reine Anzeigeverschiebung. Quellen, Montage, Gelenke und Modell-Exporte bleiben in Einbaulage.</p><button id="explosion-create">Richtungen aus aktueller Baugruppe erzeugen</button><label>Abstand <output id="explosion-value"></output><input id="explosion-distance" type="range" min="0" max="300" step="1" value="40"></label><button id="explosion-show">Gespeicherte Explosion anzeigen</button><button id="explosion-assembly">Montage anzeigen</button><button id="explosion-clear">Gespeicherte Explosion entfernen</button><p class="small-note">Richtungen und Abstand werden im Arbeitsplatz mitgespeichert. Während der Explosion ist Modellbearbeitung gesperrt.</p></div><p id="part-status" role="status" aria-live="polite"></p>';
     $('part-mode').value = mode;
     if (selected && values.some((n) => n.id === selected)) $('part-target').value = selected;
     $('part-close').onclick = close;
@@ -475,6 +584,10 @@ export function createCadPartPropertiesUI({
         active.clearSurfaces = true;
         return preview();
       });
+    $('part-definition-length').oninput = discard;
+    $('part-definition-detached-number').oninput = discard;
+    $('part-definition-length-preview').onclick = () => run(() => previewDefinition('length'));
+    $('part-definition-detach-preview').onclick = () => run(() => previewDefinition('detach'));
     $('part-preview').onclick = () => run(preview);
     $('part-apply').onclick = () => run(apply);
     $('part-measure').onclick = () => run(summary);
@@ -538,7 +651,7 @@ export function createCadPartPropertiesUI({
     },
     afterDisplay: drawExplosion,
     revisionChanged,
-    editing: () => !!active && ['material', 'surfaces'].includes($('part-mode').value),
+    editing: () => !!active && ['material', 'surfaces', 'definition'].includes($('part-mode').value),
     picking: () => !!active && $('part-mode').value === 'surfaces',
     state: () =>
       active

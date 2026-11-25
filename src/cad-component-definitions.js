@@ -582,6 +582,59 @@ export function assertValidComponentOperation(rawProject, definitionId, { target
   return { definition, instances };
 }
 
+function visibleComponentPlacement(project, instanceId) {
+  const node = project.nodes.find((candidate) => candidate.id === instanceId);
+  if (!node || !((node.kind === 'cad' && node.solid) || (node.kind === 'mesh' && node.meshRole !== 'hole')))
+    fail('Eine vollständige Bauteilplatzierung wählen.');
+  if (node.suppressed) fail('Eine Platzierung der Definition ist unterdrückt.');
+  if (flags(node, project).hidden) fail('Eine Platzierung der Definition ist ausgeblendet.');
+  return node;
+}
+
+export function cadComponentPlacement(project, instanceId) {
+  const node = visibleComponentPlacement(project, instanceId);
+  if (!node.definitionId) fail('Das gewählte Teil hat keine gemeinsame Bauteildefinition.');
+  const { definition, instances } = assertValidComponentOperation(project, node.definitionId, {
+    targetInstanceId: instanceId,
+  });
+  return { node, definition, instances };
+}
+
+export function cadComponentDefinitionLength(project, instanceId) {
+  const { node, definition, instances } = cadComponentPlacement(project, instanceId);
+  assertValidComponentOperation(project, definition.id);
+  const length = node.recipe?.size?.[2],
+    type = node.recipe?.type;
+  for (const instance of instances) {
+    const part = visibleComponentPlacement(project, instance.id);
+    if (
+      part.source !== 'native' ||
+      !['cylinder', 'tube'].includes(type) ||
+      part.recipe?.type !== type ||
+      part.children?.length ||
+      part.finish || part.drill || part.extraction || part.modeling
+    )
+      fail('Gemeinsame Länge ist nur für einfache native Zylinder und Rohre verfügbar.');
+    if (part.recipe.size[2] !== length)
+      fail('Die Platzierungen haben unterschiedliche Nennlängen.');
+  }
+  return { definition, instances, length };
+}
+
+export function changeCadComponentDefinitionLength(project, instanceId, length) {
+  const scope = cadComponentDefinitionLength(project, instanceId);
+  if (!Number.isFinite(length) || length < 0.01 || length > 10000)
+    fail('Länge zwischen 0,01 und 10 000 mm eingeben.');
+  if (length === scope.length) fail('Eine andere Länge eingeben.');
+  const originals = new Map(scope.instances.map((instance) => [instance.id, instance]));
+  return updateComponentDefinition(project, scope.definition.id, {
+    nodePatch: ({ id }) => {
+      const original = originals.get(id);
+      return { ...original, recipe: { ...original.recipe, size: [...original.recipe.size.slice(0, 2), length] } };
+    },
+  });
+}
+
 /**
  * Atomically update a component definition and synchronize all active placements.
  * Each placement maintains its own node.id and independent transform matrix.
