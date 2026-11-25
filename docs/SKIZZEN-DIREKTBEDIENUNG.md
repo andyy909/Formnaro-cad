@@ -8,7 +8,17 @@ Rasteranzeige, Rasterfang und der Fang an vorhandenen Punkten sind getrennt scha
 
 Beim Aufziehen stehen Breite und Höhe, Radius oder Länge direkt an der Form.
 Nach dem Loslassen öffnet ein Klick auf das Maß die Eingabe in Millimetern.
-**Kontur verschieben** zeigt den X/Y-Versatz unten auf der Zeichenfläche.
+**Kontur verschieben** zeigt ΔX und ΔY mit Vorzeichen direkt an der
+Zeichenebene. Nach dem Ziehen die Maßschilder anklicken, um den gesamten
+Versatz ab Zugbeginn zu korrigieren. Die Korrekturen gehören zum selben
+Entwurfs-Undo wie der Zug.
+**Größe ändern** zeigt den Durchmesser eines Kreises oder Breite und Höhe
+eines achsenparallelen Rechtecks. Den Kreisrand oder einen Rechteck-Eckgriff
+ziehen und anschließend am Maßschild den Zielwert setzen. Kreismitte
+beziehungsweise gegenüberliegende Ecke bilden den Bezug.
+Direkte Maßfelder akzeptieren auch kurze Rechnungen wie `/2` oder `*1,5`.
+**Kreis durch 3 Punkte** erzeugt aus drei Punkten auf dem Rand einen
+gewöhnlichen editierbaren Kreis.
 Bei **Ausrichten** erst einen Punkt der Kontur wählen, dann einen Bezugspunkt
 oder den Ursprung. Die Achsenwahl legt fest, welche Koordinaten sich ändern.
 

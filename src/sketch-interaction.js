@@ -6,19 +6,34 @@ export const literalCoordinate = (value) =>
 export function createSketchHistory(initial, { limit = 100 } = {}) {
   let values = [structuredClone(initial)],
     at = 0;
+  let lastGroup;
   return {
-    record(value) {
-      if (JSON.stringify(value) === JSON.stringify(values[at])) return;
+    record(value, group) {
+      const serialized = JSON.stringify(value);
+      if (serialized === JSON.stringify(values[at])) return;
+      if (group && group === lastGroup && at > 0) {
+        if (serialized === JSON.stringify(values[at - 1])) {
+          values.pop();
+          at--;
+          lastGroup = undefined;
+        } else {
+          values[at] = structuredClone(value);
+        }
+        return;
+      }
       values = values.slice(0, at + 1);
       values.push(structuredClone(value));
       if (values.length > limit) values.shift();
       at = values.length - 1;
+      lastGroup = group;
     },
     undo() {
+      lastGroup = undefined;
       if (at > 0) at--;
       return structuredClone(values[at]);
     },
     redo() {
+      lastGroup = undefined;
       if (at < values.length - 1) at++;
       return structuredClone(values[at]);
     },

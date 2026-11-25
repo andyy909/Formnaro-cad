@@ -1,3 +1,4 @@
+import { sketchCircleFromThreePoints } from './sketch-three-point-circle.js';
 import { isCadCurve, curveBeziers, curveControlKeys, profilePointFields } from './cad-curves.js';
 import { installSketchToolsUI } from './sketch-tools-ui.js';
 import { editSketchCoordinate, pickSketchEditElement } from './sketch-tools.js';
@@ -20,7 +21,7 @@ export function installSketchProfileUI({
     root = document.createElement('section');
   root.id = 'sketch-profile-tools';
   root.innerHTML =
-    '<button id="sketch-profile-enable">Konturen mit Öffnungen …</button><div id="sketch-profile-controls" hidden><p class="small-note">Form aufziehen. Linien anklicken und anschließend schließen; Bogen: Start, Zwischenpunkt, Ende. Bézier: Start, zwei Kontrollpunkte, Ende. B-Spline: Kontrollpunkte anklicken, dann fertigstellen. Offene Konturen bleiben Entwürfe.</p><div class="sketch-canvas-toolbar"><label>Zeichenform<select id="sketch-profile-shape"><option value="circle">Kreis</option><option value="line">Linienzug</option><option value="arc">Dreipunktbogen</option><option value="bezier">Bézier · 4 Punkte</option><option value="bspline">B-Spline · 4–16 Punkte</option><option value="rectangle">Rechteck</option><option value="roundrect">Rundrechteck</option><option value="slot">Langloch</option><option value="construction">Konstruktionslinie</option></select></label><label>Kontur<select id="sketch-profile-role"><option value="hole">Innenöffnung hinzufügen</option><option value="outer">Außenkontur ersetzen</option></select></label><label>Eckradius (mm)<input id="sketch-profile-radius" type="number" value="2" min="0.01" step="0.1"></label><button id="sketch-curve-finish">B-Spline fertigstellen</button><button id="sketch-profile-close">Linienzug schließen</button></div></div>';
+    '<button id="sketch-profile-enable">Konturen mit Öffnungen …</button><div id="sketch-profile-controls" hidden><p class="small-note">Form aufziehen. Linien anklicken und anschließend schließen; Bogen: Start, Zwischenpunkt, Ende. Bézier: Start, zwei Kontrollpunkte, Ende. B-Spline: Kontrollpunkte anklicken, dann fertigstellen. Offene Konturen bleiben Entwürfe.</p><div class="sketch-canvas-toolbar"><label>Zeichenform<select id="sketch-profile-shape"><option value="circle">Kreis</option><option value="line">Linienzug</option><option value="circle3">Kreis durch 3 Punkte</option><option value="arc">Dreipunktbogen</option><option value="bezier">Bézier · 4 Punkte</option><option value="bspline">B-Spline · 4–16 Punkte</option><option value="rectangle">Rechteck</option><option value="roundrect">Rundrechteck</option><option value="slot">Langloch</option><option value="construction">Konstruktionslinie</option></select></label><label>Kontur<select id="sketch-profile-role"><option value="hole">Innenöffnung hinzufügen</option><option value="outer">Außenkontur ersetzen</option></select></label><label>Eckradius (mm)<input id="sketch-profile-radius" type="number" value="2" min="0.01" step="0.1"></label><button id="sketch-curve-finish">B-Spline fertigstellen</button><button id="sketch-profile-close">Linienzug schließen</button></div></div>';
   board.before(root);
   const properties = document.createElement('fieldset');
   properties.id = 'sketch-profile-properties';
@@ -395,6 +396,20 @@ export function installSketchProfileUI({
         pending = [[...end]];
         const loop = s.sketch.loops.find((item) => item.id === activeLoop);
         if (loop.elements.length >= 3 && distancePoints(loop.elements[0], 'start', activeId, 'end') < 1e-7) reset();
+      } else if (shape === 'circle3') {
+        if (pending.some((point) => Math.hypot(point[0] - end[0], point[1] - end[1]) <= 1e-7))
+          throw Error('Einen anderen Punkt auf dem Kreisrand wählen.');
+        if (pending.length < 2) {
+          pending.push(end);
+          message('Kreis: ' + (3 - pending.length) + ' weitere Punkte auf dem Rand wählen.');
+          return;
+        }
+        const { center, radius } = sketchCircleFromThreePoints(pending[0], pending[1], end);
+        const entities = profilePrimitive('circle', center, [center[0] + radius, center[1]]);
+        s.sketch = appendProfileLoop(s.sketch, entities, role);
+        activeId = entities[0].id;
+        ids = [activeId];
+        reset();
       } else if (shape === 'arc') {
         if (pending.length < 2) {
           if (pending.some((point) => Math.hypot(point[0] - end[0], point[1] - end[1]) <= 1e-7)) return false;
@@ -618,6 +633,19 @@ export function installSketchProfileUI({
   });
   return {
     refresh, pointerUp, render, enable, reset, removeLast, drawPreview,
+    circlePlacement(cursor) {
+      if ($('sketch-profile-shape').value !== 'circle3') return null;
+      let preview;
+      if (cursor && pending.length === 2) {
+        try {
+          const circle = sketchCircleFromThreePoints(...pending, cursor);
+          if (circle.radius <= 5000) preview = circle;
+        } catch {
+          // The user can choose another point until a valid circle is possible.
+        }
+      }
+      return { points: pending, preview };
+    },
     lineStart: (origin) => pending[0] ?? origin,
     updateLineEnd(id, point) {
       if (activeId === id && activeLoop && pending.length === 1) pending = [[...point]];

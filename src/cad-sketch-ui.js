@@ -2,12 +2,18 @@ import { installSketchConstraintsUI } from './sketch-constraints-ui.js';
 import { SKETCH_TEMPLATES, createSketchTemplate } from './sketch-templates.js';
 import { createSketchAttachmentPicker } from './sketch-attachment-picker.js';
 import { installSketchProfileUI } from './sketch-profile-ui.js';
-import { moveProfilePoints, profileGaps } from './sketch-profile.js';
+import { moveProfilePoints, profileFromLegacy, profileGaps } from './sketch-profile.js';
 import { mountSketchPractice } from './cad-sketch-practice-ui.js';
 import { createSketchViewCache } from './sketch-view-cache.js';
 import { drawingSize, drawnMeasurement, resizeDrawnShape } from './sketch-draw-dimensions.js';
 import { createSketchCanvasDimensions } from './sketch-canvas-dimensions.js';
 import { createSketchMoveReadout } from './sketch-move-readout.js';
+import { sketchMoveDelta } from './sketch-move-delta.js';
+import {
+  assertSketchScaleMaintained, prepareSketchScale, resizeSketchScaleTarget, sketchScaleDrag,
+  sketchScaleHandles, sketchScaleMeasurement, sketchScaleTarget,
+} from './sketch-scale-target.js';
+import { parseSketchDirectMeasure } from './sketch-direct-measure.js';
 import { alignSketchPoints, sketchContourHandles } from './sketch-align.js';
 import { commonFrame } from './common-tool-operations.js';
 import { meshSourceAtPath } from './cad-mesh-source-tree.js';
@@ -32,9 +38,11 @@ const quickSketchTools = [
   ['line', 'Linie', 'L'],
   ['rectangle', 'Rechteck', 'R'],
   ['circle', 'Kreis', 'K'],
+  ['circle3', 'Kreis durch 3 Punkte', 'J'],
   ['arc', 'Bogen', 'B'],
   ['construction', 'Hilfslinie', 'H'],
   ['move', 'Kontur verschieben', 'M'],
+  ['scale', 'Größe ändern', 'S'],
   ['align', 'Ausrichten', 'A'],
 ];
 
@@ -347,9 +355,11 @@ export function createCadSketchUI({
     quickToolbar.append(relations);
     board.before(quickToolbar);
     board.before(toolbar);
+    let scaleSelection;
     const toolSelect = $('sketch-tool');
     toolSelect.add(new Option(t('Kontur verschieben'), 'move'), toolSelect.options[2]);
     toolSelect.add(new Option(t('Ausrichten'), 'align'), toolSelect.options[3]);
+    toolSelect.add(new Option(t('Größe ändern'), 'scale'), toolSelect.options[4]);
     syncTransformTools();
     const boardResize = new ResizeObserver(() => {
       if (state === s) draw();
@@ -387,14 +397,14 @@ export function createCadSketchUI({
       $('sketch-message').textContent = t(message);
       $('sketch-message').classList.toggle('ai-error', error);
     };
-    function changed({ record = true, solved = false } = {}) {
+    function changed({ record = true, solved = false, historyGroup } = {}) {
       heldDimension = undefined;
       closeDimension();
       alignmentSource = undefined;
       syncAlignHint();
       constraintsUI?.dirty();
       draftView.invalidate();
-      if (record && (s.sketch.version < 3 || solved)) draftHistory.record(s.sketch);
+      if (record && (s.sketch.version < 3 || solved)) draftHistory.record(s.sketch, historyGroup);
       s.ticket++;
       s.abort?.abort();
       if (s.running) {
@@ -653,15 +663,17 @@ export function createCadSketchUI({
     dimensionEditor.onsubmit = (event) => {
       event.preventDefault();
       if (!editTarget) return;
-      const numeral = measureField.value.trim().replace(',', '.');
-      if (!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(numeral)) {
-        measureField.setCustomValidity(t('Bitte ein Maß in Millimetern eingeben.'));
+      const { key, measurement } = editTarget;
+      let value;
+      try {
+        value = parseSketchDirectMeasure(measureField.value, measurement.values[key]);
+      } catch (error) {
+        measureField.setCustomValidity(t(error.message));
         measureField.reportValidity();
         return;
       }
-      const { key, measurement } = editTarget;
       closeDimension(true);
-      run(() => measurement.resize(key, Number(numeral)));
+      run(() => measurement.resize(key, value));
     };
     function showDraggedMeasurements(origin, end) {
       const shape = s.sketch.version >= 2 ? $('sketch-profile-shape').value : s.sketch.kind;
@@ -678,7 +690,7 @@ export function createCadSketchUI({
     }
     function showDrawnMeasure(target) {
       const shape = target.ids ? $('sketch-profile-shape').value : s.sketch.kind;
-      if (state !== s || start || tool !== 'draw' || shape !== target.shape) return;
+      if (state !== s || start || tool !== 'draw' || (shape !== target.shape && !(shape === 'circle3' && target.shape === 'circle'))) return;
       const data = draftView.read(s.sketch);
       const measured = drawnMeasurement(target, data);
       if (!measured?.values || Object.values(measured.values).some((value) => !Number.isFinite(value) || value <= 0)) return;
@@ -709,6 +721,128 @@ export function createCadSketchUI({
         },
       };
       measurements.render(heldDimension);
+      drawCirclePlacement();
+      drawScaleHandles();
+    }
+    function drawScaleHandles() {
+      board.querySelectorAll('.sketch-scale-handle').forEach((node) => node.remove());
+      if (tool !== 'scale' || !scaleSelection) return;
+      const radius = 5 * (1 / boardScale());
+      for (const [x, y] of sketchScaleHandles(scaleSelection, draftView.read(s.sketch))) {
+        svg('rect', { x: x - radius, y: -y - radius, width: 2 * radius, height: 2 * radius, class: 'sketch-scale-handle' });
+      }
+    }
+    function startScaleGesture(gesture) {
+      const data = draftView.read(s.sketch);
+      const target = sketchScaleTarget(s.sketch, data, gesture.p, tolerance());
+      scaleSelection = target;
+      if (!target) {
+        s.message('Einen Kreis oder ein achsenparalleles Rechteck wählen.');
+        draw();
+        return;
+      }
+      const measured = drawnMeasurement(target, data);
+      const canDrag = target.shape === 'circle'
+        ? Math.abs(Math.hypot(gesture.p[0] - measured.start[0], gesture.p[1] - measured.start[1]) - measured.values.radius) <= tolerance()
+        : sketchScaleHandles(target, data).some(([x, y]) => Math.hypot(x - gesture.p[0], y - gesture.p[1]) <= tolerance());
+      gesture.scale = { target, data, canDrag, group: Symbol('sketch scale') };
+      draw();
+    }
+    function calculateScale(base, target, values) {
+      const prepared = prepareSketchScale(base, target, draftView.read(base));
+      let draft = prepared.sketch;
+      for (const [key, value] of Object.entries(values)) {
+        draft = resizeSketchScaleTarget(draft, prepared.target, draftView.read(draft), key, value);
+      }
+      return { draft, target: prepared.target };
+    }
+    async function commitScale(draft, target, group) {
+      if (draft.version >= 3) {
+        const expected = draftView.read(draft);
+        return constraintsUI.solve({
+          draft, affected: target.ids, historyGroup: group,
+          validate: (solved) => assertSketchScaleMaintained(expected, draftView.read(solved)),
+        });
+      }
+      s.sketch = draft;
+      $('sketch-kind').value = draft.kind;
+      fields();
+      changed({ historyGroup: group });
+      return true;
+    }
+    function showScaleDimensions(target, group) {
+      if (state !== s || start || tool !== 'scale') return;
+      const measured = sketchScaleMeasurement(target, draftView.read(s.sketch));
+      if (!measured) return;
+      const ticket = s.ticket;
+      const measurement = {
+        ...measured,
+        async resize(key, value) {
+          if (state !== s || start || tool !== 'scale' || s.ticket !== ticket)
+            throw Error('Die Zeichnung wurde inzwischen geändert.');
+          if (constraintsUI?.busy()) throw Error('Die Skizzenbedingungen werden noch gelöst.');
+          if (value === measured.values[key]) return;
+          const { draft, target: next } = calculateScale(s.sketch, target, { [key]: value });
+          const accepted = await commitScale(draft, next, group);
+          showScaleDimensions(accepted ? next : target, group);
+          if (!accepted) throw Error('Die vorhandenen Skizzenbedingungen verhindern dieses Zielmaß.');
+        },
+      };
+      scaleSelection = target;
+      heldDimension = measurement;
+      measurements.render(measurement);
+      drawScaleHandles();
+    }
+    function drawCirclePlacement(cursor) {
+      board.querySelectorAll('.sketch-circle-placement').forEach((node) => node.remove());
+      const placement = tool === 'draw' && profileUI?.circlePlacement(cursor);
+      if (!placement) return;
+      for (const [x, y] of placement.points) {
+        svg('circle', { cx: x, cy: -y, r: 4 * (1 / boardScale()), class: 'sketch-circle-placement sketch-snap-guide' });
+      }
+      if (placement.preview) {
+        const { center, radius } = placement.preview;
+        svg('circle', { cx: center[0], cy: -center[1], r: radius, class: 'sketch-circle-placement sketch-drawing-preview' });
+      }
+    }
+    function movedDraft(gesture, delta) {
+      const source = gesture.dragSource ?? gesture.before;
+      return source.version >= 2
+        ? moveProfilePoints(source, gesture.drag, delta, cadSketchExpression)
+        : moveSketchPoints(source, gesture.drag, delta);
+    }
+    function showMoveDimensions(gesture, delta, editable) {
+      const origin = gesture.measureOrigin ?? gesture.p;
+      const ticket = s.ticket;
+      const measurement = {
+        start: origin,
+        end: origin.map((value, axis) => value + delta[axis]),
+        values: { dx: delta[0], dy: delta[1] },
+      };
+      if (editable) {
+        measurement.resize = async (key, value) => {
+          if (state !== s || ticket !== s.ticket || start || tool !== gesture.tool)
+            throw Error('Die Zeichnung wurde inzwischen geÃ¤ndert.');
+          if (constraintsUI?.busy()) throw Error('Die Skizzenbedingungen werden noch gelöst.');
+          const next = [...delta];
+          next[key === 'dx' ? 0 : 1] = value;
+          if (next.every((distance, axis) => distance === delta[axis])) return;
+          const draft = movedDraft(gesture, next);
+          if (draft.version >= 3) {
+            const accepted = await constraintsUI.solve({ draft, historyGroup: gesture });
+            if (state !== s || start || tool !== gesture.tool) return;
+            showMoveDimensions(gesture, accepted ? movementDelta(gesture.anchor, next) : delta, true);
+            if (!accepted) throw Error('Der Versatz passt nicht zu den vorhandenen Skizzenbedingungen.');
+          } else {
+            s.sketch = draft;
+            fields();
+            changed({ historyGroup: gesture });
+            showMoveDimensions(gesture, next, true);
+          }
+        };
+      }
+      heldDimension = measurement;
+      measurements.render(measurement);
     }
     function clearMoveReadout() {
       clearTimeout(moveTimer);
@@ -724,19 +858,19 @@ export function createCadSketchUI({
       const ref = draftView.read(s.sketch).handles[index]?.references[0];
       return ref && { ...ref, origin: [...s.drawPoints[index]] };
     }
-    function finishSolvedMovement(anchor) {
-      if (!anchor) return;
+    function movementDelta(anchor, fallback) {
+      if (!anchor) return fallback;
       const { geometry } = draftView.read(s.sketch);
       const point = geometry?.elements.find(({ id }) => id === anchor.id)?.[anchor.field];
-      if (point) finishMoveReadout(point.map((value, axis) => value - anchor.origin[axis]));
+      return point ? sketchMoveDelta(anchor.origin, point) : fallback;
     }
     function syncTransformTools() {
       const select = $('sketch-tool');
       if (!select) return;
       const advanced = $('modal').dataset.sketchMode === 'advanced';
-      if (!advanced && ['move', 'align'].includes(tool)) setTool('select');
+      if (!advanced && ['move', 'scale', 'align'].includes(tool)) setTool('select');
       for (const option of select.options)
-        if (['move', 'align'].includes(option.value)) option.hidden = !advanced;
+        if (['move', 'scale', 'align'].includes(option.value)) option.hidden = !advanced;
     }
     function nearestPoint(p, radius = tolerance()) {
       let best = radius, nearest;
@@ -833,6 +967,7 @@ export function createCadSketchUI({
     function setTool(value) {
       if (tool !== value) profileUI?.cancelDrawing?.();
       tool = value;
+      scaleSelection = undefined;
       $('sketch-tool').value = value;
       board.dataset.tool = value;
       clearPointerGuides();
@@ -847,12 +982,12 @@ export function createCadSketchUI({
     }
     function chooseQuickTool(value) {
       if (s.linked) return;
-      if (['select', 'move', 'align'].includes(value)) {
+      if (['select', 'move', 'scale', 'align'].includes(value)) {
         if (value !== 'select') setWorkspaceMode('advanced');
         setTool(value);
       }
       else {
-        if (['arc', 'construction'].includes(value) || s.sketch.version < 2) setWorkspaceMode('advanced');
+        if (['arc', 'circle3', 'construction'].includes(value) || s.sketch.version < 2) setWorkspaceMode('advanced');
         const initial = s.sketch.version < 2;
         if (initial) {
           profileUI.enable();
@@ -938,20 +1073,30 @@ export function createCadSketchUI({
       board.focus({ preventScroll: true });
       const p = point(e),
         pan = s.linked || e.button === 1 || tool === 'pan';
-      closeDimension();
-      heldDimension = undefined;
-      measurements.clear();
-      clearMoveReadout();
+      if (!pan && constraintsUI?.busy()) return;
+      if (!pan) {
+        closeDimension();
+        heldDimension = undefined;
+        measurements.clear();
+        clearMoveReadout();
+      }
       if (!pan && e.button === 0 && profileUI?.handleLineEdit?.(p, tolerance())) return;
       if (!pan && tool === 'align') {
         void alignAt(p);
         return;
       }
       start = { p, screen: [e.clientX, e.clientY], pan, tool, before: structuredClone(s.sketch), moved: false };
+      if (!pan && tool === 'scale') startScaleGesture(start);
       if (!pan && tool === 'move') {
         const hit = nearestPoint(p);
-        const anchor = hit ?? (e.target.closest('.contour:not(.contour-open)') ? outerContourAnchor() : undefined);
-        if (anchor !== undefined) {
+        const onContour = e.target.closest('.contour:not(.contour-open)');
+        if (s.sketch.kind === 'circle' && (onContour || Math.hypot(...p) <= tolerance())) {
+          start.dragSource = profileFromLegacy(start.before);
+          start.drag = [0];
+          start.measureOrigin = [0, 0];
+        }
+        const anchor = hit ?? (onContour ? outerContourAnchor() : undefined);
+        if (!start.dragSource && anchor !== undefined) {
           start.drag = contourIndices(anchor);
           if (hit !== undefined) start.p = [...s.drawPoints[hit]];
         }
@@ -970,12 +1115,18 @@ export function createCadSketchUI({
         } else if (!e.shiftKey && !e.ctrlKey) selected.clear();
         draw();
       }
-      if (start.drag?.length && s.sketch.version >= 3) start.anchor = movementAnchor(start.drag[0]);
+      if (start.drag?.length) {
+        start.measureOrigin ??= s.drawPoints[start.drag[0]];
+        if (s.sketch.version >= 3) start.anchor = movementAnchor(start.drag[0]);
+      }
       board.setPointerCapture(e.pointerId);
     };
     board.onpointermove = (e) => {
       if (!start) {
-        if (tool === 'draw' && !s.linked) drawPointerGuides(e);
+        if (tool === 'draw' && !s.linked) {
+          drawPointerGuides(e);
+          drawCirclePlacement(snap(point(e)));
+        }
         return;
       }
       if (start.pan) {
@@ -985,17 +1136,36 @@ export function createCadSketchUI({
         draw();
         return;
       }
+      if (start.tool === 'scale') {
+        if (!start.scale?.canDrag || (!start.moved && Math.hypot(e.clientX - start.screen[0], e.clientY - start.screen[1]) < 3)) return;
+        const { target, data } = start.scale;
+        try {
+          const values = sketchScaleDrag(target, data, point(e), start.p);
+          const next = calculateScale(start.before, target, values);
+          start.scale.next = next;
+          start.moved = true;
+          s.sketch = next.draft;
+          scaleSelection = next.target;
+          changed({ record: false });
+          const dimensions = sketchScaleMeasurement(next.target, draftView.read(next.draft));
+          heldDimension = dimensions;
+          measurements.render(dimensions);
+          s.message('');
+        } catch (error) {
+          s.message(error.message, true);
+        }
+        return;
+      }
       if (start.drag?.length) {
         const p = snap(point(e), start.drag),
-          delta = p.map((v, k) => v - start.p[k]);
+          delta = sketchMoveDelta(start.p, p);
         try {
-          s.sketch = [2, 3, 4].includes(start.before.version)
-            ? moveProfilePoints(start.before, start.drag, delta, cadSketchExpression)
-            : moveSketchPoints(start.before, start.drag, delta);
+          if (delta.every((value, axis) => value === (start.delta?.[axis] ?? 0))) return;
+          s.sketch = movedDraft(start, delta);
           start.moved = true;
           start.delta = delta;
           changed({ record: false });
-          moveReadout.show(delta, { active: true });
+          showMoveDimensions(start, delta, false);
         } catch (error) {
           s.message(error.message, true);
         }
@@ -1012,22 +1182,39 @@ export function createCadSketchUI({
       const gesture = start;
       start = null;
       clearPointerGuides();
+      if (gesture.pan) return;
       measurements.clear();
       board.querySelector('.sketch-drawing-preview')?.remove();
-      if (gesture.pan) return;
+      if (gesture.tool === 'scale') {
+        if (!gesture.scale) return;
+        const { target, group, next } = gesture.scale;
+        if (!next) {
+          showScaleDimensions(target, group);
+          return;
+        }
+        if (next.draft.version >= 3) {
+          s.sketch = gesture.before;
+          draftView.invalidate();
+        }
+        void commitScale(next.draft, next.target, group).then((accepted) => {
+          showScaleDimensions(accepted ? next.target : target, group);
+        });
+        return;
+      }
       if (gesture.tool === 'select' || gesture.tool === 'move') {
         if (gesture.moved) {
           if (s.sketch.version >= 3) {
             moveReadout.clear();
-            void constraintsUI.solve({ before: gesture.before }).then((accepted) => {
-              if (accepted && state === s && !start && tool === gesture.tool) finishSolvedMovement(gesture.anchor);
+            void constraintsUI.solve({ historyGroup: gesture }).then((accepted) => {
+              if (accepted && state === s && !start && tool === gesture.tool)
+                showMoveDimensions(gesture, movementDelta(gesture.anchor, gesture.delta), true);
             });
             return;
           }
-          draftHistory.record(s.sketch);
+          draftHistory.record(s.sketch, gesture);
           fields();
           changed({ record: false });
-          finishMoveReadout(gesture.delta);
+          showMoveDimensions(gesture, gesture.delta, true);
         }
         return;
       }
@@ -1036,10 +1223,11 @@ export function createCadSketchUI({
       if ([2, 3, 4].includes(s.sketch.version)) {
         const shape = $('sketch-profile-shape').value;
         const added = profileUI.pointerUp(origin, end);
+        if (shape === 'circle3') drawCirclePlacement();
         const solved = added && s.sketch.version >= 3 ? constraintsUI.solve() : null;
-        if (Array.isArray(added) && ['line', 'construction', 'circle', 'rectangle'].includes(shape)) {
+        if (Array.isArray(added) && ['line', 'construction', 'circle', 'circle3', 'rectangle'].includes(shape)) {
           const direction = end.map((value, axis) => value < origin[axis] ? -1 : 1);
-          const measure = () => showDrawnMeasure({ shape, ids: added, direction });
+          const measure = () => showDrawnMeasure({ shape: shape === 'circle3' ? 'circle' : shape, ids: added, direction });
           if (solved) void solved.then((accepted) => { if (accepted) measure(); });
           else measure();
         }

@@ -142,7 +142,7 @@ export function installSketchConstraintsUI({
     $('sketch-direct-value').focus();
     $('sketch-direct-value').select();
   }
-  async function solve({ draft = s.sketch, affected } = {}) {
+  async function solve({ draft = s.sketch, affected, historyGroup, validate } = {}) {
     if (draft.version < 3) return true;
     const candidate = structuredClone(draft),
       baseline = lastValid,
@@ -228,10 +228,11 @@ export function installSketchConstraintsUI({
         return false;
       }
       conflictElements = [];
+      validate?.(result.sketch);
       s.sketch = result.sketch;
       lastValid = structuredClone(s.sketch);
       fields();
-      changed({ solved: true });
+      changed({ solved: true, historyGroup });
       $('sketch-constraints-status').textContent =
         result.degreesOfFreedom +
         ' freie Koordinaten in der betroffenen Gruppe · ' +

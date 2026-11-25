@@ -130,13 +130,29 @@ exports.verifySketchTools=async(win,{directory}={})=>{
   `);
   fs.writeFileSync(path.join(directory,'sketch-canvas-measurement.png'),(await win.webContents.capturePage()).toPNG());
  });
- await proof('contour move shows the displacement and can align a vertex to the origin on one axis',async()=>{
+ await proof('contour move retains editable axis measures and one undo step, then aligns to the origin',async()=>{
   await run(`document.querySelector('[data-sketch-quick-tool=move]').click();`);
   await mouse(-15,-10,[-12,-6]);
   await run(`
-   const s=a.sketchUI.state().sketch,readout=document.querySelector('.sketch-move-readout:not([hidden])');
-   check(readout?.textContent.includes('X +3 mm')&&readout?.textContent.includes('Y +4 mm'),'move displacement missing');
+   const s=a.sketchUI.state().sketch;
+   const label=key=>document.querySelector('[data-sketch-canvas-dimension='+key+']');
+   check(label('dx')?.textContent==='ΔX +3 mm'&&label('dy')?.textContent==='ΔY +4 mm','move displacement missing');
    check(s.elements[0].start.map(Number).join(',')==='-12,-6','contour did not move');
+   const set=async(key,value)=>{
+    label(key).dispatchEvent(new MouseEvent('click',{bubbles:true}));
+    const entry=document.querySelector('.sketch-dimension-entry:popover-open');
+    check(entry,'displacement entry missing');
+    entry.querySelector('input').value=value;
+    entry.requestSubmit();
+    await Promise.resolve();
+   };
+   const before=a.sketchUI.state().interaction.history.undo;
+   await set('dx','+2');
+   await set('dy','5');
+   check(a.sketchUI.state().sketch.elements[0].start.map(Number).join(',')==='-10,-5','exact displacement missing');
+   check(a.sketchUI.state().interaction.history.undo===before,'corrections created another Undo entry');
+   await set('dx','3');
+   await set('dy','4');
    document.querySelector('[data-sketch-quick-tool=align]').click();
    document.querySelector('.sketch-align-controls select').value='x';
   `);
@@ -148,6 +164,33 @@ exports.verifySketchTools=async(win,{directory}={})=>{
    check(s.elements[0].start.map(Number).join(',')==='0,-6','X reference alignment incorrect');
    document.getElementById('sketch-undo').click();
    check(a.sketchUI.state().sketch.elements[0].start.map(Number).join(',')==='-12,-6','alignment undo failed');
+   document.getElementById('sketch-cancel').click();
+  `);
+ });
+ await proof('a three-point bore becomes a scalable, editable circle with a fixed center',async()=>{
+  await newPlate();
+  await run(`document.querySelector('[data-sketch-quick-tool=circle3]').click();`);
+  await choose('sketch-profile-role','hole');
+  for(const point of [[5,0],[0,5],[-5,0]])await mouse(...point);
+  await run(`
+   const hole=a.sketchUI.state().sketch.elements.at(-1);
+   check(hole.type==='circle'&&hole.center.map(Number).join(',')==='0,0'&&Number(hole.diameter)===10,'three-point bore');
+   document.querySelector('[data-sketch-quick-tool=scale]').click();
+  `);
+  await mouse(5,0,[10,0]);
+  await run(`
+   const label=document.querySelector('[data-sketch-canvas-dimension=diameter][data-editable]');
+   const dragDiameter=Number(label?.textContent.match(/Ø ([0-9,]+) mm/)?.[1].replace(',','.'));
+   check(Math.abs(dragDiameter-20)<0.35,'diameter after dragging');
+   label.dispatchEvent(new MouseEvent('click',{bubbles:true}));
+   const entry=document.querySelector('.sketch-dimension-entry:popover-open');
+   entry.querySelector('input').value='24';
+   entry.requestSubmit();
+   await Promise.resolve();
+   check(document.querySelector('[data-sketch-canvas-dimension=diameter]').textContent==='Ø 24 mm','edit diameter');
+   check(a.sketchUI.state().sketch.elements.at(-1).center.map(Number).join(',')==='0,0','circle center moved');
+   document.getElementById('sketch-undo').click();
+   check(Number(a.sketchUI.state().sketch.elements.at(-1).diameter)===10,'scale undo');
    document.getElementById('sketch-cancel').click();
   `);
  });
