@@ -123,9 +123,18 @@ export function importCadStep(oc, bytes) {
 
 // The caller owns the verified, placed CAD bodies. XCAF writes names and colors
 // on separate part labels; no display tessellation enters the STEP document.
-export function exportCadStep(oc, parts) {
+// `assemblyName` optionally adds exactly one named assembly node above the
+// separately named part labels. Each part keeps its already placed shape with an
+// identity occurrence location; nesting and real local occurrence data belong to
+// the assembly tickets, not to this flat export path.
+export function exportCadStep(oc, parts, { assemblyName } = {}) {
   if (!Array.isArray(parts) || !parts.length || parts.length > 500)
     throw Error('STEP-Export benötigt mindestens einen sichtbaren CAD-Körper.');
+  if (
+    assemblyName !== undefined &&
+    (typeof assemblyName !== 'string' || !assemblyName.length || assemblyName.length > 1000)
+  )
+    throw Error('Ungültiger STEP-Baugruppenname.');
   const path = filePath(),
     objects = scope();
   try {
@@ -135,6 +144,7 @@ export function exportCadStep(oc, parts) {
       shapes = objects.keep(oc.XCAFDoc_DocumentTool.ShapeTool(main)),
       colors = objects.keep(oc.XCAFDoc_DocumentTool.ColorTool(main));
     oc.XCAFDoc_DocumentTool.SetLengthUnit(document, 0.001);
+    const partLabels = [];
     for (const part of parts) {
       validateCadSolid(oc, part.shape);
       if (typeof part.name !== 'string' || !part.name.length || part.name.length > 1000)
@@ -145,6 +155,7 @@ export function exportCadStep(oc, parts) {
       const label = objects.keep(shapes.AddShape(part.shape, false, true)),
         name = objects.keep(new oc.TCollection_ExtendedString(stepPartName(part.name), true));
       objects.keep(oc.TDataStd_Name.Set(label, name));
+      partLabels.push(label);
       if (part.color) {
         const color = objects.keep(new oc.Quantity_ColorRGBA());
         if (!oc.Quantity_ColorRGBA.ColorFromHex(part.color, color, true))
@@ -182,6 +193,19 @@ export function exportCadStep(oc, parts) {
           colors.SetColor(sub, rgba, oc.XCAFDoc_ColorType.XCAFDoc_ColorSurf);
         }
       }
+    }
+    if (assemblyName !== undefined) {
+      // One assembly label owns every part label as an identity occurrence. The
+      // part shapes are already placed, so no local transform is added here.
+      const root = objects.keep(shapes.NewShape()),
+        rootName = objects.keep(new oc.TCollection_ExtendedString(stepPartName(assemblyName), true));
+      objects.keep(oc.TDataStd_Name.Set(root, rootName));
+      for (const [index, label] of partLabels.entries()) {
+        const component = objects.keep(shapes.AddComponent(root, label, objects.keep(new oc.TopLoc_Location()))),
+          occurrence = objects.keep(new oc.TCollection_ExtendedString(stepPartName(parts[index].name), true));
+        objects.keep(oc.TDataStd_Name.Set(component, occurrence));
+      }
+      shapes.UpdateAssemblies();
     }
     const writer = objects.keep(new oc.STEPCAFControl_Writer()),
       progress = objects.keep(new oc.Message_ProgressRange());
