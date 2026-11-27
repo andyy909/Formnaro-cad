@@ -121,13 +121,61 @@ export function importCadStep(oc, bytes) {
   }
 }
 
+const MAX_ASSEMBLY_LEVELS = 12;
+
+function assemblyNodeName(name) {
+  if (typeof name !== 'string' || !name.trim() || name.length > 1000) throw Error('Ungültiger STEP-Baugruppenname.');
+  // stepPartName rejects invalid Unicode surrogates for the Part 21 grammar.
+  stepPartName(name);
+}
+
+// The nested tree is exactly {name,children:[{partIndex}|{name,children:[...]}]}.
+// Validate it completely before any XCAF label exists: every part occurs exactly
+// once, names stay writable, the depth matches the 12-level import limit, no
+// branch is empty and the object graph has no cycle. Every entry counts as one
+// level, part leaves included, because the reader applies the same limit to all
+// entries; a twelfth assembly level would put its parts on level 13.
+function validateAssemblyTree(parts, tree) {
+  const used = new Set();
+  function visit(node, depth, path) {
+    if (!node || typeof node !== 'object' || Array.isArray(node)) throw Error('Ungültiger STEP-Baugruppenbaum.');
+    if (path.has(node)) throw Error('STEP-Baugruppenbaum enthält einen Zyklus.');
+    if (depth > MAX_ASSEMBLY_LEVELS) throw Error(`STEP-Baugruppenbaum überschreitet ${MAX_ASSEMBLY_LEVELS} Ebenen.`);
+    assemblyNodeName(node.name);
+    const keys = Object.keys(node);
+    if (keys.length !== 2 || !keys.includes('name') || !keys.includes('children'))
+      throw Error('Ungültiger STEP-Baugruppenbaum.');
+    if (!Array.isArray(node.children) || !node.children.length)
+      throw Error('STEP-Baugruppenbaum enthält einen leeren Ast.');
+    path.add(node);
+    for (const child of node.children) {
+      if (child && typeof child === 'object' && !Array.isArray(child) && Object.hasOwn(child, 'partIndex')) {
+        if (Object.keys(child).length !== 1 || !Number.isInteger(child.partIndex))
+          throw Error('Ungültiger STEP-Baugruppenbaum.');
+        if (child.partIndex < 0 || child.partIndex >= parts.length)
+          throw Error('STEP-Baugruppenbaum verweist auf einen unbekannten Teil.');
+        if (depth + 1 > MAX_ASSEMBLY_LEVELS)
+          throw Error(`STEP-Baugruppenbaum überschreitet ${MAX_ASSEMBLY_LEVELS} Ebenen.`);
+        if (used.has(child.partIndex)) throw Error('STEP-Baugruppenbaum muss jeden Teil genau einmal enthalten.');
+        used.add(child.partIndex);
+        continue;
+      }
+      visit(child, depth + 1, path);
+    }
+    path.delete(node);
+  }
+  visit(tree, 1, new Set());
+  if (used.size !== parts.length) throw Error('STEP-Baugruppenbaum muss jeden Teil genau einmal enthalten.');
+}
+
 // The caller owns the verified, placed CAD bodies. XCAF writes names and colors
 // on separate part labels; no display tessellation enters the STEP document.
 // `assemblyName` optionally adds exactly one named assembly node above the
-// separately named part labels. Each part keeps its already placed shape with an
-// identity occurrence location; nesting and real local occurrence data belong to
-// the assembly tickets, not to this flat export path.
-export function exportCadStep(oc, parts, { assemblyName } = {}) {
+// separately named part labels. `assemblyTree` optionally writes a nested
+// subassembly structure whose leaves name parts by index. Each part keeps its
+// already placed shape with an identity occurrence location; real
+// definition/occurrence data and local placements belong to D4, not this export.
+export function exportCadStep(oc, parts, { assemblyName, assemblyTree } = {}) {
   if (!Array.isArray(parts) || !parts.length || parts.length > 500)
     throw Error('STEP-Export benötigt mindestens einen sichtbaren CAD-Körper.');
   if (
@@ -135,6 +183,9 @@ export function exportCadStep(oc, parts, { assemblyName } = {}) {
     (typeof assemblyName !== 'string' || !assemblyName.length || assemblyName.length > 1000)
   )
     throw Error('Ungültiger STEP-Baugruppenname.');
+  if (assemblyName !== undefined && assemblyTree !== undefined)
+    throw Error('STEP-Baugruppe erlaubt entweder Namen oder Baum, nicht beides.');
+  if (assemblyTree !== undefined) validateAssemblyTree(parts, assemblyTree);
   const path = filePath(),
     objects = scope();
   try {
@@ -205,6 +256,28 @@ export function exportCadStep(oc, parts, { assemblyName } = {}) {
           occurrence = objects.keep(new oc.TCollection_ExtendedString(stepPartName(parts[index].name), true));
         objects.keep(oc.TDataStd_Name.Set(component, occurrence));
       }
+      shapes.UpdateAssemblies();
+    }
+    if (assemblyTree !== undefined) {
+      // Each nested node is an assembly label owning its children as identity
+      // occurrences; the verified world placement stays inside the part shape.
+      const buildTree = (node) => {
+        const label = objects.keep(shapes.NewShape());
+        objects.keep(
+          oc.TDataStd_Name.Set(label, objects.keep(new oc.TCollection_ExtendedString(stepPartName(node.name), true))),
+        );
+        for (const child of node.children) {
+          const isPart = Object.hasOwn(child, 'partIndex'),
+            target = isPart ? partLabels[child.partIndex] : buildTree(child),
+            title = isPart ? parts[child.partIndex].name : child.name,
+            component = objects.keep(shapes.AddComponent(label, target, objects.keep(new oc.TopLoc_Location())));
+          objects.keep(
+            oc.TDataStd_Name.Set(component, objects.keep(new oc.TCollection_ExtendedString(stepPartName(title), true))),
+          );
+        }
+        return label;
+      };
+      buildTree(assemblyTree);
       shapes.UpdateAssemblies();
     }
     const writer = objects.keep(new oc.STEPCAFControl_Writer()),
