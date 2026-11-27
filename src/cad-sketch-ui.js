@@ -57,6 +57,7 @@ export function createCadSketchUI({
   rebindContour,
   startPractice,
   cancelPractice,
+  exportProfile,
   t = (x) => x,
   toast,
 }) {
@@ -167,6 +168,12 @@ export function createCadSketchUI({
     );
     $('modal').classList.add('sketch-modal', 'sketch-workspace');
     $('sketch-kind').value = s.sketch.kind;
+    if (s.imported?.notes) {
+      const notes = document.createElement('p');
+      notes.className = 'small-note';
+      notes.textContent = s.imported.notes;
+      $('sketch-message').before(notes);
+    }
     if (s.linked) {
       const linkPanel = document.createElement('fieldset');
       linkPanel.id = 'sketch-contour-link';
@@ -214,6 +221,22 @@ export function createCadSketchUI({
     onPart.id = 'sketch-on-part-start';
     onPart.textContent = 'Diese Skizze auf Teilfläche verwenden …';
     $('sketch-kind').parentElement.before(onPart);
+    if (!mesh && exportProfile) {
+      const actions = document.createElement('div');
+      actions.className = 'ai-controls';
+      actions.innerHTML = `<label>${t('Schnittkontur 1:1')} <select aria-label="${t('Schnittkonturformat')}"><option>SVG</option><option>DXF</option></select></label><button type="button">${t('Exportieren')}</button>`;
+      $('sketch-message').before(actions);
+      const button = actions.querySelector('button');
+      button.onclick = () => run(async () => {
+        button.disabled = true;
+        try {
+          await exportProfile(s.sketch, s.imported?.name ?? original?.name ?? 'Skizze',
+            actions.querySelector('select').value.toLowerCase());
+        } finally {
+          button.disabled = false;
+        }
+      });
+    }
     onPart.hidden = !!attachment || s.linked || !!s.imported?.profileOnly;
     try {
       const selected = getSelection(),

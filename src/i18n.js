@@ -711,6 +711,22 @@ Anordnung erstellen|Create array
 Das Original wird an die erste Kreisposition gesetzt. 360° verteilt ohne doppelte Endposition; Teilkreise schließen beide Enden ein.|The original moves to the first circle position. 360° avoids duplicate endpoints; partial circles include both endpoints.
 Anzahl oben = Spalten; X-Abstand aus der linearen Reihe. Original ist links unten.|Count above = columns; X spacing comes from the linear array. The original is at the bottom left.
 Modell exportieren|Export model
+SVG · Schnittkontur 1:1|SVG · 1:1 cut profile
+DXF · Schnittkontur 1:1|DXF · 1:1 cut profile
+DXF · Geschlossene Polylinien 1:1|DXF · 1:1 closed polylines
+Konturquelle|Profile source
+Ebene CAD-Fläche anklicken|Pick a planar CAD face
+Ausgewählte Skizze|Selected sketch
+Fläche wählen|Pick face
+Schnittkontur 1:1|1:1 cut profile
+Schnittkonturformat|Cut profile format
+DXF als Skizze importieren|Import DXF as sketch
+Einheit aus der Datei übernommen.|Units read from the file.
+Einheit wählen|Choose units
+Skizze öffnen|Open sketch
+Bearbeitbare Skizze (1:1)|Editable sketch (1:1)
+SVG-Ansicht|SVG view
+Ebene CAD-Fläche für die Schnittkontur anklicken. Esc bricht ab.|Pick a planar CAD face for the cut profile. Press Esc to cancel.
 Umfang|Scope
 Alle sichtbaren Körper|All visible solids
 Nur ausgewählte Körper|Selected solids only

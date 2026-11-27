@@ -517,7 +517,7 @@ export async function readExchangeFile(file, { files = [] } = {}) {
 
 export function exchangeMainFile(files, { freecad = false } = {}) {
   const models = Array.from(files).filter(
-    (f) => /\.(3mf|glb|gltf|stl|obj|svg|step|stp)$/i.test(f.name) || (freecad && /\.fcstd$/i.test(f.name)),
+    (f) => /\.(3mf|glb|gltf|stl|obj|svg|dxf|step|stp)$/i.test(f.name) || (freecad && /\.fcstd$/i.test(f.name)),
   );
   if (models.length !== 1)
     fail('Bitte genau eine Modelldatei auswählen; glTF-Begleitdateien dürfen zusätzlich ausgewählt werden.');

@@ -18,10 +18,13 @@ import {
   createLocalStlConversion,
 } from '../cad-stl-converter.js';
 import { cadIdentity } from '../cad-affine.js';
+import { cadSketchFromExchange } from '../cad-profile-import.js';
+import { cadSvgEntities } from '../cad-profile-svg-import.js';
+import { readCadProfileDxf, cadDxfEntities } from '../cad-profile-dxf-import.js';
 import { repairFassungFromReport } from '../mesh-repair-fassung.js';
 import { originalCadSubpath } from '../cad-original-contours.js';
 import { easyImportPolicy } from '../cad-easy-domain.js';
-import { cadDrawingSvg, cadDrawingDxf } from '../cad-drawing-export.js';
+import { cadDrawingSvg, cadDrawingDxf, cadDrawingViewSvg } from '../cad-drawing-export.js';
 import { cadDrawingPaperSize, cadDrawingSourceSignatures } from '../cad-drawing-data.js';
 
 export function createImportExport({
@@ -49,6 +52,9 @@ export function createImportExport({
   download,
   selected,
   prepareExportDialog,
+  profileExport,
+  openSketchImport,
+  getSelection,
   state,
 }) {
   async function importFile(
@@ -67,6 +73,9 @@ export function createImportExport({
       files = [],
       exchange,
       asMesh = false,
+      asSketch = false,
+      dxfDocument,
+      dxfUnit,
       preparedMesh,
       importSignal,
       forMeshHelp = false,
@@ -105,6 +114,26 @@ export function createImportExport({
         folderId: p.activeFolderId,
         metadata: { importedFile: { name: file.name, type: ext } },
       };
+    if (ext === 'dxf' || (ext === 'svg' && asSketch)) {
+      if (file.size > 4 * 1024 * 1024) throw Error('Skizzenimport: maximal 4 MiB.');
+      if (importDomain === 'mesh') throw Error('Skizzendateien im CAD-Bereich importieren.');
+      const text = dxfDocument ? null : await file.text();
+      checkImport();
+      const dxf = ext === 'dxf' ? cadDxfEntities(dxfDocument ?? readCadProfileDxf(text), dxfUnit) : null;
+      const sketch = cadSketchFromExchange(dxf?.entities ?? cadSvgEntities(text));
+      const notes = dxf
+        ? [
+            'DXF-Layer: ' + dxf.layers.join(', '),
+            ...(dxf.skipped.length ? ['Ausgelassene Zeichnungselemente: ' + dxf.skipped.join(', ')] : []),
+          ].join(' · ')
+        : '';
+      return openSketchImport({
+        sketch,
+        name: file.name.replace(/\.(svg|dxf)$/i, '').slice(0, 160),
+        frame: workFrame(p),
+        notes,
+      });
+    }
     let proposal;
 
     if (['3mf', 'glb', 'gltf'].includes(ext)) {
@@ -339,6 +368,42 @@ export function createImportExport({
     const importDomain = activeEasyKind(),
       domainRevision = state.easyDomainRevision;
     easyImportPolicy(file.name.split('.').at(-1), importDomain);
+    if (/\.dxf$/i.test(file.name)) {
+      readyForFile();
+      if (file.size > 4 * 1024 * 1024) throw Error('DXF-Skizzenimport: maximal 4 MiB.');
+      const revision = controller.revision(),
+        scope = controller.projectScope();
+      const unchanged = () =>
+        revision === controller.revision() &&
+        scope === controller.projectScope() &&
+        domainRevision === state.easyDomainRevision;
+      const dxf = readCadProfileDxf(await file.text());
+      if (!unchanged()) throw Error('Projekt inzwischen verändert. Import erneut starten.');
+      modal(
+        'DXF als Skizze importieren',
+        (dxf.unit
+          ? '<p>Einheit aus der Datei übernommen.</p>'
+          : '<label class="dialog-label">Einheit<select id="dxf-import-unit"><option value="">Einheit wählen</option><option value="1">Millimeter</option><option value="10">Zentimeter</option><option value="1000">Meter</option><option value="25.4">Zoll</option><option value="304.8">Fuß</option></select></label>') +
+          '<p id="dxf-import-status" role="status"></p><div class="modal-actions"><button id="dxf-import-confirm" class="primary">Skizze öffnen</button></div>',
+      );
+      const session = state.modalSequence;
+      const current = () => $('modal').open && state.modalSequence === session && unchanged();
+      $('dxf-import-confirm').onclick = () =>
+        safe(async () => {
+          if (!current()) return;
+          const status = $('dxf-import-status');
+          try {
+            await importFile(file, {
+              dxfDocument: dxf,
+              dxfUnit: dxf.unit ?? Number($('dxf-import-unit').value),
+              current,
+            });
+          } catch (error) {
+            if (current()) status.textContent = error.message;
+          }
+        });
+      return;
+    }
     if (/\.fcstd$/i.test(file.name)) {
       readyForFile();
       if (aiUI.isBusy()) throw Error('Laufenden Auftrag zuerst abschließen.');
@@ -456,7 +521,7 @@ export function createImportExport({
       svg ? 'SVG extrudieren' : stl ? 'STL importieren' : 'Netzreferenz importieren',
 
       (svg
-        ? '<label class="dialog-label">Verwendung<select id="import-kind"><option value="cad">CAD-Körper</option><option value="mesh">Bearbeitbares Netzteil</option></select></label><label class="dialog-label">Extrusionshöhe (mm)<input id="import-height" type="number" min="0.01" max="10000" value="3"></label>'
+        ? '<label class="dialog-label">Verwendung<select id="import-kind"><option value="cad">CAD-Körper</option><option value="mesh">Bearbeitbares Netzteil</option><option value="sketch">Bearbeitbare Skizze (1:1)</option></select></label><label class="dialog-label">Extrusionshöhe (mm)<input id="import-height" type="number" min="0.01" max="10000" value="3"></label>'
         : (stl
             ? '<label class="dialog-label">Verwendung<select id="import-kind"><option value="reference">Ansichtsvorlage</option><option value="mesh">Bearbeitbares Netzteil</option><option value="cad">STL als CAD-Körper rekonstruieren</option></select></label><p>CAD-Körper lassen sich mit den CAD-Werkzeugen bearbeiten. Netzreferenzen lassen sich positionieren.</p>' +
               repairControls
@@ -471,7 +536,14 @@ export function createImportExport({
     if (!svg) {
       $('import-kind').value = !stl && defaults.import.meshUse === 'cad' ? 'reference' : defaults.import.meshUse;
       $('import-unit').value = String(defaults.import.unit);
-    } else $('import-height').value = defaults.import.svgHeight;
+    } else {
+      $('import-height').value = defaults.import.svgHeight;
+      const kind = $('import-kind');
+      if (importDomain === 'mesh') kind.querySelector('[value=sketch]')?.remove();
+      kind.onchange = () => {
+        $('import-height').closest('label').hidden = kind.value === 'sketch';
+      };
+    }
 
     if (stl) {
       $('import-repair').checked = defaults.conversion.repair;
@@ -547,6 +619,7 @@ export function createImportExport({
             height: svg ? Number($('import-height').value) : 3,
             unit: reference ? Number($('import-unit').value) : 1,
             asMesh: !!$('import-kind') && $('import-kind').value === 'mesh',
+            asSketch: svg && $('import-kind').value === 'sketch',
             reconstruct: stl && $('import-kind').value === 'cad',
             repair: stl && $('import-kind').value === 'cad' && $('import-repair').checked,
             fillSmallHoles: !!$('import-fill-holes') && $('import-fill-holes').checked,
@@ -606,7 +679,7 @@ export function createImportExport({
       });
   }
 
-  async function saveDrawingExport({ format, sheet, signal }) {
+  async function saveDrawingExport({ format, sheet, viewId, signal }) {
     const revision = controller.revision(),
       release = controller.holdRevision(revision);
     try {
@@ -631,6 +704,10 @@ export function createImportExport({
         if (controller.revision() !== revision)
           throw Object.assign(Error('Modell während der PDF-Ausgabe geändert.'), { code: 'STALE_REVISION' });
         return await download(bytes, name + '.pdf', 'application/pdf', { numbered: true, signal });
+      }
+      if (format === 'svg-view') {
+        const svg = cadDrawingViewSvg(sheet, viewId, options);
+        return await download(svg, name + ' - Ansicht.svg', 'image/svg+xml', { numbered: true, signal });
       }
       const text =
         format === 'svg' ? cadDrawingSvg(sheet, options) : format === 'dxf' ? cadDrawingDxf(sheet, options) : null;
@@ -658,6 +735,8 @@ export function createImportExport({
     getModalSequence: () => state.modalSequence,
     safe,
     selected,
+    profileExport,
+    getSelection,
   });
 
   return { importFile, importDialog, exportModel, exportDialog, saveDrawingExport };

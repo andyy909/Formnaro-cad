@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {DOMParser} from '@xmldom/xmldom';
 import {createCadDrawingSheet,cadDrawingViewFrame,createCadDrawingPartsList,cadDrawingPartsListDefaultPosition} from '../src/cad-drawing-data.js';
 import {summarizeParts} from '../src/cad-part-properties.js';
-import {cadDrawingSvg,cadDrawingDxf,cadDrawingBezierPolyline,cadDrawingAnnotationGeometry} from '../src/cad-drawing-export.js';
+import {cadDrawingViewSvg,cadDrawingSvg,cadDrawingDxf,cadDrawingBezierPolyline,cadDrawingAnnotationGeometry} from '../src/cad-drawing-export.js';
 const signature='a'.repeat(64),near=(a,b,tol=1e-10)=>assert.ok(Math.abs(a-b)<=tol,`${a} != ${b}`);
 const curves=[{id:'line',kind:'line',hidden:false,a:[-5,2],b:[35,2]},{id:'up',kind:'line',hidden:false,a:[-5,2],b:[-5,32]},{id:'circle',kind:'circle',hidden:false,center:[10,20],radius:4.125},{id:'arc',kind:'arc',hidden:false,center:[12,15],radius:3,startAngle:0,endAngle:Math.PI/2,clockwise:false},{id:'ellipse',kind:'ellipse',hidden:false,center:[0,5],radii:[2,5],xAxis:[1,0],yAxis:[0,-1],startAngle:.2,endAngle:2.4,clockwise:true,closed:false},{id:'bezier',kind:'bezier',hidden:false,poles:[[0,0],[1,1],[2,0]],weights:[1,.7,1]}];
 function sheet(scale=1){const s=createCadDrawingSheet({id:'sheet',name:'A <B> & "C"',sourceIds:['body'],scale,titleBlock:{title:'Safe <title>',author:'A&B',number:'X-1'}});s.views=s.views.slice(0,1);s.views[0].id='front';s.views[0].projection={kind:'cad-drawing-projection',view:'front',frame:cadDrawingViewFrame('front'),curves:structuredClone(curves),bounds:{min:[-5,0],max:[35,32]},sourceSignatures:[{id:'body',signature}],tolerance:.001,approximation:'exact-native-curves'};s.annotations=[{id:'length',kind:'length',viewId:'front',curveIds:['line'],position:[70,120]},{id:'angle',kind:'angle',viewId:'front',curveIds:['line','up'],position:[85,85]},{id:'radius',kind:'radius',viewId:'front',curveIds:['circle'],position:[100,70]},{id:'diameter',kind:'diameter',viewId:'front',curveIds:['circle'],position:[100,65]},{id:'label',kind:'label',text:'A < B & Ø 8',position:[100,155]}];return s;}
@@ -230,4 +230,14 @@ test('B05-04: SVG, PDF path and DXF print position and quantity from the sheet a
  assert.doesNotThrow(()=>drawingPdfInput({svg:clearedSvg,widthMm:297,heightMm:210}),'Blatt ohne sichtbare Positionen bleibt druckbar');
  assert.doesNotMatch(clearedSvg,/Zylinderschraube M5x20|Mutter M5/);
  assert.ok(dxf(cadDrawingDxf(s)).entities.some(entity=>entity.type==='TEXT'&&get(entity,1)==='Pos.'),'Kopfzeile bleibt lesbar');
+});
+
+test('Sheet SVG names its visible groups and standalone view SVG keeps the chosen paper scale',()=>{
+ const s=sheet(0.5),view=s.views[0];
+ const full=cadDrawingSvg(s),standalone=cadDrawingViewSvg(s,view.id);
+ for (const group of ['title-block','views','annotations']) assert.ok(full.includes('id="formnaro-'+group+'"'));
+ assert.ok(standalone.includes('scale(0.5 -0.5)'));
+ assert.ok(standalone.includes('data-formnaro-drawing-view="1"'));
+ assert.ok(!standalone.includes('id="formnaro-title-block"'));
+ assert.throws(()=>cadDrawingViewSvg(s,'missing'),/Zeichnungsansicht/);
 });

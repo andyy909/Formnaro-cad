@@ -189,6 +189,16 @@ app.whenReady().then(async () => {
           require('./backend/verification-report.cjs').writeVerificationReport(verifyPath,{...result,...packageIdentity(),appVersion:app.getVersion(),isolatedProfile:true,windowClosed:true,expected,errors,external:toolVerificationExternal});
           app.quit();return;
         }
+        if(drawingsVerifyArg&&process.env.FORMNARO_VERIFY_PROFILE_EXCHANGE==='1'){
+          const result=await require('./backend/profile-exchange-verification.cjs').verifyProfileExchange(win,{directory:path.dirname(verifyPath),files:mixedDialogs.files});
+          if(toolVerificationErrors.length||toolVerificationExternal.length)throw Error('Unexpected exchange errors or external requests: '+JSON.stringify(toolVerificationErrors));
+          win.once('closed',()=>{
+            require('./backend/verification-report.cjs').writeVerificationReport(verifyPath,{...result,normalClose:true,errors:toolVerificationErrors,external:toolVerificationExternal,...packageIdentity(),appVersion:app.getVersion(),isolatedProfile:true});
+            app.quit();
+          });
+          win.close();
+          return;
+        }
         if(drawingsVerifyArg){const result=await require('./backend/drawing-verification.cjs').verifyDrawings(win,{directory:path.dirname(verifyPath),files:mixedDialogs.files});if(toolVerificationErrors.length||toolVerificationExternal.length)throw Error('Unexpected drawing errors/network: '+JSON.stringify(toolVerificationErrors));require('./backend/verification-report.cjs').writeVerificationReport(verifyPath,{...result,errors:toolVerificationErrors,external:toolVerificationExternal,...packageIdentity(),appVersion:app.getVersion(),isolatedProfile:true});await disposeVerification();app.exit(0);return;}
         if(modelingVerifyArg){const result=await require('./backend/modeling-verification.cjs').verifyModeling(win,{directory:path.dirname(verifyPath),files:mixedDialogs.files});if(toolVerificationErrors.length||toolVerificationExternal.length)throw Error('Unexpected modeling errors/network: '+JSON.stringify(toolVerificationErrors));fs.writeFileSync(verifyPath,JSON.stringify({...result,errors:toolVerificationErrors,external:toolVerificationExternal,...packageIdentity(),appVersion:app.getVersion(),isolatedProfile:true},null,2));await disposeVerification();app.exit(0);return;}
         if(rotationVerifyArg){const result=await require('./backend/rotation-ring-verification.cjs').verifyRotationRing(win,{directory:path.dirname(verifyPath)});if(toolVerificationErrors.length||toolVerificationExternal.length)throw Error('Unexpected rotation errors/network: '+JSON.stringify(toolVerificationErrors));fs.writeFileSync(verifyPath,JSON.stringify({...result,errors:toolVerificationErrors,external:toolVerificationExternal,...packageIdentity(),appVersion:app.getVersion(),isolatedProfile:true},null,2));await disposeVerification();app.exit(0);return;}

@@ -226,8 +226,14 @@ export function cadDrawingAnnotationGeometry(sheet, a, options) {
       overshoot = 2,
       r = c.radius * viewScale + overshoot;
     lines.push(
-      [[center[0] - r, center[1]], [center[0] + r, center[1]]],
-      [[center[0], center[1] - r], [center[0], center[1] + r]],
+      [
+        [center[0] - r, center[1]],
+        [center[0] + r, center[1]],
+      ],
+      [
+        [center[0], center[1] - r],
+        [center[0], center[1] + r],
+      ],
     );
     return { text: '', position: center, lines, arcs: [] };
   } else if (a.kind === 'centerline') {
@@ -284,6 +290,34 @@ export function cadDrawingAnnotationGeometry(sheet, a, options) {
   return { text: result.text, position: a.position, lines, arcs };
 }
 
+const namedGroup = (id, label, items) =>
+  '<g id="formnaro-' + id + '"><title>' + esc(label) + '</title>' + items.join('') + '</g>';
+
+function drawingViewSvg(view, viewScale, interactive, attrs) {
+  const curves = drawingOrder(view.projection.curves)
+    .map((c) => {
+      const geometry = curveSvg(c, view.projection.tolerance);
+      return `<g${attrs('curve', c.id)}${c.hidden ? ' stroke-dasharray="' + num(1 / viewScale) + ' ' + num(1 / viewScale) + '"' : ''}>${interactive ? `<g stroke="transparent" stroke-width="${num(3 / viewScale)}" pointer-events="stroke">${geometry}</g><g pointer-events="none">${geometry}</g>` : geometry}</g>`;
+    })
+    .join('');
+  return `<g${attrs('view', view.id)} transform="translate(${view.position.map(num).join(' ')}) scale(${num(viewScale)} ${num(-viewScale)})" fill="none" stroke="#111" stroke-width="${num(0.25 / viewScale)}" stroke-linecap="round" stroke-linejoin="round">${curves}</g>`;
+}
+
+export function cadDrawingViewSvg(value, viewId, options = {}) {
+  const sheet = ready(value, options),
+    view = sheet.views.find((item) => item.id === viewId);
+  if (!view?.projection) throw Error('Eine berechnete Zeichnungsansicht auswählen.');
+  const scale = cadDrawingViewScale(view, sheet),
+    { min, max } = view.projection.bounds,
+    [left, top] = paperPoint(view, scale, [min[0], max[1]]),
+    margin = 0.5,
+    width = (max[0] - min[0]) * scale + margin * 2,
+    height = (max[1] - min[1]) * scale + margin * 2,
+    box = [left - margin, top - margin, width, height].map(num).join(' '),
+    contents = drawingViewSvg(view, scale, false, () => '');
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${num(width)}mm" height="${num(height)}mm" viewBox="${box}" data-formnaro-drawing-view="1">${contents}</svg>`;
+}
+
 export function cadDrawingSvg(value, options = {}) {
   const sheet = ready(value, options),
     [width, height] = cadDrawingPaperSize(sheet),
@@ -301,49 +335,46 @@ export function cadDrawingSvg(value, options = {}) {
   content.push(
     `<g fill="#111" font-family="Arial, sans-serif" font-size="3.2"><text x="${blockX + 3}" y="${blockY + 6}">${esc(title.title || sheet.name)}</text><text x="${blockX + 3}" y="${blockY + 12}">${esc(title.number)}</text><text x="${blockX + 3}" y="${blockY + 21}">${esc(title.author)} · ${esc(title.date)}</text><text x="${blockX + 3}" y="${blockY + 27}">Rev. ${esc(title.revision)}</text><text x="${blockX + blockWidth * 0.55 + 3}" y="${blockY + 21}">${sheet.paper} · ${esc(sheet.scale >= 1 ? num(sheet.scale) + ':1' : '1:' + num(1 / sheet.scale))}</text><text x="${blockX + blockWidth * 0.55 + 3}" y="${blockY + 27}">mm · Formnaro</text></g>`,
   );
+  if (!interactive) content.splice(0, content.length, namedGroup('title-block', 'Schriftfeld', content));
+  const views = [];
   for (const view of sheet.views) {
     if (!view.projection) {
       if (interactive)
-        content.push(
+        views.push(
           `<g${attrs('view', view.id)}><rect x="${view.position[0] - 20}" y="${view.position[1] - 15}" width="40" height="30" fill="#f4f4f4" stroke="#777" stroke-dasharray="2 1"/><text x="${view.position[0]}" y="${view.position[1]}" text-anchor="middle" font-size="3">Blatt aktualisieren</text></g>`,
         );
       continue;
     }
-    const viewScale = cadDrawingViewScale(view, sheet),
-      curves = drawingOrder(view.projection.curves)
-        .map((c) => {
-          const geometry = curveSvg(c, view.projection.tolerance);
-          return `<g${attrs('curve', c.id)}${c.hidden ? ' stroke-dasharray="' + num(1 / viewScale) + ' ' + num(1 / viewScale) + '"' : ''}>${interactive ? `<g stroke="transparent" stroke-width="${num(3 / viewScale)}" pointer-events="stroke">${geometry}</g><g pointer-events="none">${geometry}</g>` : geometry}</g>`;
-        })
-        .join('');
-    content.push(
-      `<g${attrs('view', view.id)} transform="translate(${view.position.map(num).join(' ')}) scale(${num(viewScale)} ${num(-viewScale)})" fill="none" stroke="#111" stroke-width="${num(0.25 / viewScale)}" stroke-linecap="round" stroke-linejoin="round">${curves}</g>`,
-    );
+    const viewScale = cadDrawingViewScale(view, sheet);
+    views.push(drawingViewSvg(view, viewScale, interactive, attrs));
     if (view.kind === 'detail') {
       const radius = view.cutout.radius * viewScale,
         letter = String.fromCharCode(
           65 + Math.max(0, sheet.views.filter((candidate) => candidate.kind === 'detail').indexOf(view)),
         );
-      content.push(
+      views.push(
         `<g${attrs('detail', view.id)}><circle cx="${num(view.position[0])}" cy="${num(view.position[1])}" r="${num(radius)}" fill="none" stroke="#666" stroke-width="0.25" stroke-dasharray="2 1"/><text x="${num(view.position[0] - radius)}" y="${num(view.position[1] - radius - 2)}" font-family="Arial, sans-serif" font-size="3.5" fill="#111" stroke="white" stroke-width="0.8" paint-order="stroke">${esc('Detail ' + letter + ' · ' + scaleLabel(viewScale))}</text></g>`,
       );
     } else if (view.kind === 'exploded') {
       const bounds = view.projection.bounds,
         [x, y] = cadDrawingPaperPoint(view, viewScale, [bounds.min[0], bounds.max[1]]);
-      content.push(
+      views.push(
         `<text x="${num(x)}" y="${num(y - 2)}" pointer-events="none" font-family="Arial, sans-serif" font-size="3.5" fill="#111">${esc(options.explodedViewLabel ?? 'Explosionsansicht')}</text>`,
       );
     }
   }
+  content.push(interactive ? views.join('') : namedGroup('views', 'Ansichten', views));
+  const annotations = [];
   for (const a of sheet.annotations) {
     let g;
     try {
       g = cadDrawingAnnotationGeometry(sheet, a, options);
     } catch (error) {
       if (!options.allowStale) throw error;
-      g = a.kind === 'balloon'
-        ? { text: '?', position: a.position, lines: [], arcs: [], radius: 3.2, lost: true }
-        : { text: 'Bezug verloren', position: a.position, lines: [], arcs: [] };
+      g =
+        a.kind === 'balloon'
+          ? { text: '?', position: a.position, lines: [], arcs: [], radius: 3.2, lost: true }
+          : { text: 'Bezug verloren', position: a.position, lines: [], arcs: [] };
     }
     const lines = g.lines.map(([p, q]) => `<path d="M${pathPoint(p)} L${pathPoint(q)}"/>`).join(''),
       arcs = g.arcs.map((c) => curveSvg({ kind: 'arc', ...c }, 0.01)).join(''),
@@ -352,15 +383,16 @@ export function cadDrawingSvg(value, options = {}) {
       const [x, y] = g.position.map(num),
         color = g.lost ? '#a12222' : '#222',
         title = g.lost ? `<title>${esc(options.lostBalloonLabel ?? 'Positionsballon: Bezug verloren')}</title>` : '';
-      content.push(
+      annotations.push(
         `<g${attrs('annotation', a.id)}>${title}<g fill="none" stroke="${color}" stroke-width="0.25">${lines}<circle cx="${x}" cy="${y}" r="${num(g.radius)}" fill="white"/></g><text x="${x}" y="${num(g.position[1] + 1.15)}" fill="${color}" text-anchor="middle" font-family="Arial, sans-serif" font-size="3.5">${esc(g.text)}</text></g>`,
       );
       continue;
     }
-    content.push(
+    annotations.push(
       `<g${attrs('annotation', a.id)}><g fill="none" stroke="#333" stroke-width="0.18"${strokeDash}>${lines}${arcs}</g>${g.text ? `<text x="${num(g.position[0])}" y="${num(g.position[1] - 0.7)}" text-anchor="middle" fill="#111" stroke="white" stroke-width="0.8" paint-order="stroke" font-family="Arial, sans-serif" font-size="3.5">${esc(g.text)}</text>` : ''}</g>`,
     );
   }
+  content.push(interactive ? annotations.join('') : namedGroup('annotations', 'Maße und Beschriftungen', annotations));
   if (sheet.partsList) content.push(partsListSvg(sheet.partsList, interactive));
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}mm" height="${height}mm" viewBox="0 0 ${width} ${height}" data-formnaro-drawing="1" role="img" aria-label="${esc(sheet.name)}">${content.join('')}</svg>`;
 }
@@ -687,7 +719,11 @@ export function cadDrawingDxf(value, options = {}) {
           'ANNOTATIONS',
         );
       if (a.kind === 'balloon') {
-        writeCurve({ kind: 'circle', center: toModel(g.position), radius: g.radius / viewScale }, [0, 0], 'ANNOTATIONS');
+        writeCurve(
+          { kind: 'circle', center: toModel(g.position), radius: g.radius / viewScale },
+          [0, 0],
+          'ANNOTATIONS',
+        );
         label(g.text, toModel(g.position), 'ANNOTATIONS', 3.5 / viewScale, true);
       } else if (g.text) label(g.text, toModel(g.position));
     }
@@ -706,10 +742,7 @@ export function cadDrawingDxf(value, options = {}) {
         let x = left;
         for (const column of CAD_DRAWING_PARTS_LIST_COLUMNS) {
           const value = row ? partsListCell(row, column.key) : column.label,
-            cellX =
-              column.align === 'middle'
-                ? x + column.width / 2 - value.length * 0.6
-                : x + 1.2;
+            cellX = column.align === 'middle' ? x + column.width / 2 - value.length * 0.6 : x + 1.2;
           label(value, paper([cellX, baseline]), 'ANNOTATIONS', row ? 2.5 : 2.6);
           x += column.width;
         }
