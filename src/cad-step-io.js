@@ -121,12 +121,117 @@ export function importCadStep(oc, bytes) {
   }
 }
 
-const MAX_ASSEMBLY_LEVELS = 12;
+const MAX_ASSEMBLY_LEVELS = 12,
+  MAX_DEFINITION_ID_LENGTH = 1000;
 
 function assemblyNodeName(name) {
   if (typeof name !== 'string' || !name.trim() || name.length > 1000) throw Error('Ungültiger STEP-Baugruppenname.');
   // stepPartName rejects invalid Unicode surrogates for the Part 21 grammar.
   stepPartName(name);
+}
+
+// A definition id groups repeated occurrences of one part. It is never written
+// to the STEP document; only the resulting shared XCAF label and its per
+// occurrence location are. `null` keeps the D3 behaviour of a standalone part.
+function stepDefinitionId(part) {
+  if (part.definitionId === undefined || part.definitionId === null) return null;
+  if (
+    typeof part.definitionId !== 'string' ||
+    !part.definitionId.trim() ||
+    part.definitionId.length > MAX_DEFINITION_ID_LENGTH
+  )
+    throw Error('Ungültige STEP-Definitionskennung.');
+  return part.definitionId;
+}
+
+// Everything a shared definition must agree on besides its shape: surface
+// colour, transparency and the per-face presentation. The definition name comes
+// from the first occurrence; further occurrences keep their own name as the
+// STEP usage name, exactly like Formnaro's definition/instance name split. The
+// canonical string is only compared inside one export, so a stable order is
+// sufficient.
+function stepPartPresentation(part) {
+  if (part.color !== undefined && !/^#[\da-f]{6}$/i.test(part.color)) throw Error('Ungültige STEP-Farbe.');
+  if (part.opacity !== undefined && (!Number.isFinite(part.opacity) || part.opacity < 0 || part.opacity > 1))
+    throw Error('Ungültige STEP-Transparenz.');
+  if (part.faceColors !== undefined && !Array.isArray(part.faceColors)) throw Error('Ungültige STEP-Flächenfarbe.');
+  const faces = (part.faceColors ?? []).map((style) => {
+    if (
+      !style ||
+      !Number.isInteger(style.faceIndex) ||
+      style.faceIndex < 1 ||
+      typeof style.color !== 'string' ||
+      !/^#[\da-f]{6}$/i.test(style.color) ||
+      !Number.isFinite(style.opacity) ||
+      style.opacity < 0 ||
+      style.opacity > 1
+    )
+      throw Error('Ungültige STEP-Flächenfarbe.');
+    return `${style.faceIndex}/${style.color.toLowerCase()}/${style.opacity}`;
+  });
+  faces.sort();
+  return JSON.stringify([(part.color ?? '').toLowerCase(), part.opacity ?? 1, faces]);
+}
+
+// Placement means the local occurrence location of a definition; the shape is
+// then the unplaced definition. Only a translation and a rotation about Z are
+// supported, both in millimetres and radians.
+function stepPlacement(placement) {
+  if (placement === undefined || placement === null) return null;
+  if (typeof placement !== 'object' || Array.isArray(placement)) throw Error('Ungültige STEP-Platzierung.');
+  if (Object.keys(placement).some((key) => key !== 'translation' && key !== 'rotationZ'))
+    throw Error('Ungültige STEP-Platzierung.');
+  const translation = placement.translation ?? [0, 0, 0],
+    rotationZ = placement.rotationZ ?? 0;
+  if (!Array.isArray(translation) || translation.length !== 3 || !translation.every(Number.isFinite))
+    throw Error('Ungültige STEP-Platzierung: translation benötigt drei endliche Zahlen.');
+  if (!Number.isFinite(rotationZ))
+    throw Error('Ungültige STEP-Platzierung: rotationZ benötigt eine endliche Zahl in Radiant.');
+  return { translation: [...translation], rotationZ };
+}
+
+// Resolve every optional definition input before any XCAF label exists. Parts
+// with one explicit id must describe the same definition: same local shape and
+// same presentation share exactly one label. Any disagreement is rejected with
+// the offending id, so an ambiguous file can never be written. Parts without an
+// id, or with different ids, stay separate definitions even if geometrically
+// equal. Returns the normalised per-part placement for the tree leaves.
+function planStepDefinitions(oc, parts) {
+  const definitions = new Map(),
+    placements = new Array(parts.length).fill(null);
+  for (const [index, part] of parts.entries()) {
+    if (!part || typeof part !== 'object' || Array.isArray(part)) continue;
+    const definitionId = stepDefinitionId(part);
+    placements[index] = stepPlacement(part.placement);
+    if (placements[index] && definitionId === null) throw Error('STEP-Platzierung benötigt eine Definitionskennung.');
+    if (definitionId === null) continue;
+    validateCadSolid(oc, part.shape);
+    const presentation = stepPartPresentation(part),
+      existing = definitions.get(definitionId);
+    if (!existing) {
+      definitions.set(definitionId, { index, presentation, brep: null });
+      continue;
+    }
+    // The first serialised BRep is cached only once a second occurrence proves
+    // that the definition is shared.
+    if (existing.brep === null) existing.brep = writeCadBrep(oc, parts[existing.index].shape);
+    if (presentation !== existing.presentation || writeCadBrep(oc, part.shape) !== existing.brep)
+      throw Error(
+        `Widersprüchliche STEP-Definition "${definitionId}": gleiche Kennung erlaubt nur gleiche Definitionsform und Darstellung.`,
+      );
+  }
+  return placements;
+}
+
+function occurrenceLocation(oc, objects, placement) {
+  const transform = objects.keep(new oc.gp_Trsf());
+  if (placement.rotationZ !== 0) {
+    const origin = objects.keep(new oc.gp_Pnt(0, 0, 0)),
+      direction = objects.keep(new oc.gp_Dir(0, 0, 1));
+    transform.SetRotation(objects.keep(new oc.gp_Ax1(origin, direction)), placement.rotationZ);
+  }
+  transform.SetTranslationPart(objects.keep(new oc.gp_Vec(...placement.translation)));
+  return objects.keep(new oc.TopLoc_Location(transform));
 }
 
 // The nested tree is exactly {name,children:[{partIndex}|{name,children:[...]}]}.
@@ -168,13 +273,16 @@ function validateAssemblyTree(parts, tree) {
   if (used.size !== parts.length) throw Error('STEP-Baugruppenbaum muss jeden Teil genau einmal enthalten.');
 }
 
-// The caller owns the verified, placed CAD bodies. XCAF writes names and colors
-// on separate part labels; no display tessellation enters the STEP document.
+// The caller owns the verified CAD bodies. XCAF writes names and colors on
+// separate part labels; no display tessellation enters the STEP document.
 // `assemblyName` optionally adds exactly one named assembly node above the
 // separately named part labels. `assemblyTree` optionally writes a nested
-// subassembly structure whose leaves name parts by index. Each part keeps its
-// already placed shape with an identity occurrence location; real
-// definition/occurrence data and local placements belong to D4, not this export.
+// subassembly structure whose leaves name parts by index. Without a tree each
+// part keeps its already placed shape and an identity occurrence location.
+// Inside a tree a part may instead pass `{definitionId, placement}`: its shape
+// is then the local definition before placement, equal ids share one XCAF label
+// and every occurrence carries its own local TopLoc_Location. Assembly nodes
+// themselves keep the D3 identity location.
 export function exportCadStep(oc, parts, { assemblyName, assemblyTree } = {}) {
   if (!Array.isArray(parts) || !parts.length || parts.length > 500)
     throw Error('STEP-Export benötigt mindestens einen sichtbaren CAD-Körper.');
@@ -185,7 +293,18 @@ export function exportCadStep(oc, parts, { assemblyName, assemblyTree } = {}) {
     throw Error('Ungültiger STEP-Baugruppenname.');
   if (assemblyName !== undefined && assemblyTree !== undefined)
     throw Error('STEP-Baugruppe erlaubt entweder Namen oder Baum, nicht beides.');
+  // Definition and placement inputs belong to the nested tree; refusing them
+  // elsewhere beats silently writing a placed body twice or dropping the id.
+  if (assemblyTree === undefined) {
+    for (const part of parts) {
+      if (part?.definitionId !== undefined && part?.definitionId !== null)
+        throw Error('STEP-Definitionen benötigen einen Baugruppenbaum.');
+      if (part?.placement !== undefined && part?.placement !== null)
+        throw Error('STEP-Platzierungen benötigen einen Baugruppenbaum.');
+    }
+  }
   if (assemblyTree !== undefined) validateAssemblyTree(parts, assemblyTree);
+  const placements = assemblyTree === undefined ? [] : planStepDefinitions(oc, parts);
   const path = filePath(),
     objects = scope();
   try {
@@ -195,8 +314,16 @@ export function exportCadStep(oc, parts, { assemblyName, assemblyTree } = {}) {
       shapes = objects.keep(oc.XCAFDoc_DocumentTool.ShapeTool(main)),
       colors = objects.keep(oc.XCAFDoc_DocumentTool.ColorTool(main));
     oc.XCAFDoc_DocumentTool.SetLengthUnit(document, 0.001);
-    const partLabels = [];
+    const partLabels = [],
+      definitionLabels = new Map();
     for (const part of parts) {
+      const definitionId = stepDefinitionId(part),
+        shared = definitionId === null ? undefined : definitionLabels.get(definitionId);
+      if (shared) {
+        // planStepDefinitions already proved equal shape and presentation.
+        partLabels.push(shared);
+        continue;
+      }
       validateCadSolid(oc, part.shape);
       if (typeof part.name !== 'string' || !part.name.length || part.name.length > 1000)
         throw Error('Ungültiger STEP-Teilename.');
@@ -207,6 +334,7 @@ export function exportCadStep(oc, parts, { assemblyName, assemblyTree } = {}) {
         name = objects.keep(new oc.TCollection_ExtendedString(stepPartName(part.name), true));
       objects.keep(oc.TDataStd_Name.Set(label, name));
       partLabels.push(label);
+      if (definitionId !== null) definitionLabels.set(definitionId, label);
       if (part.color) {
         const color = objects.keep(new oc.Quantity_ColorRGBA());
         if (!oc.Quantity_ColorRGBA.ColorFromHex(part.color, color, true))
@@ -259,8 +387,10 @@ export function exportCadStep(oc, parts, { assemblyName, assemblyTree } = {}) {
       shapes.UpdateAssemblies();
     }
     if (assemblyTree !== undefined) {
-      // Each nested node is an assembly label owning its children as identity
-      // occurrences; the verified world placement stays inside the part shape.
+      // Each nested node is an assembly label and keeps the D3 identity
+      // location. Part leaves either keep their already placed shape or, with a
+      // D4 placement, carry the local occurrence location of a shared
+      // definition label.
       const buildTree = (node) => {
         const label = objects.keep(shapes.NewShape());
         objects.keep(
@@ -268,9 +398,17 @@ export function exportCadStep(oc, parts, { assemblyName, assemblyTree } = {}) {
         );
         for (const child of node.children) {
           const isPart = Object.hasOwn(child, 'partIndex'),
+            part = isPart ? parts[child.partIndex] : null,
             target = isPart ? partLabels[child.partIndex] : buildTree(child),
-            title = isPart ? parts[child.partIndex].name : child.name,
-            component = objects.keep(shapes.AddComponent(label, target, objects.keep(new oc.TopLoc_Location())));
+            title = isPart ? part.name : child.name,
+            placement = isPart ? placements[child.partIndex] : null,
+            component = objects.keep(
+              shapes.AddComponent(
+                label,
+                target,
+                placement ? occurrenceLocation(oc, objects, placement) : objects.keep(new oc.TopLoc_Location()),
+              ),
+            );
           objects.keep(
             oc.TDataStd_Name.Set(component, objects.keep(new oc.TCollection_ExtendedString(stepPartName(title), true))),
           );
