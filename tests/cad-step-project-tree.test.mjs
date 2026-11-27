@@ -1,6 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cadStepProjectTree } from '../src/cad-step-project-tree.js';
+import { loadCadKernel } from '../src/cad-kernel-loader.js';
+import { createCadProject } from '../src/cad-project.js';
+import { createCadService } from '../src/cad-service.js';
+import { importCadStepAssembly } from '../src/cad-step-io.js';
+
+const oc = await loadCadKernel({ print: () => {}, printErr: () => {} });
 
 // D5: productionNodes/cadColorPartsNative already decided visibility and
 // selection. This fixture therefore only describes the selected parts, two
@@ -127,4 +133,40 @@ test('rejects a part selected from a hidden folder instead of exposing that fold
 test('falls back to one named root for a nameless project', () => {
   const { project, parts } = fixture();
   assert.equal(cadStepProjectTree({ ...project, name: '  ' }, parts).name, 'Baugruppe');
+});
+
+test('User export filters STEP assemblies by selection and retains their source folder and color', () => {
+  const service = createCadService({ oc });
+  try {
+    const box = { type: 'box', size: [10, 6, 4] };
+    const folders = [
+      { id: 'drive', name: 'Antrieb', hidden: false, locked: false, layerId: 'default', parentId: null },
+      { id: 'bearings', name: 'Lagerung', hidden: false, locked: false, layerId: 'default', parentId: 'drive' },
+    ];
+    const first = service.nativeNode(box, { id: 'first', name: 'Lager', folderId: 'bearings', color: '#2277cc' });
+    const second = service.nativeNode(box, { id: 'second', name: 'Lager', folderId: 'bearings', color: '#bb5500' });
+    const outside = service.nativeNode(box, { id: 'outside', name: 'Grundplatte' });
+    const project = createCadProject({ name: 'Montage', folders, nodes: [outside, first, second] });
+    const selected = importCadStepAssembly(
+      oc,
+      service.exportModel(project, {
+        format: 'step',
+        ids: ['first'],
+        stepAssembly: true,
+      }).data,
+    );
+    assert.equal(selected.length, 1);
+    assert.equal(selected[0].name, 'Montage');
+    const [drive] = selected[0].children;
+    assert.equal(drive.name, 'Antrieb');
+    assert.equal(drive.children[0].name, 'Lagerung');
+    assert.equal(drive.children[0].children.length, 1);
+    const [bearing] = drive.children[0].children;
+    assert.equal(bearing.name, 'Lager');
+    assert.equal(bearing.appearance.color, '#2277cc');
+    const flat = importCadStepAssembly(oc, service.exportModel(project, { format: 'step', ids: ['first'] }).data);
+    assert.equal(flat[0].name, 'Lager');
+  } finally {
+    service.dispose();
+  }
 });

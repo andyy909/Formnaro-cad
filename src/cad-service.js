@@ -14,6 +14,7 @@ import {cadProjectSnapshot,validateAffineMatrix} from './cad-project.js';
 import {cadIdentity,multiplyCadMatrices,inverseCadMatrix,cadPoint} from './cad-affine.js';
 import {createCadCache} from './cad-worker-client.js';
 import {importCadStep,importCadStepAssembly,exportCadStep} from './cad-step-io.js';
+import {cadStepProjectTree} from './cad-step-project-tree.js';
 import {cadColorPartsNative} from './cad-analysis-native.js';
 import {encodeCadMeshes} from './cad-mesh-formats.js';
 import {compactCadMesh} from './cad-mesh-copy-data.js';
@@ -371,8 +372,16 @@ export function createCadService({oc,maxEntries=128,maxBytes=64*1024*1024,finish
     for(const node of productionNodes(project,{ids})){const parts=cadColorPartsNative(oc,node,{regionCache:colorRegionCache});try{for(const part of parts)for(const output of cadStepMeshParts(part,exportMesh(part.shape,quality)))outputs.push({id:node.id,...output});}finally{parts.forEach(part=>part.shape.delete());}}
     return outputs;
   }
-  function exportStep(project,{ids}={}){
-    const parts=[];try{for(const node of productionNodes(project,{ids}))parts.push(...cadColorPartsNative(oc,node,{regionCache:colorRegionCache}));return exportCadStep(oc,parts);}finally{parts.forEach(part=>part.shape.delete());}
+  function exportStep(project,{ids,stepAssembly=false}={}){
+    const parts=[];
+    try{
+      for(const node of productionNodes(project,{ids})){
+        for(const part of cadColorPartsNative(oc,node,{regionCache:colorRegionCache})) parts.push({...part,id:node.id});
+      }
+      return exportCadStep(oc,parts,stepAssembly?{assemblyTree:cadStepProjectTree(project,parts)}:undefined);
+    }finally{
+      parts.forEach(part=>part.shape.delete());
+    }
   }
   function meshExportParts(project,{ids,includeReferences=false,meshColorParts}={}){
     const draft=cadProjectSnapshot(project),layers=new Map(draft.layers.map(v=>[v.id,v])),folders=new Map(draft.folders.map(v=>[v.id,v])),parts=[];
@@ -387,8 +396,8 @@ export function createCadService({oc,maxEntries=128,maxBytes=64*1024*1024,finish
     }
     return parts;
   }
-  function exportModel(project,{format,quality={deflection:.01,angleDegrees:5},ids,meshColorParts}={}){
-    if(format==='step')return {data:exportStep(project,{ids}),extension:'step',mime:'application/step'};
+  function exportModel(project,{format,quality={deflection:.01,angleDegrees:5},ids,meshColorParts,stepAssembly=false}={}){
+    if(format==='step')return {data:exportStep(project,{ids,stepAssembly}),extension:'step',mime:'application/step'};
     if(!['stl','obj','3mf','gltf','glb'].includes(format))throw Error('Unbekanntes CAD-Exportformat.');
     if(!Number.isFinite(quality.deflection)||quality.deflection<=0||!Number.isFinite(quality.angleDegrees)||quality.angleDegrees<=0||quality.angleDegrees>180)throw Error('Ungültige CAD-Exportqualität.');
     let parts;
