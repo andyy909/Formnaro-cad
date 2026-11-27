@@ -1,9 +1,10 @@
 import test from 'node:test';
+import { importStepWorldTree } from './fixtures/cad-step-world-tree.mjs';
 import assert from 'node:assert/strict';
 import { loadCadKernel } from '../src/cad-kernel-loader.js';
 import { buildCadRecipe } from '../src/cad-recipes.js';
 import { transformCad } from '../src/cad-native-kernel.js';
-import { exportCadStep, importCadStepAssembly } from '../src/cad-step-io.js';
+import { exportCadStep } from '../src/cad-step-io.js';
 
 // D2: the optional assembly path writes exactly one named XCAF assembly node
 // above separately named part labels. Every part keeps its already verified,
@@ -95,7 +96,7 @@ test('Nested assembly export writes named subassemblies over separately named, p
   try {
     const bytes = exportCadStep(oc, f.parts, { assemblyTree: f.tree }),
       text = new TextDecoder().decode(bytes),
-      tree = importCadStepAssembly(oc, bytes);
+      tree = importStepWorldTree(oc, bytes);
     assert.equal(tree.length, 1, 'genau eine Baugruppenwurzel');
     const root = tree[0];
     assert.equal(root.name, 'Prüfbaugruppe');
@@ -151,7 +152,7 @@ test('Nested tree accepts twelve entries deep and rejects a thirteenth level', (
     // Twelve entries deep: eleven assembly nodes, the three parts on level 12.
     let tree = { name: 'Ebene 11', children: [0, 1, 2].map((partIndex) => ({ partIndex })) };
     for (let level = 10; level >= 1; level--) tree = { name: `Ebene ${level}`, children: [tree] };
-    const round = importCadStepAssembly(oc, exportCadStep(oc, f.parts, { assemblyTree: tree }));
+    const round = importStepWorldTree(oc, exportCadStep(oc, f.parts, { assemblyTree: tree }));
     let node = round[0];
     for (let level = 1; level < 11; level++) {
       assert.equal(node.name, `Ebene ${level}`);
@@ -234,7 +235,7 @@ test('Named assembly export writes one XCAF node over separately named, placed a
   try {
     const bytes = exportCadStep(oc, f.parts, { assemblyName: 'Prüfbaugruppe' }),
       text = new TextDecoder().decode(bytes),
-      tree = importCadStepAssembly(oc, bytes);
+      tree = importStepWorldTree(oc, bytes);
     assert.equal(tree.length, 1, 'genau eine Baugruppenwurzel');
     const root = tree[0];
     assert.equal(root.name, 'Prüfbaugruppe');
@@ -275,7 +276,7 @@ test('Flat export stays unchanged without an assembly name', () => {
     const flatBytes = exportCadStep(oc, f.parts),
       explicitBytes = exportCadStep(oc, f.parts, {});
     for (const bytes of [flatBytes, explicitBytes]) {
-      const tree = importCadStepAssembly(oc, bytes);
+      const tree = importStepWorldTree(oc, bytes);
       assert.deepEqual(
         tree.map((node) => node.name),
         ['Grundplatte', 'Lager'],

@@ -1,9 +1,10 @@
 import test from 'node:test';
+import { importStepWorldTree } from './fixtures/cad-step-world-tree.mjs';
 import assert from 'node:assert/strict';
 import { loadCadKernel } from '../src/cad-kernel-loader.js';
 import { buildCadRecipe, buildCadWire } from '../src/cad-recipes.js';
 import { transformCad } from '../src/cad-native-kernel.js';
-import { exportCadStep, importCadStepAssembly } from '../src/cad-step-io.js';
+import { exportCadStep } from '../src/cad-step-io.js';
 
 // D4: a nested part may pass an explicit `definitionId` and a local
 // `placement`. Its shape is then the unplaced definition; equal ids share one
@@ -114,7 +115,7 @@ test('Shared definition writes one Lager product with two separately placed occu
   try {
     const bytes = exportCadStep(oc, f.parts, { assemblyTree: f.tree }),
       text = stepText(bytes),
-      tree = importCadStepAssembly(oc, bytes);
+      tree = importStepWorldTree(oc, bytes);
     assert.equal(tree.length, 1);
     const root = tree[0];
     assert.equal(root.name, 'Prüfbaugruppe');
@@ -186,7 +187,7 @@ test('A shared definition keeps the individual occurrence names', () => {
     );
     assert.equal(drives[0][2], drives[1][2], 'ein gemeinsames Produkt');
     assert.equal([...text.matchAll(/PRODUCT\(\s*'Lager'/g)].length, 1);
-    const drive = importCadStepAssembly(oc, bytes)[0].children[1];
+    const drive = importStepWorldTree(oc, bytes)[0].children[1];
     assert.deepEqual(
       drive.children.map((child) => child.name),
       ['Lager', 'Lager rechts'],
@@ -215,7 +216,7 @@ test('Parts without an id or with different ids stay separate definitions', () =
     assert.equal(usages.length, 2);
     assert.notEqual(usages[0][1], usages[1][1], 'keine gemeinsame Definition');
     // The read-back placement is unchanged compared with the D4 fixture.
-    const drive = importCadStepAssembly(oc, exportCadStep(oc, baked.parts, { assemblyTree: baked.tree }))[0]
+    const drive = importStepWorldTree(oc, exportCadStep(oc, baked.parts, { assemblyTree: baked.tree }))[0]
       .children[1];
     nearBounds(drive.children[0].stats, [37, -5, -2], [43, 5, 2]);
     nearBounds(drive.children[1].stats, [37, 7, -2], [43, 17, 2]);
@@ -261,7 +262,7 @@ test('A reused native shape instance never shares a definition implicitly', () =
       ['Unabhaengig A', 'Unabhaengig B'],
     );
     assert.notEqual(lines[0][2], lines[1][2], 'verschiedene Definitionen');
-    const round = importCadStepAssembly(oc, bytes)[0];
+    const round = importStepWorldTree(oc, bytes)[0];
     assert.deepEqual(
       round.children.map((child) => child.name),
       ['Unabhaengig A', 'Unabhaengig B'],
@@ -354,7 +355,7 @@ test('Identity placement keeps the unrotated local definition placeable', () => 
     const parts = f.parts.map((part, index) =>
         index === 0 ? part : { ...part, placement: { translation: [index * 20, 0, 0], rotationZ: 0 } },
       ),
-      tree = importCadStepAssembly(oc, exportCadStep(oc, parts, { assemblyTree: f.tree }))[0],
+      tree = importStepWorldTree(oc, exportCadStep(oc, parts, { assemblyTree: f.tree }))[0],
       [first, second] = tree.children[1].children;
     nearBounds(first.stats, [15, -3, -2], [25, 3, 2]);
     nearBounds(second.stats, [35, -3, -2], [45, 3, 2]);
@@ -479,7 +480,7 @@ test('Assembly occurrences support a rigid placement around X and reject scaling
     const pose = [1, 0, 0, 0, 0, 0, 1, 0, 0, -1, 0, 0, 40, 20, 30, 1];
     const placed = [...f.parts];
     placed[2] = { ...placed[2], placement: { matrix: pose } };
-    const result = importCadStepAssembly(oc, exportCadStep(oc, placed, { assemblyTree: f.tree }));
+    const result = importStepWorldTree(oc, exportCadStep(oc, placed, { assemblyTree: f.tree }));
     const bearing = result[0].children[1].children[1];
     // The box is centred at the local origin. Rotation about X swaps its
     // 6 mm depth and 4 mm height around the translated centre.

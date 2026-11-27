@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadCadKernel } from '../src/cad-kernel-loader.js';
-import { importCadStepAssembly } from '../src/cad-step-io.js';
 import { createCadService } from '../src/cad-service.js';
 import { createCadProject } from '../src/cad-project.js';
 import { stepOccurrenceFixture } from './fixtures/cad-exchange-step-occurrences.mjs';
+import { importStepWorldTree } from './fixtures/cad-step-world-tree.mjs';
 
 // Independent target values from work/Referenz-Baugruppe.json:
 // one 100x60x5 plate at the origin, one subassembly "Antrieb" at [40,0,0]
@@ -38,7 +38,7 @@ test('Fixture STEP declares one shared Lager definition used by two occurrences'
 });
 
 test('Import resolves two same-named occurrences, subassembly and rotated placement to fixed values', () => {
-  const tree = importCadStepAssembly(oc, bytes);
+  const tree = importStepWorldTree(oc, bytes);
   assert.equal(tree.length, 1);
   const root = tree[0];
   assert.equal(root.name, 'Prüfbaugruppe');
@@ -67,7 +67,7 @@ test('Import resolves two same-named occurrences, subassembly and rotated placem
   [0, 12, 0].forEach((value, index) => near(delta[index], value, `Weltversatz[${index}]`));
 });
 
-test('Current import loses the shared definition: two independent world-baked BReps without identity', () => {
+test('Native STEP occurrences bind to one project definition with two independent placements', () => {
   const path = '/occurrence-identity.step';
   oc.FS.writeFile(path, bytes);
   let raw;
@@ -80,8 +80,39 @@ test('Current import loses the shared definition: two independent world-baked BR
   }
   const drive = raw[0].children[1];
   assert.equal(drive.name, 'Antrieb');
-  assert.deepEqual(Object.keys(drive).sort(), ['appearance', 'children', 'name']);
   const [first, second] = drive.children;
+  if (first.brepVersion === 2) {
+    assert.equal(second.brepVersion, 2);
+    assert.ok(first.definitionId);
+    assert.equal(first.definitionId, second.definitionId);
+    assert.notEqual(first.occurrencePath, second.occurrencePath);
+    assert.equal(first.brep, second.brep);
+
+    const service = createCadService({ oc }),
+      project = createCadProject();
+    try {
+      service.stepAssembly(project, bytes);
+      const [plate, left, right] = project.nodes;
+      assert.equal(project.componentDefinitions.definitions.length, 2);
+      assert.notEqual(plate.definitionId, left.definitionId);
+      assert.equal(left.definitionId, right.definitionId);
+      assert.notEqual(left.id, right.id);
+      assert.equal(left.brep.data, right.brep.data);
+      for (const [node, xyz] of [
+        [left, [40, 0, 0]],
+        [right, [40, 12, 0]],
+      ])
+        xyz.forEach((value, axis) => near(node.transform[12 + axis], value));
+      return;
+    } finally {
+      service.dispose();
+    }
+  }
+  assert.ok(
+    !process.env.FORMNARO_REQUIRE_STEP_IDENTITIES,
+    'Der geprüfte Kernel muss lokale STEP-Definitionen liefern.',
+  );
+  assert.deepEqual(Object.keys(drive).sort(), ['appearance', 'children', 'name']);
   // The bridge contract has no field for a definition or occurrence id: both
   // leaves only carry their own name, style and a fully materialised BRep.
   for (const leaf of [first, second])
