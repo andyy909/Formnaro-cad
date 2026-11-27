@@ -2,11 +2,22 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {existsSync, readFileSync} from 'node:fs';
 import {DOMParser, XMLSerializer} from '@xmldom/xmldom';
+import {resolveCadSketch} from '../src/cad-sketch.js';
 import {cadProfileSvg} from '../src/cad-profile-svg.js';
 
+const pointAt = (center, radius, angle) => [center[0] + radius * Math.cos(angle), center[1] + radius * Math.sin(angle)];
 const line = (start, end) => ({type: 'line', start, end});
 const circle = (center, radius) => ({type: 'circle', center, radius});
-const arc = (center, radius, start, end, sweep) => ({type: 'arc', center, radius, start, end, sweep});
+// Resolved arcs carry point endpoints plus the signed angle according to src/sketch-profile.js.
+const arc = (center, radius, startAngle, sweep) => ({
+  type: 'arc',
+  center,
+  radius,
+  startAngle,
+  sweep,
+  start: pointAt(center, radius, startAngle),
+  end: pointAt(center, radius, startAngle + sweep),
+});
 const rectangle = (role, x, y, width, height) => ({
   role,
   entities: [
@@ -19,7 +30,6 @@ const rectangle = (role, x, y, width, height) => ({
 
 // Reference: work/Referenz-Montageplatte.json (local, not part of the repository).
 const PLATE_REFERENCE = new URL('../work/Referenz-Montageplatte.json', import.meta.url);
-const PLATE_BOUNDS = {x: -50, y: -30, width: 100, height: 60};
 const PLATE_HOLES = [
   [-40, -20],
   [-40, 20],
@@ -27,32 +37,46 @@ const PLATE_HOLES = [
   [40, 20],
 ];
 // 22 x 6 mm slot: two 3 mm cap centres 16 mm apart, so the caps add one diameter each.
-const SLOT = {
-  radius: 3,
-  width: 6,
-  overallLength: 22,
-  centers: [
-    [-8, 0],
-    [8, 0],
+const SLOT = {radius: 3, width: 6, overallLength: 22};
+const plateSketch = () => ({
+  version: 2,
+  kind: 'profile',
+  variables: [],
+  dimensions: {height: '5'},
+  elements: [
+    {id: 'outer-bottom', type: 'line', start: ['-50', '-30'], end: ['50', '-30']},
+    {id: 'outer-right', type: 'line', start: ['50', '-30'], end: ['50', '30']},
+    {id: 'outer-top', type: 'line', start: ['50', '30'], end: ['-50', '30']},
+    {id: 'outer-left', type: 'line', start: ['-50', '30'], end: ['-50', '-30']},
+    ...PLATE_HOLES.map(([x, y], index) => ({
+      id: `hole-${index + 1}`,
+      type: 'circle',
+      center: [String(x), String(y)],
+      diameter: '6',
+    })),
+    {id: 'slot-bottom', type: 'line', start: ['-8', '-3'], end: ['8', '-3']},
+    {id: 'slot-right', type: 'arc', start: ['8', '-3'], through: ['11', '0'], end: ['8', '3']},
+    {id: 'slot-top', type: 'line', start: ['8', '3'], end: ['-8', '3']},
+    {id: 'slot-left', type: 'arc', start: ['-8', '3'], through: ['-11', '0'], end: ['-8', '-3']},
   ],
-};
-const slotLoop = () => ({
-  role: 'hole',
-  entities: [
-    line([SLOT.centers[0][0], -SLOT.radius], [SLOT.centers[1][0], -SLOT.radius]),
-    arc(SLOT.centers[1], SLOT.radius, -Math.PI / 2, Math.PI / 2, Math.PI),
-    line([SLOT.centers[1][0], SLOT.radius], [SLOT.centers[0][0], SLOT.radius]),
-    arc(SLOT.centers[0], SLOT.radius, Math.PI / 2, (3 * Math.PI) / 2, Math.PI),
-  ],
-});
-const mountingPlate = () => ({
   loops: [
-    rectangle('outer', -50, -30, 100, 60),
-    ...PLATE_HOLES.map((center) => ({role: 'hole', entities: [circle(center, 3)]})),
-    slotLoop(),
+    {id: 'plate', role: 'outer', elements: ['outer-bottom', 'outer-right', 'outer-top', 'outer-left']},
+    ...PLATE_HOLES.map((_, index) => ({id: `hole-${index + 1}`, role: 'hole', elements: [`hole-${index + 1}`]})),
+    {id: 'slot', role: 'hole', elements: ['slot-bottom', 'slot-right', 'slot-top', 'slot-left']},
   ],
-  bounds: PLATE_BOUNDS,
 });
+
+// Resolves a real sketch and derives the SVG frame from the outer contour bounds.
+const resolvePlate = () => {
+  const resolved = resolveCadSketch(plateSketch());
+  const bounds = {
+    x: resolved.center[0] - resolved.size[0] / 2,
+    y: resolved.center[1] - resolved.size[1] / 2,
+    width: resolved.size[0],
+    height: resolved.size[1],
+  };
+  return {resolved, bounds, svg: cadProfileSvg({loops: resolved.loops, bounds})};
+};
 
 const pathData = (svg) => [...svg.matchAll(/ d="([^"]+)"/g)].map((match) => match[1]);
 
@@ -121,11 +145,8 @@ const assertFollowsCadArc = (node, cadArc, bounds) => {
   const samples = 12;
   for (let step = 0; step <= samples; step += 1) {
     const t = step / samples,
-      angle = cadArc.start + t * cadArc.sweep,
-      expected = toSvgPoint(bounds, [
-        cadArc.center[0] + cadArc.radius * Math.cos(angle),
-        cadArc.center[1] + cadArc.radius * Math.sin(angle),
-      ]),
+      angle = cadArc.startAngle + t * cadArc.sweep,
+      expected = toSvgPoint(bounds, pointAt(cadArc.center, cadArc.radius, angle)),
       actual = resolved.pointAt(t);
     assert.ok(
       Math.hypot(actual[0] - expected[0], actual[1] - expected[1]) < 1e-4,
@@ -215,58 +236,38 @@ test('Contours must be closed and must not contain degenerate lines', () => {
   assert.throws(
     () =>
       cadProfileSvg({
-        loops: [
-          {
-            role: 'outer',
-            entities: [line([0, 0], [10, 0]), arc([0, 0], 10, 0, Math.PI / 2, Math.PI / 2)],
-          },
-        ],
+        loops: [{role: 'outer', entities: [line([0, 0], [10, 0]), arc([0, 0], 10, 0, Math.PI / 2)]}],
         bounds,
       }),
     /nicht geschlossen/,
   );
 });
 
-test('A circle becomes two analytic arcs around the mirrored centre', () => {
+test('A circle becomes a single <circle> element around the mirrored centre', () => {
   const bounds = {x: -50, y: -30, width: 100, height: 60};
   const svg = cadProfileSvg({loops: [{role: 'outer', entities: [circle([40, 20], 3)]}], bounds});
-  assert.equal(pathData(svg)[0], 'M93 10 A3 3 0 0 0 87 10 A3 3 0 0 0 93 10 Z');
-  assert.ok(!/<circle|<ellipse/i.test(svg), 'a circle stays an analytic path, not an element');
-  const arcs = pathNodes(pathData(svg)[0]).filter((node) => node.type === 'A');
-  assert.equal(arcs.length, 2);
-  assertFollowsCadArc(arcs[0], {center: [40, 20], radius: 3, start: 0, sweep: Math.PI}, bounds);
-  assertFollowsCadArc(arcs[1], {center: [40, 20], radius: 3, start: Math.PI, sweep: Math.PI}, bounds);
+  assert.match(svg, /<circle data-role="outer" cx="90" cy="10" r="3" fill="none" stroke="#000000"/);
+  assert.ok(!/<path|<ellipse|<arc/i.test(svg), 'a circle stays one circular element');
   const document = new DOMParser().parseFromString(svg, 'image/svg+xml');
-  assert.equal(document.getElementsByTagName('path').length, 1);
+  const circles = document.getElementsByTagName('circle');
+  assert.equal(circles.length, 1);
+  assert.equal(circles.item(0).getAttribute('cx'), '90');
+  assert.equal(circles.item(0).getAttribute('cy'), '10');
+  assert.equal(circles.item(0).getAttribute('r'), '3');
 });
 
 test('Small and large arcs keep their direction when SVG mirrors CAD Y', () => {
   const bounds = {x: -50, y: -30, width: 100, height: 60};
   const cases = [
-    {
-      name: 'small arc counter-clockwise',
-      entity: arc([0, 0], 10, 0, Math.PI / 2, Math.PI / 2),
-      end: [0, 10],
-      flags: [0, 0],
-    },
+    {name: 'small arc counter-clockwise', entity: arc([0, 0], 10, 0, Math.PI / 2), end: [0, 10], flags: [0, 0]},
     {
       name: 'large arc counter-clockwise',
-      entity: arc([0, 0], 10, 0, (3 * Math.PI) / 2, (3 * Math.PI) / 2),
+      entity: arc([0, 0], 10, 0, (3 * Math.PI) / 2),
       end: [0, -10],
       flags: [1, 0],
     },
-    {
-      name: 'small arc clockwise',
-      entity: arc([0, 0], 10, 0, -Math.PI / 2, -Math.PI / 2),
-      end: [0, -10],
-      flags: [0, 1],
-    },
-    {
-      name: 'large arc clockwise',
-      entity: arc([0, 0], 10, 0, Math.PI / 2, (-3 * Math.PI) / 2),
-      end: [0, 10],
-      flags: [1, 1],
-    },
+    {name: 'small arc clockwise', entity: arc([0, 0], 10, 0, -Math.PI / 2), end: [0, -10], flags: [0, 1]},
+    {name: 'large arc clockwise', entity: arc([0, 0], 10, 0, (-3 * Math.PI) / 2), end: [0, 10], flags: [1, 1]},
   ];
   for (const {name, entity, end, flags} of cases) {
     const svg = cadProfileSvg({
@@ -288,48 +289,55 @@ test('Small and large arcs keep their direction when SVG mirrors CAD Y', () => {
   }
 });
 
-test('The reference mounting plate yields four Ø6 holes and two slot semicircles', () => {
-  const {loops, bounds} = mountingPlate();
-  const svg = cadProfileSvg({loops, bounds});
+test('The resolved reference plate yields four diameter-6 circles and two arc commands', () => {
+  const {resolved, bounds, svg} = resolvePlate();
   assert.match(svg, /width="100mm" height="60mm"/);
-  assert.ok(!/<circle|<ellipse/i.test(svg), 'no circle or ellipse elements');
-  const paths = pathData(svg);
-  assert.equal(paths.length, 6, 'one outer contour and five hole contours');
-  assert.deepEqual(
-    [...svg.matchAll(/data-role="([^"]+)"/g)].map((match) => match[1]),
-    ['outer', 'hole', 'hole', 'hole', 'hole', 'hole'],
-  );
-  // The closing "Z" draws the fourth outer edge, so five explicit lines remain.
-  assert.equal(paths.join(' ').match(/ L/g).length, 5, 'three outer edges and two slot flanks');
-  assert.equal(paths.join(' ').match(/ A/g).length, 10, 'eight circle halves and two slot semicircles');
+  const circles = resolved.loops.filter((loop) => loop.entities.length === 1 && loop.entities[0].type === 'circle');
+  assert.equal(circles.length, 4, 'the sketch keeps four genuine circle entities');
+  for (const loop of circles) {
+    assert.equal(loop.role, 'hole');
+    assert.equal(loop.entities[0].radius, 3);
+  }
 
-  paths.slice(1, 5).forEach((d, index) => {
-    assert.equal((d.match(/ L/g) ?? []).length, 0, 'a hole is a pure circle');
-    const arcs = pathNodes(d).filter((node) => node.type === 'A');
-    assert.equal(arcs.length, 2, 'a circle consists of two semicircles');
-    for (const node of arcs) assert.deepEqual(node.numbers.slice(0, 5), [3, 3, 0, 0, 0]);
-    assertFollowsCadArc(arcs[0], {center: PLATE_HOLES[index], radius: 3, start: 0, sweep: Math.PI}, bounds);
-    assertFollowsCadArc(arcs[1], {center: PLATE_HOLES[index], radius: 3, start: Math.PI, sweep: Math.PI}, bounds);
+  const document = new DOMParser().parseFromString(svg, 'image/svg+xml');
+  const elements = document.documentElement.childNodes;
+  const shapes = [];
+  for (let index = 0; index < elements.length; index += 1) {
+    const node = elements.item(index);
+    if (['circle', 'path'].includes(node.tagName)) shapes.push(node);
+  }
+  assert.deepEqual(
+    shapes.map((node) => node.tagName),
+    ['path', 'circle', 'circle', 'circle', 'circle', 'path'],
+    'outer contour, four hole circles and the slot path',
+  );
+  const circleNodes = shapes.filter((node) => node.tagName === 'circle');
+  circleNodes.forEach((node, index) => {
+    const [x, y] = toSvgPoint(bounds, PLATE_HOLES[index]);
+    assert.equal(node.getAttribute('data-role'), 'hole');
+    assert.equal(node.getAttribute('cx'), String(x));
+    assert.equal(node.getAttribute('cy'), String(y));
+    assert.equal(node.getAttribute('r'), '3');
+    assert.equal(node.getAttribute('fill'), 'none');
   });
 
-  assert.equal(paths[5], 'M42 33 L58 33 A3 3 0 0 0 58 27 L42 27 A3 3 0 0 0 42 33 Z');
-  const slotArcs = pathNodes(paths[5]).filter((node) => node.type === 'A');
+  const paths = pathData(svg);
+  assert.equal(paths.length, 2, 'one outer contour and one slot contour');
+  assert.equal(paths.join(' ').match(/ L/g).length, 5, 'three outer edges and two slot flanks');
+  assert.equal(paths.join(' ').match(/ A/g).length, 2, 'exactly the two slot semicircles');
+  assert.ok(!/<ellipse/i.test(svg));
+
+  assert.equal(paths[1], 'M42 33 L58 33 A3 3 0 0 0 58 27 L42 27 A3 3 0 0 0 42 33 Z');
+  const slotLoop = resolved.loops[resolved.loops.length - 1];
+  const slotArcs = pathNodes(paths[1]).filter((node) => node.type === 'A');
   assert.equal(slotArcs.length, 2);
   for (const node of slotArcs) {
     assert.deepEqual(node.numbers.slice(0, 5), [3, 3, 0, 0, 0], 'semicircle, radius 3');
     const chord = Math.hypot(node.numbers[5] - node.from[0], node.numbers[6] - node.from[1]);
     assert.ok(Math.abs(chord - 6) < 1e-9, 'each slot cap spans one diameter');
   }
-  assertFollowsCadArc(
-    slotArcs[0],
-    {center: SLOT.centers[1], radius: SLOT.radius, start: -Math.PI / 2, sweep: Math.PI},
-    bounds,
-  );
-  assertFollowsCadArc(
-    slotArcs[1],
-    {center: SLOT.centers[0], radius: SLOT.radius, start: Math.PI / 2, sweep: Math.PI},
-    bounds,
-  );
+  assertFollowsCadArc(slotArcs[0], slotLoop.entities[1], bounds);
+  assertFollowsCadArc(slotArcs[1], slotLoop.entities[3], bounds);
 
   // Cross-check the local reference document when it is available; it stays outside Git.
   if (existsSync(PLATE_REFERENCE)) {
@@ -337,17 +345,49 @@ test('The reference mounting plate yields four Ø6 holes and two slot semicircle
     assert.equal(reference.unit, 'mm');
     assert.deepEqual(reference.outer.min, [bounds.x, bounds.y]);
     assert.deepEqual(reference.outer.max, [bounds.x + bounds.width, bounds.y + bounds.height]);
-    assert.equal(reference.holes.diameter, 2 * 3);
+    assert.equal(reference.holes.diameter, 6);
     assert.deepEqual(reference.holes.centers, PLATE_HOLES);
-    assert.deepEqual(reference.slot.centers, SLOT.centers);
+    assert.deepEqual(reference.slot.centers, [
+      [-8, 0],
+      [8, 0],
+    ]);
     assert.equal(reference.slot.width, SLOT.width);
     assert.equal(reference.slot.overallLength, SLOT.overallLength);
-    const entityTypes = loops.flatMap((loop) => loop.entities.map((entity) => entity.type));
-    assert.equal(entityTypes.filter((type) => type === 'line').length, reference.expected.lines);
-    assert.equal(entityTypes.filter((type) => type === 'circle').length, reference.expected.circles);
-    assert.equal(entityTypes.filter((type) => type === 'arc').length, reference.expected.arcs);
-    assert.equal(paths.length, reference.expected.outerLoops + reference.expected.innerLoops);
+    const types = resolved.loops.flatMap((loop) => loop.entities.map((entity) => entity.type));
+    assert.equal(types.filter((type) => type === 'line').length, reference.expected.lines);
+    assert.equal(types.filter((type) => type === 'circle').length, reference.expected.circles);
+    assert.equal(types.filter((type) => type === 'arc').length, reference.expected.arcs);
+    assert.equal(resolved.loops.length, reference.expected.outerLoops + reference.expected.innerLoops);
   }
+});
+
+test('Short valid edges survive while endpoint drift stays at the sketch tolerance', () => {
+  const bounds = {x: 0, y: 0, width: 100, height: 60};
+  const framed = (tiny) => ({
+    role: 'outer',
+    entities: [
+      line([0, 0], [100, 0]),
+      line([100, 0], [100, 60]),
+      line([100, 60], [50 + tiny, 60]),
+      line([50 + tiny, 60], [50 - tiny, 60]),
+      line([50 - tiny, 60], [0, 60]),
+      line([0, 60], [0, 0]),
+    ],
+  });
+  // A 4e-6 mm edge stays a real edge and keeps its own coordinates in the drawing.
+  const visible = cadProfileSvg({loops: [framed(2e-6)], bounds});
+  assert.match(visible, /d="M0 60 L100 60 L100 0 L50.000002 0 L49.999998 0 L0 0 Z"/);
+  // Even an edge shorter than the 1e-7 mm endpoint tolerance is a valid CAD edge.
+  const tinySvg = cadProfileSvg({loops: [framed(2.5e-8)], bounds});
+  assert.equal((tinySvg.match(/ L/g) ?? []).length, 5, 'no contour element is dropped');
+
+  // Endpoint agreement uses the sketch's 1e-7 mm join tolerance, not the length check.
+  const drift = (gap) => ({
+    role: 'outer',
+    entities: [line([0, 0], [50, 30]), line([50 + gap, 30], [0, 0])],
+  });
+  assert.doesNotThrow(() => cadProfileSvg({loops: [drift(5e-8)], bounds}));
+  assert.throws(() => cadProfileSvg({loops: [drift(5e-6)], bounds}), /nicht geschlossen/);
 });
 
 test('Circles and arcs are validated as closed, bounded analytic contours', () => {
@@ -364,21 +404,28 @@ test('Circles and arcs are validated as closed, bounded analytic contours', () =
     () => cadProfileSvg({loops: loop([circle([50, 30], 3), line([0, 0], [1, 0])]), bounds}),
     /Kreis braucht eine eigene Kontur/,
   );
-  assert.throws(() => cadProfileSvg({loops: loop([arc([50, 30], 10, 0, 0, 0)]), bounds}), /keinen Bogen/);
+  const pointed = (start, end, sweep = Math.PI / 2) => ({
+    type: 'arc',
+    center: [0, 0],
+    radius: 10,
+    startAngle: 0,
+    start,
+    end,
+    sweep,
+  });
+  assert.throws(() => cadProfileSvg({loops: loop([pointed([10, 0], [0, 10], 0)]), bounds}), /keinen Bogen/);
+  assert.throws(() => cadProfileSvg({loops: loop([pointed([10, 0], [0, 10], 2 * Math.PI)]), bounds}), /Vollkreis/);
   assert.throws(
-    () => cadProfileSvg({loops: loop([arc([50, 30], 10, 0, 2 * Math.PI, 2 * Math.PI)]), bounds}),
-    /Vollkreis/,
+    () => cadProfileSvg({loops: loop([pointed([10 + 5e-6, 0], [0, 10])]), bounds}),
+    /start passt nicht zu startAngle und Radius/,
   );
   assert.throws(
-    () => cadProfileSvg({loops: loop([arc([50, 30], 10, 0, Math.PI / 2, Math.PI)]), bounds}),
-    /end passt nicht zu start \+ sweep/,
+    () => cadProfileSvg({loops: loop([pointed([10, 0], [5e-6, 10])]), bounds}),
+    /end passt nicht zu startAngle, sweep und Radius/,
   );
+  assert.throws(() => cadProfileSvg({loops: loop([arc([50, 30], 0, 0, Math.PI / 2)]), bounds}), /positiven Radius/);
   assert.throws(
-    () => cadProfileSvg({loops: loop([arc([50, 30], 0, 0, Math.PI / 2, Math.PI / 2)]), bounds}),
-    /positiven Radius/,
-  );
-  assert.throws(
-    () => cadProfileSvg({loops: loop([arc([50, 30], 60, 0, Math.PI / 2, Math.PI / 2)]), bounds}),
+    () => cadProfileSvg({loops: loop([arc([50, 30], 60, 0, Math.PI / 2)]), bounds}),
     /außerhalb der Grenzen/,
   );
   assert.throws(
