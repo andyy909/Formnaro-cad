@@ -14,6 +14,7 @@ import {cadProjectSnapshot,validateAffineMatrix} from './cad-project.js';
 import {cadIdentity,multiplyCadMatrices,inverseCadMatrix,cadPoint} from './cad-affine.js';
 import {createCadCache} from './cad-worker-client.js';
 import {importCadStep,importCadStepAssembly,exportCadStep,isRigidStepPlacement} from './cad-step-io.js';
+import {importStepProject} from './cad-step-project-import.js';
 import {cadStepProjectTree} from './cad-step-project-tree.js';
 import {cadColorPartsNative} from './cad-analysis-native.js';
 import {encodeCadMeshes} from './cad-mesh-formats.js';
@@ -140,16 +141,10 @@ export function createCadService({oc,maxEntries=128,maxBytes=64*1024*1024,finish
     return {id,kind:'cad',name,solid,source:'step',transform:[...transform],...metadata,...importCadStep(oc,bytes)};
   }
   function stepAssembly(project,bytes,options={}){
-    alive();const tree=importCadStepAssembly(oc,bytes),layerId=options.layerId??project.activeLayerId;
-    const folder=(name,parentId)=>{const id=globalThis.crypto.randomUUID();project.folders.push({id,name,hidden:false,locked:false,layerId,parentId});return id;};
-    const parent=folder(options.name??'STEP',options.folderId??project.activeFolderId),ids=[];
-    function visit(item,parentId){
-      if(item.children){const id=folder(item.name,parentId);item.children.forEach(child=>visit(child,id));return;}
-      const id=ids.length?globalThis.crypto.randomUUID():(options.id??globalThis.crypto.randomUUID()),metadata={...options.metadata};
-      if(item.faceColors?.length)metadata.stepFaceColors=item.faceColors.map(f=>({faceIndex:f.faceIndex,color:f.appearance.color,opacity:Math.max(.05,f.appearance.opacity??1)}));
-      project.nodes.push({id,kind:'cad',name:item.name,source:'step',solid:true,transform:options.transform??cadIdentity(),layerId,folderId:parentId,metadata,...item.appearance,...(item.appearance.opacity!==undefined?{opacity:Math.max(.05,item.appearance.opacity)}:{}),brep:item.brep,stats:item.stats});ids.push(id);
-    }
-    tree.forEach(item=>visit(item,parent));cadProjectSnapshot(project);return ids;
+    // C1-C5: the reader owns native validation and returns either world-baked
+    // bodies (old runtime) or a definition-aware occurrence tree (new runtime).
+    // The project mapping lives in its own module and accepts both contracts.
+    alive();return importStepProject(project,importCadStepAssembly(oc,bytes),options);
   }
   function stlHousingNode(mesh,{id=globalThis.crypto.randomUUID(),name='STL-Gehäuse',transform=cadIdentity(),solid=true,...metadata}={},repair={}){
     alive();validateAffineMatrix(transform);
