@@ -63,6 +63,15 @@ function gltfTrackTimes(times, label) {
       throw Error(`GLTF-${label}szeiten müssen nicht negativ und aufsteigend sein.`);
     previous = time;
   }
+  // Time accessors are stored as Float32. Distinct inputs must stay distinct
+  // after that conversion, otherwise a sampler would silently repeat a key.
+  let stored = -Infinity;
+  for (const time of times) {
+    const single = Math.fround(time);
+    if (!Number.isFinite(single) || single <= stored)
+      throw Error(`GLTF-${label}szeiten müssen als Float32 darstellbar und eindeutig sein.`);
+    stored = single;
+  }
 }
 
 // A translation clip is given in seconds and CAD world axes in millimetres,
