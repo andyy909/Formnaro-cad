@@ -375,8 +375,9 @@ export function createCadService({oc,maxEntries=128,maxBytes=64*1024*1024,finish
           if(!isRigidStepPlacement(node.transform))
             throw Error(`STEP-Baugruppenbaum: Die Lage von „${node.name}“ enthält Skalierung, Scherung oder Spiegelung. Einen gewöhnlichen STEP-Export verwenden, um diese Geometrie auszugeben.`);
           const faceColors=partFaceColors(node);
+          const occurrenceStyle=node.color?{color:node.color,opacity:node.opacity??1}:undefined;
           parts.push({id:node.id,name:node.name,shape:readCadBrep(oc,node.brep.data),
-            color:node.color,opacity:node.opacity??1,faceColors,definitionId:node.definitionId,placement:{matrix:node.transform}});
+            occurrenceStyle,faceColors,definitionId:node.definitionId,placement:{matrix:node.transform}});
         }else{
           for(const part of cadColorPartsNative(oc,node,{regionCache:colorRegionCache})) parts.push({...part,id:node.id});
         }

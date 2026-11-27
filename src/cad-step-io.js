@@ -288,6 +288,17 @@ function planStepDefinitions(oc, parts) {
     const definitionId = stepDefinitionId(part);
     placements[index] = stepPlacement(part.placement);
     if (placements[index] && definitionId === null) throw Error('STEP-Platzierung benötigt eine Definitionskennung.');
+    if (part.occurrenceStyle !== undefined) {
+      const style = part.occurrenceStyle;
+      if (
+        !style ||
+        typeof style !== 'object' ||
+        !style.color ||
+        Object.keys(style).some((key) => key !== 'color' && key !== 'opacity')
+      )
+        throw Error('Ungültige STEP-Vorkommensfarbe.');
+      stepPartPresentation(style);
+    }
     if (definitionId === null) continue;
     validateCadSolid(oc, part.shape);
     const presentation = stepPartPresentation(part),
@@ -405,6 +416,7 @@ export function exportCadStep(oc, parts, { assemblyName, assemblyTree } = {}) {
         throw Error('STEP-Definitionen benötigen einen Baugruppenbaum.');
       if (part?.placement !== undefined && part?.placement !== null)
         throw Error('STEP-Platzierungen benötigen einen Baugruppenbaum.');
+      if (part?.occurrenceStyle !== undefined) throw Error('STEP-Vorkommensfarben benötigen einen Baugruppenbaum.');
     }
   }
   if (assemblyTree !== undefined) validateAssemblyTree(parts, assemblyTree);
@@ -418,6 +430,13 @@ export function exportCadStep(oc, parts, { assemblyName, assemblyTree } = {}) {
       shapes = objects.keep(oc.XCAFDoc_DocumentTool.ShapeTool(main)),
       colors = objects.keep(oc.XCAFDoc_DocumentTool.ColorTool(main));
     oc.XCAFDoc_DocumentTool.SetLengthUnit(document, 0.001);
+    const setSurfaceColor = (label, style) => {
+      const rgba = objects.keep(new oc.Quantity_ColorRGBA());
+      if (!oc.Quantity_ColorRGBA.ColorFromHex(style.color, rgba, true))
+        throw Error('STEP-Farbe konnte nicht übertragen werden.');
+      rgba.SetAlpha(style.opacity ?? 1);
+      colors.SetColor(label, rgba, oc.XCAFDoc_ColorType.XCAFDoc_ColorSurf);
+    };
     const partLabels = [],
       definitionLabels = new Map(),
       definitionShapes = [];
@@ -444,13 +463,7 @@ export function exportCadStep(oc, parts, { assemblyName, assemblyTree } = {}) {
       objects.keep(oc.TDataStd_Name.Set(label, name));
       partLabels.push(label);
       if (definitionId !== null) definitionLabels.set(definitionId, label);
-      if (part.color) {
-        const color = objects.keep(new oc.Quantity_ColorRGBA());
-        if (!oc.Quantity_ColorRGBA.ColorFromHex(part.color, color, true))
-          throw Error('STEP-Farbe konnte nicht übertragen werden.');
-        color.SetAlpha(part.opacity ?? 1);
-        colors.SetColor(label, color, oc.XCAFDoc_ColorType.XCAFDoc_ColorSurf);
-      }
+      if (part.color) setSurfaceColor(label, part);
       if (part.faceColors?.length) {
         const reference = objects.keep(new oc.TDF_Label()),
           isReference = oc.XCAFDoc_ShapeTool.GetReferredShape(label, reference),
@@ -474,11 +487,7 @@ export function exportCadStep(oc, parts, { assemblyName, assemblyTree } = {}) {
         for (const style of part.faceColors) {
           const face = faces[style.faceIndex - 1];
           if (!face) throw Error('STEP-Flächenfarbe besitzt keine zugehörige Fläche.');
-          const sub = objects.keep(shapes.AddSubShape(definition, face)),
-            rgba = objects.keep(new oc.Quantity_ColorRGBA());
-          if (!oc.Quantity_ColorRGBA.ColorFromHex(style.color, rgba, true)) throw Error('Ungültige STEP-Flächenfarbe.');
-          rgba.SetAlpha(style.opacity);
-          colors.SetColor(sub, rgba, oc.XCAFDoc_ColorType.XCAFDoc_ColorSurf);
+          setSurfaceColor(objects.keep(shapes.AddSubShape(definition, face)), style);
         }
       }
     }
@@ -521,6 +530,7 @@ export function exportCadStep(oc, parts, { assemblyName, assemblyTree } = {}) {
           objects.keep(
             oc.TDataStd_Name.Set(component, objects.keep(new oc.TCollection_ExtendedString(stepPartName(title), true))),
           );
+          if (part?.occurrenceStyle) setSurfaceColor(component, part.occurrenceStyle);
         }
         return label;
       };
