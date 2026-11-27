@@ -170,3 +170,29 @@ test('User export filters STEP assemblies by selection and retains their source 
     service.dispose();
   }
 });
+
+test('User STEP assembly export emits a shared product for two placed STEP nodes of one definition', () => {
+  const service = createCadService({ oc });
+  try {
+    const { recipe, ...base } = service.nativeNode(
+      { type: 'box', size: [10, 6, 4] },
+      { id: 'first', name: 'Lager', color: '#2277cc' },
+    );
+    const first = { ...base, source: 'step', definitionId: 'bearing' };
+    const second = {
+      ...first,
+      id: 'second',
+      transform: [1, 0, 0, 0, 0, 0, 1, 0, 0, -1, 0, 0, 40, 20, 30, 1],
+    };
+    const partDefinitions = { version: 1, definitions: [{ id: 'bearing', name: 'Lager' }] };
+    const project = createCadProject({ name: 'Montage', nodes: [first, second], componentDefinitions: partDefinitions });
+    const bytes = service.exportModel(project, { format: 'step', stepAssembly: true }).data;
+    const text = new TextDecoder().decode(bytes);
+    assert.equal([...text.matchAll(/\bPRODUCT\('Lager',/g)].length, 1);
+    assert.equal([...text.matchAll(/\bNEXT_ASSEMBLY_USAGE_OCCURRENCE\(/g)].length, 2);
+    const [root] = importCadStepAssembly(oc, bytes);
+    assert.deepEqual(root.children.map((part) => part.name), ['Lager', 'Lager']);
+  } finally {
+    service.dispose();
+  }
+});

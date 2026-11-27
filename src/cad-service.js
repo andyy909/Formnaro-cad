@@ -13,7 +13,7 @@ import {cadAffineVolume,cadBoolean,cadCutMany,cadFuseMany,cadBounds,validateCadS
 import {cadProjectSnapshot,validateAffineMatrix} from './cad-project.js';
 import {cadIdentity,multiplyCadMatrices,inverseCadMatrix,cadPoint} from './cad-affine.js';
 import {createCadCache} from './cad-worker-client.js';
-import {importCadStep,importCadStepAssembly,exportCadStep} from './cad-step-io.js';
+import {importCadStep,importCadStepAssembly,exportCadStep,isRigidStepPlacement} from './cad-step-io.js';
 import {cadStepProjectTree} from './cad-step-project-tree.js';
 import {cadColorPartsNative} from './cad-analysis-native.js';
 import {encodeCadMeshes} from './cad-mesh-formats.js';
@@ -376,7 +376,15 @@ export function createCadService({oc,maxEntries=128,maxBytes=64*1024*1024,finish
     const parts=[];
     try{
       for(const node of productionNodes(project,{ids})){
-        for(const part of cadColorPartsNative(oc,node,{regionCache:colorRegionCache})) parts.push({...part,id:node.id});
+        if(stepAssembly&&node.source==='step'&&node.definitionId&&!node.multicolor&&!node.children){
+          if(!isRigidStepPlacement(node.transform))
+            throw Error(`STEP-Baugruppenbaum: Die Lage von „${node.name}“ enthält Skalierung, Scherung oder Spiegelung. Einen gewöhnlichen STEP-Export verwenden, um diese Geometrie auszugeben.`);
+          const faceColors=partFaceColors(node);
+          parts.push({id:node.id,name:node.name,shape:readCadBrep(oc,node.brep.data),
+            color:node.color,opacity:node.opacity??1,faceColors,definitionId:node.definitionId,placement:{matrix:node.transform}});
+        }else{
+          for(const part of cadColorPartsNative(oc,node,{regionCache:colorRegionCache})) parts.push({...part,id:node.id});
+        }
       }
       return exportCadStep(oc,parts,stepAssembly?{assemblyTree:cadStepProjectTree(project,parts)}:undefined);
     }finally{
