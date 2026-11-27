@@ -235,6 +235,119 @@ test('Parts without an id or with different ids stay separate definitions', () =
   }
 });
 
+test('A reused native shape instance never shares a definition implicitly', () => {
+  const shape = buildCadRecipe(oc, { type: 'box', size: [10, 6, 4] }),
+    tree = { name: 'Prüfbaugruppe', children: [{ partIndex: 0 }, { partIndex: 1 }] },
+    usages = (text) => [
+      ...text.matchAll(
+        /NEXT_ASSEMBLY_USAGE_OCCURRENCE\(\s*'[^']*'\s*,\s*'([^']*)'\s*,\s*''\s*,\s*#[^,]+\s*,\s*#(\d+)/g,
+      ),
+    ];
+  try {
+    // Same JS wrapper and therefore the same native TShape, but no ids. XCAF
+    // would merge both AddShape calls into one PRODUCT named after the last part.
+    const independent = [
+        { shape, name: 'Unabhaengig A', color: '#cc3322', opacity: 1 },
+        { shape, name: 'Unabhaengig B', color: '#2277cc', opacity: 1 },
+      ],
+      bytes = exportCadStep(oc, independent, { assemblyTree: tree }),
+      text = stepText(bytes),
+      lines = usages(text);
+    assert.equal([...text.matchAll(/PRODUCT\(/g)].length, 3, 'Wurzel und zwei getrennte Teile');
+    assert.equal([...text.matchAll(/PRODUCT\('Unabhaengig A'/g)].length, 1);
+    assert.equal([...text.matchAll(/PRODUCT\('Unabhaengig B'/g)].length, 1);
+    assert.deepEqual(
+      lines.map((match) => match[1]),
+      ['Unabhaengig A', 'Unabhaengig B'],
+    );
+    assert.notEqual(lines[0][2], lines[1][2], 'verschiedene Definitionen');
+    const round = importCadStepAssembly(oc, bytes)[0];
+    assert.deepEqual(
+      round.children.map((child) => child.name),
+      ['Unabhaengig A', 'Unabhaengig B'],
+    );
+    assert.deepEqual(colors(round.children), [
+      { color: '#cc3322', opacity: 1 },
+      { color: '#2277cc', opacity: 1 },
+    ]);
+
+    // The same instance under two different explicit ids stays two definitions.
+    const distinctText = stepText(
+        exportCadStep(
+          oc,
+          [
+            { ...independent[0], definitionId: 'unabhaengig-a' },
+            { ...independent[1], definitionId: 'unabhaengig-b' },
+          ],
+          { assemblyTree: tree },
+        ),
+      ),
+      distinctLines = usages(distinctText);
+    assert.equal([...distinctText.matchAll(/PRODUCT\(/g)].length, 3);
+    assert.deepEqual(
+      distinctLines.map((match) => match[1]),
+      ['Unabhaengig A', 'Unabhaengig B'],
+    );
+    assert.notEqual(distinctLines[0][2], distinctLines[1][2]);
+
+    // An explicit shared id still references exactly one definition for the
+    // same instance; only the unshared cases are isolated.
+    const sharedLines = usages(
+      stepText(
+        exportCadStep(
+          oc,
+          [
+            {
+              shape,
+              name: 'Lager',
+              color: '#2277cc',
+              definitionId: 'lager',
+              placement: { translation: [0, 0, 0] },
+            },
+            {
+              shape,
+              name: 'Lager',
+              color: '#2277cc',
+              definitionId: 'lager',
+              placement: { translation: [12, 0, 0] },
+            },
+          ],
+          { assemblyTree: tree },
+        ),
+      ),
+    );
+    assert.equal(sharedLines.length, 2);
+    assert.equal(sharedLines[0][2], sharedLines[1][2], 'ausdrückliche Definition bleibt gemeinsam');
+
+    // A shared definition and an independent part must not share a TShape either.
+    const mixedLines = usages(
+      stepText(
+        exportCadStep(
+          oc,
+          [
+            {
+              shape,
+              name: 'Lager',
+              color: '#2277cc',
+              definitionId: 'lager',
+              placement: { translation: [0, 0, 0] },
+            },
+            { shape, name: 'Einzelteil', color: '#22cc77', opacity: 1 },
+          ],
+          { assemblyTree: tree },
+        ),
+      ),
+    );
+    assert.deepEqual(
+      mixedLines.map((match) => match[1]),
+      ['Lager', 'Einzelteil'],
+    );
+    assert.notEqual(mixedLines[0][2], mixedLines[1][2]);
+  } finally {
+    shape.delete();
+  }
+});
+
 test('Identity placement keeps the unrotated local definition placeable', () => {
   const f = placedFixture();
   try {
@@ -323,6 +436,13 @@ test('Definition and placement inputs are validated before export', () => {
       () => exportCadStep(oc, [parts[0], { ...parts[1], definitionId: undefined }, parts[2]], { assemblyTree: tree }),
       /Platzierung benötigt eine Definitionskennung/,
     );
+    // A shared occurrence keeps its own non-empty name; it is checked before
+    // the shared label is reused.
+    for (const name of ['', 42, 'x'.repeat(1001)])
+      assert.throws(
+        () => exportCadStep(oc, [parts[0], parts[1], { ...parts[2], name }], { assemblyTree: tree }),
+        /STEP-Teilename/,
+      );
     // Definition and placement inputs only exist inside the nested tree.
     const detached = parts.map((part) => ({ ...part, placement: undefined }));
     assert.throws(() => exportCadStep(oc, detached), /Definitionen benötigen einen Baugruppenbaum/);

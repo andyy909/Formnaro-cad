@@ -234,6 +234,29 @@ function occurrenceLocation(oc, objects, placement) {
   return objects.keep(new oc.TopLoc_Location(transform));
 }
 
+// XCAF AddShape reuses the underlying native shape when the same instance is
+// added twice, silently merging two parts into one PRODUCT. Only an explicit
+// definitionId may share a definition, so every further use of an already added
+// native shape gets a private BRep copy. IsPartner compares the TShape
+// regardless of a cached location, not only the current JS wrapper.
+function uniqueDefinitionShape(oc, objects, used, shape) {
+  const reused = used.some((other) => {
+    if (other === shape) return true;
+    try {
+      return shape.IsPartner(other);
+    } catch {
+      return false;
+    }
+  });
+  if (!reused) {
+    used.push(shape);
+    return shape;
+  }
+  const copy = objects.keep(readCadBrep(oc, writeCadBrep(oc, shape)));
+  used.push(copy);
+  return copy;
+}
+
 // The nested tree is exactly {name,children:[{partIndex}|{name,children:[...]}]}.
 // Validate it completely before any XCAF label exists: every part occurs exactly
 // once, names stay writable, the depth matches the 12-level import limit, no
@@ -315,12 +338,15 @@ export function exportCadStep(oc, parts, { assemblyName, assemblyTree } = {}) {
       colors = objects.keep(oc.XCAFDoc_DocumentTool.ColorTool(main));
     oc.XCAFDoc_DocumentTool.SetLengthUnit(document, 0.001);
     const partLabels = [],
-      definitionLabels = new Map();
+      definitionLabels = new Map(),
+      definitionShapes = [];
     for (const part of parts) {
       const definitionId = stepDefinitionId(part),
         shared = definitionId === null ? undefined : definitionLabels.get(definitionId);
       if (shared) {
-        // planStepDefinitions already proved equal shape and presentation.
+        // planStepDefinitions already proved equal shape and presentation, but
+        // every occurrence still needs its own writable name.
+        stepPartName(part.name);
         partLabels.push(shared);
         continue;
       }
@@ -330,7 +356,9 @@ export function exportCadStep(oc, parts, { assemblyName, assemblyTree } = {}) {
       if (part.color !== undefined && !/^#[\da-f]{6}$/i.test(part.color)) throw Error('Ungültige STEP-Farbe.');
       if (part.opacity !== undefined && (!Number.isFinite(part.opacity) || part.opacity < 0 || part.opacity > 1))
         throw Error('Ungültige STEP-Transparenz.');
-      const label = objects.keep(shapes.AddShape(part.shape, false, true)),
+      const label = objects.keep(
+          shapes.AddShape(uniqueDefinitionShape(oc, objects, definitionShapes, part.shape), false, true),
+        ),
         name = objects.keep(new oc.TCollection_ExtendedString(stepPartName(part.name), true));
       objects.keep(oc.TDataStd_Name.Set(label, name));
       partLabels.push(label);
