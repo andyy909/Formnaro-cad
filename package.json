@@ -100,7 +100,7 @@
     "test:cad-face-placement": "node --test tests/cad-face-placement.test.mjs",
     "test:cad-references": "node --test tests/cad-reference-points.test.mjs tests/cad-drill-native.test.mjs",
     "test:ai-contract": "node --test tests/ai-working-contract.test.mjs tests/cad-ai-axis-native.test.mjs tests/cad-bridge-errors.test.cjs",
-    "test:exchange": "node --test tests/exchange-formats.test.mjs tests/cad-mesh-formats.test.mjs tests/cad-exchange.test.mjs",
+    "test:exchange": "node --test tests/exchange-formats.test.mjs tests/cad-mesh-formats.test.mjs tests/cad-exchange.test.mjs tests/cad-exchange-package.test.mjs",
     "test:exchange-ui": "electron tests/exchange-desktop.cjs",
     "test:unification": "node --test tests/project-objects.test.mjs tests/mixed-project.test.mjs tests/cad-project.test.mjs tests/cad-transactions.test.mjs tests/cad-persistence.test.mjs tests/cad-workspace-serialization.test.mjs tests/projects.test.cjs",
     "test:unification-ui": "electron tests/mixed-project-desktop.cjs",

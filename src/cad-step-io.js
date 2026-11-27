@@ -112,7 +112,7 @@ function stepImportNode(node, definitions, hasNativeIdentity) {
 }
 
 let sequence = 0;
-const MAX_STEP_BYTES = 30 * 1024 * 1024;
+export const MAX_STEP_BYTES = 30 * 1024 * 1024;
 function scope() {
   const values = [];
   return {
@@ -208,7 +208,8 @@ function stepDefinitionId(part) {
 // from the first occurrence; further occurrences keep their own name as the
 // STEP usage name, exactly like Formnaro's definition/instance name split. The
 // canonical string is only compared inside one export, so a stable order is
-// sufficient.
+// sufficient. An explicit definitionName lets a package give the definition
+// its own stable label independently of every occurrence label.
 function stepPartPresentation(part) {
   if (part.color !== undefined && !/^#[\da-f]{6}$/i.test(part.color)) throw Error('Ungültige STEP-Farbe.');
   if (part.opacity !== undefined && (!Number.isFinite(part.opacity) || part.opacity < 0 || part.opacity > 1))
@@ -302,15 +303,21 @@ function planStepDefinitions(oc, parts) {
     if (definitionId === null) continue;
     validateCadSolid(oc, part.shape);
     const presentation = stepPartPresentation(part),
+      definitionName = part.definitionName,
       existing = definitions.get(definitionId);
+    if (definitionName !== undefined) stepPartName(definitionName);
     if (!existing) {
-      definitions.set(definitionId, { index, presentation, brep: null });
+      definitions.set(definitionId, { index, presentation, definitionName, brep: null });
       continue;
     }
     // The first serialised BRep is cached only once a second occurrence proves
     // that the definition is shared.
     if (existing.brep === null) existing.brep = writeCadBrep(oc, parts[existing.index].shape);
-    if (presentation !== existing.presentation || writeCadBrep(oc, part.shape) !== existing.brep)
+    if (
+      definitionName !== existing.definitionName ||
+      presentation !== existing.presentation ||
+      writeCadBrep(oc, part.shape) !== existing.brep
+    )
       throw Error(
         `Widersprüchliche STEP-Definition "${definitionId}": gleiche Kennung erlaubt nur gleiche Definitionsform und Darstellung.`,
       );
@@ -465,7 +472,12 @@ export function exportCadStep(oc, parts, { assemblyName, assemblyTree } = {}) {
             true,
           ),
         ),
-        name = objects.keep(new oc.TCollection_ExtendedString(stepPartName(part.name), true));
+        name = objects.keep(
+          new oc.TCollection_ExtendedString(
+            stepPartName(definitionId === null ? part.name : (part.definitionName ?? part.name)),
+            true,
+          ),
+        );
       objects.keep(oc.TDataStd_Name.Set(label, name));
       partLabels.push(label);
       if (definitionId !== null) definitionLabels.set(definitionId, label);
