@@ -507,6 +507,7 @@
   {"file":"tests/mesh-repair-budget.test.mjs","referencedBy":[],"kind":"node","status":"pass"},
   {"file":"tests/mesh-outer-skin.test.mjs","referencedBy":[],"kind":"node","status":"pass"},
   {"file":"tests/photo-cutout.test.cjs","referencedBy":["test:photo"],"kind":"node","status":"pass","seconds":0.5},
+  {"file":"tests/ply-binary.test.mjs","referencedBy":[],"kind":"node","status":"pass"},
   {"file":"tests/ply-header.test.mjs","referencedBy":[],"kind":"node","status":"pass"},
   {"file":"tests/q02p-seam-repair.test.mjs","referencedBy":[],"kind":"node","status":"pass"},
   {"file":"tests/q02p-admission.test.mjs","referencedBy":[],"kind":"node","status":"pass"},
