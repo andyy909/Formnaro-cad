@@ -360,6 +360,7 @@
   {"file":"tests/cad-size-anchor.test.mjs","referencedBy":[],"kind":"node","status":"pass","seconds":0.29},
   {"file":"tests/cad-sketch-native.test.mjs","referencedBy":["scripts/legacy/package-sketch-mesh.mjs","scripts/legacy/package-solid.mjs","test:sketch-upgrade"],"kind":"node","status":"pass","seconds":2.126},
   {"file":"tests/cad-solid-state.test.mjs","referencedBy":["scripts/legacy/package-ai-measurement-fix.mjs","scripts/legacy/package-ai-workspace.mjs","scripts/legacy/package-fusion.mjs","scripts/legacy/package-security.mjs","scripts/legacy/package-solid.mjs","scripts/package-freecad-python.mjs","test:solid"],"kind":"node","status":"pass","seconds":0.189},
+  {"file":"tests/cad-step-definition-persistence.test.mjs","referencedBy":[],"kind":"node","status":"pass","seconds":3.18},
   {"file":"tests/cad-step-drill-export.test.mjs","referencedBy":[],"kind":"node","status":"pass","seconds":3.025},
   {"file":"tests/cad-step-drill-library.test.mjs","referencedBy":[],"kind":"node","status":"pass","seconds":2.107},
   {"file":"tests/cad-step-drill-native.test.mjs","referencedBy":[],"kind":"node","status":"pass","seconds":4.489},
