@@ -123,7 +123,7 @@
     },
     {
       "path": "src/cad-service.js",
-      "sha256": "d162465eafb5b022cac0380a3e871f7c35224f493628fb3be2cc7e77b976fa7f"
+      "sha256": "2acbaa9d1bf9093b0d526decee141a649d9ec8b6aa7fc1701f4674cc2f642b80"
     },
     {
       "path": "src/cad-drill-stock-native.js",
