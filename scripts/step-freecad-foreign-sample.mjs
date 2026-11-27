@@ -65,7 +65,6 @@ const env = {};
 for (const [key, value] of Object.entries(process.env))
   if (!/(KEY|TOKEN|SECRET|PASSWORD|CREDENTIAL|API)/i.test(key)) env[key] = value;
 Object.assign(env, {
-  HOME: profile,
   APPDATA: path.join(profile, 'user'),
   FREECAD_USER_HOME: path.join(profile, 'user'),
   FREECAD_USER_DATA: path.join(profile, 'data'),
