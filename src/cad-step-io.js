@@ -331,7 +331,7 @@ function occurrenceLocation(oc, objects, placement) {
 // definitionId may share a definition, so every further use of an already added
 // native shape gets a private BRep copy. IsPartner compares the TShape
 // regardless of a cached location, not only the current JS wrapper.
-function uniqueDefinitionShape(oc, objects, used, shape) {
+function uniqueDefinitionShape(oc, objects, used, shape, explicitDefinition) {
   const reused = used.some((other) => {
     if (other === shape) return true;
     try {
@@ -340,7 +340,9 @@ function uniqueDefinitionShape(oc, objects, used, shape) {
       return false;
     }
   });
-  if (!reused) {
+  // The STEP writer can change native orientation flags. Keep the caller's
+  // definition stable for comparisons and repeated exports.
+  if (!explicitDefinition && !reused) {
     used.push(shape);
     return shape;
   }
@@ -457,7 +459,11 @@ export function exportCadStep(oc, parts, { assemblyName, assemblyTree } = {}) {
       if (part.opacity !== undefined && (!Number.isFinite(part.opacity) || part.opacity < 0 || part.opacity > 1))
         throw Error('Ungültige STEP-Transparenz.');
       const label = objects.keep(
-          shapes.AddShape(uniqueDefinitionShape(oc, objects, definitionShapes, part.shape), false, true),
+          shapes.AddShape(
+            uniqueDefinitionShape(oc, objects, definitionShapes, part.shape, definitionId !== null),
+            false,
+            true,
+          ),
         ),
         name = objects.keep(new oc.TCollection_ExtendedString(stepPartName(part.name), true));
       objects.keep(oc.TDataStd_Name.Set(label, name));
