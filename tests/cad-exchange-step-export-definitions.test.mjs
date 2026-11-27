@@ -472,3 +472,25 @@ test('Definition and placement inputs are validated before export', () => {
     f.close();
   }
 });
+
+test('Assembly occurrences support a rigid placement around X and reject scaling and reflections', () => {
+  const f = placedFixture();
+  try {
+    const pose = [1, 0, 0, 0, 0, 0, 1, 0, 0, -1, 0, 0, 40, 20, 30, 1];
+    const placed = [...f.parts];
+    placed[2] = { ...placed[2], placement: { matrix: pose } };
+    const result = importCadStepAssembly(oc, exportCadStep(oc, placed, { assemblyTree: f.tree }));
+    const bearing = result[0].children[1].children[1];
+    // The box is centred at the local origin. Rotation about X swaps its
+    // 6 mm depth and 4 mm height around the translated centre.
+    nearBounds(bearing.stats, [35, 18, 27], [45, 22, 33]);
+    for (const x of [-1, 2]) {
+      const invalid = [...pose];
+      invalid[0] = x;
+      placed[2].placement = { matrix: invalid };
+      assert.throws(() => exportCadStep(oc, placed, { assemblyTree: f.tree }), /starre Lage/);
+    }
+  } finally {
+    f.close();
+  }
+});

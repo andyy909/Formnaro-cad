@@ -173,12 +173,35 @@ function stepPartPresentation(part) {
   return JSON.stringify([(part.color ?? '').toLowerCase(), part.opacity ?? 1, faces]);
 }
 
-// Placement means the local occurrence location of a definition; the shape is
-// then the unplaced definition. Only a translation and a rotation about Z are
-// supported, both in millimetres and radians.
+// STEP occurrences take a proper rigid transform. Formnaro matrices store
+// columns and millimetres. gp_Trsf.SetValues takes rows.
+export function isRigidStepPlacement(matrix) {
+  if (
+    !Array.isArray(matrix) ||
+    matrix.length !== 16 ||
+    !Array.from(matrix).every(Number.isFinite) ||
+    matrix[3] ||
+    matrix[7] ||
+    matrix[11] ||
+    matrix[15] !== 1
+  )
+    return false;
+  const [a, b, c] = [0, 4, 8].map((index) => matrix.slice(index, index + 3));
+  const dot = (left, right) => left.reduce((sum, value, index) => sum + value * right[index], 0);
+  const cross = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  return [dot(a, a) - 1, dot(b, b) - 1, dot(c, c) - 1, dot(a, b), dot(a, c), dot(b, c), dot(cross, c) - 1].every(
+    (value) => Math.abs(value) <= 1e-8,
+  );
+}
+
 function stepPlacement(placement) {
   if (placement === undefined || placement === null) return null;
   if (typeof placement !== 'object' || Array.isArray(placement)) throw Error('Ungültige STEP-Platzierung.');
+  if (Object.hasOwn(placement, 'matrix')) {
+    if (Object.keys(placement).length !== 1 || !isRigidStepPlacement(placement.matrix))
+      throw Error('Ungültige STEP-Platzierung: Die Matrix muss eine starre Lage beschreiben.');
+    return [...placement.matrix];
+  }
   if (Object.keys(placement).some((key) => key !== 'translation' && key !== 'rotationZ'))
     throw Error('Ungültige STEP-Platzierung.');
   const translation = placement.translation ?? [0, 0, 0],
@@ -187,7 +210,9 @@ function stepPlacement(placement) {
     throw Error('Ungültige STEP-Platzierung: translation benötigt drei endliche Zahlen.');
   if (!Number.isFinite(rotationZ))
     throw Error('Ungültige STEP-Platzierung: rotationZ benötigt eine endliche Zahl in Radiant.');
-  return { translation: [...translation], rotationZ };
+  const cos = Math.cos(rotationZ),
+    sin = Math.sin(rotationZ);
+  return [cos, sin, 0, 0, -sin, cos, 0, 0, 0, 0, 1, 0, ...translation, 1];
 }
 
 // Resolve every optional definition input before any XCAF label exists. Parts
@@ -225,12 +250,9 @@ function planStepDefinitions(oc, parts) {
 
 function occurrenceLocation(oc, objects, placement) {
   const transform = objects.keep(new oc.gp_Trsf());
-  if (placement.rotationZ !== 0) {
-    const origin = objects.keep(new oc.gp_Pnt(0, 0, 0)),
-      direction = objects.keep(new oc.gp_Dir(0, 0, 1));
-    transform.SetRotation(objects.keep(new oc.gp_Ax1(origin, direction)), placement.rotationZ);
-  }
-  transform.SetTranslationPart(objects.keep(new oc.gp_Vec(...placement.translation)));
+  transform.SetValues(
+    ...[0, 1, 2].flatMap((row) => [placement[row], placement[4 + row], placement[8 + row], placement[12 + row]]),
+  );
   return objects.keep(new oc.TopLoc_Location(transform));
 }
 
