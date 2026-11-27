@@ -4,8 +4,8 @@
 // meshes. The CAD renderer keeps receiving independent world meshes in
 // millimetres with Z up. Tracks stay in their original glTF local space:
 //
-//   - `times` are seconds, strictly increasing from zero.
-//   - `translation` and `scale` values are glTF local metres on the Y-up axes.
+//   - `times` are non-negative seconds in strictly increasing order.
+//   - `translation` uses metres on glTF's Y-up axes. `scale` is dimensionless.
 //   - `rotation` values are XYZW quaternions in the target node's parent space.
 //   - `values` are flat, one keyframe after another, exactly as stored in the
 //     glTF accessor: SCALAR times plus VEC3 (translation/scale) or VEC4
@@ -73,7 +73,7 @@ export function gltfAnimationClips(document, accessor, hierarchy) {
     if (channelCount > GLTF_ANIMATION_LIMITS.channels)
       fail(`glTF enthält zu viele Animationskanäle (maximal ${GLTF_ANIMATION_LIMITS.channels}).`);
     const name =
-      typeof animation.name === 'string' && animation.name
+      typeof animation.name === 'string' && animation.name.trim()
         ? animation.name.replace(/[\x00-\x1f]/g, ' ').slice(0, 200)
         : 'Animation ' + (animationIndex + 1);
     const seen = new Set(),
@@ -86,17 +86,19 @@ export function gltfAnimationClips(document, accessor, hierarchy) {
       const nodeIndex = target.node;
       if (!Number.isSafeInteger(nodeIndex) || nodeIndex < 0 || nodeIndex >= (document.nodes?.length ?? 0))
         fail('glTF-Animationsziel verweist auf keinen gültigen Knoten.');
-      if (!hierarchy.byIndex.has(nodeIndex)) fail('glTF-Animationsziel liegt außerhalb der geladenen Szene.');
+      const node = hierarchy.byIndex.get(nodeIndex);
+      if (!node) continue;
+      if (node.matrix) fail('Animierte glTF-Knoten benötigen getrennte Lage, Drehung und Skalierung.');
       const key = nodeIndex + ':' + target.path;
       if (seen.has(key)) fail('Doppelter glTF-Animationskanal für denselben Knoten und Pfad.');
       seen.add(key);
-      const sampler = samplers[channel.sampler];
+      const sampler = Number.isSafeInteger(channel.sampler) && channel.sampler >= 0 ? samplers[channel.sampler] : null;
       if (!sampler || typeof sampler !== 'object' || Array.isArray(sampler)) fail('glTF-Animationssampler fehlt.');
       const interpolation = sampler.interpolation ?? 'LINEAR';
       if (!['LINEAR', 'STEP'].includes(interpolation))
         fail('Nicht unterstützte glTF-Interpolation: ' + String(interpolation) + '.');
       const times = accessor(sampler.input, 1, { animation: true });
-      if (times.length < 2) fail('glTF-Animationsspur benötigt mindestens zwei Zeitpunkte.');
+      if (!times.length) fail('glTF-Animationsspur benötigt mindestens einen Zeitpunkt.');
       const components = target.path === 'rotation' ? 4 : 3,
         values = accessor(sampler.output, components, { animation: true });
       if (values.length !== times.length * components) fail('glTF-Animationswerte passen nicht zu den Zeitpunkten.');
@@ -113,11 +115,12 @@ export function gltfAnimationClips(document, accessor, hierarchy) {
         fail(`glTF enthält zu viele Animationsschlüssel (maximal ${GLTF_ANIMATION_LIMITS.keyframes}).`);
       tracks.push({ nodeIndex, path: target.path, interpolation, times, values });
     }
-    clips.push({
-      name,
-      duration: Math.max(...tracks.map((track) => track.times[track.times.length - 1])),
-      tracks,
-    });
+    if (tracks.length)
+      clips.push({
+        name,
+        duration: Math.max(...tracks.map((track) => track.times[track.times.length - 1])),
+        tracks,
+      });
   });
   return clips;
 }

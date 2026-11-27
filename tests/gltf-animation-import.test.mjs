@@ -2,8 +2,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CAD_GLTF_PART_ID_KEY } from '../src/cad-gltf-node-identity.js';
 import { cadGltf } from '../src/cad-mesh-formats.js';
-import { gltfToGlb, parseGltf } from '../src/exchange-formats.js';
+import { gltfToGlb, parseGltf, readExchangeFile } from '../src/exchange-formats.js';
 import { GLTF_ANIMATION_LIMITS } from '../src/gltf-animation-import.js';
+import { Matrix4, Vector3 } from 'three';
+import { cadMotionScene, compileCadMotionClip } from '../src/cad-motion-clips.js';
+import { createCadProject, parseCadProject, serializeCadProject } from '../src/cad-project.js';
+import { encodeFnpackProject } from '../src/cad-fnpack-data.js';
+import { openFnpack, writeFnpack } from '../backend/fnpack.cjs';
+import { mkdtemp, unlink, rmdir } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 const encoder = new TextEncoder();
 
@@ -247,10 +255,6 @@ test('Malformed or unsupported animation data fails only in the opt-in import', 
   await reject((document) => (document.accessors[2].componentType = 5123), /Accessor/);
   await reject((document) => (document.animations[0].channels[0].target.node = 99), /gültigen Knoten/);
   await reject((document) => (document.animations[0].channels[0].sampler = 7), /sampler fehlt/i);
-  await reject((document) => {
-    document.nodes.push({ name: 'Fern', mesh: 0 });
-    document.animations[0].channels[0].target.node = 3;
-  }, /außerhalb der geladenen Szene/);
 
   await assert.rejects(
     parseGltf(
@@ -290,4 +294,97 @@ test('Malformed or unsupported animation data fails only in the opt-in import', 
   assert.match(statics.warnings[0], /statische Ausgangsstellung/);
   assert.equal(statics.parts.length, 2);
   await assert.rejects(parseGltf(unsupported.encode(), { binary: true, animations: true }), /Interpolation/);
+});
+
+test('a constant key is accepted and channels from a different scene are omitted', async () => {
+  const { document, encode } = syntheticGlb({ translationTimes: [1], translationValues: [0, 0.25, 0] });
+  document.nodes.push({ name: 'Andere Szene', mesh: 0 });
+  document.animations[0].channels[1].target.node = 3;
+  const result = await parseGltf(encode(), { binary: true, animations: true });
+  assert.equal(result.clips[0].duration, 1);
+  assert.deepEqual(
+    result.clips[0].tracks.map((track) => track.times),
+    [[1]],
+  );
+});
+
+test('external glTF buffers resolve relative to their document and can supply animations offline', async () => {
+  const { document, binary, encode } = syntheticGlb();
+  const expected = await parseGltf(encode(), { binary: true, animations: true });
+  document.buffers[0].uri = '../Daten/Motor%20links.bin';
+  const input = gltfFile('Welle.gltf', 'Projekt/Modelle/Welle.gltf', JSON.stringify(document));
+  const buffer = gltfFile('Motor links.bin', 'Projekt/Daten/Motor links.bin', binary);
+  const different = gltfFile('Motor links.bin', 'Projekt/Anders/Motor links.bin', new Uint8Array(0));
+  const result = await readExchangeFile(input, { files: [input, different, buffer], animations: true });
+  assert.deepEqual(result, expected);
+  await assert.rejects(readExchangeFile(input, { files: [different], animations: true }), /Begleitdatei fehlt/);
+  await assert.rejects(readExchangeFile(input, { files: [buffer, buffer], animations: true }), /mehrdeutig/);
+  document.buffers[0].uri = 'https://example.invalid/Motor.bin';
+  await assert.rejects(
+    readExchangeFile(gltfFile('Welle.gltf', '', JSON.stringify(document)), { files: [buffer], animations: true }),
+    /Externe oder ungültige/,
+  );
+});
+
+function gltfFile(name, relativePath, content) {
+  const file = new File([content], name);
+  Object.defineProperty(file, 'webkitRelativePath', { value: relativePath });
+  return file;
+}
+
+test('motion samples CAD millimetres, restores independent placements and survives both project formats', async (t) => {
+  const { encode } = syntheticGlb();
+  const result = await parseGltf(encode(), { binary: true, animations: true });
+  const ids = ['moving', 'same-name'];
+  const transform = new Matrix4().makeRotationY(Math.PI / 2).setPosition(10, 20, 30);
+  const project = createCadProject({
+    nodes: result.parts.map((part, i) => ({
+      id: ids[i],
+      kind: 'referenceMesh',
+      name: part.name,
+      layerId: 'default',
+      mesh: part.mesh,
+      color: part.color,
+      transform: transform.toArray(),
+    })),
+    motionClips: { version: 1, scenes: [cadMotionScene(result, ids, 'Antrieb.glb')] },
+  });
+  assert.equal(project.version, 42);
+  assert.equal(createCadProject().version, 5);
+  assert.throws(() => parseCadProject({ ...project, version: 41 }), /Bewegungsclips/);
+  const reopened = parseCadProject(serializeCadProject(project));
+  const scene = reopened.motionClips.scenes[0];
+  const playback = compileCadMotionClip(scene, scene.clips[0], reopened.nodes);
+  assert.equal(playback.boundParts, 1);
+  const near = (actual, expected) => actual.forEach((v, i) => assert.ok(Math.abs(v - expected[i]) < 1e-8));
+  const restVertex = new Vector3(1000, 0, 500);
+  for (const [time, localResult] of [
+    [0, [1000, 0, 500]],
+    [0.5, [1000, 0, 625]],
+    [1, [1000, 0, 750]],
+    [1.5, [1000, 0, 875]],
+    [2, [-1000, 0, 1000]],
+  ]) {
+    const [sample] = playback.placements(time);
+    assert.equal(sample.rootId, 'moving');
+    const displayed = restVertex.clone().applyMatrix4(transform).applyMatrix4(new Matrix4().fromArray(sample.delta));
+    near(displayed.toArray(), new Vector3(...localResult).applyMatrix4(transform).toArray());
+  }
+  assert.deepEqual(compileCadMotionClip(scene, scene.clips[0], [reopened.nodes[1]]).placements(1), []);
+  assert.deepEqual(reopened, project);
+  const folder = await mkdtemp(join(tmpdir(), 'formnaro-motion-test-'));
+  const file = join(folder, 'animation.fnpack');
+  t.after(async () => {
+    await unlink(file).catch((error) => {
+      if (error.code !== 'ENOENT') throw error;
+    });
+    await rmdir(folder);
+  });
+  await writeFnpack(file, encodeFnpackProject(project));
+  const packed = await openFnpack(file);
+  try {
+    assert.deepEqual(parseCadProject(packed.index.project).motionClips, project.motionClips);
+  } finally {
+    await packed.close();
+  }
 });

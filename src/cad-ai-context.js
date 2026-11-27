@@ -24,7 +24,7 @@ import { SCHEMAS } from './parameters.js';
 import { COMMAND_SCHEMA, TARGET_SCHEMA, CAD_MODELING_COMMAND_SCHEMAS } from './command-schema.js';
 import { CAD_FONTS } from './cad-fonts.js';
 import { FORMNARO_VERSION } from './version.js';
-import { DRAWING_BALLOON_PROJECT_VERSION, isSupportedCadProjectVersion } from './cad-project.js';
+import { MOTION_CLIP_PROJECT_VERSION, isSupportedCadProjectVersion } from './cad-project.js';
 import { MESH_AI_COMMAND_SCHEMAS, MESH_AI_SHAPE_IDS } from './cad-mixed-ai.js';
 import { AI_RESULT_CHECKS_SCHEMA } from './cad-ai-result-checks.js';
 import { AI_PROGRAM_SCHEMAS, AI_PROGRAM_TOOLS } from './cad-ai-program.js';
@@ -37,7 +37,7 @@ import { PROGRAM_ASSISTANT_CONTRACT } from './cad-program-help.js';
 import { CAD_AI_FEATURE_COMMAND_SCHEMA } from './cad-ai-feature-automation.js';
 
 const supportedProjectVersions = Array.from(
-  { length: DRAWING_BALLOON_PROJECT_VERSION },
+  { length: MOTION_CLIP_PROJECT_VERSION },
   (_, index) => index + 1,
 ).filter(isSupportedCadProjectVersion);
 
@@ -359,7 +359,7 @@ export function cadAIContext(fonts = CAD_FONTS) {
     application: 'Formnaro',
     version: FORMNARO_VERSION,
     apiVersion: 1,
-    projectVersion: DRAWING_BALLOON_PROJECT_VERSION,
+    projectVersion: MOTION_CLIP_PROJECT_VERSION,
     supportedProjectVersions: [...supportedProjectVersions],
     units: 'mm',
     programTools: structuredClone(AI_PROGRAM_TOOLS),

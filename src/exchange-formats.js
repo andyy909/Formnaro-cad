@@ -307,7 +307,10 @@ function glbDocument(bytes) {
   if (!json) fail('GLB-JSON fehlt.');
   return { json, bin };
 }
-export async function parseGltf(input, { binary = false, files = [], animations = false } = {}) {
+export async function parseGltf(
+  input,
+  { binary = false, files = [], animations = false, describeAnimations = false, documentPath = '' } = {},
+) {
   const bytes = typeof input === 'string' ? new TextEncoder().encode(input) : new Uint8Array(input);
   if (bytes.length > EXCHANGE_LIMITS.fileBytes) fail('glTF-Datei ist größer als 50 MB.');
   const { json: g, bin } = binary ? glbDocument(bytes) : { json: JSON.parse(strFromU8(bytes)) },
@@ -317,7 +320,7 @@ export async function parseGltf(input, { binary = false, files = [], animations 
   for (const ext of g.extensionsRequired ?? [])
     if (!['KHR_mesh_quantization', 'KHR_materials_unlit'].includes(ext))
       fail('Nicht unterstützte erforderliche glTF-Erweiterung: ' + ext);
-  if (g.animations?.length && !animations)
+  if (g.animations?.length && !animations && !describeAnimations)
     c.warnings.add('Animationen werden als statische Ausgangsstellung importiert.');
   if (g.textures?.length) c.warnings.add('Texturen werden nicht übernommen; Objektfarben bleiben erhalten.');
   let total = bytes.length;
@@ -335,11 +338,12 @@ export async function parseGltf(input, { binary = false, files = [], animations 
       if (encoded.length > (EXCHANGE_LIMITS.expandedBytes * 4) / 3 + 4) fail('glTF-Datenpuffer ist zu groß.');
       data = Uint8Array.from(atob(encoded), (ch) => ch.charCodeAt(0));
     } else {
-      const name = pathName(buffer.uri),
-        matches = files.filter((f) => {
-          const path = f.webkitRelativePath || f.name;
-          return path === name || path.endsWith('/' + name) || f.name === name.split('/').at(-1);
-        });
+      const name = pathName(buffer.uri, dir(documentPath));
+      let matches = files.filter((f) => (f.webkitRelativePath || f.name) === name);
+      if (!matches.length && !documentPath.includes('/')) {
+        matches = files.filter((f) => f.webkitRelativePath?.endsWith('/' + name));
+        if (!matches.length) matches = files.filter((f) => !f.webkitRelativePath && f.name === name.split('/').at(-1));
+      }
       if (matches.length !== 1)
         fail('glTF-Begleitdatei fehlt oder ist mehrdeutig: ' + name + '. Bitte zusammen mit der glTF-Datei auswählen.');
       if (matches[0].size > EXCHANGE_LIMITS.expandedBytes) fail('glTF-Begleitdatei ist zu groß.');
@@ -518,6 +522,7 @@ export async function parseGltf(input, { binary = false, files = [], animations 
   }
   for (const root of roots) visit(root, basis);
   const result = c.result();
+  if (describeAnimations) result.hasAnimations = Array.isArray(g.animations) && g.animations.length > 0;
   if (hierarchy) {
     result.clips = gltfAnimationClips(g, accessor, hierarchy);
     result.nodes = hierarchy.nodes.sort((a, b) => a.index - b.index);
@@ -526,12 +531,19 @@ export async function parseGltf(input, { binary = false, files = [], animations 
   return result;
 }
 
-export async function readExchangeFile(file, { files = [] } = {}) {
+export async function readExchangeFile(file, { files = [], animations = false, describeAnimations = false } = {}) {
   if (file.size > EXCHANGE_LIMITS.fileBytes) fail('Importdatei ist größer als 50 MB.');
   const ext = file.name.split('.').at(-1).toLowerCase(),
     bytes = await file.arrayBuffer();
   if (ext === '3mf') return parseThreeMF(bytes);
-  if (ext === 'glb' || ext === 'gltf') return parseGltf(bytes, { binary: ext === 'glb', files });
+  if (ext === 'glb' || ext === 'gltf')
+    return parseGltf(bytes, {
+      binary: ext === 'glb',
+      files,
+      animations,
+      describeAnimations,
+      documentPath: file.webkitRelativePath || file.name,
+    });
   fail('Nicht unterstütztes Austauschformat.');
 }
 

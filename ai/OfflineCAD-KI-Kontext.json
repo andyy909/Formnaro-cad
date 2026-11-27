@@ -1082,9 +1082,9 @@
     ]
   },
   "application": "Formnaro",
-  "version": "0.148.0",
+  "version": "0.152.0",
   "apiVersion": 1,
-  "projectVersion": 41,
+  "projectVersion": 42,
   "supportedProjectVersions": [
     5,
     7,
@@ -1120,7 +1120,8 @@
     38,
     39,
     40,
-    41
+    41,
+    42
   ],
   "units": "mm",
   "programTools": {

@@ -10,6 +10,7 @@ import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
 import { SVGLoader } from 'three/addons/loaders/SVGLoader.js';
 import { CAD_PROJECT_LIMITS } from '../cad-project.js';
 import { readExchangeFile, exchangeImportSummary } from '../exchange-formats.js';
+import { cadMotionScene } from '../cad-motion-clips.js';
 import {
   hasLocalStlConverter,
   conversionControls,
@@ -72,6 +73,7 @@ export function createImportExport({
       current = () => true,
       files = [],
       exchange,
+      animations = false,
       asMesh = false,
       asSketch = false,
       dxfDocument,
@@ -137,10 +139,9 @@ export function createImportExport({
     let proposal;
 
     if (['3mf', 'glb', 'gltf'].includes(ext)) {
-      const revision = controller.revision(),
-        result = exchange ?? (await readExchangeFile(file, { files }));
-
-      if (!current() || controller.revision() !== revision) throw Error('Import abgebrochen oder Projekt geändert.');
+      const result =
+        (animations && !exchange?.clips ? null : exchange) ?? (await readExchangeFile(file, { files, animations }));
+      checkImport();
 
       const draft = controller.snapshot(),
         ids = [];
@@ -161,11 +162,13 @@ export function createImportExport({
           mesh: part.mesh,
         });
       }
+      const motion = result.clips?.length ? cadMotionScene(result, ids, file.name) : null;
+      if (motion) draft.motionClips = { version: 1, scenes: [...(draft.motionClips?.scenes ?? []), motion] };
 
       proposal = await controller.preview(undefined, {
         project: draft,
-        revision,
-        label: 'Austauschdatei als Netzreferenzen importieren',
+        revision: importRevision,
+        label: motion ? 'Teile und Bewegungsclips importieren' : 'Austauschdatei als Netzreferenzen importieren',
       });
 
       if (!current()) {
@@ -442,7 +445,7 @@ export function createImportExport({
 
     if (/\.(3mf|glb|gltf)$/i.test(file.name)) {
       const revision = controller.revision(),
-        exchange = await readExchangeFile(file, { files });
+        exchange = await readExchangeFile(file, { files, describeAnimations: true });
       if (domainRevision !== state.easyDomainRevision)
         throw new DOMException('Arbeitsbereich während des Imports geändert.', 'AbortError');
       if (controller.revision() !== revision) throw Error('Projekt inzwischen verändert. Import erneut starten.');
@@ -450,7 +453,11 @@ export function createImportExport({
       modal(
         'Teile importieren',
         exchangeImportSummary(exchange, { cad: true }) +
-          '<label class="dialog-label">Verwendung<select id="exchange-kind"><option value="reference">Ansichtsvorlagen</option><option value="mesh">Bearbeitbare Netzteile</option></select></label><p>Auch offene Netze lassen sich als Netzteile anzeigen und speichern. Körperwerkzeuge benötigen eine zusätzliche Prüfung.</p><p id="exchange-status" role="status"></p><div class="modal-actions"><button id="exchange-cancel">Abbrechen</button><button id="exchange-import" class="primary">Importieren</button></div>',
+          '<label class="dialog-label">Verwendung<select id="exchange-kind"><option value="reference">Ansichtsvorlagen</option><option value="mesh">Bearbeitbare Netzteile</option></select></label>' +
+          (exchange.hasAnimations
+            ? '<label class="dialog-label"><input id="exchange-animations" type="checkbox" checked> Bewegungsclips übernehmen</label><p>Öffne die Clips in „Normal“ unter „CAD-Werkzeuge“ und „Gelenke“.</p>'
+            : '') +
+          '<p>Auch offene Netze lassen sich als Netzteile anzeigen und speichern. Körperwerkzeuge benötigen eine zusätzliche Prüfung.</p><p id="exchange-status" role="status"></p><div class="modal-actions"><button id="exchange-cancel">Abbrechen</button><button id="exchange-import" class="primary">Importieren</button></div>',
       );
 
       $('exchange-kind').value =
@@ -485,7 +492,13 @@ export function createImportExport({
         importing = true;
         try {
           if (controller.revision() !== revision) throw Error('Projekt inzwischen verändert. Import erneut starten.');
-          await importFile(file, { files, exchange, asMesh: $('exchange-kind').value === 'mesh', current });
+          await importFile(file, {
+            files,
+            exchange,
+            animations: !!$('exchange-animations')?.checked,
+            asMesh: $('exchange-kind').value === 'mesh',
+            current,
+          });
           importing = false;
           active = false;
           detach();
