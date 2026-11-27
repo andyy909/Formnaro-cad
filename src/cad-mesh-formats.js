@@ -1,6 +1,7 @@
 import { zipSync, strToU8 } from 'fflate';
 import { Color } from 'three';
 import { cadExportTriangleNormal } from './cad-export-triangles.js';
+import { CAD_GLTF_PART_ID_KEY } from './cad-gltf-node-identity.js';
 import { gltfToGlb } from './exchange-formats.js';
 
 const xml = (value) =>
@@ -32,6 +33,7 @@ function valid(parts) {
     if (
       typeof part.name !== 'string' ||
       part.name.length > 1000 ||
+      (part.id !== undefined && (typeof part.id !== 'string' || !part.id || part.id.length > 1000)) ||
       (part.color !== undefined && !/^#[\da-f]{6}$/i.test(part.color)) ||
       (part.opacity !== undefined && (!Number.isFinite(part.opacity) || part.opacity < 0 || part.opacity > 1))
     )
@@ -45,6 +47,41 @@ function normal(a, b, c) {
 }
 const point = (vertices, index) => vertices.slice(index * 3, index * 3 + 3);
 const asciiName = (name) => name.replace(/[\r\n\x00-\x1f]/g, ' ').trim() || 'CAD';
+
+function gltfDataUri(bytes) {
+  let binary = '';
+  for (let k = 0; k < bytes.length; k += 8192) binary += String.fromCharCode(...bytes.subarray(k, k + 8192));
+  return 'data:application/octet-stream;base64,' + btoa(binary);
+}
+
+// A translation clip is given in seconds and CAD world axes in millimetres,
+// relative to the part's static exported pose. It is resolved by the stable
+// part ID only; display names may be equal across parts.
+function gltfTranslationTrack(parts, clip) {
+  if (clip === undefined || clip === null) return null;
+  if (typeof clip !== 'object' || Array.isArray(clip)) throw Error('Ungültige GLTF-Translationsspur.');
+  if (typeof clip.partId !== 'string' || !clip.partId)
+    throw Error('GLTF-Translationsspur benötigt eine gültige Teile-ID.');
+  if (clip.name !== undefined && (typeof clip.name !== 'string' || !clip.name || clip.name.length > 1000))
+    throw Error('Ungültiger GLTF-Translationsspurname.');
+  const { times, offsets } = clip;
+  if (!Array.isArray(times) || times.length < 2)
+    throw Error('GLTF-Translationsspur benötigt mindestens zwei Zeitpunkte.');
+  if (!Array.isArray(offsets) || offsets.length !== times.length)
+    throw Error('GLTF-Translationsspur benötigt je Zeitpunkt einen Versatz.');
+  let previous = -Infinity;
+  for (const time of times) {
+    if (!Number.isFinite(time) || time < 0 || time <= previous)
+      throw Error('GLTF-Translationszeiten müssen nicht negativ und aufsteigend sein.');
+    previous = time;
+  }
+  for (const offset of offsets)
+    if (!Array.isArray(offset) || offset.length !== 3 || offset.some((value) => !Number.isFinite(value)))
+      throw Error('Ungültiger GLTF-Translationsversatz.');
+  const nodes = parts.flatMap((part, index) => (part.id === clip.partId ? [index] : []));
+  if (!nodes.length) throw Error('GLTF-Translationsspur verweist auf kein exportiertes Teil.');
+  return { nodes, times, offsets, name: clip.name ?? parts[nodes[0]].name };
+}
 
 // ASCII STL carries round-trip double coordinates, avoiding the binary STL
 // float32 loss at large world offsets. Separate solids are retained as blocks.
@@ -133,9 +170,10 @@ export function cadThreeMf(parts) {
   });
 }
 
-export function cadGltf(parts, { roundingBudget = 0.005 } = {}) {
+export function cadGltf(parts, { roundingBudget = 0.005, translationClip } = {}) {
   valid(parts);
   if (!Number.isFinite(roundingBudget) || roundingBudget <= 0) throw Error('Ungültiges GLTF-Genauigkeitsbudget.');
+  const track = gltfTranslationTrack(parts, translationClip);
   const out = {
     asset: { version: '2.0', generator: 'Formnaro CAD' },
     scene: 0,
@@ -168,9 +206,7 @@ export function cadGltf(parts, { roundingBudget = 0.005 } = {}) {
     const bytes = new Uint8Array(positions.byteLength + indices.byteLength);
     bytes.set(new Uint8Array(positions.buffer));
     bytes.set(new Uint8Array(indices.buffer), positions.byteLength);
-    let binary = '';
-    for (let k = 0; k < bytes.length; k += 8192) binary += String.fromCharCode(...bytes.subarray(k, k + 8192));
-    out.buffers.push({ byteLength: bytes.length, uri: 'data:application/octet-stream;base64,' + btoa(binary) });
+    out.buffers.push({ byteLength: bytes.length, uri: gltfDataUri(bytes) });
     const view = out.bufferViews.length,
       accessor = out.accessors.length;
     out.bufferViews.push(
@@ -209,12 +245,54 @@ export function cadGltf(parts, { roundingBudget = 0.005 } = {}) {
     out.meshes.push({ primitives: [{ attributes: { POSITION: accessor }, indices: accessor + 1, material: i }] });
     out.nodes.push({
       name: part.name,
+      ...(part.id === undefined ? {} : { extras: { [CAD_GLTF_PART_ID_KEY]: part.id } }),
       mesh: i,
       rotation: [-Math.SQRT1_2, 0, 0, Math.SQRT1_2],
       translation: [center[0] / 1000, center[2] / 1000, -center[1] / 1000],
     });
     out.scenes[0].nodes.push(i);
   });
+  if (track) {
+    const times = new Float32Array(track.times),
+      sampleBytes = track.offsets.length * 3 * 4,
+      bytes = new Uint8Array(times.byteLength + sampleBytes * track.nodes.length),
+      buffer = out.buffers.length,
+      timeView = out.bufferViews.length,
+      timeAccessor = out.accessors.length,
+      samplers = [],
+      channels = [];
+    bytes.set(new Uint8Array(times.buffer));
+    out.bufferViews.push({ buffer, byteOffset: 0, byteLength: times.byteLength });
+    out.accessors.push({
+      bufferView: timeView,
+      componentType: 5126,
+      count: times.length,
+      type: 'SCALAR',
+      min: [times[0]],
+      max: [times[times.length - 1]],
+    });
+    // Material groups of one logical part share its ID. Their static local
+    // centers differ, so every node gets its own absolute translation accessor.
+    track.nodes.forEach((nodeIndex, node) => {
+      const base = out.nodes[nodeIndex].translation,
+        values = new Float32Array(track.offsets.length * 3),
+        byteOffset = times.byteLength + node * sampleBytes,
+        valueView = out.bufferViews.length,
+        valueAccessor = out.accessors.length;
+      track.offsets.forEach((offset, i) => {
+        values[i * 3] = base[0] + offset[0] / 1000;
+        values[i * 3 + 1] = base[1] + offset[2] / 1000;
+        values[i * 3 + 2] = base[2] - offset[1] / 1000;
+      });
+      bytes.set(new Uint8Array(values.buffer), byteOffset);
+      out.bufferViews.push({ buffer, byteOffset, byteLength: values.byteLength });
+      out.accessors.push({ bufferView: valueView, componentType: 5126, count: times.length, type: 'VEC3' });
+      samplers.push({ input: timeAccessor, output: valueAccessor, interpolation: 'LINEAR' });
+      channels.push({ sampler: node, target: { node: nodeIndex, path: 'translation' } });
+    });
+    out.buffers.push({ byteLength: bytes.length, uri: gltfDataUri(bytes) });
+    out.animations = [{ name: track.name, samplers, channels }];
+  }
   return JSON.stringify(out);
 }
 
