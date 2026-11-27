@@ -180,6 +180,7 @@ export function importStepProject(project, tree, options = {}) {
 
   const layerId = options.layerId ?? project.activeLayerId,
     parentId = options.folderId ?? project.activeFolderId ?? null,
+    hasAssembly = tree.length > 1 || Array.isArray(tree[0]?.children),
     base =
       options.transform === undefined || options.transform === null ? null : validateAffineMatrix(options.transform),
     takenNodeIds = new Set(),
@@ -256,7 +257,7 @@ export function importStepProject(project, tree, options = {}) {
     leafAppearance(item, node);
     const faces = leafFaceColors(item);
     if (faces?.length) node.metadata.stepFaceColors = faces;
-    if (frame.definitionId !== null)
+    if (hasAssembly && frame.definitionId !== null)
       node.definitionId = definition(frame.definitionId, frame.definitionName, name, node.id);
     nodes.push(node);
     ids.push(node.id);

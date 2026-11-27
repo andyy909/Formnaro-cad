@@ -24,10 +24,11 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { loadCadKernel } from '../../src/cad-kernel-loader.js';
-import { importCadStepAssembly, stepPartName } from '../../src/cad-step-io.js';
+import { stepPartName } from '../../src/cad-step-io.js';
 import { buildCadRecipe } from '../../src/cad-recipes.js';
 import { readCadBrep, transformCad, cadBounds } from '../../src/cad-native-kernel.js';
 import { stepOccurrenceFixture } from '../../tests/fixtures/cad-exchange-step-occurrences.mjs';
+import { importStepWorldTree } from '../../tests/fixtures/cad-step-world-tree.mjs';
 
 const requireIdentity = process.argv.includes('--require-identity');
 const oc = await loadCadKernel({ print: () => {}, printErr: () => {} });
@@ -262,7 +263,7 @@ try {
 
 // --- 3. Bridge JSON contract on the rotated nested fixture ----------------
 const bytes = stepOccurrenceFixture(oc),
-  tree = importCadStepAssembly(oc, bytes);
+  tree = importStepWorldTree(oc, bytes);
 assert.equal(tree.length, 1);
 assert.equal(tree[0].name, 'Prüfbaugruppe');
 assert.deepEqual(
@@ -275,7 +276,7 @@ assert.deepEqual(
   driveNode.children.map((child) => child.name),
   ['Lager', 'Lager'],
 );
-// The unchanged importer path stays world-baked until the runtime is rebuilt.
+// Measure both reader generations in the assembled world frame.
 near(plateNode.stats.volume, 30000, 'Plattenvolumen');
 nearValues(
   [...plateNode.stats.bounds.min, ...plateNode.stats.bounds.max],
@@ -514,8 +515,12 @@ if (present[0].length === 0) {
 } else {
   for (const [leaf, expected] of ownWorld)
     nearValues(boundsOf(leaf.brep, chainOf(own, leaf)), expected, `${leaf.name} Einbaulage ohne doppelte Platzierung`);
-  for (const leaf of [ownFirst, ownSecond, ownBackFirst, ownBackSecond])
-    nearValues(boundsOf(leaf.brep), [-5, -3, 3, 5, 3, 7], `${leaf.name} eigene Definitionslage im BRep`);
+  // STEPCAF represents this fixture's authored 5 mm definition offset in the
+  // transferred placement chain. The BRep and the chain must carry it once.
+  for (const leaf of [ownFirst, ownSecond, ownBackFirst, ownBackSecond]) {
+    nearValues(boundsOf(leaf.brep), [-5, -3, -2, 5, 3, 2], `${leaf.name} lokale Definitionsgrenzen`);
+    near(chainOf(own, leaf)[11], 5, `${leaf.name} übertragener Z-Versatz`);
+  }
   for (const leaf of [ownPaintOne, ownPaintTwo])
     nearValues(boundsOf(leaf.brep), [-5, -3, -2, 5, 3, 2], `${leaf.name} Definitionsgeometrie ohne Einbaulage`);
   assert.equal(ownFirst.definitionId, ownBackSecond.definitionId, 'alle Bock-Vorkommen teilen eine Definition');

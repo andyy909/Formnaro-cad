@@ -23,6 +23,9 @@ import { encodeFnpackProject, materializedFnpackProject, createFnpackResolver } 
 import { CAD_QUALITY_DEFAULTS } from '../src/cad-quality.js';
 import { validateCadWorkspace } from '../src/cad-workspace.js';
 import { defaultLayout } from '../src/layout-preferences.js';
+import { loadCadKernel } from '../src/cad-kernel-loader.js';
+import { createCadService } from '../src/cad-service.js';
+import { stepOccurrenceFixture } from './fixtures/cad-exchange-step-occurrences.mjs';
 
 const { openFnpack, writeFnpack } = createRequire(import.meta.url)('../backend/fnpack.cjs');
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
@@ -453,4 +456,40 @@ test('D4: ein neu importiertes flaches STEP-Einzelteil bleibt ohne Definition in
   assert.deepEqual(packed.project.nodes[0].metadata.importedFile, { name: 'flansch.step', type: 'step' });
   assert.deepEqual(packed.project.nodes[0].transform, flat.nodes[0].transform);
   assert.equal(packed.project.nodes[0].geometryIdentity, undefined);
+});
+
+test('D5: real STEP import retains shared definitions and native positions after both fresh-process round trips', async (t) => {
+  const oc = await loadCadKernel({ print: () => {}, printErr: () => {} });
+  const service = createCadService({ oc });
+  t.after(() => service.dispose());
+  const project = createCadProject({ name: 'STEP-Rundlauf' });
+  service.stepAssembly(project, stepOccurrenceFixture(oc), { name: 'Lagerbaugruppe.step' });
+  const [, left, right] = project.nodes;
+  assert.equal(project.version, COMPONENT_DEFINITION_PROJECT_VERSION);
+  assert.equal(project.componentDefinitions.definitions.length, 2);
+  assert.equal(left.definitionId, right.definitionId);
+  assert.notEqual(left.id, right.id);
+  assert.equal(left.brep.data, right.brep.data);
+
+  const directory = tempDirectory(t),
+    read = freshReader(t, directory);
+  const ocad = path.join(directory, 'STEP-Rundlauf.ocad');
+  const pack = path.join(directory, 'STEP-Rundlauf.fnpack');
+  fs.writeFileSync(ocad, serializeCadProject(project));
+  await writeFnpack(pack, encodeFnpackProject(project));
+  const [reopened] = read('ocad', [ocad]);
+  const [packed] = read('fnpack', [pack]);
+  assert.equal(packed.blocks.length, 2);
+  for (const model of [reopened, packed.project]) {
+    assert.deepEqual(model.componentDefinitions, project.componentDefinitions);
+    assert.deepEqual(model.folders, project.folders);
+    assert.deepEqual(model.nodes, project.nodes);
+    const [first, second] = model.nodes.slice(1).map((node) => service.inspect(node).worldBounds.min);
+    for (const [actual, expected] of [
+      [first, [37, -5, -2]],
+      [second, [37, 7, -2]],
+    ]) {
+      actual.forEach((value, axis) => assert.ok(Math.abs(value - expected[axis]) < 1e-5));
+    }
+  }
 });
