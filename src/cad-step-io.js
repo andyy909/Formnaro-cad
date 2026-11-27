@@ -1,6 +1,13 @@
 import { validateCadSolid, writeCadBrep, readCadBrep } from './cad-native-kernel.js';
+import { planCadStepImportTree } from './cad-step-import-tree.js';
+
+const MAX_STEP_IMPORT_BYTES = 40 * 1024 * 1024,
+  MAX_STEP_DEFINITION_BYTES = 12 * 1024 * 1024;
 
 // XCAF structure is organization, never a Boolean union of overlapping parts.
+// The native document is validated and planned before any BRep is read, so an
+// older world-baked bridge and the occurrence bridge reach the same leaf shape:
+// local geometry plus a Formnaro column-major world transform.
 export function importCadStepAssembly(oc, bytes) {
   if (!(bytes instanceof Uint8Array) || !bytes.length || bytes.length > MAX_STEP_BYTES)
     throw Error('STEP-Import benötigt eine Datei bis 30 MB.');
@@ -17,39 +24,91 @@ export function importCadStepAssembly(oc, bytes) {
         'STEP-Baugruppe konnte nicht vollständig gelesen werden. Unterstützt werden eigenständige Dateien mit geschlossenen CAD-Teilen, bis 500 Teilen und 12 Ebenen. Externe STEP-Referenzen bitte vorher in eine Datei einbetten.',
       );
     }
-    const roots = JSON.parse(document);
-    let count = 0,
-      totalBytes = 0;
-    function visit(item, depth = 0) {
-      if (++count > 1000 || depth > 11 || typeof item.name !== 'string' || !item.name.trim() || item.name.length > 200)
-        throw Error('STEP-Baum überschreitet die Projektgrenzen (1000 Einträge, 12 Ebenen, Namen bis 200 Zeichen).');
-      if (item.children) {
-        item.children.forEach((child) => visit(child, depth + 1));
-        return;
-      }
-      const shape = readCadBrep(oc, item.brep);
-      try {
-        const checked = validateCadSolid(oc, shape),
-          data = writeCadBrep(oc, shape);
-        totalBytes += new TextEncoder().encode(data).length;
-        if (totalBytes > 40 * 1024 * 1024) throw Error('STEP-Baugruppe überschreitet das CAD-Projektbudget.');
-        item.brep = { format: 'OpenCascade-BRep', data, triangulation: false };
-        item.stats = {
-          bounds: { min: checked.bounds.min, max: checked.bounds.max },
-          volume: checked.volume,
-          solids: checked.solids,
-        };
-      } finally {
-        shape.delete();
-      }
+    let raw;
+    try {
+      raw = JSON.parse(document);
+    } catch {
+      throw Error('STEP-Baugruppe konnte nicht gelesen werden: Die native Antwort ist kein gültiges JSON.');
     }
-    roots.forEach((root) => visit(root));
-    return roots;
+    return importCadStepTree(oc, raw);
   } finally {
     try {
       oc.FS.unlink(path);
     } catch {}
   }
+}
+
+function stepImportFailure(error) {
+  const failure = error instanceof Error ? error : Error(String(error));
+  failure.message = `STEP-Baugruppe konnte nicht gelesen werden: ${failure.message}`;
+  return failure;
+}
+
+// Read every distinct definition exactly once. Occurrences of one definition
+// share the resulting bytes; each leaf receives its own wrapper and stats copy.
+export function importCadStepTree(oc, document) {
+  let plan;
+  try {
+    plan = planCadStepImportTree(document);
+  } catch (error) {
+    throw stepImportFailure(error);
+  }
+  const encoder = new TextEncoder(),
+    definitions = new Map();
+  let totalBytes = 0;
+  for (const definition of plan.definitions) {
+    const label = definition.name ?? definition.definitionId,
+      shape = readCadBrep(oc, definition.brep);
+    let data, checked;
+    try {
+      checked = validateCadSolid(oc, shape);
+      data = writeCadBrep(oc, shape);
+    } catch (error) {
+      error.message += ` [${label}]`;
+      throw error;
+    } finally {
+      shape.delete();
+    }
+    const bytes = encoder.encode(data).length;
+    if (bytes > MAX_STEP_DEFINITION_BYTES) throw Error(`STEP-Teil "${label}" überschreitet die BRep-Grenze.`);
+    totalBytes += bytes;
+    if (totalBytes > MAX_STEP_IMPORT_BYTES) throw Error('STEP-Baugruppe überschreitet das CAD-Projektbudget.');
+    definitions.set(definition.definitionId, {
+      brep: { format: 'OpenCascade-BRep', data, triangulation: false },
+      stats: {
+        bounds: { min: [...checked.bounds.min], max: [...checked.bounds.max] },
+        volume: checked.volume,
+        solids: checked.solids,
+      },
+    });
+  }
+  return plan.tree.map((node) => stepImportNode(node, definitions, plan.geometry === 'definition'));
+}
+
+function stepImportNode(node, definitions, hasNativeIdentity) {
+  if (node.children)
+    return {
+      name: node.name,
+      appearance: node.appearance,
+      children: node.children.map((child) => stepImportNode(child, definitions, hasNativeIdentity)),
+    };
+  const definition = definitions.get(node.definitionId);
+  if (!definition) throw Error(`STEP-Definition "${node.definitionId}" fehlt.`);
+  return {
+    name: node.name,
+    appearance: node.appearance,
+    faceColors: node.faceColors,
+    brep: { ...definition.brep },
+    stats: structuredClone(definition.stats),
+    ...(hasNativeIdentity
+      ? {
+          definitionId: node.definitionId,
+          occurrencePath: node.occurrencePath,
+          worldTransform: [...node.worldTransform],
+          ...(node.definitionName === undefined ? {} : { definitionName: node.definitionName }),
+        }
+      : {}),
+  };
 }
 
 let sequence = 0;
