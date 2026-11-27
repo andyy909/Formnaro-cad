@@ -128,10 +128,18 @@ exports.verifyProfileExchange = async function verifyProfileExchange(win, { dire
     "check(a.serialize()===window.__exchangeBefore,'SVG editor changed the existing project');$('sketch-preview').click();",
   );
   await until(() => js("return !!$('sketch-apply')&&!$('sketch-apply').disabled"), 'SVG-Extrusionsvorschau fehlt');
-  await js(
-    "$('sketch-cancel').click();check(a.serialize()===window.__exchangeBefore,'SVG cancel changed the project');",
-  );
-  note('Fremdes SVG aus verschachtelten Gruppen als editierbare Skizze geöffnet und abgebrochen');
+  await js("$('sketch-apply').click();");
+  await until(() => js('return a.getModel().nodes.length===2'), 'SVG-Skizzenquelle fehlt');
+  await js(`
+    await a.settled();
+    const node=a.getModel().nodes.at(-1), {min,max}=node.stats.bounds;
+    check(Math.abs(max[0]-min[0]-100)<1e-6&&Math.abs(max[1]-min[1]-60)<1e-6,
+      'SVG transform and unit mapping');
+    check(node.recipe.sketch.elements.filter(e=>e.type==='circle'&&Number(e.diameter)===6).length===4,'SVG circles');
+    await a.actions.undo();
+    check(a.serialize()===window.__exchangeBefore,'SVG Undo changed the project');
+  `);
+  note('Fremdes SVG mit verschachtelten Gruppen und gemischten Einheiten maßhaltig importiert');
 
   await drop('Fremdes DXF ohne Einheit.dxf', unspecified);
   await until(() => js("return !!$('dxf-import-unit')"), 'DXF-Einheitenwahl fehlt');
@@ -145,7 +153,13 @@ exports.verifyProfileExchange = async function verifyProfileExchange(win, { dire
   await js("$('sketch-cancel').click();");
   note('DXF ohne Einheit verlangt Auswahl und kann abgebrochen werden');
 
-  await drop('Fremdes DXF.dxf', dxfFixture);
+  await js(`
+    const selection = new DataTransfer();
+    selection.items.add(new File([${JSON.stringify(dxfFixture)}], 'Fremdes DXF.dxf'));
+    check($('import-file').accept.split(',').includes('.dxf'),'Dateiauswahl akzeptiert kein DXF');
+    $('import-file').files = selection.files;
+    $('import-file').dispatchEvent(new Event('change',{bubbles:true}));
+  `);
   await until(() => js("return !!$('dxf-import-confirm')"), 'DXF-Importdialog fehlt');
   await js("$('dxf-import-confirm').click();");
   await until(() => js("return !!$('sketch-board')"), 'DXF-Skizzeneditor fehlt');
@@ -159,6 +173,8 @@ exports.verifyProfileExchange = async function verifyProfileExchange(win, { dire
     check(sketch.loops.length===6,'sechs Konturen');
     check(sketch.elements.filter(e=>e.type==='circle'&&Number(e.diameter)===6).length===4,'vier Bohrungen Durchmesser 6');
     check(sketch.elements.filter(e=>e.type==='arc').length===2,'zwei Langlochbögen');
+    const centers=sketch.elements.filter(e=>e.type==='circle').map(e=>e.center.map(Number).join(',')).sort();
+    check(JSON.stringify(centers)===JSON.stringify(['10,10','10,50','90,10','90,50']),'DXF block placements');
     check(a.undoDepth()===window.__exchangeUndo+1,'Import hat nicht genau einen Undo-Schritt');
     await a.actions.undo();
     check(a.serialize()===window.__exchangeBefore,'Undo stellt Modell nicht wieder her');
