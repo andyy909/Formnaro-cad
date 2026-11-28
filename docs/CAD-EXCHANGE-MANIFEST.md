@@ -81,7 +81,7 @@ exist:
 | `line` | `id`, `type`, `start`, `end` | Finite 2D start and end points in mm that must differ |
 | `circle` | `id`, `type`, `center`, `diameter` | Finite 2D center in mm and a positive finite diameter in mm |
 
-Curves are independent records; a sketch itself neither closes loops nor
+Curves are independent records. A sketch itself neither closes loops nor
 connects endpoints. Open and ordered line chains therefore round-trip
 unchanged. Extrusion features opt in to a profile by naming its curves in
 order (see below).
@@ -120,9 +120,8 @@ are specified in the subsequent exchange tickets.
 
 ## Parameters (optional)
 
-`parameters` is an optional top-level array of named length parameters. It is
-independent of `sketches` and `features`; a manifest may omit it or carry an
-empty array. Each parameter has exactly `id`, `name` and `value`.
+`parameters` is an optional top-level array of up to 500 named lengths. Each
+record has exactly the following fields.
 
 | Field | Rule |
 | --- | --- |
@@ -130,89 +129,61 @@ empty array. Each parameter has exactly `id`, `name` and `value`.
 | `name` | Display name with the same rules as definition names |
 | `value` | Finite JSON number greater than zero, in mm |
 
-`units.length` already fixes the unit, so there is no unit field and no
-implicit conversion. Angle parameters, formulas and references between
-parameters are not part of v1. A parameter is manifest-scoped, not geometry and
-not per occurrence; editing `value` or `name` keeps its identity, changing `id`
-creates a new parameter. Writers retain existing IDs when values change.
-
-Feature fields bind parameters by ID (`lengthParameterId`,
-`diameterParameterId`), so a parameter ID may equal a sketch or curve ID
-without ambiguity. Each field name selects its namespace, exactly like sketch
-IDs (manifest-wide) and curve IDs (sketch-local). A binding to an unknown
-parameter is rejected instead of being dropped.
-
-A parameter may be referenced by several features. An unreferenced parameter
-is accepted: a writer may prepare a named dimension before a feature consumes
-it. Writers should still emit only parameters they intend to keep, because an
-unreferenced value does not describe current geometry.
+Features reference parameters by ID. Names and values may change while IDs
+remain stable. Multiple features may share a parameter. A writer can prepare a
+named length before binding it to a feature. Parameter, sketch and feature IDs
+use separate namespaces.
 
 ## Features (optional)
 
-`features` is an optional top-level array of construction records. The array is
-the operation order per definition; features of different definitions may
-interleave and their relative order is meaningless. A feature carries
-`definitionId` and `sketchId`. The sketch must resolve and belong to the same
-definition, so a feature cannot reach into another part's frame. Sketches stay
-pure geometry: readers never derive features from curves, and a circle in a
-sketch is not implicitly a hole.
+`features` is an optional top-level array of up to 500 construction records.
+Array order defines the operation sequence within each definition. Records
+from different definitions may interleave. Each feature ID follows the stable
+ID syntax and is unique within the array. Its `definitionId` and `sketchId`
+must resolve to records for the same part definition.
 
-Every definition may have at most one extrusion. Holes must follow the
-extrusion of their own definition; a hole before it is rejected because there
-is no material to cut. Feature IDs use the stable ID syntax and are unique
-within `features`, case-sensitive.
+A definition can have one extrusion. Each hole must follow the extrusion of
+its own definition.
 
-### Extrusion
+### Straight extrusion
 
 An extrusion record has exactly `id`, `definitionId`, `type`, `sketchId`,
-`profile` and `lengthParameterId`, with `type` equal to `extrude`.
+`profile` and `lengthParameterId`. The `type` is `extrude` and
+`lengthParameterId` resolves to the extrusion length.
 
-`profile` names either exactly one `circle` curve of the referenced sketch, or
-an explicitly ordered list of at least three distinct `line` curves. Each line
-is consumed in the given order, every line's `end` must equal the next line's
-`start` exactly, and the last `end` must equal the first `start`. Cyclic
-rotation and a reversed traversal are accepted when they close; line records
-stay directed, so a reversing writer swaps `start` and `end` in its copies.
-A reversed list alone therefore does not close. Unused curves of the sketch,
-including circles, remain valid and round-trip unchanged.
+`profile` names one circle from the sketch or at least three distinct lines
+from the sketch in traversal order. Each line's endpoint must coincide exactly
+with the next line's start, including the transition from the last line to the
+first. A writer can reverse traversal by reversing the order and swapping
+each line's start and end. Other sketch curves are preserved.
 
-Material occupies the closed profile swept from the sketch plane along the
-positive plane normal `xAxis × yAxis` by the length parameter's value. The
-normal is unit length because the plane axes are unit and perpendicular; there
-is no direction or symmetric field in v1.
+The extrusion sweeps the profile along the positive plane normal
+`xAxis × yAxis` for the specified length.
 
-### Hole
+### Through-hole
 
 A hole record has exactly `id`, `definitionId`, `type`, `sketchId`,
-`position`, `diameterParameterId` and `extent`, with `type` equal to `hole`.
+`position`, `diameterParameterId` and `extent`. The `type` is `hole`.
+The diameter comes from the parameter referenced by `diameterParameterId`.
 
-`position` is `[u, v]`, two finite numbers in mm in the referenced sketch's
-local UV plane. The hole axis is the plane normal through
-`origin + u * xAxis + v * yAxis`. `extent` is exactly `through`, so the hole
-removes material along both axis directions and cuts the whole body. The
-diameter comes from the bound parameter; the feature carries no literal
-diameter and no sketch circle is consumed. A hole may use a different sketch
-of the same definition than the extrusion.
+`position` is a pair of finite coordinates `[u, v]` in mm. The axis passes
+through `origin + u * xAxis + v * yAxis` along the sketch plane normal.
+The `extent` is `through`, so the cut extends in both axial directions.
+A hole may reference a different sketch of the same definition.
 
-### Validation scope
+### Validation and compatibility
 
-Validation checks references, record shapes, positivity, ordering and exact
-endpoint closure. Geometric validity is intentionally left to the later CAD
-reconstruction: self-intersecting or self-touching profiles, repeated profile
-vertices, hole containment and wall thickness are not validator rules, and
-neither is agreement between the described construction and the STEP solid.
-A hole that only partially overlaps the plate is legal CAD and is decided when
-the material operations are evaluated.
+The validator checks references, record shapes, lengths, ordering and exact
+endpoint closure. CAD reconstruction checks profile topology, material
+intersection and agreement with the STEP solid.
 
-Validated manifests contain fresh copies of all records and arrays, like the
-earlier F3 sections. Optional sections that are absent stay absent; present but
-empty arrays stay empty and round-trip unchanged.
+Validation copies records and arrays. The version stays 1. Manifests with
+absent sections or explicit empty arrays retain that shape.
 
 ## Synthetic example
 
-The following manifest is synthetic test data, not a real model. It shows the
-optional sections with a 20 × 10 plate, a plate thickness parameter and one
-through-hole.
+This synthetic manifest describes a 20 × 10 plate with a thickness parameter
+and one through-hole.
 
 ```json
 {
@@ -262,5 +233,5 @@ through-hole.
 }
 ```
 
-The digest is 64 zeros because the package writer is a later ticket; a real
-manifest carries the digest of its own STEP payload.
+The zero digest marks this synthetic example. A package manifest carries the
+digest of its STEP payload.

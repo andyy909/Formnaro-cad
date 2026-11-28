@@ -383,6 +383,8 @@ test('The manifest rejects malformed parameter and feature records', () => {
     [(m) => (m.features[0].profile = ['bottom', 'right', 'top', 'spare-circle']), /erfordert Linien/],
     [(m) => (m.features[0].profile = ['bottom']), /mit einem Eintrag erfordert einen Kreis/],
     [(m) => (m.features[0].profile = [42]), /Profilkurvenkennung/],
+    [(m) => delete m.features[0].profile[1], /Profilkurvenkennung/],
+    [(m) => (m.features[0].profile = Array(6).fill('bottom')), /mehr Eintr.ge als vorhandene Skizzenkurven/],
   ];
   for (const [change, error] of cases) {
     const input = featureManifest();

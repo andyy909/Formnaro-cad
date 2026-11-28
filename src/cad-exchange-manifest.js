@@ -150,7 +150,8 @@ function readProfile(source, sketch, featureId) {
     curves = new Map(sketch.curves.map((curve) => [curve.id, curve]));
   if (!Array.isArray(source) || (source.length !== 1 && source.length < 3))
     throw Error(label + ' erfordert einen Kreis oder mindestens drei Linien.');
-  const ids = source.map((entry, index) =>
+  if (source.length > curves.size) throw Error(label + ' enthält mehr Einträge als vorhandene Skizzenkurven.');
+  const ids = Array.from(source, (entry, index) =>
     readId(
       entry,
       'Ungültige Profilkurvenkennung im CAD-Austauschmanifest (' + featureId + ', Eintrag ' + (index + 1) + ').',
