@@ -57,8 +57,61 @@ Formnaro reads each package STEP back through the native reader before it
 creates the manifest. The payload follows the limits of that reader, including
 30 MiB, 500 solid occurrences, 1000 tree entries and 12 levels.
 
+## Sketches (optional)
+
+`sketches` is an optional top-level array of sketch records. A geometry-only
+manifest may omit it, and readers preserve that manifest shape.
+Each sketch has exactly `id`, `definitionId`, `plane` and `curves`. Sketch IDs
+use the stable ID syntax, are unique across the manifest, and `definitionId`
+must resolve to a definition in the same manifest. Sketch order is significant
+and readers return it unchanged.
+
+`plane` has exactly `origin`, `xAxis` and `yAxis`. They are finite 3-vectors in
+the definition-local frame. `origin` is in mm. `xAxis` and `yAxis` are unit
+direction vectors and are perpendicular within 1e-9. The plane normal is
+`xAxis × yAxis`. A sketch point `[u, v]` maps to
+`origin + u * xAxis + v * yAxis` in the definition's frame.
+
+`curves` is a non-empty ordered array. Curve IDs use the
+stable ID syntax and are unique within their sketch. Only two curve types
+exist:
+
+| Type | Fields | Meaning |
+| --- | --- | --- |
+| `line` | `id`, `type`, `start`, `end` | Finite 2D start and end points in mm that must differ |
+| `circle` | `id`, `type`, `center`, `diameter` | Finite 2D center in mm and a positive finite diameter in mm |
+
+Curves are independent records; the manifest neither closes loops nor connects
+endpoints. Open and ordered line chains therefore round-trip unchanged.
+Readers reject unknown fields, unsupported curve types, duplicate IDs,
+non-finite numbers, non-unit or non-perpendicular axes and malformed records.
+
+Example, with definitions and occurrences omitted:
+
+```json
+{
+  "sketches": [
+    {
+      "id": "outline-left",
+      "definitionId": "bearing-a",
+      "plane": {
+        "origin": [10, 20, 30],
+        "xAxis": [1, 0, 0],
+        "yAxis": [0, 0.6, 0.8]
+      },
+      "curves": [
+        { "id": "edge-1", "type": "line", "start": [0, 0], "end": [20, 0] },
+        { "id": "edge-2", "type": "line", "start": [20, 0], "end": [20, 10] },
+        { "id": "edge-3", "type": "line", "start": [20, 10], "end": [0, 10] },
+        { "id": "bore", "type": "circle", "center": [10, 5], "diameter": 6 }
+      ]
+    }
+  ]
+}
+```
+
 The package STEP uses AP214 and the same native geometry path as Formnaro's
 ordinary STEP export. The ordinary export continues to use display names.
-The current manifest scope covers geometry binding. Sketches, features,
-joints and the package archive are specified in the subsequent exchange
-tickets.
+The current manifest scope covers geometry binding and optional sketches.
+Features, joints and the package archive are specified in the subsequent
+exchange tickets.

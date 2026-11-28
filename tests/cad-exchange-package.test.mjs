@@ -29,10 +29,36 @@ function manifest() {
   };
 }
 
+function sketch(id) {
+  return {
+    id,
+    definitionId: 'bearing-a',
+    plane: {
+      origin: [10, 20, 30],
+      xAxis: [1, 0, 0],
+      yAxis: [0, 0.6, 0.8],
+    },
+    curves: [
+      { id: 'edge-1', type: 'line', start: [0, 0], end: [20, 0] },
+      { id: 'edge-2', type: 'line', start: [20, 0], end: [20, 10] },
+      { id: 'edge-3', type: 'line', start: [20, 10], end: [0, 10] },
+      { id: 'bore', type: 'circle', center: [10, 5], diameter: 6 },
+    ],
+  };
+}
+
+function sketchManifest() {
+  const value = manifest();
+  value.sketches = [sketch('outline-left'), sketch('outline-right')];
+  return value;
+}
+
 test('The v1 manifest has an explicit millimetre, radian and Z-up contract', () => {
   const input = manifest(),
     validated = validateCadExchangeManifest(input);
   assert.deepEqual(validated, input);
+  assert.equal(Object.hasOwn(validated, 'sketches'), false);
+  assert.deepEqual(validateCadExchangeManifest({ ...input, sketches: [] }), { ...input, sketches: [] });
   input.occurrences[0].name = 'Changed';
   assert.equal(validated.occurrences[0].name, 'Lager');
 });
@@ -53,6 +79,69 @@ test('The manifest rejects unsupported headers, ambiguous IDs and missing geomet
   ];
   for (const [change, error] of cases) {
     const input = manifest();
+    change(input);
+    assert.throws(() => validateCadExchangeManifest(input), error);
+  }
+});
+
+test('Optional sketches keep stable IDs, definition-local planes and ordered curves', () => {
+  const input = sketchManifest(),
+    validated = validateCadExchangeManifest(input);
+  assert.deepEqual(validated, input);
+
+  input.sketches[0].plane.origin[0] = 99;
+  input.sketches[0].plane.xAxis[0] = 0;
+  input.sketches[0].curves[0].start[0] = 99;
+  input.sketches[0].curves[3].diameter = 99;
+  input.sketches[0].curves.push({ id: 'extra', type: 'line', start: [0, 0], end: [1, 1] });
+  assert.deepEqual(validated.sketches[0].plane.origin, [10, 20, 30]);
+  assert.deepEqual(validated.sketches[0].plane.xAxis, [1, 0, 0]);
+  assert.deepEqual(validated.sketches[0].curves[0].start, [0, 0]);
+  assert.equal(validated.sketches[0].curves[3].diameter, 6);
+  assert.equal(validated.sketches[0].curves.length, 4);
+});
+
+test('The manifest rejects malformed sketches, planes and curves', () => {
+  const cases = [
+    [(m) => (m.features = []), /Felder im CAD-Austauschmanifest \(Kopf\)/],
+    [(m) => (m.sketches = {}), /Skizzen/],
+    [(m) => (m.sketches[0] = null), /Felder im CAD-Austauschmanifest \(Skizzen, Eintrag 1\)/],
+    [(m) => (m.sketches[0].label = 'Kontur'), /Felder im CAD-Austauschmanifest \(Skizzen, Eintrag 1\)/],
+    [(m) => delete m.sketches[0].curves, /Felder im CAD-Austauschmanifest \(Skizzen, Eintrag 1\)/],
+    [(m) => (m.sketches[0].id = 'bad id'), /Skizzenkennung/],
+    [(m) => (m.sketches[1].id = m.sketches[0].id), /Doppelte Skizzenkennung/],
+    [(m) => (m.sketches[0].definitionId = 'missing'), /Unbekannte Definition für CAD-Austauschskizze/],
+    [(m) => (m.sketches[0].plane = null), /Felder im CAD-Austauschmanifest \(Bezugsebene/],
+    [(m) => delete m.sketches[0].plane.yAxis, /Felder im CAD-Austauschmanifest \(Bezugsebene/],
+    [(m) => (m.sketches[0].plane.normal = [0, 0, 1]), /Felder im CAD-Austauschmanifest \(Bezugsebene/],
+    [(m) => (m.sketches[0].plane.origin = [10, 20]), /3D-Vektor/],
+    [(m) => (m.sketches[0].plane.origin = [10, 20, '30']), /3D-Vektor/],
+    [(m) => (m.sketches[0].plane.origin = [10, 20, Infinity]), /3D-Vektor/],
+    [(m) => (m.sketches[0].plane.origin = [10, 20, NaN]), /3D-Vektor/],
+    [(m) => (m.sketches[0].plane.xAxis = [2, 0, 0]), /Einheitsachsen/],
+    [(m) => (m.sketches[0].plane.yAxis = [0, 1, 0.1]), /Einheitsachsen/],
+    [(m) => (m.sketches[0].plane.xAxis = [0.8, 0.6, 0]), /senkrechte Achsen/],
+    [(m) => (m.sketches[0].curves = {}), /Kurven/],
+    [(m) => (m.sketches[0].curves = []), /Kurven/],
+    [(m) => (m.sketches[0].curves[0] = null), /Kurventyp/],
+    [(m) => (m.sketches[0].curves[0].type = 'arc'), /Kurventyp/],
+    [(m) => (m.sketches[0].curves[0].radius = 2), /Felder im CAD-Austauschmanifest \(Kurven/],
+    [(m) => delete m.sketches[0].curves[0].end, /Felder im CAD-Austauschmanifest \(Kurven/],
+    [(m) => (m.sketches[0].curves[0].id = 'bad id'), /Kurvenkennung/],
+    [(m) => (m.sketches[0].curves[1].id = m.sketches[0].curves[0].id), /Doppelte Kurvenkennung/],
+    [(m) => (m.sketches[0].curves[0].start = [0]), /2D-Punkt/],
+    [(m) => (m.sketches[0].curves[0].start = [0, '1']), /2D-Punkt/],
+    [(m) => (m.sketches[0].curves[0].end = [0, NaN]), /2D-Punkt/],
+    [(m) => (m.sketches[0].curves[0].end = [0, 0]), /verschiedene Start- und Endpunkte/],
+    [(m) => (m.sketches[0].curves[3].center = [10]), /2D-Punkt/],
+    [(m) => (m.sketches[0].curves[3].center = [10, Infinity]), /2D-Punkt/],
+    [(m) => (m.sketches[0].curves[3].diameter = 0), /Durchmesser/],
+    [(m) => (m.sketches[0].curves[3].diameter = -1), /Durchmesser/],
+    [(m) => (m.sketches[0].curves[3].diameter = Infinity), /Durchmesser/],
+    [(m) => (m.sketches[0].curves[3].diameter = '6'), /Durchmesser/],
+  ];
+  for (const [change, error] of cases) {
+    const input = sketchManifest();
     change(input);
     assert.throws(() => validateCadExchangeManifest(input), error);
   }
@@ -81,16 +170,31 @@ test('Package STEP binds repeated and independent parts with identical display n
     assert.match(step, /NEXT_ASSEMBLY_USAGE_OCCURRENCE\(\s*'[^']*'\s*,\s*'FORMNARO-O-right'/);
     assert.equal([...step.matchAll(/MANIFOLD_SOLID_BREP/g)].length, 2);
 
-    const [root] = await importCadExchangeStep(oc, document, stepBytes),
+    const [root] = await importCadExchangeStep(oc, { ...document, sketches: [sketch('outline')] }, stepBytes),
       [drive, spare] = root.children,
       [left, right] = drive.children;
     assert.equal(root.name, 'Baugruppe');
     assert.equal(drive.name, 'Antrieb');
-    assert.deepEqual([left, right, spare].map((part) => part.name), ['Lager', 'Lager', 'Lager']);
-    assert.deepEqual([left, right, spare].map((part) => part.definitionName), ['Läger', 'Läger', 'Läger']);
-    assert.deepEqual([left, right, spare].map((part) => part.occurrenceId), ['left', 'right', 'spare']);
-    assert.deepEqual([left, right, spare].map((part) => part.definitionId), ['bearing-a', 'bearing-a', 'bearing-b']);
-    assert.deepEqual([left, right, spare].map((part) => part.worldTransform[12]), [0, 30, 0]);
+    assert.deepEqual(
+      [left, right, spare].map((part) => part.name),
+      ['Lager', 'Lager', 'Lager'],
+    );
+    assert.deepEqual(
+      [left, right, spare].map((part) => part.definitionName),
+      ['Läger', 'Läger', 'Läger'],
+    );
+    assert.deepEqual(
+      [left, right, spare].map((part) => part.occurrenceId),
+      ['left', 'right', 'spare'],
+    );
+    assert.deepEqual(
+      [left, right, spare].map((part) => part.definitionId),
+      ['bearing-a', 'bearing-a', 'bearing-b'],
+    );
+    assert.deepEqual(
+      [left, right, spare].map((part) => part.worldTransform[12]),
+      [0, 30, 0],
+    );
 
     const changedBytes = new Uint8Array([...stepBytes, 32]);
     await assert.rejects(importCadExchangeStep(oc, document, changedBytes), /SHA-256/);
@@ -129,7 +233,10 @@ test('Package STEP binds repeated and independent parts with identical display n
       { name: 'Baugruppe', children: [{ partIndex: 1 }, { partIndex: 0 }, { partIndex: 2 }] },
     );
     const [coincidentRoot] = await importCadExchangeStep(oc, coincident.manifest, coincident.stepBytes);
-    assert.deepEqual(coincidentRoot.children.map(({ occurrenceId }) => occurrenceId), ['spare', 'right', 'left']);
+    assert.deepEqual(
+      coincidentRoot.children.map(({ occurrenceId }) => occurrenceId),
+      ['spare', 'right', 'left'],
+    );
     assert.equal(coincidentRoot.children[1].name, 'Rücklager');
     assert.deepEqual(coincidentRoot.children[1].worldTransform, coincidentRoot.children[2].worldTransform);
   } finally {
