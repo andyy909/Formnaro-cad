@@ -1,5 +1,9 @@
 'use strict';
-const { test } = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), os = require('node:os'), path = require('node:path'), crypto = require('node:crypto');
+const { mock, test } = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), os = require('node:os'), path = require('node:path'), crypto = require('node:crypto');
+const source = require('../backend/ai-test-lab-source.cjs');
+const sourceSnapshot = source.sourceManifest();
+// Replay changes only fixture projects. Reuse one real source fingerprint for this test file.
+mock.method(source, 'sourceManifest', () => sourceSnapshot);
 const { createDiagnostics } = require('../backend/ai-diagnostics.cjs');
 const { preset } = require('../backend/ai-test-lab-plan.cjs');
 const replay = require('../backend/ai-lab-replay.cjs');
