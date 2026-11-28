@@ -1,6 +1,6 @@
 {
   "id": "formnaro-practice-core",
-  "version": "1.0.30",
+  "version": "1.0.31",
   "knownDevelopmentTasks": true,
   "limits": {
     "seconds": 360,
@@ -118,7 +118,7 @@
     },
     {
       "path": "backend/ai-diagnostics.cjs",
-      "sha256": "9fc35469743ce27d9ba7ca5403e635215ca68650c2964d0b5397a19254c4fea4"
+      "sha256": "bd30882274887de2a7381aeeff2572c6623aadb0838984d3cc2c6533f28ade41"
     },
     {
       "path": "backend/ai-practice-focus-guard.cjs",
@@ -177,5 +177,5 @@
       "sha256": "6f5021d8c0879156ca11022879c222248496a0b681322b8fb86199563833f038"
     }
   ],
-  "revisionReason": "Lokale Prüfung auf Formnaro 0.157.0-r1: acht unveränderte Ausgangsmodelle abgewiesen, fünf positive Referenzen erneut geprüft und drei frühere positive Belege für unveränderte Aufgaben und Prüfer übernommen. Werkzeugauskunft und Rendererquellen neu gebunden."
+  "revisionReason": "Persist replay fixtures and decision-relevant feedback. Tasks, limits and native predicates are unchanged."
 }
