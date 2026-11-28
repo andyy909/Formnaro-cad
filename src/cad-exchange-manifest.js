@@ -2,10 +2,27 @@ const FORMAT = 'formnaro-cad-exchange',
   VERSION = 1,
   UNITS = Object.freeze({ length: 'mm', angle: 'rad' }),
   COORDINATES = Object.freeze({ handedness: 'right', up: '+Z' }),
-  MAX_PARTS = 500,
+  MAX_RECORDS = 500,
   AXIS_TOLERANCE = 1e-9,
   ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,95}$/,
   SHA256 = /^[0-9a-f]{64}$/;
+
+function readId(value, message) {
+  if (typeof value !== 'string' || !ID.test(value)) throw Error(message);
+  return value;
+}
+
+function readName(value, message) {
+  if (
+    typeof value !== 'string' ||
+    !value.trim() ||
+    value.length > 200 ||
+    !value.isWellFormed() ||
+    /[\u0000-\u001f\u007f]/.test(value)
+  )
+    throw Error(message);
+  return value;
+}
 
 function fields(value, keys, label, optionalKeys = []) {
   if (
@@ -20,20 +37,13 @@ function fields(value, keys, label, optionalKeys = []) {
 }
 
 function readParts(source, keys, label) {
-  if (!Array.isArray(source) || !source.length || source.length > MAX_PARTS)
-    throw Error(label + ' im CAD-Austauschmanifest erfordern 1 bis ' + MAX_PARTS + ' Einträge.');
+  if (!Array.isArray(source) || !source.length || source.length > MAX_RECORDS)
+    throw Error(label + ' im CAD-Austauschmanifest erfordern 1 bis ' + MAX_RECORDS + ' Einträge.');
 
   return Array.from(source, (entry) => {
     const value = fields(entry, keys, label);
-    if (typeof value.id !== 'string' || !ID.test(value.id)) throw Error('Ungültige CAD-Austausch-ID (' + label + ').');
-    if (
-      typeof value.name !== 'string' ||
-      !value.name.trim() ||
-      value.name.length > 200 ||
-      !value.name.isWellFormed() ||
-      /[\u0000-\u001f\u007f]/.test(value.name)
-    )
-      throw Error('Ungültiger CAD-Austauschname (' + label + ').');
+    readId(value.id, 'Ungültige CAD-Austausch-ID (' + label + ').');
+    readName(value.name, 'Ungültiger CAD-Austauschname (' + label + ').');
     return { ...value };
   });
 }
@@ -75,8 +85,7 @@ function readSketchCurves(source, sketchId) {
       entry.type === 'line' ? ['id', 'type', 'start', 'end'] : ['id', 'type', 'center', 'diameter'],
       label,
     );
-    if (typeof value.id !== 'string' || !ID.test(value.id))
-      throw Error('Ungültige Kurvenkennung im CAD-Austauschmanifest (' + sketchId + ').');
+    readId(value.id, 'Ungültige Kurvenkennung im CAD-Austauschmanifest (' + sketchId + ').');
     if (ids.has(value.id)) throw Error('Doppelte Kurvenkennung in CAD-Austauschskizze (' + sketchId + ').');
     ids.add(value.id);
     if (value.type === 'line') {
@@ -98,8 +107,7 @@ function readSketches(source, definitionIds) {
   const ids = new Set();
   return Array.from(source, (entry, index) => {
     const value = fields(entry, ['id', 'definitionId', 'plane', 'curves'], 'Skizzen, Eintrag ' + (index + 1));
-    if (typeof value.id !== 'string' || !ID.test(value.id))
-      throw Error('Ungültige Skizzenkennung im CAD-Austauschmanifest.');
+    readId(value.id, 'Ungültige Skizzenkennung im CAD-Austauschmanifest.');
     if (ids.has(value.id)) throw Error('Doppelte Skizzenkennung im CAD-Austauschmanifest (' + value.id + ').');
     if (typeof value.definitionId !== 'string' || !definitionIds.has(value.definitionId))
       throw Error('Unbekannte Definition für CAD-Austauschskizze (' + value.id + ').');
@@ -109,6 +117,127 @@ function readSketches(source, definitionIds) {
       definitionId: value.definitionId,
       plane: readSketchPlane(value.plane, value.id),
       curves: readSketchCurves(value.curves, value.id),
+    };
+  });
+}
+
+function readEntries(source, label) {
+  if (!Array.isArray(source)) throw Error(label + ' im CAD-Austauschmanifest erfordern eine Liste.');
+  if (source.length > MAX_RECORDS)
+    throw Error(label + ' im CAD-Austauschmanifest erlauben höchstens ' + MAX_RECORDS + ' Einträge.');
+  return source;
+}
+
+function readParameters(source) {
+  const ids = new Set();
+  return Array.from(readEntries(source, 'Parameter'), (entry, index) => {
+    const value = fields(entry, ['id', 'name', 'value'], 'Parameter, Eintrag ' + (index + 1)),
+      id = readId(value.id, 'Ungültige Parameterkennung im CAD-Austauschmanifest.'),
+      name = readName(value.name, 'Ungültiger Parametername im CAD-Austauschmanifest.');
+    if (ids.has(id)) throw Error('Doppelte Parameterkennung im CAD-Austauschmanifest (' + id + ').');
+    ids.add(id);
+    if (typeof value.value !== 'number' || !Number.isFinite(value.value) || value.value <= 0)
+      throw Error('CAD-Austauschparameter benötigt einen positiven, endlichen Längenwert (' + id + ').');
+    return { id, name, value: value.value };
+  });
+}
+
+// Profiles are validated as references and closure only. Whether the closed
+// loop is simple (no crossings, no repeated vertices) and whether it agrees
+// with the STEP solid is decided during CAD reconstruction.
+function readProfile(source, sketch, featureId) {
+  const label = 'CAD-Austauschprofil (' + featureId + ')',
+    curves = new Map(sketch.curves.map((curve) => [curve.id, curve]));
+  if (!Array.isArray(source) || (source.length !== 1 && source.length < 3))
+    throw Error(label + ' erfordert einen Kreis oder mindestens drei Linien.');
+  const ids = source.map((entry, index) =>
+    readId(
+      entry,
+      'Ungültige Profilkurvenkennung im CAD-Austauschmanifest (' + featureId + ', Eintrag ' + (index + 1) + ').',
+    ),
+  );
+  if (ids.length === 1) {
+    const curve = curves.get(ids[0]);
+    if (!curve) throw Error('Unbekannte Profilkurve im CAD-Austauschmanifest (' + featureId + ').');
+    if (curve.type !== 'circle') throw Error(label + ' mit einem Eintrag erfordert einen Kreis.');
+    return ids;
+  }
+  if (new Set(ids).size !== ids.length)
+    throw Error('Doppelte Profilkurve im CAD-Austauschmanifest (' + featureId + ').');
+  const lines = ids.map((id) => {
+    const curve = curves.get(id);
+    if (!curve) throw Error('Unbekannte Profilkurve im CAD-Austauschmanifest (' + featureId + ').');
+    if (curve.type !== 'line') throw Error(label + ' erfordert Linien.');
+    return curve;
+  });
+  if (
+    lines.some((line, index) => {
+      const next = lines[(index + 1) % lines.length];
+      return line.end[0] !== next.start[0] || line.end[1] !== next.start[1];
+    })
+  )
+    throw Error(label + ' ist nicht geschlossen.');
+  return ids;
+}
+
+function readFeatures(source, sketches, definitionIds, parameterIds) {
+  const ids = new Set(),
+    sketchById = new Map(sketches.map((sketch) => [sketch.id, sketch])),
+    extruded = new Set();
+
+  function bindParameter(parameterId, featureId) {
+    if (typeof parameterId !== 'string' || !parameterIds.has(parameterId))
+      throw Error('Unbekannter CAD-Austauschparameter für Feature (' + featureId + ').');
+    return parameterId;
+  }
+
+  return Array.from(readEntries(source, 'Features'), (entry, index) => {
+    const label = 'Features, Eintrag ' + (index + 1);
+    if (!entry || typeof entry !== 'object' || !['extrude', 'hole'].includes(entry.type))
+      throw Error('Nicht unterstützter Featuretyp im CAD-Austauschmanifest (' + label + ').');
+    const type = entry.type,
+      value = fields(
+        entry,
+        type === 'extrude'
+          ? ['id', 'definitionId', 'type', 'sketchId', 'profile', 'lengthParameterId']
+          : ['id', 'definitionId', 'type', 'sketchId', 'position', 'diameterParameterId', 'extent'],
+        label,
+      ),
+      id = readId(value.id, 'Ungültige Featurekennung im CAD-Austauschmanifest.'),
+      sketch = sketchById.get(value.sketchId);
+    if (ids.has(id)) throw Error('Doppelte Featurekennung im CAD-Austauschmanifest (' + id + ').');
+    ids.add(id);
+    if (!definitionIds.has(value.definitionId))
+      throw Error('Unbekannte Definition für CAD-Austauschfeature (' + id + ').');
+    if (!sketch) throw Error('Unbekannte Skizze für CAD-Austauschfeature (' + id + ').');
+    if (sketch.definitionId !== value.definitionId)
+      throw Error('CAD-Austauschfeature und CAD-Austauschskizze gehören zu verschiedenen Definitionen (' + id + ').');
+    if (type === 'extrude') {
+      if (extruded.has(value.definitionId))
+        throw Error('CAD-Austauschdefinition erlaubt genau eine Extrusion (' + id + ').');
+      const profile = readProfile(value.profile, sketch, id),
+        lengthParameterId = bindParameter(value.lengthParameterId, id);
+      extruded.add(value.definitionId);
+      return {
+        id,
+        definitionId: value.definitionId,
+        type,
+        sketchId: value.sketchId,
+        profile,
+        lengthParameterId,
+      };
+    }
+    if (value.extent !== 'through') throw Error('CAD-Austauschbohrung erlaubt nur die Tiefe "through" (' + id + ').');
+    if (!extruded.has(value.definitionId))
+      throw Error('CAD-Austauschbohrung benötigt eine vorangehende Extrusion (' + id + ').');
+    return {
+      id,
+      definitionId: value.definitionId,
+      type,
+      sketchId: value.sketchId,
+      position: readCoordinates(value.position, 2, 'Position der CAD-Austauschbohrung ' + id),
+      diameterParameterId: bindParameter(value.diameterParameterId, id),
+      extent: value.extent,
     };
   });
 }
@@ -148,7 +277,7 @@ export function validateCadExchangeManifest(source) {
       source,
       ['format', 'version', 'units', 'coordinates', 'step', 'definitions', 'occurrences'],
       'Kopf',
-      ['sketches'],
+      ['sketches', 'parameters', 'features'],
     ),
     units = fields(value.units, ['length', 'angle'], 'Einheiten'),
     coordinates = fields(value.coordinates, ['handedness', 'up'], 'Koordinatensystem'),
@@ -162,8 +291,15 @@ export function validateCadExchangeManifest(source) {
   if (typeof step.sha256 !== 'string' || !SHA256.test(step.sha256))
     throw Error('CAD-Austauschmanifest benötigt eine SHA-256-Prüfsumme für STEP.');
   const parts = validateCadExchangeParts(value),
-    manifest = createCadExchangeManifest(parts, step.sha256);
-  if (Object.hasOwn(value, 'sketches'))
-    manifest.sketches = readSketches(value.sketches, new Set(parts.definitions.map(({ id }) => id)));
+    manifest = createCadExchangeManifest(parts, step.sha256),
+    definitionIds = new Set(parts.definitions.map(({ id }) => id)),
+    sketches = Object.hasOwn(value, 'sketches') ? readSketches(value.sketches, definitionIds) : null,
+    parameters = Object.hasOwn(value, 'parameters') ? readParameters(value.parameters) : null,
+    features = Object.hasOwn(value, 'features')
+      ? readFeatures(value.features, sketches ?? [], definitionIds, new Set((parameters ?? []).map(({ id }) => id)))
+      : null;
+  if (sketches) manifest.sketches = sketches;
+  if (parameters) manifest.parameters = parameters;
+  if (features) manifest.features = features;
   return manifest;
 }

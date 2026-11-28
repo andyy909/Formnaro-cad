@@ -53,6 +53,56 @@ function sketchManifest() {
   return value;
 }
 
+// Synthetic F4 fixture: a 20 x 10 plate with one bore. It is not derived from a
+// real model; the tests below edit it to prove the validator rules.
+function closedSketch(id) {
+  return {
+    id,
+    definitionId: 'bearing-a',
+    plane: {
+      origin: [10, 20, 30],
+      xAxis: [1, 0, 0],
+      yAxis: [0, 0.6, 0.8],
+    },
+    curves: [
+      { id: 'bottom', type: 'line', start: [0, 0], end: [20, 0] },
+      { id: 'right', type: 'line', start: [20, 0], end: [20, 10] },
+      { id: 'top', type: 'line', start: [20, 10], end: [0, 10] },
+      { id: 'left', type: 'line', start: [0, 10], end: [0, 0] },
+      { id: 'spare-circle', type: 'circle', center: [10, 5], diameter: 6 },
+    ],
+  };
+}
+
+function featureManifest() {
+  const value = manifest();
+  value.sketches = [closedSketch('outline')];
+  value.parameters = [
+    { id: 'plate-thickness', name: 'Plattenstärke', value: 8 },
+    { id: 'bore-diameter', name: 'Bohrungsdurchmesser', value: 6 },
+  ];
+  value.features = [
+    {
+      id: 'plate-body',
+      definitionId: 'bearing-a',
+      type: 'extrude',
+      sketchId: 'outline',
+      profile: ['bottom', 'right', 'top', 'left'],
+      lengthParameterId: 'plate-thickness',
+    },
+    {
+      id: 'bore',
+      definitionId: 'bearing-a',
+      type: 'hole',
+      sketchId: 'outline',
+      position: [10, 5],
+      diameterParameterId: 'bore-diameter',
+      extent: 'through',
+    },
+  ];
+  return value;
+}
+
 test('The v1 manifest has an explicit millimetre, radian and Z-up contract', () => {
   const input = manifest(),
     validated = validateCadExchangeManifest(input);
@@ -103,7 +153,7 @@ test('Optional sketches keep stable IDs, definition-local planes and ordered cur
 
 test('The manifest rejects malformed sketches, planes and curves', () => {
   const cases = [
-    [(m) => (m.features = []), /Felder im CAD-Austauschmanifest \(Kopf\)/],
+    [(m) => (m.joints = []), /Felder im CAD-Austauschmanifest \(Kopf\)/],
     [(m) => (m.sketches = {}), /Skizzen/],
     [(m) => (m.sketches[0] = null), /Felder im CAD-Austauschmanifest \(Skizzen, Eintrag 1\)/],
     [(m) => (m.sketches[0].label = 'Kontur'), /Felder im CAD-Austauschmanifest \(Skizzen, Eintrag 1\)/],
@@ -145,6 +195,247 @@ test('The manifest rejects malformed sketches, planes and curves', () => {
     change(input);
     assert.throws(() => validateCadExchangeManifest(input), error);
   }
+});
+
+test('Optional parameters and features bind lengths and a through-hole to one definition', () => {
+  const input = featureManifest(),
+    validated = validateCadExchangeManifest(input);
+  assert.deepEqual(validated, input);
+  assert.deepEqual(
+    validated.parameters.map(({ id, value }) => [id, value]),
+    [
+      ['plate-thickness', 8],
+      ['bore-diameter', 6],
+    ],
+  );
+  assert.deepEqual(validated.features[0].profile, ['bottom', 'right', 'top', 'left']);
+  assert.equal(validated.features[0].lengthParameterId, 'plate-thickness');
+  assert.deepEqual(validated.features[1].position, [10, 5]);
+  assert.equal(validated.features[1].diameterParameterId, 'bore-diameter');
+  assert.equal(validated.features[1].extent, 'through');
+
+  assert.notEqual(validated.parameters[0], input.parameters[0]);
+  assert.notEqual(validated.features[0], input.features[0]);
+  assert.notEqual(validated.features[0].profile, input.features[0].profile);
+  assert.notEqual(validated.features[1].position, input.features[1].position);
+  input.parameters[0].value = 99;
+  input.parameters[1].name = 'Anders';
+  input.features[0].profile.length = 0;
+  input.features[1].position[0] = 99;
+  assert.equal(validated.parameters[0].value, 8);
+  assert.equal(validated.parameters[1].name, 'Bohrungsdurchmesser');
+  assert.deepEqual(validated.features[0].profile, ['bottom', 'right', 'top', 'left']);
+  assert.deepEqual(validated.features[1].position, [10, 5]);
+});
+
+test('Editing a bound parameter changes only its own length or diameter', () => {
+  function bound(edit) {
+    const input = featureManifest();
+    edit(input);
+    const validated = validateCadExchangeManifest(input),
+      parameters = new Map(validated.parameters.map(({ id, value }) => [id, value])),
+      [extrude, hole] = validated.features;
+    return {
+      thickness: parameters.get(extrude.lengthParameterId),
+      diameter: parameters.get(hole.diameterParameterId),
+      bindings: validated.features.map(
+        ({ lengthParameterId, diameterParameterId }) => lengthParameterId ?? diameterParameterId,
+      ),
+      features: validated.features,
+      sketches: validated.sketches,
+      definitions: validated.definitions,
+      occurrences: validated.occurrences,
+    };
+  }
+  const base = bound(() => {}),
+    thicker = bound((value) => (value.parameters[0].value = 12)),
+    wider = bound((value) => (value.parameters[1].value = 8)),
+    both = bound((value) => {
+      value.parameters[0].value = 12;
+      value.parameters[1].value = 8;
+    });
+  assert.deepEqual([base.thickness, base.diameter], [8, 6]);
+  assert.deepEqual([thicker.thickness, thicker.diameter], [12, 6]);
+  assert.deepEqual([wider.thickness, wider.diameter], [8, 8]);
+  assert.deepEqual([both.thickness, both.diameter], [12, 8]);
+  for (const variant of [thicker, wider, both]) {
+    assert.deepEqual(variant.bindings, base.bindings);
+    assert.deepEqual(variant.definitions, base.definitions);
+    assert.deepEqual(variant.occurrences, base.occurrences);
+    assert.deepEqual(variant.sketches, base.sketches);
+    assert.deepEqual(
+      variant.features.map(({ id }) => id),
+      ['plate-body', 'bore'],
+    );
+  }
+});
+
+test('Parameters and features stay optional and keep the F3 manifest shape', () => {
+  const legacy = manifest(),
+    validated = validateCadExchangeManifest(legacy);
+  assert.equal(Object.hasOwn(validated, 'parameters'), false);
+  assert.equal(Object.hasOwn(validated, 'features'), false);
+  assert.deepEqual(validated, legacy);
+  assert.deepEqual(validateCadExchangeManifest({ ...manifest(), parameters: [], features: [] }), {
+    ...manifest(),
+    parameters: [],
+    features: [],
+  });
+
+  const sketchesOnly = sketchManifest();
+  assert.deepEqual(validateCadExchangeManifest(sketchesOnly), sketchesOnly);
+});
+
+test('Each definition owns one extrusion and its holes in feature order', () => {
+  const input = featureManifest(),
+    second = closedSketch('second-outline');
+  second.definitionId = 'bearing-b';
+  input.sketches.push(second);
+  input.parameters.push({ id: 'second-thickness', name: 'Zweite Stärke', value: 4 });
+  input.features = [
+    input.features[0],
+    {
+      id: 'second-body',
+      definitionId: 'bearing-b',
+      type: 'extrude',
+      sketchId: 'second-outline',
+      profile: ['bottom', 'right', 'top', 'left'],
+      lengthParameterId: 'second-thickness',
+    },
+    input.features[1],
+    {
+      id: 'second-bore',
+      definitionId: 'bearing-b',
+      type: 'hole',
+      sketchId: 'second-outline',
+      position: [5, 5],
+      diameterParameterId: 'bore-diameter',
+      extent: 'through',
+    },
+  ];
+  assert.deepEqual(
+    validateCadExchangeManifest(input).features.map(({ id }) => id),
+    ['plate-body', 'second-body', 'bore', 'second-bore'],
+  );
+
+  const early = structuredClone(input);
+  early.features = [early.features[0], early.features[3], early.features[1], early.features[2]];
+  assert.throws(() => validateCadExchangeManifest(early), /vorangehende Extrusion/);
+});
+
+test('The manifest rejects malformed parameter and feature records', () => {
+  const cases = [
+    [(m) => (m.parameters = null), /Parameter im CAD-Austauschmanifest erfordern eine Liste/],
+    [(m) => (m.parameters = {}), /Parameter im CAD-Austauschmanifest erfordern eine Liste/],
+    [(m) => (m.features = 'plate-body'), /Features im CAD-Austauschmanifest erfordern eine Liste/],
+    [
+      (m) =>
+        (m.parameters = Array.from({ length: 501 }, (_, index) => ({ id: 'p' + index, name: 'P' + index, value: 1 }))),
+      /höchstens 500/,
+    ],
+    [(m) => (m.parameters[0].unit = 'mm'), /Felder im CAD-Austauschmanifest \(Parameter, Eintrag 1\)/],
+    [(m) => delete m.parameters[0].value, /Felder im CAD-Austauschmanifest \(Parameter, Eintrag 1\)/],
+    [(m) => (m.parameters[0].id = 'bad id'), /Parameterkennung/],
+    [(m) => (m.parameters[1].id = m.parameters[0].id), /Doppelte Parameterkennung/],
+    [(m) => (m.parameters[0].name = '   '), /Parametername/],
+    [(m) => (m.parameters[0].name = 'A'.repeat(201)), /Parametername/],
+    [(m) => (m.parameters[0].name = 'Dicke\u0007'), /Parametername/],
+    [(m) => (m.parameters[0].name = '\ud800'), /Parametername/],
+    [(m) => (m.parameters[0].value = '8'), /positiven, endlichen Längenwert/],
+    [(m) => (m.parameters[0].value = 0), /positiven, endlichen Längenwert/],
+    [(m) => (m.parameters[1].value = -6), /positiven, endlichen Längenwert/],
+    [(m) => (m.parameters[0].value = NaN), /positiven, endlichen Längenwert/],
+    [(m) => (m.parameters[1].value = Infinity), /positiven, endlichen Längenwert/],
+    [(m) => (m.parameters[0].value = null), /positiven, endlichen Längenwert/],
+    [(m) => (m.features[1].type = 'pocket'), /Featuretyp/],
+    [
+      (m) => {
+        delete m.features[1].diameterParameterId;
+        m.features[1].diameter = 'bore-diameter';
+      },
+      /Felder im CAD-Austauschmanifest \(Features, Eintrag 2\)/,
+    ],
+    [(m) => (m.features[0].extent = 'through'), /Felder im CAD-Austauschmanifest \(Features, Eintrag 1\)/],
+    [(m) => (m.features[1].profile = ['bottom']), /Felder im CAD-Austauschmanifest \(Features, Eintrag 2\)/],
+    [(m) => (m.features[1].id = m.features[0].id), /Doppelte Featurekennung/],
+    [(m) => (m.features[0].id = 'plate body'), /Featurekennung/],
+    [(m) => (m.features[0].definitionId = 'missing'), /Unbekannte Definition für CAD-Austauschfeature/],
+    [(m) => (m.features[1].sketchId = 'missing'), /Unbekannte Skizze für CAD-Austauschfeature/],
+    [(m) => (m.sketches[0].definitionId = 'bearing-b'), /verschiedenen Definitionen/],
+    [(m) => (m.features[0].lengthParameterId = 'missing'), /Unbekannter CAD-Austauschparameter/],
+    [(m) => (m.features[1].diameterParameterId = 'missing'), /Unbekannter CAD-Austauschparameter/],
+    [(m) => (m.features[0].lengthParameterId = 'bottom'), /Unbekannter CAD-Austauschparameter/],
+    [(m) => m.features.push({ ...structuredClone(m.features[0]), id: 'second-body' }), /genau eine Extrusion/],
+    [(m) => m.features.reverse(), /vorangehende Extrusion/],
+    [(m) => (m.features[1].extent = 'blind'), /Tiefe "through"/],
+    [(m) => delete m.features[1].extent, /Felder im CAD-Austauschmanifest \(Features, Eintrag 2\)/],
+    [(m) => (m.features[1].position = [10, 5, 0]), /2D-Punkt/],
+    [(m) => (m.features[1].position = [10, '5']), /2D-Punkt/],
+    [(m) => (m.features[1].position = [10, NaN]), /2D-Punkt/],
+    [(m) => (m.features[0].profile = []), /erfordert einen Kreis oder mindestens drei Linien/],
+    [(m) => (m.features[0].profile = ['bottom', 'right']), /erfordert einen Kreis oder mindestens drei Linien/],
+    [(m) => (m.features[0].profile = 'bottom'), /erfordert einen Kreis oder mindestens drei Linien/],
+    [(m) => (m.features[0].profile = null), /erfordert einen Kreis oder mindestens drei Linien/],
+    [(m) => m.features[0].profile.pop(), /ist nicht geschlossen/],
+    [(m) => (m.features[0].profile = ['left', 'top', 'right', 'bottom']), /ist nicht geschlossen/],
+    [(m) => (m.features[0].profile = ['bottom', 'right', 'top', 'missing']), /Unbekannte Profilkurve/],
+    [(m) => (m.features[0].profile = ['bottom', 'bottom', 'top', 'left']), /Doppelte Profilkurve/],
+    [(m) => (m.features[0].profile = ['bottom', 'right', 'top', 'spare-circle']), /erfordert Linien/],
+    [(m) => (m.features[0].profile = ['bottom']), /mit einem Eintrag erfordert einen Kreis/],
+    [(m) => (m.features[0].profile = [42]), /Profilkurvenkennung/],
+  ];
+  for (const [change, error] of cases) {
+    const input = featureManifest();
+    change(input);
+    assert.throws(() => validateCadExchangeManifest(input), error);
+  }
+});
+
+test('Circle profiles, rotated loops and prepared parameters stay valid', () => {
+  const circleProfile = featureManifest();
+  circleProfile.features[0].profile = ['spare-circle'];
+  assert.deepEqual(validateCadExchangeManifest(circleProfile).features[0].profile, ['spare-circle']);
+
+  const rotated = featureManifest();
+  rotated.features[0].profile = ['right', 'top', 'left', 'bottom'];
+  assert.deepEqual(validateCadExchangeManifest(rotated).features[0].profile, ['right', 'top', 'left', 'bottom']);
+
+  const reversed = featureManifest();
+  reversed.sketches[0].curves.push(
+    { id: 'bottom-reversed', type: 'line', start: [20, 0], end: [0, 0] },
+    { id: 'right-reversed', type: 'line', start: [20, 10], end: [20, 0] },
+    { id: 'top-reversed', type: 'line', start: [0, 10], end: [20, 10] },
+    { id: 'left-reversed', type: 'line', start: [0, 0], end: [0, 10] },
+  );
+  reversed.features[0].profile = ['left-reversed', 'top-reversed', 'right-reversed', 'bottom-reversed'];
+  assert.deepEqual(validateCadExchangeManifest(reversed).features[0].profile, reversed.features[0].profile);
+
+  const prepared = featureManifest();
+  prepared.parameters.push({ id: 'plate-width', name: 'Plattenbreite', value: 20 });
+  assert.equal(validateCadExchangeManifest(prepared).parameters.length, 3);
+
+  const separateNamespace = featureManifest();
+  separateNamespace.parameters[1].id = 'bottom';
+  separateNamespace.features[1].diameterParameterId = 'bottom';
+  const namespaced = validateCadExchangeManifest(separateNamespace);
+  assert.equal(namespaced.features[0].profile[0], 'bottom');
+  assert.equal(namespaced.features[1].diameterParameterId, 'bottom');
+
+  const caseDifferent = featureManifest();
+  caseDifferent.parameters[1].id = 'Bore-Diameter';
+  caseDifferent.features[1].diameterParameterId = 'Bore-Diameter';
+  assert.equal(validateCadExchangeManifest(caseDifferent).parameters[1].id, 'Bore-Diameter');
+  const caseDuplicateFeature = featureManifest();
+  caseDuplicateFeature.features[1].id = 'Bore';
+  assert.equal(validateCadExchangeManifest(caseDuplicateFeature).features[1].id, 'Bore');
+
+  const sharedDiameter = featureManifest();
+  sharedDiameter.features.push({
+    ...structuredClone(sharedDiameter.features[1]),
+    id: 'bore-2',
+    position: [-5, -5],
+  });
+  assert.equal(validateCadExchangeManifest(sharedDiameter).features.length, 3);
 });
 
 test('Package STEP binds repeated and independent parts with identical display names', async () => {
