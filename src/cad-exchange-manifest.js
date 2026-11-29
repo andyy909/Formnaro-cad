@@ -3,6 +3,12 @@ const FORMAT = 'formnaro-cad-exchange',
   UNITS = Object.freeze({ length: 'mm', angle: 'rad' }),
   COORDINATES = Object.freeze({ handedness: 'right', up: '+Z' }),
   MAX_RECORDS = 500,
+  MAX_JOINTS = 256,
+  // The stored motion ranges of the native joint data: 36000° (100 turns) in
+  // rad and 100000 mm. A package outside them could not be reconstructed.
+  MAX_ANGLE = 200 * Math.PI,
+  MAX_TRAVEL = 100000,
+  JOINT_KINDS = Object.freeze(['fixed', 'revolute', 'prismatic']),
   AXIS_TOLERANCE = 1e-9,
   ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,95}$/,
   SHA256 = /^[0-9a-f]{64}$/;
@@ -58,18 +64,37 @@ function readCoordinates(source, size, label) {
   });
 }
 
+// Sketches and joints share one frame convention: an origin and two unit axes
+// at a right angle. The third axis is their cross product, so it is neither
+// stored nor accepted as a field, and a frame can never be sheared or scaled.
+function requireRigidAxes(xAxis, yAxis, subject, detail) {
+  if (Math.abs(Math.hypot(...xAxis) - 1) > AXIS_TOLERANCE || Math.abs(Math.hypot(...yAxis) - 1) > AXIS_TOLERANCE)
+    throw Error(subject + ' benötigt Einheitsachsen' + detail + '.');
+  if (Math.abs(xAxis[0] * yAxis[0] + xAxis[1] * yAxis[1] + xAxis[2] * yAxis[2]) > AXIS_TOLERANCE)
+    throw Error(subject + ' benötigt senkrechte Achsen' + detail + '.');
+}
+
 function readSketchPlane(source, sketchId) {
   const label = 'Bezugsebene der CAD-Austauschskizze ' + sketchId,
     value = fields(source, ['origin', 'xAxis', 'yAxis'], label),
     origin = readCoordinates(value.origin, 3, 'Ursprung der CAD-Austauschskizze ' + sketchId),
     xAxis = readCoordinates(value.xAxis, 3, 'X-Achse der CAD-Austauschskizze ' + sketchId),
     yAxis = readCoordinates(value.yAxis, 3, 'Y-Achse der CAD-Austauschskizze ' + sketchId);
-  if (Math.abs(Math.hypot(...xAxis) - 1) > AXIS_TOLERANCE || Math.abs(Math.hypot(...yAxis) - 1) > AXIS_TOLERANCE)
-    throw Error('CAD-Austauschbezugsebene benötigt Einheitsachsen (' + sketchId + ').');
-  if (Math.abs(xAxis[0] * yAxis[0] + xAxis[1] * yAxis[1] + xAxis[2] * yAxis[2]) > AXIS_TOLERANCE)
-    throw Error('CAD-Austauschbezugsebene benötigt senkrechte Achsen (' + sketchId + ').');
+  requireRigidAxes(xAxis, yAxis, 'CAD-Austauschbezugsebene', ' (' + sketchId + ')');
   // The normal is xAxis × yAxis. Unit, perpendicular axes make it unit length,
   // so consumers derive it without normalising or storing another field.
+  return { origin, xAxis, yAxis };
+}
+
+/** A joint endpoint frame lives in the local body frame of its occurrence.
+ * The joint axis is the frame's +Z axis, derived as xAxis × yAxis. */
+function readJointFrame(source, jointId, endpoint) {
+  const suffix = ' des ' + endpoint + 'rahmens des CAD-Austauschgelenks ' + jointId,
+    value = fields(source, ['origin', 'xAxis', 'yAxis'], endpoint + 'rahmen des CAD-Austauschgelenks ' + jointId),
+    origin = readCoordinates(value.origin, 3, 'Ursprung' + suffix),
+    xAxis = readCoordinates(value.xAxis, 3, 'X-Achse' + suffix),
+    yAxis = readCoordinates(value.yAxis, 3, 'Y-Achse' + suffix);
+  requireRigidAxes(xAxis, yAxis, 'CAD-Austauschgelenk', ' (' + jointId + ')');
   return { origin, xAxis, yAxis };
 }
 
@@ -121,10 +146,9 @@ function readSketches(source, definitionIds) {
   });
 }
 
-function readEntries(source, label) {
+function readEntries(source, label, max = MAX_RECORDS) {
   if (!Array.isArray(source)) throw Error(label + ' im CAD-Austauschmanifest erfordern eine Liste.');
-  if (source.length > MAX_RECORDS)
-    throw Error(label + ' im CAD-Austauschmanifest erlauben höchstens ' + MAX_RECORDS + ' Einträge.');
+  if (source.length > max) throw Error(label + ' im CAD-Austauschmanifest erlauben höchstens ' + max + ' Einträge.');
   return source;
 }
 
@@ -243,6 +267,70 @@ function readFeatures(source, sketches, definitionIds, parameterIds) {
   });
 }
 
+function readJointLimits(source, jointId, kind) {
+  const value = fields(source, ['min', 'max'], 'Grenzen des CAD-Austauschgelenks ' + jointId),
+    limit = kind === 'revolute' ? MAX_ANGLE : MAX_TRAVEL;
+  if (
+    typeof value.min !== 'number' ||
+    typeof value.max !== 'number' ||
+    !Number.isFinite(value.min) ||
+    !Number.isFinite(value.max)
+  )
+    throw Error('CAD-Austauschgelenk benötigt endliche Grenzen (' + jointId + ').');
+  if (value.min > value.max)
+    throw Error('CAD-Austauschgelenk benötigt geordnete Grenzen mit min <= max (' + jointId + ').');
+  if (Math.abs(value.min) > limit || Math.abs(value.max) > limit)
+    throw Error('CAD-Austauschgelenk überschreitet den zulässigen Bewegungsbereich (' + jointId + ').');
+  return { min: value.min, max: value.max };
+}
+
+// Joints describe design intent only. Closed chains and several joints on one
+// occurrence stay valid here; whether a mechanism can be rebuilt is decided
+// during reconstruction. A joint may not connect an occurrence to itself.
+function readJoints(source, occurrenceIds) {
+  const ids = new Set();
+  return Array.from(readEntries(source, 'Gelenke', MAX_JOINTS), (entry, index) => {
+    const label = 'Gelenke, Eintrag ' + (index + 1);
+    if (!entry || typeof entry !== 'object' || !JOINT_KINDS.includes(entry.kind))
+      throw Error('Nicht unterstützte Gelenkart im CAD-Austauschmanifest (' + label + ').');
+    const kind = entry.kind,
+      value = fields(
+        entry,
+        [
+          'id',
+          'name',
+          'kind',
+          'parentOccurrenceId',
+          'childOccurrenceId',
+          'parentFrame',
+          'childFrame',
+          ...(kind === 'fixed' ? [] : ['limits']),
+        ],
+        label,
+      ),
+      id = readId(value.id, 'Ungültige Gelenkkennung im CAD-Austauschmanifest.'),
+      name = readName(value.name, 'Ungültiger Gelenkname im CAD-Austauschmanifest.');
+    if (ids.has(id)) throw Error('Doppelte Gelenkkennung im CAD-Austauschmanifest (' + id + ').');
+    ids.add(id);
+    if (typeof value.parentOccurrenceId !== 'string' || !occurrenceIds.has(value.parentOccurrenceId))
+      throw Error('Unbekanntes Elternvorkommen für CAD-Austauschgelenk (' + id + ').');
+    if (typeof value.childOccurrenceId !== 'string' || !occurrenceIds.has(value.childOccurrenceId))
+      throw Error('Unbekanntes Kindvorkommen für CAD-Austauschgelenk (' + id + ').');
+    if (value.parentOccurrenceId === value.childOccurrenceId)
+      throw Error('CAD-Austauschgelenk benötigt zwei verschiedene Vorkommen (' + id + ').');
+    const joint = {
+      id,
+      name,
+      kind,
+      parentOccurrenceId: value.parentOccurrenceId,
+      childOccurrenceId: value.childOccurrenceId,
+      parentFrame: readJointFrame(value.parentFrame, id, 'Eltern'),
+      childFrame: readJointFrame(value.childFrame, id, 'Kind'),
+    };
+    return kind === 'fixed' ? joint : { ...joint, limits: readJointLimits(value.limits, id, kind) };
+  });
+}
+
 /** Validate and copy the part of the manifest that binds solid geometry. */
 export function validateCadExchangeParts(source) {
   const definitions = readParts(source?.definitions, ['id', 'name'], 'Definitionen'),
@@ -278,7 +366,7 @@ export function validateCadExchangeManifest(source) {
       source,
       ['format', 'version', 'units', 'coordinates', 'step', 'definitions', 'occurrences'],
       'Kopf',
-      ['sketches', 'parameters', 'features'],
+      ['sketches', 'parameters', 'features', 'joints'],
     ),
     units = fields(value.units, ['length', 'angle'], 'Einheiten'),
     coordinates = fields(value.coordinates, ['handedness', 'up'], 'Koordinatensystem'),
@@ -298,9 +386,13 @@ export function validateCadExchangeManifest(source) {
     parameters = Object.hasOwn(value, 'parameters') ? readParameters(value.parameters) : null,
     features = Object.hasOwn(value, 'features')
       ? readFeatures(value.features, sketches ?? [], definitionIds, new Set((parameters ?? []).map(({ id }) => id)))
+      : null,
+    joints = Object.hasOwn(value, 'joints')
+      ? readJoints(value.joints, new Set(parts.occurrences.map(({ id }) => id)))
       : null;
   if (sketches) manifest.sketches = sketches;
   if (parameters) manifest.parameters = parameters;
   if (features) manifest.features = features;
+  if (joints) manifest.joints = joints;
   return manifest;
 }

@@ -3,7 +3,8 @@
 The manifest describes the editable CAD exchange package. Its STEP payload
 contains the exact solid geometry, assembly hierarchy and rigid placements.
 The manifest adds stable identities and display names for solid definitions
-and their occurrences.
+and their occurrences. Optional sections add sketches, length parameters,
+features and joints.
 
 ## Header and coordinates
 
@@ -115,8 +116,8 @@ Example, with definitions and occurrences omitted:
 The package STEP uses AP214 and the same native geometry path as Formnaro's
 ordinary STEP export. The ordinary export continues to use display names.
 The current manifest scope covers geometry binding, optional sketches, named
-length parameters and the first feature types. Joints and the package archive
-are specified in the subsequent exchange tickets.
+length parameters, the first feature types and joints. The package archive and
+the package-wide check remain specified in the subsequent exchange tickets.
 
 ## Parameters (optional)
 
@@ -179,6 +180,81 @@ intersection and agreement with the STEP solid.
 
 Validation copies records and arrays. The version stays 1. Manifests with
 absent sections or explicit empty arrays retain that shape.
+
+## Joints (optional)
+
+`joints` is an optional top-level array of up to 256 joint records. A
+geometry-only manifest may omit it, and readers preserve that manifest shape.
+Array order is significant and readers return it unchanged. Joint IDs use the
+stable ID syntax, are unique within `joints` and use their own namespace; they
+survive renames, limit edits and reordering.
+
+A joint has exactly `id`, `name`, `kind`, `parentOccurrenceId`,
+`childOccurrenceId`, `parentFrame`, `childFrame` and, for moving joints,
+`limits`. The kind selects the motion and the limit unit.
+
+| Kind | Motion of the child | `limits` |
+| --- | --- | --- |
+| `fixed` | none, rigid connection | absent |
+| `revolute` | rotation about the frame's +Z axis | required, rad |
+| `prismatic` | translation along the frame's +Z axis | required, mm |
+
+`parentOccurrenceId` and `childOccurrenceId` must resolve to two different
+occurrences of the same manifest. Joint endpoints therefore bind to the STEP
+payload through the occurrence aliases: a joint reaches the exact placed body
+without naming a definition, an entity number or a label path.
+
+### Attachment frames
+
+`parentFrame` and `childFrame` have exactly `origin`, `xAxis` and `yAxis` and
+follow the sketch plane rules: finite 3-vectors, `origin` in mm, `xAxis` and
+`yAxis` of unit length and perpendicular within 1e-9. The frame is right-handed
+with `zAxis = xAxis × yAxis`, which is the joint axis. A stored third axis is
+rejected, so a frame cannot be sheared, scaled or mirrored. `parentFrame` is
+given in the parent occurrence's local body frame, `childFrame` in the child's;
+both are the definition geometry frame as placed by the occurrence's STEP
+placement. A consumer applies the occurrence placement to obtain world
+coordinates.
+
+### Zero pose and limits
+
+A joint is described at its zero pose: `placement(parent) ∘ parentFrame` and
+`placement(child) ∘ childFrame` name the same world frame. A `revolute` joint
+turns the child about that frame's +Z axis by a right-handed angle, a
+`prismatic` joint moves it along +Z. A consumer derives the child placement
+from the parent placement and the joint value. The manifest carries no current
+value, because the pose is application state rather than design data.
+
+`limits` has exactly `min` and `max`. Both are finite numbers with
+`min <= max`; equal bounds describe a locked joint. Revolute bounds are in rad
+and stay within ±200π rad, the stored range of 36000° or 100 turns. Prismatic
+bounds are in mm and stay within ±100000 mm. `fixed` joints carry no limits.
+
+Example fragment for a manifest whose occurrences `plate-1` and `plate-2`
+share the example plate definition:
+
+```json
+{
+  "joints": [
+    {
+      "id": "plate-hinge",
+      "name": "Drehgelenk",
+      "kind": "revolute",
+      "parentOccurrenceId": "plate-1",
+      "childOccurrenceId": "plate-2",
+      "parentFrame": { "origin": [0, 0, 0], "xAxis": [1, 0, 0], "yAxis": [0, 1, 0] },
+      "childFrame": { "origin": [20, 0, 0], "xAxis": [0, -1, 0], "yAxis": [1, 0, 0] },
+      "limits": { "min": -1.5707963267948966, "max": 1.5707963267948966 }
+    }
+  ]
+}
+```
+
+The validator checks joint kinds, stable and unique IDs, resolvable and
+distinct occurrence references, finite rigid frames and ordered bounds. It
+accepts several joints on one occurrence and closed chains, because a manifest
+describes design intent; whether a mechanism can be rebuilt is decided during
+CAD reconstruction. Joints, sketches and features share no ID namespace.
 
 ## Synthetic example
 

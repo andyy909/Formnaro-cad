@@ -103,6 +103,45 @@ function featureManifest() {
   return value;
 }
 
+// Synthetic F5 fixture: a revolute hinge, a prismatic slide and a rigid seat.
+// Every frame is local to its occurrence; the joint axis is xAxis × yAxis.
+function jointManifest() {
+  const value = manifest();
+  value.occurrences.push({ id: 'base', definitionId: 'bearing-b', name: 'Lager' });
+  value.joints = [
+    {
+      id: 'hinge',
+      name: 'Drehgelenk',
+      kind: 'revolute',
+      parentOccurrenceId: 'left',
+      childOccurrenceId: 'right',
+      parentFrame: { origin: [0, 0, 0], xAxis: [1, 0, 0], yAxis: [0, 1, 0] },
+      childFrame: { origin: [0, 0, 0], xAxis: [0, 1, 0], yAxis: [-1, 0, 0] },
+      limits: { min: -Math.PI / 2, max: Math.PI / 2 },
+    },
+    {
+      id: 'slide',
+      name: 'Schubgelenk',
+      kind: 'prismatic',
+      parentOccurrenceId: 'right',
+      childOccurrenceId: 'spare',
+      parentFrame: { origin: [5, 0, 0], xAxis: [0, 0, 1], yAxis: [1, 0, 0] },
+      childFrame: { origin: [0, 0, 0], xAxis: [0, 0, 1], yAxis: [1, 0, 0] },
+      limits: { min: 0, max: 40 },
+    },
+    {
+      id: 'seat',
+      name: 'Feste Verbindung',
+      kind: 'fixed',
+      parentOccurrenceId: 'left',
+      childOccurrenceId: 'base',
+      parentFrame: { origin: [-2, 1, 0], xAxis: [0, 1, 0], yAxis: [0, 0, 1] },
+      childFrame: { origin: [2, 1, 0], xAxis: [0, 1, 0], yAxis: [0, 0, 1] },
+    },
+  ];
+  return value;
+}
+
 test('The v1 manifest has an explicit millimetre, radian and Z-up contract', () => {
   const input = manifest(),
     validated = validateCadExchangeManifest(input);
@@ -153,7 +192,7 @@ test('Optional sketches keep stable IDs, definition-local planes and ordered cur
 
 test('The manifest rejects malformed sketches, planes and curves', () => {
   const cases = [
-    [(m) => (m.joints = []), /Felder im CAD-Austauschmanifest \(Kopf\)/],
+    [(m) => (m.archive = {}), /Felder im CAD-Austauschmanifest \(Kopf\)/],
     [(m) => (m.sketches = {}), /Skizzen/],
     [(m) => (m.sketches[0] = null), /Felder im CAD-Austauschmanifest \(Skizzen, Eintrag 1\)/],
     [(m) => (m.sketches[0].label = 'Kontur'), /Felder im CAD-Austauschmanifest \(Skizzen, Eintrag 1\)/],
@@ -440,6 +479,168 @@ test('Circle profiles, rotated loops and prepared parameters stay valid', () => 
   assert.equal(validateCadExchangeManifest(sharedDiameter).features.length, 3);
 });
 
+test('Optional joints bind fixed, revolute and prismatic connections to occurrences', () => {
+  const input = jointManifest(),
+    validated = validateCadExchangeManifest(input);
+  assert.deepEqual(validated, input);
+  assert.deepEqual(
+    validated.joints.map(({ id, kind, parentOccurrenceId, childOccurrenceId }) => [
+      id,
+      kind,
+      parentOccurrenceId,
+      childOccurrenceId,
+    ]),
+    [
+      ['hinge', 'revolute', 'left', 'right'],
+      ['slide', 'prismatic', 'right', 'spare'],
+      ['seat', 'fixed', 'left', 'base'],
+    ],
+  );
+  assert.deepEqual(validated.joints[0].parentFrame, { origin: [0, 0, 0], xAxis: [1, 0, 0], yAxis: [0, 1, 0] });
+  assert.deepEqual(validated.joints[0].childFrame, { origin: [0, 0, 0], xAxis: [0, 1, 0], yAxis: [-1, 0, 0] });
+  assert.deepEqual(validated.joints[0].limits, { min: -Math.PI / 2, max: Math.PI / 2 });
+  assert.deepEqual(validated.joints[1].limits, { min: 0, max: 40 });
+  assert.equal(Object.hasOwn(validated.joints[2], 'limits'), false);
+
+  assert.notEqual(validated.joints[0], input.joints[0]);
+  assert.notEqual(validated.joints[0].parentFrame, input.joints[0].parentFrame);
+  assert.notEqual(validated.joints[0].parentFrame.origin, input.joints[0].parentFrame.origin);
+  assert.notEqual(validated.joints[0].limits, input.joints[0].limits);
+  input.joints[0].name = 'Anders';
+  input.joints[0].parentFrame.origin[0] = 99;
+  input.joints[0].limits.max = 99;
+  input.joints[1].childOccurrenceId = 'left';
+  input.joints.pop();
+  assert.equal(validated.joints[0].name, 'Drehgelenk');
+  assert.deepEqual(validated.joints[0].parentFrame.origin, [0, 0, 0]);
+  assert.equal(validated.joints[0].limits.max, Math.PI / 2);
+  assert.equal(validated.joints[1].childOccurrenceId, 'spare');
+  assert.equal(validated.joints.length, 3);
+
+  const combined = jointManifest();
+  combined.sketches = [sketch('outline-left')];
+  combined.parameters = [{ id: 'plate-thickness', name: 'Plattenstärke', value: 8 }];
+  combined.features = [];
+  const full = validateCadExchangeManifest(combined);
+  assert.deepEqual(full, combined);
+  assert.equal(full.joints.length, 3);
+  assert.equal(full.sketches.length, 1);
+});
+
+test('Joints stay optional, keep the F4 manifest shape and accept an empty list', () => {
+  const legacy = manifest(),
+    validated = validateCadExchangeManifest(legacy);
+  assert.equal(Object.hasOwn(validated, 'joints'), false);
+  assert.deepEqual(validated, legacy);
+  assert.deepEqual(validateCadExchangeManifest({ ...manifest(), joints: [] }), { ...manifest(), joints: [] });
+  assert.deepEqual(validateCadExchangeManifest(featureManifest()), featureManifest());
+});
+
+test('Joint IDs and occurrence references survive renames, reordering and limit edits', () => {
+  const base = validateCadExchangeManifest(jointManifest()),
+    edited = jointManifest();
+  edited.occurrences.reverse();
+  edited.occurrences[0].name = 'Grundplatte';
+  edited.joints[0].name = 'Klappgelenk';
+  edited.joints[0].limits = { min: -Math.PI, max: Math.PI };
+  edited.joints[2].parentFrame = { origin: [1, 2, 3], xAxis: [0, 0, 1], yAxis: [0, 1, 0] };
+  const changed = validateCadExchangeManifest(edited);
+  assert.deepEqual(
+    changed.joints.map(({ id }) => id),
+    ['hinge', 'slide', 'seat'],
+  );
+  assert.deepEqual(
+    changed.joints.map(({ parentOccurrenceId, childOccurrenceId }) => [parentOccurrenceId, childOccurrenceId]),
+    base.joints.map(({ parentOccurrenceId, childOccurrenceId }) => [parentOccurrenceId, childOccurrenceId]),
+  );
+  assert.equal(changed.joints[0].name, 'Klappgelenk');
+  assert.deepEqual(changed.joints[0].limits, { min: -Math.PI, max: Math.PI });
+
+  const cases = [
+    [(m) => (m.joints = {}), /Gelenke im CAD-Austauschmanifest erfordern eine Liste/],
+    [(m) => (m.joints[0] = null), /Nicht unterstützte Gelenkart/],
+    [(m) => (m.joints[0].kind = 'cylindrical'), /Nicht unterstützte Gelenkart/],
+    [(m) => delete m.joints[0].kind, /Nicht unterstützte Gelenkart/],
+    [(m) => (m.joints[0].value = 0), /Felder im CAD-Austauschmanifest \(Gelenke, Eintrag 1\)/],
+    [(m) => delete m.joints[0].limits, /Felder im CAD-Austauschmanifest \(Gelenke, Eintrag 1\)/],
+    [(m) => delete m.joints[0].name, /Felder im CAD-Austauschmanifest \(Gelenke, Eintrag 1\)/],
+    [(m) => (m.joints[2].limits = { min: -1, max: 1 }), /Felder im CAD-Austauschmanifest \(Gelenke, Eintrag 3\)/],
+    [(m) => (m.joints[2].axis = [0, 0, 1]), /Felder im CAD-Austauschmanifest \(Gelenke, Eintrag 3\)/],
+    [(m) => (m.joints[0].id = 'hinge 1'), /Gelenkkennung/],
+    [(m) => (m.joints[1].id = m.joints[0].id), /Doppelte Gelenkkennung/],
+    [(m) => (m.joints[0].name = ' '), /Gelenkname/],
+    [(m) => (m.joints[0].name = 'A'.repeat(201)), /Gelenkname/],
+    [(m) => (m.joints[0].name = 'Gelenk\u0007'), /Gelenkname/],
+    [(m) => (m.joints[0].parentOccurrenceId = 'missing'), /Unbekanntes Elternvorkommen/],
+    [(m) => (m.joints[0].childOccurrenceId = 'bearing-a'), /Unbekanntes Kindvorkommen/],
+    [(m) => (m.joints[0].childOccurrenceId = m.joints[0].parentOccurrenceId), /zwei verschiedene Vorkommen/],
+    [(m) => (m.joints[0].parentFrame = null), /Felder im CAD-Austauschmanifest \(Elternrahmen/],
+    [(m) => delete m.joints[1].childFrame.yAxis, /Felder im CAD-Austauschmanifest \(Kindrahmen/],
+    [(m) => (m.joints[0].parentFrame.zAxis = [0, 0, 1]), /Felder im CAD-Austauschmanifest \(Elternrahmen/],
+    [(m) => (m.joints[0].parentFrame.origin = [0, 0]), /3D-Vektor/],
+    [(m) => (m.joints[0].parentFrame.origin = [0, 0, Infinity]), /3D-Vektor/],
+    [(m) => (m.joints[0].parentFrame.origin = [0, 0, NaN]), /3D-Vektor/],
+    [(m) => (m.joints[0].childFrame.xAxis = [2, 0, 0]), /Einheitsachsen/],
+    [(m) => (m.joints[0].childFrame.yAxis = [0, 0, 0]), /Einheitsachsen/],
+    [(m) => (m.joints[0].childFrame.yAxis = [0, 1, 0]), /senkrechte Achsen/],
+    [(m) => (m.joints[1].limits = null), /Felder im CAD-Austauschmanifest \(Grenzen/],
+    [(m) => (m.joints[1].limits.value = 0), /Felder im CAD-Austauschmanifest \(Grenzen/],
+    [(m) => (m.joints[1].limits.min = '0'), /endliche Grenzen/],
+    [(m) => (m.joints[1].limits.max = Infinity), /endliche Grenzen/],
+    [(m) => (m.joints[0].limits = { min: 1, max: -1 }), /geordnete Grenzen/],
+    [(m) => (m.joints[0].limits.max = 700), /Bewegungsbereich/],
+    [(m) => (m.joints[1].limits.min = -100001), /Bewegungsbereich/],
+    [
+      (m) =>
+        (m.joints = Array.from({ length: 257 }, (_, index) => ({ ...structuredClone(m.joints[2]), id: 'j' + index }))),
+      /höchstens 256/,
+    ],
+  ];
+  for (const [change, error] of cases) {
+    const input = jointManifest();
+    change(input);
+    assert.throws(() => validateCadExchangeManifest(input), error);
+  }
+});
+
+test('Joint frames accept every right-handed basis and the full motion ranges', () => {
+  function frame(origin, xAxis, yAxis) {
+    const input = jointManifest();
+    input.joints[0].parentFrame = { origin, xAxis, yAxis };
+    input.joints[0].childFrame = { origin, xAxis, yAxis };
+    return validateCadExchangeManifest(input).joints[0];
+  }
+  // z = xAxis × yAxis: +Z, +X, +Y and -X bases are all right-handed.
+  assert.deepEqual(frame([0, 0, 0], [1, 0, 0], [0, 1, 0]).parentFrame.xAxis, [1, 0, 0]);
+  assert.deepEqual(frame([0, 0, 0], [0, 0, 1], [1, 0, 0]).parentFrame.yAxis, [1, 0, 0]);
+  assert.deepEqual(frame([0, 0, 0], [0, 1, 0], [0, 0, 1]).parentFrame.xAxis, [0, 1, 0]);
+  assert.deepEqual(frame([0, 0, 0], [0, 0, -1], [0, 1, 0]).parentFrame.xAxis, [0, 0, -1]);
+  assert.deepEqual(
+    frame([1e6, -1e6, 2.5e-3], [Math.SQRT1_2, Math.SQRT1_2, 0], [0, 0, 1]).parentFrame.origin,
+    [1e6, -1e6, 2.5e-3],
+  );
+
+  const widest = jointManifest();
+  widest.joints[0].limits = { min: -200 * Math.PI, max: 200 * Math.PI };
+  widest.joints[1].limits = { min: -100000, max: 100000 };
+  assert.deepEqual(validateCadExchangeManifest(widest).joints[1].limits, { min: -100000, max: 100000 });
+
+  const locked = jointManifest();
+  locked.joints[1].limits = { min: 12, max: 12 };
+  assert.deepEqual(validateCadExchangeManifest(locked).joints[1].limits, { min: 12, max: 12 });
+
+  const several = jointManifest();
+  several.joints.push({
+    ...structuredClone(several.joints[1]),
+    id: 'slide-2',
+    parentOccurrenceId: 'left',
+  });
+  assert.deepEqual(
+    validateCadExchangeManifest(several).joints.map(({ id }) => id),
+    ['hinge', 'slide', 'seat', 'slide-2'],
+  );
+});
+
 test('Package STEP binds repeated and independent parts with identical display names', async () => {
   const oc = await loadCadKernel({ print: () => {}, printErr: () => {} }),
     shape = buildCadRecipe(oc, { type: 'box', size: [10, 6, 4] }),
@@ -487,6 +688,24 @@ test('Package STEP binds repeated and independent parts with identical display n
     assert.deepEqual(
       [left, right, spare].map((part) => part.worldTransform[12]),
       [0, 30, 0],
+    );
+
+    // Joint endpoints bind transitively through the occurrence aliases in STEP.
+    const hinge = {
+        id: 'hinge',
+        name: 'Drehgelenk',
+        kind: 'revolute',
+        parentOccurrenceId: 'left',
+        childOccurrenceId: 'right',
+        parentFrame: { origin: [0, 0, 0], xAxis: [1, 0, 0], yAxis: [0, 1, 0] },
+        childFrame: { origin: [0, 0, 0], xAxis: [0, 1, 0], yAxis: [-1, 0, 0] },
+        limits: { min: -Math.PI, max: Math.PI },
+      },
+      jointed = await importCadExchangeStep(oc, { ...document, joints: [hinge] }, stepBytes);
+    assert.equal(jointed[0].children[1].occurrenceId, 'spare');
+    await assert.rejects(
+      importCadExchangeStep(oc, { ...document, joints: [{ ...hinge, childOccurrenceId: 'missing' }] }, stepBytes),
+      /Unbekanntes Kindvorkommen/,
     );
 
     const changedBytes = new Uint8Array([...stepBytes, 32]);
