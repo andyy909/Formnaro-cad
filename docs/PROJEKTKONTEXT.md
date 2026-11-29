@@ -27,9 +27,14 @@ Wiederholungen erlaubt.
 Ein WebAssembly-Trap oder embind-Fehler (`cad-kernel-fatal.js`) sperrt den Kern und
 ersetzt den Worker. Fehlgeschlagene Aufträge oberhalb der Ruhestandsschwelle
 ersetzen ihn ebenfalls. Bestätigtes Modell, Quellen, Sperren und Undo bleiben
-unverändert. Bekannte Grenze: Benötigt eine Gruppe mehrere Vereinigungen mit einem
-großen STL-Rekonstrukt, kann sie das 2-GB-Budget überschreiten und endet mit
-`CAD_MEMORY_BUDGET`.
+unverändert.
+
+Boolesche Builder geben ihren Arbeitsspeicher nur über `Clear()` frei. Der
+Kern-Loader ruft `Clear()` deshalb bei jedem `delete()` eines `BRepAlgoAPI_Algo`
+auf, außer auf einem gesperrten Kern. `cadBoolean` löscht den Builder direkt nach
+`Shape()`. Bekannte Grenze: Braucht eine einzelne Rechnung mit einem großen
+STL-Rekonstrukt mehr als das 2-GB-Budget, endet sie mit `CAD_MEMORY_BUDGET`.
+Tests: `tests/cad-boolean-memory.test.mjs`.
 
 2026-11-16 KI-Labor: Wiedergabe-Vertrag (verbindlich). Eine Wiedergabe führt gespeicherte Laborläufe ohne Anbieteranfrage erneut aus; nur die Modellantworten werden ersetzt, die Anwendung rechnet, prüft und bewertet vollständig neu. Das Original-Ausgangsmodell wird je Lauf als record.fixture gespeichert (Projekt, SHA-256, Ausgangsrevision, Objektbezüge, Herkunft) und vor der ersten Modellanfrage geprüft; fehlende oder abweichende Ausgangsdaten ergeben ausdrücklich not-comparable statt eines scheinbaren Ergebnisses. Das Transcript (Version 2) trägt Antworten, Fixture und transcriptHash; der Bericht (Version 3) trägt je Lauf sourceRunId, replayRunId, transcriptHash, fixtureHash, fixtureOrigin und ggf. earlyStop. Verglichen werden alle entscheidungsrelevanten Rückmeldungen je Runde (tool-result, format-feedback, practice-ui-feedback inklusive der tatsächlich übermittelten Messwerte); flüchtig sind nur Zeiten, Dateipfade, Bilder und die Kennung des frischen Übungsfensters. Eine Abweichung vor der nächsten gespeicherten Antwort stoppt die Wiedergabe früh (REPLAY_EARLY_DIVERGENCE, earlyStop, unusedResponses größer 0); ist kein Ereigniskanal angeschlossen, bleibt es beim Nachher-Vergleich; fehlende erwartete Rückmeldungen werden bei angeschlossenem Kanal als Abweichung behandelt. Eine Wiedergabe ist nie ein Modellerfolg: Modellkennung replay:<modell>, 0 Tokens, exakte Modellidentität nie erfüllt. Der Replay-Marker wird bei der Record-Erzeugung gespeichert und sperrt auch nach Neustart ein Replay eines Replays. Jede Wiedergabe schreibt einen eigenen Bericht <directory>/<seriesId>/Wiedergabe-<replayId>.json; frühere Berichte bleiben bytegleich. Infrastrukturfehler (auch beim Anlegen der Wiedergabe-Instanz, LAB_INFRASTRUCTURE_FAILED, LAB_STORAGE_FAILED und die Klassifikation eines vorhandenen Laufprotokolls) brechen die Serie nicht ab: abgeschlossene Läufe bleiben erhalten, der Bericht wird als unvollständig gekennzeichnet (incomplete, incompleteReason, infrastructureErrors); unbekannte Programmfehler bleiben sichtbar. Details: docs/KI-LABOR-WIEDERGABE.md; CI-Aufnahme: docs/KI-LABOR-0.3-CI-EMPFEHLUNG.md. Tests: tests/ai-lab-replay.test.cjs und tests/repin-benchmark-suites.test.mjs; Änderungen an gepinnten Dateien (u. a. backend/ai-diagnostics.cjs) erfordern kontrolliertes Repin, Änderungen an backend/ai-lab-replay.cjs nicht.
 

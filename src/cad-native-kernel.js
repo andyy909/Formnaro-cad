@@ -723,8 +723,16 @@ export function cadBoolean(oc, operation, left, right, { allowEmpty = false } = 
       throw cadKernelFailure(oc, error).code === 'CAD_KERNEL_FATAL' ? error : invalidUnionGeometry(error);
     }
   }
-  const builder = new oc[type]();
-  let argumentsList, toolsList, result;
+  let builder = new oc[type](),
+    argumentsList,
+    toolsList,
+    result;
+  // The Common below and a recovery need their own working set; never keep two.
+  const release = () => {
+    const done = builder;
+    builder = null;
+    done?.delete();
+  };
   try {
     argumentsList = new oc.NCollection_List_TopoDS_Shape();
     toolsList = new oc.NCollection_List_TopoDS_Shape();
@@ -736,6 +744,7 @@ export function cadBoolean(oc, operation, left, right, { allowEmpty = false } = 
     builder.Build();
     if (typeof builder.HasErrors === 'function' && builder.HasErrors()) throw Error('CAD-Operation fehlgeschlagen.');
     result = builder.Shape();
+    release();
     const solids = result.IsNull() ? null : new oc.TopExp_Explorer(result, oc.TopAbs_ShapeEnum.TopAbs_SOLID);
     let volumetric;
     try {
@@ -816,7 +825,7 @@ export function cadBoolean(oc, operation, left, right, { allowEmpty = false } = 
     error.cadPhase ??= 'boolean-' + operation;
     throw error;
   } finally {
-    builder.delete();
+    release();
     toolsList?.delete();
     argumentsList?.delete();
   }

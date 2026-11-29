@@ -144,6 +144,7 @@
   {"file":"tests/cad-associative-drill-native.test.mjs","referencedBy":[],"kind":"node","status":"pass","seconds":3.482},
   {"file":"tests/cad-associative-drill-parameters.test.mjs","referencedBy":[],"kind":"node","status":"pass","seconds":5.217},
   {"file":"tests/cad-automation-session.test.mjs","referencedBy":[],"kind":"node","status":"pass","seconds":0.156},
+  {"file":"tests/cad-boolean-memory.test.mjs","referencedBy":["test:cad-foundation"],"kind":"node","status":"pass","seconds":22.1},
   {"file":"tests/cad-boolean-recovery.test.mjs","referencedBy":[],"kind":"node","status":"pass","seconds":1.564},
   {"file":"tests/cad-bore-scaled.test.mjs","referencedBy":[],"kind":"node","status":"pass","seconds":2.678},
   {"file":"tests/cad-box-face-anchor.test.mjs","referencedBy":[],"kind":"node","status":"pass","seconds":0.18},
