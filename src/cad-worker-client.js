@@ -1,4 +1,6 @@
 import { createCadDisplayDecoder } from './cad-display-cache.js';
+const MAX_UNION_RETRIES = 4,
+  MAX_EXACT_UNIONS = 32;
 function aborted(message = 'CAD-Berechnung abgebrochen.') {
   const error = new Error(message);
   error.name = 'AbortError';
@@ -24,6 +26,10 @@ export function createCadWorkerClient({
     disposed = false,
     recycleRequested = false,
     heapBytes = 0;
+  // Unions whose plain native result was invalid and whose exact recovery did not
+  // fit into the same kernel. Later requests start them with the exact identity.
+  const exactUnions = new Set(),
+    waiting = [];
   const jobs = new Map(),
     displayDecoder = createCadDisplayDecoder();
   let measuring = false,
@@ -63,11 +69,12 @@ export function createCadWorkerClient({
       old.onerror = null;
       old.terminate();
     }
-    for (const job of jobs.values()) {
+    const pending = [...jobs.values(), ...waiting.splice(0)];
+    jobs.clear();
+    for (const job of pending) {
       job.cleanup();
       job.reject(error);
     }
-    jobs.clear();
   }
   function ensure() {
     if (disposed) throw aborted('CAD-Dienst wurde geschlossen.');
@@ -135,6 +142,15 @@ export function createCadWorkerClient({
       }
       if (!['result', 'error'].includes(data.type)) return;
       jobs.delete(data.id);
+      if (data.type === 'error' && retryable(job, data.retryExactUnion)) {
+        exactUnions.add(data.retryExactUnion);
+        if (exactUnions.size > MAX_EXACT_UNIONS) exactUnions.delete(exactUnions.values().next().value);
+        job.retries++;
+        waiting.push(job);
+        recycleRequested = true;
+        retireIfIdle();
+        return;
+      }
       job.cleanup();
       const sample =
         measuring && job.started !== null
@@ -206,12 +222,44 @@ export function createCadWorkerClient({
         confirmed: confirmed(),
         resources: initialization(),
         proofs,
+        ...(exactUnions.size ? { exactUnions: [...exactUnions] } : {}),
       });
     } catch (error) {
       stop(error);
       throw error;
     }
     return instance;
+  }
+  // A request with host calls may have reached other programs and is never
+  // repeated. A union that already ran exactly cannot improve by repetition.
+  function retryable(job, key) {
+    return (
+      typeof key === 'string' &&
+      /^[0-9a-f]{64}$/.test(key) &&
+      !exactUnions.has(key) &&
+      job.retries < MAX_UNION_RETRIES &&
+      !job.hostCalls.size
+    );
+  }
+  function dispatch(job) {
+    const id = ++sequence;
+    try {
+      const instance = ensure();
+      jobs.set(id, job);
+      send(instance, {
+        type: 'compute',
+        id,
+        generation,
+        revision: job.revision,
+        ...(measuring ? { measureTiming: true } : {}),
+        ...(exactUnions.size ? { exactUnions: [...exactUnions] } : {}),
+        request: job.displayMeshes ? { ...job.request, knownMeshes: [...job.displayMeshes.keys()] } : job.request,
+      });
+    } catch (error) {
+      jobs.delete(id);
+      job.cleanup();
+      job.reject(error);
+    }
   }
   function retireIfIdle() {
     if (worker && recycleRequested && !jobs.size) {
@@ -225,6 +273,7 @@ export function createCadWorkerClient({
       instance.onmessage = null;
       instance.onerror = null;
       instance.terminate();
+      for (const job of waiting.splice(0)) dispatch(job);
     }
   }
   function trim() {
@@ -235,15 +284,13 @@ export function createCadWorkerClient({
   }
   function run(request, { revision, signal, progress, host } = {}) {
     if (signal?.aborted) return Promise.reject(aborted());
-    let instance;
     try {
-      instance = ensure();
+      ensure();
     } catch (error) {
       return Promise.reject(error);
     }
     return new Promise((resolve, reject) => {
-      const id = ++sequence,
-        onAbort = () => stop(aborted()),
+      const onAbort = () => stop(aborted()),
         hostAbort = new AbortController();
       const cleanup = () => {
         hostAbort.abort();
@@ -257,7 +304,9 @@ export function createCadWorkerClient({
         heapBytes,
       };
       const displayMeshes = request.job === 'display' ? displayDecoder.capture() : undefined;
-      jobs.set(id, {
+      signal?.addEventListener('abort', onAbort, { once: true });
+      dispatch({
+        request,
         revision,
         resolve,
         reject,
@@ -266,25 +315,11 @@ export function createCadWorkerClient({
         host,
         hostAbort,
         hostCalls: new Set(),
+        retries: 0,
         diagnostics,
         started: measuring ? clock() : null,
         displayMeshes,
       });
-      signal?.addEventListener('abort', onAbort, { once: true });
-      try {
-        send(instance, {
-          type: 'compute',
-          id,
-          generation,
-          revision,
-          ...(measuring ? { measureTiming: true } : {}),
-          request: displayMeshes ? { ...request, knownMeshes: [...displayMeshes.keys()] } : request,
-        });
-      } catch (error) {
-        jobs.delete(id);
-        cleanup();
-        reject(error);
-      }
     });
   }
   return {
@@ -314,7 +349,7 @@ export function createCadWorkerClient({
     },
     state: () => ({
       generation,
-      running: jobs.size,
+      running: jobs.size + waiting.length,
       loaded: !!worker,
       disposed,
       heapBytes,

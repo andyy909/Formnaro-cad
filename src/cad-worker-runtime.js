@@ -29,6 +29,8 @@ import {createCadAIReferencesNative} from './cad-ai-feature-references-native.js
 import {editCadAIFeaturesNative} from './cad-ai-feature-edits-native.js';
 import {validateCadFontLibrary} from './cad-fonts.js';
 import {cadFontInfo} from './cad-font-outline.js';
+import {isCadKernelFatal,isCadKernelPoisoned,poisonCadKernel} from './cad-kernel-fatal.js';
+import {setCadExactUnions} from './cad-native-kernel.js';
 
 // Transport-independent entry point; the browser and native test thread use
 // the same service. Responses carry both worker generation and model revision.
@@ -43,7 +45,7 @@ export function createCadWorkerRuntime({createKernel,postMessage,makeRecipe=nati
     // empty model is committed, never while an empty preview is unconfirmed.
     const recycle=(failed=false)=>failed&&importJob&&(kernel?.wasmMemory?.buffer?.byteLength??0)>=512*1024*1024;
     try{
-      await ready;if(closed||generation!==message.generation)return;cadNativeMemory(kernel).check('request-'+message.request?.job);if((kernel?.wasmMemory?.buffer?.byteLength??0)>=memoryPolicy.stopBytes)throw Object.assign(Error('CAD-Speicherbudget erreicht.'),{code:'CAD_MEMORY_BUDGET'});
+      await ready;if(closed||generation!==message.generation)return;setCadExactUnions(kernel,message.exactUnions??[]);cadNativeMemory(kernel).check('request-'+message.request?.job);if((kernel?.wasmMemory?.buffer?.byteLength??0)>=memoryPolicy.stopBytes)throw Object.assign(Error('CAD-Speicherbudget erreicht.'),{code:'CAD_MEMORY_BUDGET'});
       const started=message.measureTiming===true?performance.now():null;
       const request=message.request,readOnly=['display','query','exportMeshes','exportStep','exportModel'].includes(request.job),project=cadProjectSnapshot(request.project);
       // Read-only requests without a separate baseline have exactly one input.
@@ -141,8 +143,10 @@ export function createCadWorkerRuntime({createKernel,postMessage,makeRecipe=nati
       const timing=started===null?undefined:{preparationMs:operationStarted-started,operationMs:performance.now()-operationStarted,...(displayTiming?{display:displayTiming}:{})};
       cadNativeMemory(kernel).sample('request-complete');const retire=recycle()||(kernel?.wasmMemory?.buffer?.byteLength??0)>=memoryPolicy.retireBytes;reply(message,{type:'result',result,...(timing?{timing}:{}),recycleWorker:retire,...(retire?{proofs:service.exportProofs()}:{})});
     } catch (error) {
-      const fatal = error instanceof WebAssembly.RuntimeError;
+      const fatal = isCadKernelFatal(error) || isCadKernelPoisoned(kernel);
+      if (fatal) poisonCadKernel(kernel);
       const code = fatal ? 'CAD_KERNEL_FATAL' : error.code || 'CAD_ERROR';
+      const retire = recycle(true) || code === 'CAD_MEMORY_BUDGET' || (kernel?.wasmMemory?.buffer?.byteLength??0)>=memoryPolicy.retireBytes;
       const phase = error.cadPhase ?? message.request?.job;
       const messageText = fatal
         ? 'Die CAD-Berechnung musste beendet werden. Diesen Auftrag beenden und den Fehlerbericht prüfen.'
@@ -156,8 +160,9 @@ export function createCadWorkerRuntime({createKernel,postMessage,makeRecipe=nati
         : {};
       reply(message, {
         type: 'error',
-        recycleWorker: recycle(true) || code === 'CAD_MEMORY_BUDGET',
-        ...(code === 'CAD_MEMORY_BUDGET' && service ? { proofs: service.exportProofs() } : {}),
+        recycleWorker: retire || !!error.retryExactUnion,
+        ...(error.retryExactUnion && !fatal ? { retryExactUnion: error.retryExactUnion } : {}),
+        ...(retire && !fatal && service ? { proofs: service.exportProofs() } : {}),
         code,
         feedback: aiFeedback({
           code,
@@ -181,7 +186,7 @@ export function createCadWorkerRuntime({createKernel,postMessage,makeRecipe=nati
       // Confirmed input is validated before loading the kernel. No renderer
       // buffers, legacy project or incomplete preview initializes a worker.
       const confirmed=cadProjectSnapshot(message.confirmed);
-      ready=Promise.resolve().then(()=>{fonts=validateCadFontLibrary(message.resources?.fonts??[]);return createKernel();}).then(async oc=>{if(closed)throw Error('CAD-Worker wurde geschlossen.');kernel=oc;service=createCadService({oc,finish:createCadFinishNative({oc})});service.restoreProofs(message.proofs??[]);router=createCadCommandRouter({oc,service,makeRecipe:makeRecipe?((type,input)=>makeRecipe(oc,type,input,{fonts})):undefined,editRecipe:editRecipe?((node,patch)=>editRecipe(oc,node,patch,{fonts})):undefined});precision=createCadPrecisionNative({oc,service});await service.rebuild(confirmed,{catalogOnly:true});return service;});ready.catch(()=>{});return;
+      ready=Promise.resolve().then(()=>{fonts=validateCadFontLibrary(message.resources?.fonts??[]);return createKernel();}).then(async oc=>{if(closed)throw Error('CAD-Worker wurde geschlossen.');kernel=oc;setCadExactUnions(oc,message.exactUnions??[]);service=createCadService({oc,finish:createCadFinishNative({oc})});service.restoreProofs(message.proofs??[]);router=createCadCommandRouter({oc,service,makeRecipe:makeRecipe?((type,input)=>makeRecipe(oc,type,input,{fonts})):undefined,editRecipe:editRecipe?((node,patch)=>editRecipe(oc,node,patch,{fonts})):undefined});precision=createCadPrecisionNative({oc,service});await service.rebuild(confirmed,{catalogOnly:true});return service;});ready.catch(()=>{});return;
     }
     if(message.type!=='compute'||!ready||message.generation!==generation)return;
     tail=tail.then(()=>compute(message));

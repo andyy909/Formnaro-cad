@@ -240,6 +240,7 @@
   {"file":"tests/cad-gears.test.mjs","referencedBy":[],"kind":"node","status":"pass","seconds":0.387},
   {"file":"tests/cad-group-performance.test.mjs","referencedBy":["scripts/legacy/package-easy-performance.mjs","scripts/legacy/package-group-performance.mjs","test:cad-foundation","test:cad-group-performance","test:group-performance"],"kind":"node","status":"pass","seconds":3.797},
   {"file":"tests/cad-group-plane-extended.test.mjs","referencedBy":["scripts/legacy/package-hole-groups.mjs","test:cad-kernel-extended"],"kind":"node","status":"pass","seconds":2.641},
+  {"file":"tests/cad-group-union-compound.test.mjs","referencedBy":["test:cad-foundation","test:cad-group-performance","test:group-performance"],"kind":"node","status":"pass","seconds":6.6},
   {"file":"tests/cad-group-view.test.mjs","referencedBy":["test:cad-foundation"],"kind":"node","status":"pass","seconds":1.421},
   {"file":"tests/cad-homogeneous-display.test.mjs","referencedBy":["test:cad-foundation"],"kind":"node","status":"pass","seconds":2.544},
   {"file":"tests/cad-inspection-state.test.mjs","referencedBy":[],"kind":"node","status":"pass","seconds":1.684},
