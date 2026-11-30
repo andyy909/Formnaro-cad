@@ -1,6 +1,6 @@
 {
   "id": "formnaro-practice-core",
-  "version": "1.0.30",
+  "version": "1.0.31",
   "knownDevelopmentTasks": true,
   "limits": {
     "seconds": 360,
@@ -98,7 +98,7 @@
     },
     {
       "path": "src/cad-service.js",
-      "sha256": "5cff15520406bcf54def53318d7f5b63798d9252dc54e86e44558c1d54abb53d"
+      "sha256": "57ded97c6883471555afae699df351bec3afcefd010bd6ef32fdc6bfce82092a"
     },
     {
       "path": "src/cad-drill-stock-native.js",
@@ -177,5 +177,5 @@
       "sha256": "6f5021d8c0879156ca11022879c222248496a0b681322b8fb86199563833f038"
     }
   ],
-  "revisionReason": "Lokale Prüfung auf Formnaro 0.157.0-r1: acht unveränderte Ausgangsmodelle abgewiesen, fünf positive Referenzen erneut geprüft und drei frühere positive Belege für unveränderte Aufgaben und Prüfer übernommen. Werkzeugauskunft und Rendererquellen neu gebunden."
+  "revisionReason": "Rethrow fatal native kernel failures in the group hole fallback; tasks, fixtures and oracles unchanged."
 }
