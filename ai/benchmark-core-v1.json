@@ -1,6 +1,6 @@
 {
   "id": "formnaro-practice-core",
-  "version": "1.0.31",
+  "version": "1.0.32",
   "knownDevelopmentTasks": true,
   "limits": {
     "seconds": 360,
@@ -118,7 +118,7 @@
     },
     {
       "path": "backend/ai-diagnostics.cjs",
-      "sha256": "9fc35469743ce27d9ba7ca5403e635215ca68650c2964d0b5397a19254c4fea4"
+      "sha256": "bd30882274887de2a7381aeeff2572c6623aadb0838984d3cc2c6533f28ade41"
     },
     {
       "path": "backend/ai-practice-focus-guard.cjs",
@@ -177,5 +177,5 @@
       "sha256": "6f5021d8c0879156ca11022879c222248496a0b681322b8fb86199563833f038"
     }
   ],
-  "revisionReason": "Rethrow fatal native kernel failures in the group hole fallback; tasks, fixtures and oracles unchanged."
+  "revisionReason": "Merge the replay pins with fatal native kernel error rethrow in the group hole fallback; tasks, fixtures and oracles unchanged."
 }
