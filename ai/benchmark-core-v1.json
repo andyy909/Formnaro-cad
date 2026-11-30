@@ -1,6 +1,6 @@
 {
   "id": "formnaro-practice-core",
-  "version": "1.0.31",
+  "version": "1.0.32",
   "knownDevelopmentTasks": true,
   "limits": {
     "seconds": 360,
@@ -98,7 +98,7 @@
     },
     {
       "path": "src/cad-service.js",
-      "sha256": "5cff15520406bcf54def53318d7f5b63798d9252dc54e86e44558c1d54abb53d"
+      "sha256": "57ded97c6883471555afae699df351bec3afcefd010bd6ef32fdc6bfce82092a"
     },
     {
       "path": "src/cad-drill-stock-native.js",
@@ -177,5 +177,5 @@
       "sha256": "6f5021d8c0879156ca11022879c222248496a0b681322b8fb86199563833f038"
     }
   ],
-  "revisionReason": "Persist replay fixtures and decision-relevant feedback. Tasks, limits and native predicates are unchanged."
+  "revisionReason": "Merge the replay pins with fatal native kernel error rethrow in the group hole fallback; tasks, fixtures and oracles unchanged."
 }

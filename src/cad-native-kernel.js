@@ -3,6 +3,9 @@
 // never imports Manifold, creates CAD from a mesh, or treats a mesh as evidence.
 import { validateAffineMatrix } from './cad-project.js';
 import { cadCleanExportTriangles } from './cad-export-triangles.js';
+import { assertCadKernelUsable, cadKernelFailure } from './cad-kernel-fatal.js';
+import { CAD_MEMORY_POLICY } from './cad-native-memory.js';
+import { cadGeometryDigest } from './cad-geometry-digest.js';
 const EPS = 1e-10;
 const MAX_TOPOLOGY_ENTITIES = 200000;
 const MAX_DISPLAY_COORDINATES = 3000000;
@@ -129,6 +132,7 @@ export function cadNativeCapabilities(oc) {
 }
 
 export function cadBounds(oc, shape) {
+  assertCadKernelUsable(oc);
   if (shape.IsNull()) throw Error('Keine CAD-Geometrie für Grenzen.');
   const box = new oc.Bnd_Box();
   try {
@@ -146,6 +150,7 @@ export function cadBounds(oc, shape) {
 }
 
 export function cadVolume(oc, shape, { projection = 'plane' } = {}) {
+  assertCadKernelUsable(oc);
   if (!['plane', 'point'].includes(projection)) throw Error('Unbekannte native CAD-Volumenprojektion.');
   return volumeWithFingerprint(oc, shape, projection, volumeFingerprint(oc, shape));
 }
@@ -190,6 +195,7 @@ function volumeWithFingerprint(oc, shape, projection, brep) {
 }
 
 export function validateCadSolid(oc, shape) {
+  assertCadKernelUsable(oc);
   if (shape.IsNull()) throw Error('Die CAD-Operation ergibt keinen Körper.');
   const brep = volumeFingerprint(oc, shape),
     store = solidProofStore(oc),
@@ -254,6 +260,7 @@ export function validateCadSolid(oc, shape) {
  * even for overlapping cutters and generally affine operands; no summed hole
  * volumes or display meshes establish the result. Inputs stay non-destructive. */
 export function cadCutMany(oc, left, tools, { allowEmpty = false } = {}) {
+  assertCadKernelUsable(oc);
   if (!Array.isArray(tools) || !tools.length) throw Error('CAD-Schnitt benötigt Schneidkörper.');
   if (tools.length === 1) return cadBoolean(oc, 'difference', left, tools[0], { allowEmpty });
   const leftVolume = validateCadSolid(oc, left).volume;
@@ -308,7 +315,7 @@ export function cadCutMany(oc, left, tools, { allowEmpty = false } = {}) {
   } catch (error) {
     result?.delete();
     error.cadPhase ??= 'boolean-batch-cut';
-    throw error;
+    throw cadKernelFailure(oc, error);
   } finally {
     common?.delete();
     argumentsList?.delete();
@@ -321,102 +328,185 @@ export function cadCutMany(oc, left, tools, { allowEmpty = false } = {}) {
  * Group construction can balance those proven two-operand operations.
  * A failed batch leaves its operands available for the sequential fallback. */
 export function cadFuseMany(oc, shapes, { balanced = false } = {}) {
+  assertCadKernelUsable(oc);
   if (!Array.isArray(shapes) || !shapes.length) throw Error('CAD-Vereinigung benötigt Körper.');
-  const proofs = shapes.map((shape) => ({
-    ...validateCadSolid(oc, shape),
-    tolerance: maximumShapeTolerance(oc, shape),
-  }));
-  function separated(start, end) {
-    for (let i = start; i < end; i++)
-      for (let j = i + 1; j < end; j++) {
-        const left = proofs[i],
-          right = proofs[j],
-          gap = left.tolerance + right.tolerance + 1e-6;
-        if (
-          ![0, 1, 2].some(
-            (k) => left.bounds.max[k] + gap < right.bounds.min[k] || right.bounds.max[k] + gap < left.bounds.min[k],
-          )
-        )
-          return false;
-      }
-    return true;
+  const entry = (shape) => ({
+    shape,
+    proof: { ...validateCadSolid(oc, shape), tolerance: maximumShapeTolerance(oc, shape) },
+  });
+  function apart(left, right) {
+    const gap = left.tolerance + right.tolerance + 1e-6;
+    return [0, 1, 2].some(
+      (k) => left.bounds.max[k] + gap < right.bounds.min[k] || right.bounds.max[k] + gap < left.bounds.min[k],
+    );
   }
-  let result;
-  function fuseSeparated(start, end) {
-    let args, tools, builder, combined;
+  // Bounds can only prove separation, never contact. A pair that is not proven
+  // separate is treated as interacting and keeps both bodies in one cluster.
+  function fuseSeparated(list) {
+    let combined;
     try {
-      args = new oc.NCollection_List_TopoDS_Shape();
-      tools = new oc.NCollection_List_TopoDS_Shape();
-      args.Append(shapes[start]);
-      for (let i = start + 1; i < end; i++) tools.Append(shapes[i]);
-      builder = new oc.BRepAlgoAPI_Fuse();
-      builder.SetArguments(args);
-      builder.SetTools(tools);
-      builder.SetNonDestructive(true);
-      builder.Build();
-      if (builder.HasErrors?.()) throw Error('CAD-Vereinigung fehlgeschlagen.');
-      combined = builder.Shape();
-      const subset = proofs.slice(start, end);
+      // Native bounds or a native two-solid union prove that these bodies are
+      // disjoint: their union is exactly their common compound. Building it through OCCT's boolean would
+      // copy every body and spend a full BOP working set (observed: more than
+      // 1 GB for one 1780-face STL body) without changing a single byte of
+      // geometry.
+      combined = new oc.TopoDS_Compound();
+      const compoundBuilder = new oc.TopoDS_Builder();
+      try {
+        compoundBuilder.MakeCompound(combined);
+        for (const unit of list) compoundBuilder.Add(combined, unit.shape);
+      } finally {
+        compoundBuilder.delete();
+      }
       rememberVolume(
         oc,
         combined,
-        subset.reduce((sum, p) => sum + p.volume, 0),
+        list.reduce((sum, unit) => sum + unit.proof.volume, 0),
       );
       const checked = validateCadSolid(oc, combined);
-      if (checked.solids !== subset.reduce((sum, p) => sum + p.solids, 0))
+      if (checked.solids !== list.reduce((sum, unit) => sum + unit.proof.solids, 0))
         throw Error('Getrennte CAD-Körper wurden verändert.');
       return combined;
-    } catch {
+    } catch (error) {
       combined?.delete();
-      return null;
-    } finally {
-      builder?.delete();
-      tools?.delete();
-      args?.delete();
+      throw cadKernelFailure(oc, error);
     }
   }
-  const disjoint = shapes.length > 1 && separated(0, shapes.length);
-  if (disjoint) {
-    result = fuseSeparated(0, shapes.length);
-    if (result) return result;
+  function release(list) {
+    for (const unit of list) if (unit.owned) unit.shape.delete();
   }
-  if (balanced && shapes.length > 2) {
-    function combine(start, end) {
-      if (end - start === 1) return { shape: shapes[start], owned: false };
-      // Reuse the original native separation proofs inside the tree too.
-      // If the full separated batch failed, do not immediately retry it.
-      if (!(disjoint && start === 0 && end === shapes.length) && separated(start, end)) {
-        const shape = fuseSeparated(start, end);
-        if (shape) return { shape, owned: true };
-      }
-      let left, right;
-      try {
-        const middle = start + Math.floor((end - start) / 2);
-        left = combine(start, middle);
-        right = combine(middle, end);
-        return { shape: cadBoolean(oc, 'union', left.shape, right.shape), owned: true };
-      } finally {
-        if (left?.owned) left.shape.delete();
-        if (right?.owned) right.shape.delete();
-      }
-    }
-    // Boolean associations can encounter different native edge cases. Keep
-    // the established left-to-right calculation available after a failure.
+  // Joins one single-solid body with a list of single-solid bodies that are
+  // already known to be separate. Every boolean has exactly one solid per side:
+  // a pair without contact keeps both bodies instead of forming a compound that
+  // would enter the next boolean. Ownership moves to the returned list.
+  function join(components, unit) {
+    const reach = unit.proof,
+      rest = [];
+    let current = unit;
     try {
-      return combine(0, shapes.length).shape;
-    } catch {}
-  }
-  try {
-    result = readCadBrep(oc, writeCadBrep(oc, shapes[0]));
-    for (const shape of shapes.slice(1)) {
-      const next = cadBoolean(oc, 'union', result, shape);
-      result.delete();
-      result = next;
+      for (let i = 0; i < components.length; i++) {
+        const other = components[i];
+        if (apart(reach, other.proof)) {
+          rest.push(other);
+          continue;
+        }
+        const shape = cadBoolean(oc, 'union', other.shape, current.shape);
+        let proof;
+        try {
+          proof = validateCadSolid(oc, shape);
+          if (proof.solids > 1) {
+            // Two solids are only acceptable as the untouched operands.
+            const sum = other.proof.volume + current.proof.volume;
+            if (Math.abs(proof.volume - sum) > sum * UNION_EVIDENCE)
+              throw Error('Native CAD-Vereinigung trennt überlappende Körper.');
+          }
+        } catch (error) {
+          shape.delete();
+          throw error;
+        }
+        if (proof.solids > 1) {
+          shape.delete();
+          rest.push(other);
+          continue;
+        }
+        release([other, current]);
+        components[i] = { owned: false };
+        current = { shape, proof: { ...proof, tolerance: maximumShapeTolerance(oc, shape) }, owned: true };
+      }
+      rest.push(current);
+      return rest;
+    } catch (error) {
+      release(components);
+      release([current]);
+      throw cadKernelFailure(oc, error);
     }
-    return result;
-  } catch (error) {
-    result?.delete();
-    throw error;
+  }
+  const borrowed = (unit) => ({ ...unit, owned: false });
+  // Returns the separate single-solid bodies of one interacting cluster.
+  function fuseCluster(list) {
+    if (balanced && list.length > 2) {
+      function combine(start, end) {
+        if (end - start === 1) return [borrowed(list[start])];
+        const middle = start + Math.floor((end - start) / 2);
+        let left = combine(start, middle),
+          right;
+        try {
+          right = combine(middle, end);
+        } catch (error) {
+          release(left);
+          throw error;
+        }
+        while (right.length) {
+          const unit = right.shift();
+          try {
+            left = join(left, unit);
+          } catch (error) {
+            release(right);
+            throw error;
+          }
+        }
+        return left;
+      }
+      // Boolean associations can encounter different native edge cases. Keep
+      // the established left-to-right calculation available after a failure.
+      try {
+        return combine(0, list.length);
+      } catch (error) {
+        // A trap or a missing memory budget must not be followed by more work.
+        if (cadKernelFailure(oc, error).code === 'CAD_KERNEL_FATAL' || error.retryExactUnion) throw error;
+      }
+    }
+    let components = [borrowed(list[0])];
+    for (const unit of list.slice(1)) components = join(components, borrowed(unit));
+    return components;
+  }
+  // A union is exactly the union of all solids of its operands. Expanding
+  // compounds keeps every boolean, and its exact recovery, between two single
+  // solids. Clustering by native bounds skips bodies that cannot interact.
+  const solids = [],
+    units = [];
+  try {
+    for (const shape of shapes) {
+      const items = uniqueEntities(oc, shape, 'TopAbs_SOLID');
+      if (items.length <= 1) {
+        items.forEach((item) => item.delete());
+        units.push(entry(shape));
+        continue;
+      }
+      for (const item of items) {
+        solids.push(item);
+        units.push(entry(item));
+      }
+    }
+    const clusterOf = units.map((_, index) => index),
+      root = (index) => {
+        while (clusterOf[index] !== index) index = clusterOf[index] = clusterOf[clusterOf[index]];
+        return index;
+      };
+    for (let i = 0; i < units.length; i++)
+      for (let j = i + 1; j < units.length; j++)
+        if (!apart(units[i].proof, units[j].proof)) clusterOf[root(j)] = root(i);
+    const clusters = new Map();
+    units.forEach((unit, index) => {
+      const key = root(index);
+      if (!clusters.has(key)) clusters.set(key, []);
+      clusters.get(key).push(unit);
+    });
+    const fused = [];
+    try {
+      for (const cluster of clusters.values()) fused.push(...fuseCluster(cluster));
+      if (fused.length === 1) {
+        const only = fused.pop();
+        // The caller always receives its own handle and an independent body.
+        return only.owned ? only.shape : readCadBrep(oc, writeCadBrep(oc, only.shape));
+      }
+      return fuseSeparated(fused);
+    } finally {
+      // Borrowed inputs stay owned by the caller; only our own results are freed.
+      release(fused);
+    }
+  } finally {
+    solids.forEach((solid) => solid.delete());
   }
 }
 
@@ -474,13 +564,83 @@ function dualCadBoolean(oc, operation, left, right) {
 // it never modifies the saved operands. Normal successful operations retain
 // their original precision. The recovery ceiling is one micrometre in mm.
 export const CAD_BOOLEAN_RECOVERY_TOLERANCE = 0.001;
+function invalidUnionGeometry(cause) {
+  const error = Error(
+    'Die CAD-Vereinigung ergibt keine gültige Geometrie. Nahezu deckungsgleiche Flächen an der Verbindungsstelle oder die Herkunft des STL-Körpers prüfen.',
+  );
+  error.code = 'INVALID_CAD_TOPOLOGY';
+  if (cause) error.cause = cause;
+  return error;
+}
+// A recovery repeats a full boolean. Once the failed attempt has already grown
+// the kernel's working set, repeating it would leave the kernel's own memory
+// envelope and end as an unrelated allocation trap on a damaged kernel. Refuse
+// the retry and report the original geometric defect instead.
+// The caller can repeat the request on a fresh kernel and announce this union, so
+// that its exact set identity runs first and needs only one working set.
+const exactUnions = new WeakMap();
+export function setCadExactUnions(oc, keys) {
+  exactUnions.set(oc, new Set(keys));
+}
+function exactUnionKey(oc, left, right) {
+  return cadGeometryDigest(volumeFingerprint(oc, left) + '\n' + volumeFingerprint(oc, right));
+}
+function recoveryFits(oc, reservedBefore) {
+  const reserved = oc?.wasmMemory?.buffer?.byteLength ?? 0;
+  return reserved + Math.max(0, reserved - reservedBefore) < CAD_MEMORY_POLICY.stopBytes;
+}
+// Relative volume and absolute bounds allowance for a native union. Native bounds
+// of curved faces carry OCCT's 1e-7 confusion gap, which differs between a body
+// and the same surface inside a union; it is no growth of the geometry.
+const UNION_EVIDENCE = 1e-6;
+// Necessary conditions only: the result integral lies between the larger operand
+// and the operand sum, and the body stays inside the operand bounds. This does
+// not measure the overlap; that would need a second full boolean.
+function proveUnion(oc, result, leftProof, rightProof) {
+  const checked = validateCadSolid(oc, result),
+    lv = leftProof.volume,
+    rv = rightProof.volume,
+    slack = Math.max(lv, rv) * UNION_EVIDENCE,
+    reject = (message) => {
+      throw Object.assign(Error(message), { code: 'INVALID_CAD_TOPOLOGY' });
+    };
+  if (checked.volume < Math.max(lv, rv) - slack || checked.volume > lv + rv + slack)
+    reject('Native CAD-Vereinigungsmasse widerspricht den Operandvolumen.');
+  for (let axis = 0; axis < 3; axis++) {
+    const min = Math.min(leftProof.bounds.min[axis], rightProof.bounds.min[axis]),
+      max = Math.max(leftProof.bounds.max[axis], rightProof.bounds.max[axis]),
+      edge = Math.max(UNION_EVIDENCE, (max - min) * UNION_EVIDENCE);
+    if (checked.bounds.min[axis] < min - edge || checked.bounds.max[axis] > max + edge)
+      reject('Native CAD-Vereinigung überschreitet die Operandgrenzen.');
+  }
+}
+function exactUnion(oc, left, right, leftProof, rightProof) {
+  const result = dualCadBoolean(oc, 'union', left, right);
+  try {
+    proveUnion(oc, result, leftProof, rightProof);
+    return result;
+  } catch (error) {
+    result.delete();
+    throw error;
+  }
+}
 function recoverCadBoolean(oc, operation, left, right, leftProof, rightProof) {
   let last;
   try {
-    return dualCadBoolean(oc, operation, left, right);
+    return operation === 'union'
+      ? exactUnion(oc, left, right, leftProof, rightProof)
+      : dualCadBoolean(oc, operation, left, right);
   } catch (error) {
+    // A trap leaves the native kernel unusable; no fuzzy retry is meaningful.
+    if (cadKernelFailure(oc, error).code === 'CAD_KERNEL_FATAL') throw error;
     last = error;
   }
+  // Fuzzy healing silently merges near-coincident coplanar faces. On a real
+  // STL-reconstructed body that turned a valid 767 mm³ union into 364 mm³ or
+  // 552 mm³ while still passing BRepCheck, i.e. it removed material without any
+  // error. A union is therefore only ever recovered by the exact set identity
+  // above; subtraction and intersection keep their bounded fuzzy fallback.
+  if (operation === 'union') throw invalidUnionGeometry(last);
   const type = { union: 'BRepAlgoAPI_Fuse', difference: 'BRepAlgoAPI_Cut', intersection: 'BRepAlgoAPI_Common' }[
     operation
   ];
@@ -531,6 +691,7 @@ function recoverCadBoolean(oc, operation, left, right, leftProof, rightProof) {
       return result;
     } catch (error) {
       result?.delete();
+      if (cadKernelFailure(oc, error).code === 'CAD_KERNEL_FATAL') throw error;
       last = error;
     } finally {
       builder.delete();
@@ -542,6 +703,7 @@ function recoverCadBoolean(oc, operation, left, right, leftProof, rightProof) {
 }
 
 export function cadBoolean(oc, operation, left, right, { allowEmpty = false } = {}) {
+  assertCadKernelUsable(oc);
   const types = { union: 'BRepAlgoAPI_Fuse', difference: 'BRepAlgoAPI_Cut', intersection: 'BRepAlgoAPI_Common' },
     type = types[operation];
   if (!type) throw Error('Unbekannte CAD-Operation.');
@@ -549,9 +711,28 @@ export function cadBoolean(oc, operation, left, right, { allowEmpty = false } = 
   // can change shared operand tolerances/pcurves before their validation or
   // before the independent Common used as a volume proof. Configure first.
   const leftProof = validateCadSolid(oc, left),
-    rightProof = validateCadSolid(oc, right);
-  const builder = new oc[type]();
-  let argumentsList, toolsList, result;
+    rightProof = validateCadSolid(oc, right),
+    reservedBefore = oc?.wasmMemory?.buffer?.byteLength ?? 0;
+  if (operation === 'union' && exactUnions.get(oc)?.size && exactUnions.get(oc).has(exactUnionKey(oc, left, right))) {
+    try {
+      const result = exactUnion(oc, left, right, leftProof, rightProof);
+      recoveredBooleans.add(result);
+      return result;
+    } catch (error) {
+      error.cadPhase ??= 'boolean-union';
+      throw cadKernelFailure(oc, error).code === 'CAD_KERNEL_FATAL' ? error : invalidUnionGeometry(error);
+    }
+  }
+  let builder = new oc[type](),
+    argumentsList,
+    toolsList,
+    result;
+  // The Common below and a recovery need their own working set; never keep two.
+  const release = () => {
+    const done = builder;
+    builder = null;
+    done?.delete();
+  };
   try {
     argumentsList = new oc.NCollection_List_TopoDS_Shape();
     toolsList = new oc.NCollection_List_TopoDS_Shape();
@@ -563,6 +744,7 @@ export function cadBoolean(oc, operation, left, right, { allowEmpty = false } = 
     builder.Build();
     if (typeof builder.HasErrors === 'function' && builder.HasErrors()) throw Error('CAD-Operation fehlgeschlagen.');
     result = builder.Shape();
+    release();
     const solids = result.IsNull() ? null : new oc.TopExp_Explorer(result, oc.TopAbs_ShapeEnum.TopAbs_SOLID);
     let volumetric;
     try {
@@ -591,30 +773,46 @@ export function cadBoolean(oc, operation, left, right, { allowEmpty = false } = 
     // Every nonempty returned body still passes all production topology checks.
     if (volumetric && operation !== 'intersection') {
       const lv = leftProof.volume,
-        rv = rightProof.volume,
-        common = cadBoolean(oc, 'intersection', left, right, { allowEmpty: true });
-      let cv, recoveredCommon;
-      try {
-        cv = common ? cadVolume(oc, common) : 0;
-        recoveredCommon = !!common && recoveredBooleans.has(common);
-      } finally {
-        common?.delete();
+        rv = rightProof.volume;
+      if (operation === 'union') {
+        // The former inclusion/exclusion volume needed a second full boolean
+        // (Common), which doubles peak kernel memory. Integrate the result.
+        proveUnion(oc, result, leftProof, rightProof);
+      } else {
+        const common = cadBoolean(oc, 'intersection', left, right, { allowEmpty: true });
+        let cv, recoveredCommon;
+        try {
+          cv = common ? cadVolume(oc, common) : 0;
+          recoveredCommon = !!common && recoveredBooleans.has(common);
+        } finally {
+          common?.delete();
+        }
+        if (cv < 0 || cv > Math.min(lv, rv) + Math.max(lv, rv) * 1e-8)
+          throw Error('Native CAD-Schnittmasse widerspricht den Operandvolumen.');
+        const derived = lv - cv;
+        // Near-total subtraction can lose the remaining tiny mass through
+        // cancellation; integrate that actual native remnant instead.
+        // A recovered auxiliary intersection can have a different tolerance
+        // envelope. Integrate this actual result instead of borrowing its mass.
+        if (!recoveredCommon && derived > Math.max(lv, rv) * 1e-8) rememberVolume(oc, result, derived);
       }
-      if (cv < 0 || cv > Math.min(lv, rv) + Math.max(lv, rv) * 1e-8)
-        throw Error('Native CAD-Schnittmasse widerspricht den Operandvolumen.');
-      const derived = operation === 'difference' ? lv - cv : lv + rv - cv;
-      // Near-total subtraction can lose the remaining tiny mass through
-      // cancellation; integrate that actual native remnant instead.
-      // A recovered auxiliary intersection can have a different tolerance
-      // envelope. Integrate this actual result instead of borrowing its mass.
-      if (!recoveredCommon && derived > Math.max(lv, rv) * 1e-8) rememberVolume(oc, result, derived);
     }
     validateCadSolid(oc, result);
     return result;
   } catch (error) {
     result?.delete();
     result = null;
+    if (cadKernelFailure(oc, error).code === 'CAD_KERNEL_FATAL') {
+      error.cadPhase ??= 'boolean-' + operation;
+      throw error;
+    }
     if (error.code === 'INVALID_CAD_TOPOLOGY') {
+      if (!recoveryFits(oc, reservedBefore)) {
+        error.cadPhase ??= 'boolean-' + operation;
+        throw operation === 'union'
+          ? Object.assign(invalidUnionGeometry(error), { retryExactUnion: exactUnionKey(oc, left, right) })
+          : error;
+      }
       try {
         const recovered = recoverCadBoolean(oc, operation, left, right, leftProof, rightProof);
         recoveredBooleans.add(recovered);
@@ -627,7 +825,7 @@ export function cadBoolean(oc, operation, left, right, { allowEmpty = false } = 
     error.cadPhase ??= 'boolean-' + operation;
     throw error;
   } finally {
-    builder.delete();
+    release();
     toolsList?.delete();
     argumentsList?.delete();
   }
@@ -643,6 +841,7 @@ export function brepHasNoTriangulation(data) {
 }
 
 export function writeCadBrep(oc, shape) {
+  assertCadKernelUsable(oc);
   let result;
   if (cadNativeCapabilities(oc).directWriteNoTriangles) result = oc.FormnaroCadBridge.WriteNoTriangles(shape);
   else {
@@ -662,13 +861,14 @@ export function writeCadBrep(oc, shape) {
 }
 
 export function readValidatedCadBrep(oc, data) {
+  assertCadKernelUsable(oc);
   if (!brepHasNoTriangulation(data)) throw Error('CAD-BRep muss triangulierungsfrei sein.');
   const shape = oc.BRepToolsWrapper.Read(data);
   try {
     return { shape, stats: validateCadSolid(oc, shape) };
   } catch (error) {
     shape.delete();
-    throw error;
+    throw cadKernelFailure(oc, error);
   }
 }
 
@@ -775,6 +975,7 @@ function repairAffineParameters(oc, shape, source) {
 }
 
 export function transformCad(oc, shape, matrix) {
+  assertCadKernelUsable(oc);
   matrix = validateAffineMatrix(matrix);
   const info = matrixInfo(matrix),
     capabilities = cadNativeCapabilities(oc);
@@ -810,7 +1011,7 @@ export function transformCad(oc, shape, matrix) {
   } catch (error) {
     if (result) affineVolumes.delete(result);
     result?.delete();
-    throw error;
+    throw cadKernelFailure(oc, error);
   } finally {
     builder?.delete();
     tr?.delete();
@@ -818,6 +1019,7 @@ export function transformCad(oc, shape, matrix) {
 }
 
 export function cadRayHits(oc, shape, { origin, direction, near = 0, far = 1e9, tolerance = 1e-7 } = {}) {
+  assertCadKernelUsable(oc);
   if (!cadNativeCapabilities(oc).rayHits)
     throw Error('CAD-Strahlschnitt benötigt die native IntCurvesFace-Schnittstelle.');
   if (
@@ -842,6 +1044,7 @@ export function cadRayHits(oc, shape, { origin, direction, near = 0, far = 1e9, 
 }
 
 export function cadClassifyPoint(oc, shape, point, { tolerance = 1e-7 } = {}) {
+  assertCadKernelUsable(oc);
   if (!cadNativeCapabilities(oc).solidPointClassification)
     throw Error('CAD-Konturzuordnung benötigt den nativen Körperklassifikator.');
   if (

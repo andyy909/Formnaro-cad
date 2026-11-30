@@ -82,7 +82,8 @@ function estimateTokenCost(data,config,{inputTokens,outputTokens,cachedInputToke
  const subscription=['chatgpt','mistral-vibe'].includes(config.authMode);
  const runtimeCost=()=>config.authMode==='mistral-vibe'&&config.customPricing?.model!==config.model&&Number.isFinite(data.vibeCostUSD)&&(data.vibeCostUSD>0||data.vibeCostUSD===0&&inputTokens===0&&outputTokens===0)
    ? {min:data.vibeCostUSD,max:data.vibeCostUSD,basis:'api-equivalent',subscription:true,source:'Mistral Vibe runtime',runtimeEstimate:true,cacheAssumed:false}:null;
- if(inputTokens===null||outputTokens===null)return runtimeCost();
+ if(!Number.isFinite(inputTokens)||!Number.isFinite(outputTokens))return runtimeCost();
+ if(!Number.isFinite(cachedInputTokens))cachedInputTokens=null;
  const returned=typeof data.model==='string'?data.model:undefined;
  const rate=rateFor(config,inputTokens,now,returned)??(subscription?null:rateFor(config,inputTokens,now));
  if(!rate)return runtimeCost();

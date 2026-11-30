@@ -26,8 +26,17 @@ test('Assembly import is independent CAD leaves and existing folders; persistenc
     project.folders[0].hidden=true;assert.equal(service.productionNodes(project).length,0);
   }finally{service.dispose();}
 });
+test('STEP assembly imports a file larger than the former 30 MiB limit', () => {
+  const bytes = new Uint8Array(31 * 1024 * 1024).fill(32);
+  bytes.set(fixture);
+  const [assembly] = importStepWorldTree(oc, bytes);
+  assert.equal(assembly.name, 'Prüfbaugruppe');
+  assert.equal(assembly.children[1].name, 'Unterbau links');
+  assert.equal(assembly.children[1].children.length, 2);
+});
+
 test('Invalid input and excessive tree names fail atomically',()=>{
-  assert.throws(()=>importStepWorldTree(oc,new Uint8Array()),/30 MB/);assert.throws(()=>importStepWorldTree(oc,new TextEncoder().encode('not step')),/STEP-Datei/);
+  assert.throws(()=>importStepWorldTree(oc,new Uint8Array()),/64 MiB/);assert.throws(()=>importStepWorldTree(oc,new TextEncoder().encode('not step')),/STEP-Datei/);
 });
 
 test('Nested rotated instance frame composes exactly with component translations',()=>{

@@ -30,7 +30,7 @@ The mode supports one closed, consistently oriented component, an axis-aligned p
 
 ## Limits
 
-- STL input is limited to 50 MiB and STEP import to 30 MiB. A mesh below 20,000 triangles can still produce an oversized STEP.
+- The converter accepts STL input up to 50 MiB and produces STEP output up to 30 MiB. A mesh below 20,000 triangles can still produce an oversized STEP.
 - Very small input dimensions relative to the budget prompt a unit check. Units are explicitly selected.
 - Deviations are measured samples with a meshing allowance, without a guaranteed global maximum.
 - Difficult areas may stay faceted. STL conversion does not recover original sketches or construction history.

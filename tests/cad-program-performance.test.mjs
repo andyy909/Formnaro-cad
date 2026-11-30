@@ -44,9 +44,13 @@ test('Batched export union matches sequential triangles, mass and solids with af
  }}finally{service.dispose();}
 });
 
-test('Failed batch Fuse falls back and scoped STL excludes hidden, hole and reference records',()=>{
+test('Separated bodies join without boolean work and scoped STL excludes hidden, hole and reference records',()=>{
  const service=createCadService({oc});try{const a=service.nativeNode({type:'box',size:[4,4,4]},{id:'a'}),b=structuredClone(a);b.id='b';b.transform[12]=12;const shapes=[a,b].map(service.worldShape),original=oc.BRepAlgoAPI_Fuse.prototype.Build;let result;
- try{let injected=false;oc.BRepAlgoAPI_Fuse.prototype.Build=function(...args){if(!injected){injected=true;throw Error('Injected failure');}return original.apply(this,args);};result=cadFuseMany(oc,shapes);assert.ok(injected);near(cadVolume(oc,result),128);}finally{oc.BRepAlgoAPI_Fuse.prototype.Build=original;result?.delete();shapes.forEach(shape=>shape.delete());}
+ try{let builds=0;oc.BRepAlgoAPI_Fuse.prototype.Build=function(...args){builds++;return original.apply(this,args);};try{result=cadFuseMany(oc,shapes);}finally{oc.BRepAlgoAPI_Fuse.prototype.Build=original;}
+  // Native bounds prove the bodies disjoint: their union is their compound, so
+  // no full boolean (and no copy of either body) may run.
+  assert.equal(builds,0,'A union of proven separated bodies needs no boolean');near(cadVolume(oc,result),128);assert.equal(validateCadSolid(oc,result).solids,2);
+ }finally{oc.BRepAlgoAPI_Fuse.prototype.Build=original;result?.delete();shapes.forEach(shape=>shape.delete());}
  const hidden={...b,id:'hidden',hidden:true},hole={...a,id:'hole',solid:false},p=createCadProject({nodes:[a,b,hidden,hole]});const before=serializeCadProject(p),stl=service.exportModel(p,{format:'stl',ids:['a']}).data;assert.equal((new TextDecoder().decode(stl).match(/facet normal/g)??[]).length,12);assert.equal(serializeCadProject(p),before);
  }finally{service.dispose();}
 });
@@ -62,10 +66,10 @@ test('Native export caches preserve translated source names/styles and independe
 });
 
 
-test('Strictly separated export actually uses one native batch Build without pairwise intersections',()=>{
+test('Strictly separated export joins bodies without any boolean or pairwise intersections',()=>{
  const service=createCadService({oc}),common=oc.BRepAlgoAPI_Common,build=oc.BRepAlgoAPI_Fuse.prototype.Build;let commons=0,builds=0,combined;
  const wrapper=function(...args){commons++;return Reflect.construct(common,args,common);};Object.assign(wrapper,common);wrapper.prototype=common.prototype;
  const shapes=Array.from({length:30},(_,i)=>{const node=service.nativeNode({type:'box',size:[4,4,4]},{id:'batch'+i});node.transform[12]=i*12;return service.worldShape(node);});
- try{oc.BRepAlgoAPI_Common=wrapper;oc.BRepAlgoAPI_Fuse.prototype.Build=function(...args){builds++;return build.apply(this,args);};combined=cadFuseMany(oc,shapes);assert.equal(builds,1,'Native batch was not executed');assert.equal(commons,0,'Batch silently fell back');const result=validateCadSolid(oc,combined);assert.equal(result.solids,30);near(result.volume,30*64);}
+ try{oc.BRepAlgoAPI_Common=wrapper;oc.BRepAlgoAPI_Fuse.prototype.Build=function(...args){builds++;return build.apply(this,args);};combined=cadFuseMany(oc,shapes);assert.equal(builds,0,'Separated bodies must not enter a boolean');assert.equal(commons,0,'Batch silently fell back');const result=validateCadSolid(oc,combined);assert.equal(result.solids,30);near(result.volume,30*64);}
  finally{oc.BRepAlgoAPI_Common=common;oc.BRepAlgoAPI_Fuse.prototype.Build=build;combined?.delete();shapes.forEach(shape=>shape.delete());service.dispose();}
 });

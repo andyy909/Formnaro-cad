@@ -11,6 +11,7 @@ import {cadConstructionStretch} from './cad-construction-scale.js';
 import {createCadAnnotationValidator} from './cad-annotations-native.js';
 import {buildCadRecipe,constructionTolerance,cadRecipeMinimumFeature,CAD_CONSTRUCTION_TOLERANCE} from './cad-recipes.js';
 import {cadAffineVolume,cadBoolean,cadCutMany,cadFuseMany,cadBounds,validateCadSolid,writeCadBrep,readCadBrep,readValidatedCadBrep,transformCad,cadDisplayMesh,cadExportMesh} from './cad-native-kernel.js';
+import {cadKernelFailure} from './cad-kernel-fatal.js';
 import {cadProjectSnapshot,validateAffineMatrix} from './cad-project.js';
 import {cadIdentity,multiplyCadMatrices,inverseCadMatrix,cadPoint} from './cad-affine.js';
 import {createCadCache} from './cad-worker-client.js';
@@ -92,7 +93,7 @@ export function createCadService({oc,maxEntries=128,maxBytes=64*1024*1024,finish
         try{
           for(const hole of holes)cutters.push(placed(hole));
           if(cutters.length){let cut;
-            try{cut=cadCutMany(oc,shape,cutters);}catch(error){if(cutters.length<2)throw error;
+            try{cut=cadCutMany(oc,shape,cutters);}catch(error){if(cadKernelFailure(oc,error).code==='CAD_KERNEL_FATAL')throw error;if(cutters.length<2)throw error;
               // Preserve the proven sequential path for native batch failures.
               for(const cutter of cutters){const next=cadBoolean(oc,'difference',shape,cutter);shape.delete();shape=next;}cut=null;
             }
