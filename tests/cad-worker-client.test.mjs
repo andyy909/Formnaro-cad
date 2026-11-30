@@ -91,3 +91,25 @@ test('Union retries of one job are bounded',async()=>{
  for(let i=0;i<10;i++){const worker=workers.at(-1),message=worker.messages[1];if(worker.stopped)break;worker.send({...message,type:'error',code:'INVALID_CAD_TOPOLOGY',message:'x',recycleWorker:true,retryExactUnion:String(i).repeat(64)});}
  await settled;assert.equal(workers.length,5);client.dispose();
 });
+
+test('A repeated display job offers no mesh of the previous worker and shows the new geometry',async()=>{
+ const mesh=x=>({vertices:[x,0,0,1,0,0,0,1,0],normals:[0,0,1,0,0,1,0,0,1],triangles:[0,1,2],faceGroups:[0,3,1]}),record=(id,x)=>({id,kind:'cad',meshToken:'cad-mesh-1',...(x===undefined?{}:{mesh:mesh(x)})});
+ const {workers,client}=fixture(),first=client.run({job:'display'},{revision:'a'}),old=workers[0];old.send(response(old,[record('a',111)]));await first;
+ const reused=client.run({job:'display'},{revision:'a'}),repeated=client.run({job:'display'},{revision:'a'}),[,,one,two]=old.messages;
+ assert.deepEqual(two.request.knownMeshes,['cad-mesh-1']);
+ old.send({...two,type:'error',code:'INVALID_CAD_TOPOLOGY',message:'x',recycleWorker:true,retryExactUnion:unionKey});
+ // The old worker still answers its own queued jobs from its own meshes.
+ old.send({...one,type:'result',result:[record('a')]});assert.equal((await reused)[0].mesh.vertices[0],111);
+ // Every worker numbers its meshes from 1 again.
+ const fresh=workers[1],message=fresh.messages[1];assert.deepEqual(message.request.knownMeshes,[]);
+ fresh.send({...message,type:'result',result:[record('b',222),record('c')]});
+ const shown=await repeated;assert.deepEqual(shown.map(v=>v.mesh.vertices[0]),[222,222]);client.dispose();
+});
+
+test('A repeated display job never resolves a mesh token of the previous worker',async()=>{
+ const {workers,client}=fixture(),first=client.run({job:'display'},{revision:'a'}),old=workers[0];
+ old.send(response(old,[{id:'a',kind:'cad',meshToken:'cad-mesh-1',mesh:{vertices:[1,0,0,1,1,0,0,1,0],normals:[0,0,1,0,0,1,0,0,1],triangles:[0,1,2],faceGroups:[0,3,1]}}]));await first;
+ const repeated=client.run({job:'display'},{revision:'a'});old.send({...old.messages[2],type:'error',code:'INVALID_CAD_TOPOLOGY',message:'x',recycleWorker:true,retryExactUnion:unionKey});
+ const fresh=workers[1];fresh.send({...fresh.messages[1],type:'result',result:[{id:'b',kind:'cad',meshToken:'cad-mesh-1'}]});
+ await assert.rejects(repeated,/Anzeigeverweis ist nicht mehr vorhanden/);client.dispose();
+});

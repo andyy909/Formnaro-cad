@@ -273,7 +273,11 @@ export function createCadWorkerClient({
       instance.onmessage = null;
       instance.onerror = null;
       instance.terminate();
-      for (const job of waiting.splice(0)) dispatch(job);
+      for (const job of waiting.splice(0)) {
+        // Mesh tokens restart in every worker and must not meet older meshes.
+        job.displayMeshes &&= new Map();
+        dispatch(job);
+      }
     }
   }
   function trim() {
