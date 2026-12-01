@@ -6,7 +6,7 @@
 
 <p align="center">
   <a href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.0-r2/Formnaro-v0.157.0-r2-Windows.zip"><img src="https://img.shields.io/badge/F%C3%BCr_Windows_laden-0.157.0--r2-C8892B?style=for-the-badge&logo=windows&logoColor=white&labelColor=1D2329" alt="Formnaro 0.157.0-r2 für Windows laden"></a>
-  <a href="https://github.com/andyy909/Formnaro-Android/releases/download/v0.4.0/Formnaro-CAD-0.4.0.apk"><img src="https://img.shields.io/badge/Android--Tablet-0.4.0-2F5D8C?style=for-the-badge&logo=android&logoColor=white&labelColor=1D2329" alt="Formnaro CAD 0.4.0 für Android laden"></a>
+  <a href="https://github.com/andyy909/Formnaro-Android/releases/download/v0.6.0-r2/Formnaro-CAD-0.6.0-r2.apk"><img src="https://img.shields.io/badge/Android--Tablet-0.6.0--r2-2F5D8C?style=for-the-badge&logo=android&logoColor=white&labelColor=1D2329" alt="Formnaro CAD 0.6.0-r2 für Android laden"></a>
 </p>
 
 <p align="center">
@@ -41,7 +41,7 @@ Formnaro ist ein **portables Programm für Windows x64**. Keine Installation, ke
 | --- | --- | --- |
 | **0.157.0-r2** · regulär | STEP-Baugruppen, schnellere CAD-Anzeige und portabler KI-Erststart | **[Windows x64 ZIP](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.0-r2/Formnaro-v0.157.0-r2-Windows.zip)** · [Versionshinweise](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.0-r2) · [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.0-r2/SHA256SUMS.txt) |
 | **0.148.0-r5** · Nightly | Tablet-Kopplung, direkter Teiletransfer mit Android-Pilot 35 r32 und Korrektur der Orca-3MF-Naht | [Windows x64 ZIP](https://github.com/andyy909/Formnaro-cad/releases/download/v0.148.0-r5/Formnaro-v0.148.0-r5-Windows.zip) · [Versionshinweise](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.148.0-r5) · [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v0.148.0-r5/SHA256SUMS.txt) |
-| **Android 0.4.0** · Tablet | Am Tablet zeichnen, am PC weiterbauen – Android 10 oder neuer | [APK](https://github.com/andyy909/Formnaro-Android/releases/download/v0.4.0/Formnaro-CAD-0.4.0.apk) (ca. 19 MB) · [Versionshinweise](https://github.com/andyy909/Formnaro-Android/releases/tag/v0.4.0) |
+| **Android 0.6.0-r2** · Tablet | Am Tablet zeichnen, am PC weiterbauen – Android 10 oder neuer | [APK](https://github.com/andyy909/Formnaro-Android/releases/download/v0.6.0-r2/Formnaro-CAD-0.6.0-r2.apk) (ca. 19 MB) · [Versionshinweise](https://github.com/andyy909/Formnaro-Android/releases/tag/v0.6.0-r2) |
 
 Das ZIP vollständig in einen beschreibbaren Ordner entpacken und **Formnaro starten** öffnen. [Alle Ausgaben](https://github.com/andyy909/Formnaro-cad/releases) · [Ausgaben und Abnahme](docs/AKTUELLER-STAND.md) · [Paketregel](docs/PORTABLE-PAKETE.md)
 
@@ -133,7 +133,7 @@ Ein offenes Getriebekonzept etwa für einen langsamen Drehteller. Nur die Antrie
 
 | | |
 | --- | --- |
-| **Aktuelle Version** | Formnaro 0.157.0-r2 für Windows x64 · Formnaro CAD 0.4.0 für Android 10+ |
+| **Aktuelle Version** | Formnaro 0.157.0-r2 für Windows x64 · Formnaro CAD 0.6.0-r2 für Android 10+ |
 | **Installation** | Keine – portables ZIP, FreeCAD und Python enthalten |
 | **Internet** | Zum Modellieren nicht nötig; nur für optionale Cloud-KI |
 | **Kosten** | Kostenlos und quelloffen (MIT), kein Konto |
