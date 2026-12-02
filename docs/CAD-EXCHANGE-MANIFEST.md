@@ -24,6 +24,41 @@ STEP placements map that geometry into the assembly. Writers convert units and
 axes before export. Readers reject unsupported headers and a STEP payload
 whose bytes do not match the digest.
 
+## Package archive
+
+The v1 package is a ZIP archive. Its top level contains exactly two entries:
+
+| Entry | Content |
+| --- | --- |
+| `manifest.json` | The validated manifest as UTF-8 JSON |
+| `geometry.step` | The unchanged STEP bytes of the same package |
+
+`step.sha256` is computed over exactly the bytes stored in `geometry.step`. The
+archive adds no further entries, folders or metadata documents; assembly
+structure, display hierarchy and placements stay in the STEP payload. The file
+extension for the export dialog is not part of v1.
+
+The writer path has two callable layers:
+
+- `src/cad-exchange-package-step.js` provides `exportCadExchangeStep`, which
+  validates the parts, writes the STEP payload with its stable definition and
+  occurrence aliases and returns `{ manifest, stepBytes }`. This STEP/payload
+  path and its existing callers stay unchanged.
+- `src/cad-exchange-package.js` provides `exportCadExchangePackage`, which takes
+  the same geometry arguments plus an optional plain object with `sketches`,
+  `parameters`, `features` and `joints`, validates them through this manifest
+  contract and returns the ZIP bytes. `createCadExchangeArchive(manifest,
+  stepBytes)` writes an archive from an already validated manifest and checks
+  its digest again before writing.
+
+A geometry-only package simply omits the optional object, so the manifest keeps
+the geometry-only shape. Invalid or ambiguous data raises an error before any
+archive exists: unknown references and duplicate IDs follow the section rules
+above, unknown optional section names are rejected, and the writer refuses STEP
+bytes whose SHA-256 does not match the manifest. The validator remains the
+single owner of record rules; the writer only merges validated optional
+sections into the geometry manifest.
+
 ## Definitions and occurrences
 
 Both arrays require 1–500 records. Each definition contains an `id` and a
@@ -116,8 +151,9 @@ Example, with definitions and occurrences omitted:
 The package STEP uses AP214 and the same native geometry path as Formnaro's
 ordinary STEP export. The ordinary export continues to use display names.
 The current manifest scope covers geometry binding, optional sketches, named
-length parameters, the first feature types and joints. The package archive and
-the package-wide check remain specified in the subsequent exchange tickets.
+length parameters, the first feature types and joints. The package archive is
+specified in [Package archive](#package-archive); the package-wide check and
+the package reader remain specified in the subsequent exchange tickets.
 
 ## Parameters (optional)
 
