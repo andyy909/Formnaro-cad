@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import test from 'node:test';
+import { strFromU8, unzipSync } from 'fflate';
 import { validateCadExchangeManifest } from '../src/cad-exchange-manifest.js';
+import { createCadExchangeArchive, exportCadExchangePackage } from '../src/cad-exchange-package.js';
 import { exportCadExchangeStep, importCadExchangeStep } from '../src/cad-exchange-package-step.js';
 import { loadCadKernel } from '../src/cad-kernel-loader.js';
 import { buildCadRecipe } from '../src/cad-recipes.js';
@@ -140,6 +142,15 @@ function jointManifest() {
     },
   ];
   return value;
+}
+
+// Synthetic STEP fixture for archive tests that need no CAD kernel. The writer
+// transports these bytes unchanged, so the digest and the stored bytes must
+// agree exactly.
+const packageStepBytes = new TextEncoder().encode('ISO-10303-21;\nHEADER;\nENDSEC;\nEND-ISO-10303-21;\n');
+
+function packageManifest(value = manifest(), stepBytes = packageStepBytes) {
+  return { ...value, step: { sha256: createHash('sha256').update(stepBytes).digest('hex') } };
 }
 
 test('The v1 manifest has an explicit millimetre, radian and Z-up contract', () => {
@@ -641,6 +652,98 @@ test('Joint frames accept every right-handed basis and the full motion ranges', 
   );
 });
 
+test('The v1 archive has exactly a UTF-8 manifest and the unchanged STEP bytes', async () => {
+  const expected = packageManifest(),
+    input = structuredClone(expected),
+    archive = await createCadExchangeArchive(input, packageStepBytes);
+  // The archive owns its records; later caller edits cannot reach the ZIP.
+  input.occurrences[0].name = 'Geändert';
+  input.step.sha256 = '1'.repeat(64);
+
+  const entries = unzipSync(archive);
+  assert.deepEqual(Object.keys(entries).sort(), ['geometry.step', 'manifest.json']);
+  assert.deepEqual(entries['geometry.step'], packageStepBytes);
+
+  const manifestEntry = strFromU8(entries['manifest.json']),
+    stored = JSON.parse(manifestEntry);
+  assert.deepEqual(stored, expected);
+  assert.equal(stored.step.sha256, createHash('sha256').update(entries['geometry.step']).digest('hex'));
+  assert.equal(manifestEntry.endsWith('\n'), true);
+  // A geometry-only package keeps the geometry-only manifest shape.
+  for (const section of ['sketches', 'parameters', 'features', 'joints'])
+    assert.equal(Object.hasOwn(stored, section), false);
+});
+
+test('The archive writer binds optional sketches, parameters, features and joints', async () => {
+  const detail = featureManifest(),
+    expected = packageManifest({
+      ...jointManifest(),
+      sketches: detail.sketches,
+      parameters: detail.parameters,
+      features: detail.features,
+    }),
+    entries = unzipSync(await createCadExchangeArchive(expected, packageStepBytes)),
+    stored = JSON.parse(strFromU8(entries['manifest.json']));
+  assert.deepEqual(stored, expected);
+  assert.equal(stored.step.sha256, createHash('sha256').update(entries['geometry.step']).digest('hex'));
+  assert.deepEqual(
+    stored.sketches.map(({ id }) => id),
+    ['outline'],
+  );
+  assert.deepEqual(
+    stored.parameters.map(({ id }) => id),
+    ['plate-thickness', 'bore-diameter'],
+  );
+  assert.deepEqual(
+    stored.features.map(({ id }) => id),
+    ['plate-body', 'bore'],
+  );
+  assert.deepEqual(
+    stored.joints.map(({ id, kind, parentOccurrenceId, childOccurrenceId }) => [
+      id,
+      kind,
+      parentOccurrenceId,
+      childOccurrenceId,
+    ]),
+    [
+      ['hinge', 'revolute', 'left', 'right'],
+      ['slide', 'prismatic', 'right', 'spare'],
+      ['seat', 'fixed', 'left', 'base'],
+    ],
+  );
+  assert.deepEqual(stored.joints[0].limits, { min: -Math.PI / 2, max: Math.PI / 2 });
+});
+
+test('The archive writer rejects invalid references and a mismatched digest', async () => {
+  const document = packageManifest(jointManifest());
+
+  const missingChild = structuredClone(document);
+  missingChild.joints[0].childOccurrenceId = 'missing';
+  await assert.rejects(createCadExchangeArchive(missingChild, packageStepBytes), /Unbekanntes Kindvorkommen/);
+
+  const missingDefinition = structuredClone(document);
+  missingDefinition.sketches = [sketch('outline')];
+  missingDefinition.sketches[0].definitionId = 'missing';
+  await assert.rejects(
+    createCadExchangeArchive(missingDefinition, packageStepBytes),
+    /Unbekannte Definition für CAD-Austauschskizze/,
+  );
+
+  const duplicatedJoint = structuredClone(document);
+  duplicatedJoint.joints[1].id = duplicatedJoint.joints[0].id;
+  await assert.rejects(createCadExchangeArchive(duplicatedJoint, packageStepBytes), /Doppelte Gelenkkennung/);
+
+  await assert.rejects(createCadExchangeArchive(document, new TextEncoder().encode('other STEP bytes')), /SHA-256/);
+  await assert.rejects(createCadExchangeArchive(document, new Uint8Array()), /STEP-Geometrie/);
+
+  // Optional sections fail before the costly STEP export or any archive.
+  await assert.rejects(
+    exportCadExchangePackage(null, catalog, [], null, { joint: [] }),
+    /Unbekannter optionaler Bereich/,
+  );
+  await assert.rejects(exportCadExchangePackage(null, catalog, [], null, []), /Optionale CAD-Austauschdaten/);
+});
+
 test('Package STEP binds repeated and independent parts with identical display names', async () => {
   const oc = await loadCadKernel({ print: () => {}, printErr: () => {} }),
     shape = buildCadRecipe(oc, { type: 'box', size: [10, 6, 4] }),
@@ -751,6 +854,76 @@ test('Package STEP binds repeated and independent parts with identical display n
     );
     assert.equal(coincidentRoot.children[1].name, 'Rücklager');
     assert.deepEqual(coincidentRoot.children[1].worldTransform, coincidentRoot.children[2].worldTransform);
+
+    // F6: the archive writer packs the validated optional sections together
+    // with the exact STEP bytes its manifest describes.
+    const optionalSections = {
+        sketches: [closedSketch('outline')],
+        parameters: [
+          { id: 'plate-thickness', name: 'Plattenstärke', value: 8 },
+          { id: 'bore-diameter', name: 'Bohrungsdurchmesser', value: 6 },
+        ],
+        features: [
+          {
+            id: 'plate-body',
+            definitionId: 'bearing-a',
+            type: 'extrude',
+            sketchId: 'outline',
+            profile: ['bottom', 'right', 'top', 'left'],
+            lengthParameterId: 'plate-thickness',
+          },
+          {
+            id: 'bore',
+            definitionId: 'bearing-a',
+            type: 'hole',
+            sketchId: 'outline',
+            position: [10, 5],
+            diameterParameterId: 'bore-diameter',
+            extent: 'through',
+          },
+        ],
+        joints: [hinge],
+      },
+      archive = await exportCadExchangePackage(oc, catalog, parts, assemblyTree, optionalSections),
+      archiveEntries = unzipSync(archive),
+      archiveGeometry = archiveEntries['geometry.step'],
+      archiveManifest = JSON.parse(strFromU8(archiveEntries['manifest.json']));
+    assert.deepEqual(Object.keys(archiveEntries).sort(), ['geometry.step', 'manifest.json']);
+    assert.equal(archiveManifest.step.sha256, createHash('sha256').update(archiveGeometry).digest('hex'));
+    assert.deepEqual(archiveManifest.sketches, optionalSections.sketches);
+    assert.deepEqual(archiveManifest.parameters, optionalSections.parameters);
+    assert.deepEqual(archiveManifest.features, optionalSections.features);
+    assert.deepEqual(archiveManifest.joints, optionalSections.joints);
+    assert.deepEqual(
+      archiveManifest.occurrences.map(({ id }) => id),
+      ['left', 'right', 'spare'],
+    );
+    // The archived bytes are still the native STEP payload: importing them
+    // binds the same occurrences and the hinge endpoints.
+    const [archiveRoot] = await importCadExchangeStep(oc, archiveManifest, archiveGeometry),
+      [archiveDrive, archiveSpare] = archiveRoot.children,
+      [archiveLeft, archiveRight] = archiveDrive.children;
+    assert.deepEqual(
+      [archiveLeft, archiveRight, archiveSpare].map(({ occurrenceId }) => occurrenceId),
+      ['left', 'right', 'spare'],
+    );
+    assert.equal(archiveSpare.name, 'Lager');
+
+    // Without optional data the same writer produces a geometry-only package.
+    const plainArchive = await exportCadExchangePackage(oc, catalog, parts, assemblyTree),
+      plainEntries = unzipSync(plainArchive),
+      plainManifest = JSON.parse(strFromU8(plainEntries['manifest.json']));
+    assert.deepEqual(Object.keys(plainEntries).sort(), ['geometry.step', 'manifest.json']);
+    assert.equal(plainManifest.step.sha256, createHash('sha256').update(plainEntries['geometry.step']).digest('hex'));
+    for (const section of ['sketches', 'parameters', 'features', 'joints'])
+      assert.equal(Object.hasOwn(plainManifest, section), false);
+    const [plainRoot] = await importCadExchangeStep(oc, plainManifest, plainEntries['geometry.step']);
+    assert.deepEqual(
+      [plainRoot.children[0].children[0], plainRoot.children[0].children[1], plainRoot.children[1]].map(
+        ({ occurrenceId }) => occurrenceId,
+      ),
+      ['left', 'right', 'spare'],
+    );
   } finally {
     shape.delete();
   }

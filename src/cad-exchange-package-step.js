@@ -8,7 +8,7 @@ import {
 const definitionAlias = (id) => 'FORMNARO-D-' + id,
   occurrenceAlias = (id) => 'FORMNARO-O-' + id;
 
-async function stepDigest(bytes) {
+export async function cadExchangeStepDigest(bytes) {
   const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
   return Array.from(digest, (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
@@ -36,7 +36,7 @@ export async function exportCadExchangeStep(oc, catalog, parts, assemblyTree) {
   });
   const stepBytes = exportCadStep(oc, stepParts, { assemblyTree });
   bindStepGeometry(oc, manifestParts, stepBytes);
-  const manifest = createCadExchangeManifest(manifestParts, await stepDigest(stepBytes));
+  const manifest = createCadExchangeManifest(manifestParts, await cadExchangeStepDigest(stepBytes));
   return { manifest, stepBytes };
 }
 
@@ -48,7 +48,7 @@ export async function importCadExchangeStep(oc, manifest, stepBytes) {
     throw Error('Fehlende oder zu große STEP-Geometrie im CAD-Austauschpaket.');
   // Check and parse the same bytes even if the caller reuses its buffer.
   const bytes = new Uint8Array(stepBytes);
-  if ((await stepDigest(bytes)) !== validated.step.sha256)
+  if ((await cadExchangeStepDigest(bytes)) !== validated.step.sha256)
     throw Error('Die STEP-Geometrie stimmt nicht mit der SHA-256-Prüfsumme im CAD-Austauschmanifest überein.');
   return bindStepGeometry(oc, validated, bytes);
 }
