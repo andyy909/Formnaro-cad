@@ -1,5 +1,6 @@
 import { zipSync, strToU8 } from 'fflate';
 import { validateCadExchangeManifest } from './cad-exchange-manifest.js';
+import { CAD_EXCHANGE_PACKAGE_LIMITS, cadExchangeLimitText } from './cad-exchange-package-limits.js';
 import { cadExchangeStepDigest, exportCadExchangeStep } from './cad-exchange-package-step.js';
 
 // A v1 archive carries exactly these two top-level entries. Assembly structure
@@ -27,20 +28,33 @@ function readOptionalSections(source) {
 }
 
 /** Write the v1 archive from an already validated manifest and the exact STEP
- * bytes it describes. Validation, digest and buffer ownership run before any
- * archive bytes are created. */
+ * bytes it describes. The v1 size contract is enforced here as well, because a
+ * package that the reader would refuse must never be produced. Validation,
+ * limits, digest and buffer ownership run before any archive bytes are created. */
 export async function createCadExchangeArchive(manifest, stepBytes) {
-  const validated = validateCadExchangeManifest(manifest);
+  const validated = validateCadExchangeManifest(manifest),
+    limits = CAD_EXCHANGE_PACKAGE_LIMITS,
+    notWritten = ' Das CAD-Austauschpaket wird nicht geschrieben.';
   if (!(stepBytes instanceof Uint8Array) || !stepBytes.length)
     throw Error('Fehlende STEP-Geometrie im CAD-Austauschpaket.');
+  if (stepBytes.length > limits.stepBytes)
+    throw Error(cadExchangeLimitText('Die STEP-Geometrie im CAD-Austauschpaket', limits.stepBytes) + notWritten);
+  // Serialise the manifest once, so the limit applies to exactly the UTF-8
+  // bytes the reader later decodes.
+  const manifestBytes = strToU8(JSON.stringify(validated, null, 2) + '\n');
+  if (manifestBytes.length > limits.manifestBytes)
+    throw Error(cadExchangeLimitText('Das Manifest im CAD-Austauschpaket', limits.manifestBytes) + notWritten);
   // Keep a private copy so a reused caller buffer cannot alter stored bytes.
   const bytes = new Uint8Array(stepBytes);
   if ((await cadExchangeStepDigest(bytes)) !== validated.step.sha256)
     throw Error('Die STEP-Geometrie stimmt nicht mit der SHA-256-Prüfsumme im CAD-Austauschmanifest überein.');
-  return zipSync({
-    [CAD_EXCHANGE_ARCHIVE_FILES.manifest]: strToU8(JSON.stringify(validated, null, 2) + '\n'),
+  const archive = zipSync({
+    [CAD_EXCHANGE_ARCHIVE_FILES.manifest]: manifestBytes,
     [CAD_EXCHANGE_ARCHIVE_FILES.geometry]: bytes,
   });
+  if (archive.length > limits.archiveBytes)
+    throw Error(cadExchangeLimitText('Das fertige CAD-Austauschpaket', limits.archiveBytes) + notWritten);
+  return archive;
 }
 
 /** Validate and write the complete v1 package. The ordinary STEP/payload path

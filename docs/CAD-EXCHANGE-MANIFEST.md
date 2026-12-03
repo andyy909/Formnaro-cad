@@ -59,6 +59,13 @@ bytes whose SHA-256 does not match the manifest. The validator remains the
 single owner of record rules; the writer only merges validated optional
 sections into the geometry manifest.
 
+The writer applies the same v1 size contract as the reader, exported by
+`src/cad-exchange-package-limits.js`: at most 4 MiB stored UTF-8 manifest, the
+30 MiB STEP limit and 34 MiB + 64 KiB for the finished ZIP. An oversized
+manifest, STEP payload or archive is rejected with a German message before the
+ZIP is returned, so the writer never produces a package that its own reader
+would refuse because of a different limit.
+
 ## Package reading
 
 `src/cad-exchange-package-read.js` provides the callable reader
@@ -68,13 +75,20 @@ memory and returns `{ manifest, tree }` only after the complete package check:
 - The archive is a `Uint8Array` of at most 34 MiB + 64 KiB. The payload budget
   inside it is 34 MiB, formed by the 30 MiB STEP limit and the 4 MiB manifest
   limit. ZIP headers, names, data descriptors and the end record use the
-  separate 64 KiB allowance, so framing never shrinks the payload budget. The
-  values are exported as `CAD_EXCHANGE_PACKAGE_LIMITS`.
+  separate 64 KiB allowance, so framing never shrinks the payload budget.
+  Writer and reader share these values through
+  `src/cad-exchange-package-limits.js`; the reader re-exports them as
+  `CAD_EXCHANGE_PACKAGE_LIMITS`.
 - The top level contains exactly the two unique entries of the archive section.
   Folders, unknown names, duplicate names, missing entries and empty entries are
   rejected. The reader reads the central directory first and rejects an entry
   whose declared uncompressed size exceeds its limit or whose combined declared
   size exceeds the payload budget.
+- ZIP64 is accepted only in the form the ZIP library supports: an archive with
+  a ZIP64 end record may use entry-level ZIP64 extras. Entry-level ZIP64 extras
+  without that end record are reported as an unsupported ZIP64 format. Their
+  `0xffffffff` fields are placeholders, not sizes, so this case is never
+  reported as an oversized entry.
 - `manifest.json` is strict UTF-8 without a byte-order mark and valid JSON. The
   existing v1 validator checks the header, definitions, occurrences and every
   optional section. The returned manifest is the validated copy, so a
