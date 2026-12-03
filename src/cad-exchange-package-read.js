@@ -1,31 +1,23 @@
 import { unzipSync } from 'fflate';
-import { MAX_STEP_BYTES } from './cad-step-io.js';
 import { validateCadExchangeManifest } from './cad-exchange-manifest.js';
+import { CAD_EXCHANGE_PACKAGE_LIMITS, cadExchangeLimitText } from './cad-exchange-package-limits.js';
 import { CAD_EXCHANGE_ARCHIVE_FILES } from './cad-exchange-package.js';
 import { importCadExchangeStep } from './cad-exchange-package-step.js';
 
-const MIB = 1024 * 1024,
-  MAX_MANIFEST_BYTES = 4 * MIB,
-  MAX_EXPANDED_BYTES = MAX_STEP_BYTES + MAX_MANIFEST_BYTES,
-  // The archive bound is the payload budget plus room for two local and two
-  // central records, their names, optional data descriptors and the end record.
-  // The fixed allowance keeps the ZIP framing from shrinking the payload budget.
-  MAX_ZIP_OVERHEAD_BYTES = 64 * 1024;
-
-/** Size limits of the v1 package reader. */
-export const CAD_EXCHANGE_PACKAGE_LIMITS = Object.freeze({
-  archiveBytes: MAX_EXPANDED_BYTES + MAX_ZIP_OVERHEAD_BYTES,
+const {
+  archiveBytes: MAX_ARCHIVE_BYTES,
   expandedBytes: MAX_EXPANDED_BYTES,
   manifestBytes: MAX_MANIFEST_BYTES,
   stepBytes: MAX_STEP_BYTES,
-  zipOverheadBytes: MAX_ZIP_OVERHEAD_BYTES,
-});
+} = CAD_EXCHANGE_PACKAGE_LIMITS;
+
+// The limits live in one shared contract module; re-export them here so the
+// existing reader entry point keeps its callable surface.
+export { CAD_EXCHANGE_PACKAGE_LIMITS };
 
 // Package errors stay distinguishable from ZIP-library failures, so a damaged
 // archive never hides a precise package message.
 class CadExchangePackageError extends Error {}
-
-const megabytes = (bytes) => Math.round(bytes / MIB);
 
 const ZIP_LOCAL = 0x04034b50,
   ZIP_CENTRAL = 0x02014b50,
@@ -48,6 +40,16 @@ function invalidZip() {
   throw new CadExchangePackageError('Das CAD-Austauschpaket ist kein gültiges ZIP-Archiv.');
 }
 
+// fflate resolves entry-level ZIP64 extras only when the archive also carries
+// the ZIP64 end record. An archive using such extras without that record is a
+// format this reader does not support. The 0xffffffff fields are placeholders,
+// so reporting them as an oversized entry would be a misleading size error.
+function unsupportedZip64() {
+  throw new CadExchangePackageError(
+    'Das CAD-Austauschpaket verwendet ZIP64-Angaben ohne ZIP64-Endsatz. Dieses ZIP64-Format wird nicht unterstützt; bitte das Paket als normales ZIP-Archiv speichern.',
+  );
+}
+
 // fflate's unzipSync checks neither the central CRC nor the declared
 // uncompressed length. The reader therefore reads the central directory once,
 // bounds every declaration and later compares both values with the bytes that
@@ -62,18 +64,21 @@ function endOfCentralDirectory(bytes) {
 function directoryInfo(bytes, eocd) {
   let count = u16(bytes, eocd + 10),
     size = u32(bytes, eocd + 12),
-    offset = u32(bytes, eocd + 16);
+    offset = u32(bytes, eocd + 16),
+    zip64 = false;
   if (count === 0xffff || size === 0xffffffff || offset === 0xffffffff) {
     const locator = eocd - 20;
-    if (locator < 0 || u32(bytes, locator) !== ZIP64_LOCATOR) invalidZip();
+    if (locator < 0 || u32(bytes, locator) !== ZIP64_LOCATOR) unsupportedZip64();
     const record = u64(bytes, locator + 8);
-    if (record + 56 > bytes.length || u32(bytes, record) !== ZIP64_EOCD) invalidZip();
+    if (record + 56 > bytes.length) invalidZip();
+    if (u32(bytes, record) !== ZIP64_EOCD) unsupportedZip64();
     count = u64(bytes, record + 32);
     size = u64(bytes, record + 40);
     offset = u64(bytes, record + 48);
+    zip64 = true;
   }
   if (offset + size > bytes.length) invalidZip();
-  return { count, size, offset };
+  return { count, size, offset, zip64 };
 }
 
 function zip64Sizes(bytes, extraStart, extraLength, compressedSize, uncompressedSize, localOffset) {
@@ -135,7 +140,7 @@ function canonicalEntryName(bytes) {
 }
 
 function declaredEntries(bytes) {
-  const { count, size, offset: directoryOffset } = directoryInfo(bytes, endOfCentralDirectory(bytes)),
+  const { count, size, offset: directoryOffset, zip64 } = directoryInfo(bytes, endOfCentralDirectory(bytes)),
     entries = new Map();
   let expanded = 0,
     offset = directoryOffset;
@@ -153,7 +158,8 @@ function declaredEntries(bytes) {
     let compressedSize = u32(bytes, offset + 20),
       uncompressedSize = u32(bytes, offset + 24),
       localOffset = u32(bytes, offset + 42);
-    if (uncompressedSize === 0xffffffff || compressedSize === 0xffffffff || localOffset === 0xffffffff)
+    if (uncompressedSize === 0xffffffff || compressedSize === 0xffffffff || localOffset === 0xffffffff) {
+      if (!zip64) unsupportedZip64();
       ({ compressedSize, uncompressedSize, localOffset } = zip64Sizes(
         bytes,
         extraStart,
@@ -162,6 +168,7 @@ function declaredEntries(bytes) {
         uncompressedSize,
         localOffset,
       ));
+    }
     if (!Number.isSafeInteger(compressedSize) || compressedSize < 0 || !Number.isSafeInteger(uncompressedSize))
       invalidZip();
     if (compression !== 0 && compression !== 8) invalidZip();
@@ -182,10 +189,11 @@ function declaredEntries(bytes) {
     const limit = name === CAD_EXCHANGE_ARCHIVE_FILES.manifest ? MAX_MANIFEST_BYTES : MAX_STEP_BYTES;
     if (uncompressedSize > limit)
       throw new CadExchangePackageError(
-        (name === CAD_EXCHANGE_ARCHIVE_FILES.manifest ? 'Das Manifest' : 'Die STEP-Geometrie') +
-          ' im CAD-Austauschpaket überschreitet ' +
-          megabytes(limit) +
-          ' MB.',
+        cadExchangeLimitText(
+          (name === CAD_EXCHANGE_ARCHIVE_FILES.manifest ? 'Das Manifest' : 'Die STEP-Geometrie') +
+            ' im CAD-Austauschpaket',
+          limit,
+        ),
       );
     expanded += uncompressedSize;
     if (expanded > MAX_EXPANDED_BYTES)
@@ -223,10 +231,8 @@ function crc32(bytes) {
 function readCadExchangeArchive(archiveBytes) {
   if (!(archiveBytes instanceof Uint8Array) || !archiveBytes.length)
     throw new CadExchangePackageError('CAD-Austauschpaket fehlt oder ist leer.');
-  if (archiveBytes.length > CAD_EXCHANGE_PACKAGE_LIMITS.archiveBytes)
-    throw new CadExchangePackageError(
-      'CAD-Austauschpaket überschreitet die Größe von ' + megabytes(CAD_EXCHANGE_PACKAGE_LIMITS.archiveBytes) + ' MB.',
-    );
+  if (archiveBytes.length > MAX_ARCHIVE_BYTES)
+    throw new CadExchangePackageError(cadExchangeLimitText('Das CAD-Austauschpaket', MAX_ARCHIVE_BYTES));
   const declared = declaredEntries(archiveBytes),
     names = new Set();
   let expanded = 0,
@@ -249,10 +255,11 @@ function readCadExchangeArchive(archiveBytes) {
         const limit = name === CAD_EXCHANGE_ARCHIVE_FILES.manifest ? MAX_MANIFEST_BYTES : MAX_STEP_BYTES;
         if (!Number.isSafeInteger(entry.originalSize) || entry.originalSize < 0 || entry.originalSize > limit)
           throw new CadExchangePackageError(
-            (name === CAD_EXCHANGE_ARCHIVE_FILES.manifest ? 'Das Manifest' : 'Die STEP-Geometrie') +
-              ' im CAD-Austauschpaket überschreitet ' +
-              megabytes(limit) +
-              ' MB.',
+            cadExchangeLimitText(
+              (name === CAD_EXCHANGE_ARCHIVE_FILES.manifest ? 'Das Manifest' : 'Die STEP-Geometrie') +
+                ' im CAD-Austauschpaket',
+              limit,
+            ),
           );
         expanded += entry.originalSize;
         if (expanded > MAX_EXPANDED_BYTES)

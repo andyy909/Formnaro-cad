@@ -4,7 +4,11 @@ import test from 'node:test';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { validateCadExchangeManifest } from '../src/cad-exchange-manifest.js';
 import { createCadExchangeArchive, exportCadExchangePackage } from '../src/cad-exchange-package.js';
-import { CAD_EXCHANGE_PACKAGE_LIMITS, importCadExchangePackage } from '../src/cad-exchange-package-read.js';
+import { CAD_EXCHANGE_PACKAGE_LIMITS } from '../src/cad-exchange-package-limits.js';
+import {
+  CAD_EXCHANGE_PACKAGE_LIMITS as READER_CAD_EXCHANGE_PACKAGE_LIMITS,
+  importCadExchangePackage,
+} from '../src/cad-exchange-package-read.js';
 import { exportCadExchangeStep, importCadExchangeStep } from '../src/cad-exchange-package-step.js';
 import { loadCadKernel } from '../src/cad-kernel-loader.js';
 import { buildCadRecipe } from '../src/cad-recipes.js';
@@ -225,6 +229,88 @@ function patchCentralUncompressedSize(bytes, name, delta) {
     return copy;
   }
   throw Error('Zentralverzeichnis-Eintrag nicht gefunden: ' + name);
+}
+
+const le16 = (value) => [value & 0xff, (value >>> 8) & 0xff],
+  le32 = (value) => [value & 0xff, (value >>> 8) & 0xff, (value >>> 16) & 0xff, (value >>> 24) & 0xff],
+  le64 = (value) => [...le32(value % 0x100000000), ...le32(Math.floor(value / 0x100000000))];
+
+function archiveCrc32(bytes) {
+  let value = 0xffffffff;
+  for (const byte of bytes) {
+    value ^= byte;
+    for (let bit = 0; bit < 8; bit++) value = value & 1 ? 0xedb88320 ^ (value >>> 1) : value >>> 1;
+  }
+  return (value ^ 0xffffffff) >>> 0;
+}
+
+// A stored archive whose central directory declares both entries through
+// entry-level ZIP64 extras, but without a ZIP64 end record. fflate resolves
+// such extras only when the end record exists, so the reader must name this
+// unsupported ZIP64 variant instead of reporting the 0xffffffff placeholders
+// as an oversized entry.
+function zip64EntryArchiveWithoutEndRecord(manifestValue) {
+  const files = [
+      ['manifest.json', manifestBytesOf(manifestValue)],
+      ['geometry.step', packageStepBytes],
+    ],
+    local = [],
+    directory = [];
+  let offset = 0;
+  for (const [name, data] of files) {
+    const nameBytes = strToU8(name),
+      crc = archiveCrc32(data),
+      extra = [...le16(0x0001), ...le16(16), ...le64(data.length), ...le64(data.length)];
+    local.push(
+      ...le32(0x04034b50),
+      ...le16(45),
+      ...le16(0),
+      ...le16(0),
+      ...le16(0),
+      ...le16(0),
+      ...le32(crc),
+      ...le32(data.length),
+      ...le32(data.length),
+      ...le16(nameBytes.length),
+      ...le16(0),
+      ...nameBytes,
+      ...data,
+    );
+    directory.push(
+      ...le32(0x02014b50),
+      ...le16(45),
+      ...le16(45),
+      ...le16(0),
+      ...le16(0),
+      ...le16(0),
+      ...le16(0),
+      ...le32(crc),
+      ...le32(0xffffffff),
+      ...le32(0xffffffff),
+      ...le16(nameBytes.length),
+      ...le16(extra.length),
+      ...le16(0),
+      ...le16(0),
+      ...le16(0),
+      ...le32(0),
+      ...le32(offset),
+      ...nameBytes,
+      ...extra,
+    );
+    offset += 30 + nameBytes.length + data.length;
+  }
+  return Uint8Array.from([
+    ...local,
+    ...directory,
+    ...le32(0x06054b50),
+    ...le16(0),
+    ...le16(0),
+    ...le16(files.length),
+    ...le16(files.length),
+    ...le32(directory.length),
+    ...le32(offset),
+    ...le16(0),
+  ]);
 }
 
 test('The v1 manifest has an explicit millimetre, radian and Z-up contract', () => {
@@ -874,10 +960,14 @@ test('The package reader bounds the archive and the actually inflated entry size
     CAD_EXCHANGE_PACKAGE_LIMITS.expandedBytes + CAD_EXCHANGE_PACKAGE_LIMITS.zipOverheadBytes,
   );
   assert.ok(CAD_EXCHANGE_PACKAGE_LIMITS.zipOverheadBytes > 0);
+  // Writer and reader share one contract module; the reader re-exports it.
+  assert.deepEqual(READER_CAD_EXCHANGE_PACKAGE_LIMITS, CAD_EXCHANGE_PACKAGE_LIMITS);
+  assert.equal(CAD_EXCHANGE_PACKAGE_LIMITS.manifestBytes, 4 * 1024 * 1024);
+  assert.equal(CAD_EXCHANGE_PACKAGE_LIMITS.stepBytes, 30 * 1024 * 1024);
 
   await assert.rejects(
     importCadExchangePackage(null, new Uint8Array(CAD_EXCHANGE_PACKAGE_LIMITS.archiveBytes + 1)),
-    /CAD-Austauschpaket überschreitet die Größe von 34 MB/,
+    /Das CAD-Austauschpaket überschreitet 34 MB/,
   );
 
   const oversizedManifest = syntheticArchive(
@@ -896,6 +986,59 @@ test('The package reader bounds the archive and the actually inflated entry size
   await assert.rejects(
     importCadExchangePackage(null, oversizedGeometry),
     /Die STEP-Geometrie im CAD-Austauschpaket überschreitet 30 MB/,
+  );
+});
+
+test('The archive writer refuses oversized manifests and STEP payloads before writing', async () => {
+  // Valid apart from its size: the validator accepts this manifest, only its
+  // stored UTF-8 JSON exceeds the 4 MiB limit the reader enforces.
+  const curves = Array.from({ length: 60000 }, (_, index) => ({
+      id: 'c' + index,
+      type: 'circle',
+      center: [index % 100, index % 50],
+      diameter: 6,
+    })),
+    oversized = packageManifest();
+  oversized.sketches = [
+    {
+      id: 'oversized-outline',
+      definitionId: 'bearing-a',
+      plane: { origin: [0, 0, 0], xAxis: [1, 0, 0], yAxis: [0, 1, 0] },
+      curves,
+    },
+  ];
+  const validated = validateCadExchangeManifest(oversized);
+  assert.equal(validated.sketches[0].curves.length, 60000);
+  assert.ok(
+    strToU8(JSON.stringify(validated, null, 2)).length > CAD_EXCHANGE_PACKAGE_LIMITS.manifestBytes,
+    'Testmanifest muss die Manifestgrenze überschreiten',
+  );
+  await assert.rejects(
+    createCadExchangeArchive(oversized, packageStepBytes),
+    /Das Manifest im CAD-Austauschpaket überschreitet 4 MB\. Das CAD-Austauschpaket wird nicht geschrieben\./,
+  );
+
+  const oversizedStep = new Uint8Array(CAD_EXCHANGE_PACKAGE_LIMITS.stepBytes + 1);
+  await assert.rejects(
+    createCadExchangeArchive(packageManifest(manifest(), oversizedStep), oversizedStep),
+    /Die STEP-Geometrie im CAD-Austauschpaket überschreitet 30 MB\. Das CAD-Austauschpaket wird nicht geschrieben\./,
+  );
+
+  // The same contract leaves an ordinary F6 package writable.
+  const archive = await createCadExchangeArchive(packageManifest(), packageStepBytes);
+  assert.ok(archive.length <= CAD_EXCHANGE_PACKAGE_LIMITS.archiveBytes);
+});
+
+test('Entry-level ZIP64 data without a ZIP64 end record is a named format problem', async () => {
+  await assert.rejects(
+    importCadExchangePackage(null, zip64EntryArchiveWithoutEndRecord(packageManifest())),
+    (error) => {
+      assert.match(error.message, /ZIP64-Angaben ohne ZIP64-Endsatz/);
+      assert.match(error.message, /ZIP64-Format wird nicht unterstützt/);
+      // The 0xffffffff placeholders must not surface as a size complaint.
+      assert.doesNotMatch(error.message, /überschreitet/);
+      return true;
+    },
   );
 });
 
