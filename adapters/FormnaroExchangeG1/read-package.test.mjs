@@ -14,7 +14,7 @@ test('component bridge reads a real package and rejects invalid bindings', async
   const oc = await loadCadKernel({ print: () => {}, printErr: () => {} });
   const dir = await mkdtemp(fileURLToPath(new URL('./.g1-test-', import.meta.url)));
   const box = buildCadRecipe(oc, { type: 'box', size: [10, 6, 4] });
-  const path = join(dir, 'Austausch ü mit Leerzeichen.zip');
+  const path = join(dir, 'Austausch ü mit Leerzeichen.fnexchange');
   const helper = fileURLToPath(new URL('./read-package.mjs', import.meta.url));
   const read = () => promisify(execFile)(process.execPath, [helper, path]);
   try {

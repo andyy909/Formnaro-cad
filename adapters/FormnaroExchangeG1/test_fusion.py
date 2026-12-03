@@ -50,7 +50,7 @@ class FusionTests(unittest.TestCase):
             products=SimpleNamespace(itemByProductType=lambda _: SimpleNamespace(rootComponent=self.root)),
             close=lambda save: self.closed.append(save) or True,
         )
-        self.dialog = SimpleNamespace(showOpen=lambda: "ok", filename="Geprüftes Paket.zip")
+        self.dialog = SimpleNamespace(showOpen=lambda: "ok", filename="Geprüftes Paket.fnexchange")
         self.app = SimpleNamespace(
             activeDocument=object(),
             userInterface=SimpleNamespace(createFileDialog=lambda: self.dialog),
@@ -75,7 +75,7 @@ class FusionTests(unittest.TestCase):
         seen = []
         import_selected(self.app, self.core, lambda filename: seen.append(filename) or package)
         self.assertEqual(self.created, ["design"])
-        self.assertEqual(seen, ["Geprüftes Paket.zip"])
+        self.assertEqual(seen, ["Geprüftes Paket.fnexchange"])
         self.assertFalse(self.dialog.isMultiSelectEnabled)
         drive = self.root.occurrences[0].component
         left_group, right_group, spare = drive.occurrences

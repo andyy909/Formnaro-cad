@@ -72,7 +72,7 @@ def import_selected(app, core, read=read_plan):
     ui = app.userInterface
     dialog = ui.createFileDialog()
     dialog.title = "CAD-Austauschpaket öffnen"
-    dialog.filter = "CAD-Austauschpaket (*.zip);;Alle Dateien (*.*)"
+    dialog.filter = "Formnaro-Austauschpaket (*.fnexchange);;Alle Dateien (*.*)"
     dialog.isMultiSelectEnabled = False
     if dialog.showOpen() != core.DialogResults.DialogOK:
         return
