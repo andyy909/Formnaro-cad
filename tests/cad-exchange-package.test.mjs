@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import test from 'node:test';
-import { strFromU8, unzipSync } from 'fflate';
+import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { validateCadExchangeManifest } from '../src/cad-exchange-manifest.js';
 import { createCadExchangeArchive, exportCadExchangePackage } from '../src/cad-exchange-package.js';
+import { CAD_EXCHANGE_PACKAGE_LIMITS, importCadExchangePackage } from '../src/cad-exchange-package-read.js';
 import { exportCadExchangeStep, importCadExchangeStep } from '../src/cad-exchange-package-step.js';
 import { loadCadKernel } from '../src/cad-kernel-loader.js';
 import { buildCadRecipe } from '../src/cad-recipes.js';
@@ -151,6 +152,79 @@ const packageStepBytes = new TextEncoder().encode('ISO-10303-21;\nHEADER;\nENDSE
 
 function packageManifest(value = manifest(), stepBytes = packageStepBytes) {
   return { ...value, step: { sha256: createHash('sha256').update(stepBytes).digest('hex') } };
+}
+
+// Small synthetic archives for reader checks. Unlike createCadExchangeArchive,
+// this helper stores exactly the supplied bytes, so invalid manifests, wrong
+// digests and damaged entries reach the reader unchanged.
+function syntheticArchive(manifestBytes, stepBytes = packageStepBytes, extra = {}) {
+  return zipSync({
+    'manifest.json': manifestBytes,
+    'geometry.step': stepBytes,
+    ...extra,
+  });
+}
+
+const manifestBytesOf = (value) => strToU8(JSON.stringify(value));
+
+// 'geometry.step' and 'manifest.json' share their length, so an existing valid
+// archive can be turned into a duplicate-entry archive by byte replacement.
+function replaceEqualLengthBytes(bytes, from, to) {
+  assert.equal(from.length, to.length);
+  const copy = new Uint8Array(bytes),
+    needle = strToU8(from),
+    replacement = strToU8(to);
+  for (let index = 0; index <= copy.length - needle.length; index++)
+    if (needle.every((value, offset) => copy[index + offset] === value)) copy.set(replacement, index);
+  return copy;
+}
+
+// Stored entries expose their payload verbatim, so a single data byte can be
+// changed without touching the central directory. The reader must notice the
+// stale CRC instead of parsing the altered manifest.
+function storedPackageArchive(value = packageManifest(), stepBytes = packageStepBytes) {
+  return zipSync(
+    {
+      'manifest.json': strToU8(JSON.stringify(value) + '\n'),
+      'geometry.step': stepBytes,
+    },
+    { level: 0 },
+  );
+}
+
+function corruptFirstEntryBytes(bytes, text) {
+  const copy = new Uint8Array(bytes),
+    needle = strToU8(text);
+  for (let index = 0; index <= copy.length - needle.length; index++) {
+    if (needle.every((value, offset) => copy[index + offset] === value)) {
+      copy[index] ^= 0xff;
+      return copy;
+    }
+  }
+  throw Error('Testeintrag nicht gefunden: ' + text);
+}
+
+// Patch only the central directory's declared uncompressed length. The local
+// entry and its data stay intact, so the reader must reject the disagreement.
+function patchCentralUncompressedSize(bytes, name, delta) {
+  const copy = new Uint8Array(bytes),
+    needle = strToU8(name);
+  for (let index = 0; index + 46 <= copy.length; index++) {
+    if ((copy[index] | (copy[index + 1] << 8) | (copy[index + 2] << 16) | (copy[index + 3] << 24)) >>> 0 !== 0x02014b50)
+      continue;
+    const nameLength = copy[index + 28] | (copy[index + 29] << 8);
+    if (nameLength !== needle.length) continue;
+    if (!needle.every((value, offset) => copy[index + 46 + offset] === value)) continue;
+    const current =
+        (copy[index + 24] | (copy[index + 25] << 8) | (copy[index + 26] << 16) | (copy[index + 27] << 24)) >>> 0,
+      next = current + delta;
+    copy[index + 24] = next & 0xff;
+    copy[index + 25] = (next >>> 8) & 0xff;
+    copy[index + 26] = (next >>> 16) & 0xff;
+    copy[index + 27] = (next >>> 24) & 0xff;
+    return copy;
+  }
+  throw Error('Zentralverzeichnis-Eintrag nicht gefunden: ' + name);
 }
 
 test('The v1 manifest has an explicit millimetre, radian and Z-up contract', () => {
@@ -744,7 +818,143 @@ test('The archive writer rejects invalid references and a mismatched digest', as
   await assert.rejects(exportCadExchangePackage(null, catalog, [], null, []), /Optionale CAD-Austauschdaten/);
 });
 
-test('Package STEP binds repeated and independent parts with identical display names', async () => {
+test('The package reader rejects invalid archives, missing entries and unexpected names', async () => {
+  const encoder = new TextEncoder();
+  await assert.rejects(importCadExchangePackage(null, new Uint8Array()), /fehlt oder ist leer/);
+  await assert.rejects(importCadExchangePackage(null, 'kein Paket'), /fehlt oder ist leer/);
+  await assert.rejects(importCadExchangePackage(null, encoder.encode('kein ZIP-Archiv')), /kein gültiges ZIP-Archiv/);
+  const archive = await createCadExchangeArchive(packageManifest(), packageStepBytes);
+  await assert.rejects(importCadExchangePackage(null, archive.slice(0, 100)), /kein gültiges ZIP-Archiv/);
+
+  await assert.rejects(importCadExchangePackage(null, zipSync({})), /Manifest fehlt/);
+  await assert.rejects(
+    importCadExchangePackage(null, zipSync({ 'manifest.json': manifestBytesOf(packageManifest()) })),
+    /STEP-Geometrie fehlt/,
+  );
+  await assert.rejects(
+    importCadExchangePackage(null, zipSync({ 'geometry.step': packageStepBytes })),
+    /Manifest fehlt/,
+  );
+  await assert.rejects(
+    importCadExchangePackage(
+      null,
+      syntheticArchive(manifestBytesOf(packageManifest()), packageStepBytes, { 'notes.txt': strToU8('x') }),
+    ),
+    /Unbekannter Eintrag im CAD-Austauschpaket \(notes.txt\)/,
+  );
+  await assert.rejects(
+    importCadExchangePackage(
+      null,
+      syntheticArchive(manifestBytesOf(packageManifest()), packageStepBytes, { 'unterordner/': new Uint8Array() }),
+    ),
+    /Ordner sind im CAD-Austauschpaket nicht zulässig/,
+  );
+  await assert.rejects(
+    importCadExchangePackage(null, replaceEqualLengthBytes(archive, 'geometry.step', 'manifest.json')),
+    /Doppelter Eintrag im CAD-Austauschpaket \(manifest.json\)/,
+  );
+  await assert.rejects(
+    importCadExchangePackage(null, syntheticArchive(new Uint8Array(), packageStepBytes)),
+    /Das Manifest im CAD-Austauschpaket ist leer/,
+  );
+  await assert.rejects(
+    importCadExchangePackage(null, syntheticArchive(manifestBytesOf(packageManifest()), new Uint8Array())),
+    /Die STEP-Geometrie im CAD-Austauschpaket ist leer/,
+  );
+});
+
+test('The package reader bounds the archive and the actually inflated entry sizes', async () => {
+  // ZIP framing has its own allowance; the payload budget is not reduced by it.
+  assert.equal(
+    CAD_EXCHANGE_PACKAGE_LIMITS.expandedBytes,
+    CAD_EXCHANGE_PACKAGE_LIMITS.manifestBytes + CAD_EXCHANGE_PACKAGE_LIMITS.stepBytes,
+  );
+  assert.equal(
+    CAD_EXCHANGE_PACKAGE_LIMITS.archiveBytes,
+    CAD_EXCHANGE_PACKAGE_LIMITS.expandedBytes + CAD_EXCHANGE_PACKAGE_LIMITS.zipOverheadBytes,
+  );
+  assert.ok(CAD_EXCHANGE_PACKAGE_LIMITS.zipOverheadBytes > 0);
+
+  await assert.rejects(
+    importCadExchangePackage(null, new Uint8Array(CAD_EXCHANGE_PACKAGE_LIMITS.archiveBytes + 1)),
+    /CAD-Austauschpaket überschreitet die Größe von 34 MB/,
+  );
+
+  const oversizedManifest = syntheticArchive(
+    new Uint8Array(CAD_EXCHANGE_PACKAGE_LIMITS.manifestBytes + 1),
+    packageStepBytes,
+  );
+  await assert.rejects(
+    importCadExchangePackage(null, oversizedManifest),
+    /Das Manifest im CAD-Austauschpaket überschreitet 4 MB/,
+  );
+
+  const oversizedGeometry = syntheticArchive(
+    manifestBytesOf(packageManifest()),
+    new Uint8Array(CAD_EXCHANGE_PACKAGE_LIMITS.stepBytes + 1),
+  );
+  await assert.rejects(
+    importCadExchangePackage(null, oversizedGeometry),
+    /Die STEP-Geometrie im CAD-Austauschpaket überschreitet 30 MB/,
+  );
+});
+
+test('The package reader verifies both ZIP CRCs and the declared entry lengths', async () => {
+  const stored = storedPackageArchive(packageManifest());
+  await assert.rejects(
+    importCadExchangePackage(null, corruptFirstEntryBytes(stored, 'formnaro-cad-exchange')),
+    /ZIP-Prüfsumme von manifest\.json stimmt nicht/,
+  );
+  await assert.rejects(
+    importCadExchangePackage(null, corruptFirstEntryBytes(stored, 'ISO-10303-21')),
+    /ZIP-Prüfsumme von geometry\.step stimmt nicht/,
+  );
+  await assert.rejects(
+    importCadExchangePackage(null, patchCentralUncompressedSize(stored, 'manifest.json', 1)),
+    /entpackte Länge von manifest\.json stimmt nicht/,
+  );
+  await assert.rejects(
+    importCadExchangePackage(null, patchCentralUncompressedSize(stored, 'geometry.step', 1)),
+    /entpackte Länge von geometry\.step stimmt nicht/,
+  );
+});
+
+test('The package reader decodes a strict UTF-8 manifest and applies the v1 validator', async () => {
+  const valid = packageManifest(),
+    cases = [
+      [new Uint8Array([0xff, 0x7b]), /nicht gültig UTF-8-kodiert/],
+      [strToU8('\ufeff' + JSON.stringify(valid)), /Byte-Order-Markierung/],
+      [strToU8('{'), /kein gültiges JSON/],
+      [manifestBytesOf({ ...valid, format: 'fnpack' }), /Unbekanntes CAD-Austauschformat/],
+      [manifestBytesOf({ ...valid, version: 2 }), /Nicht unterstützte CAD-Austauschversion/],
+      [
+        manifestBytesOf({ ...valid, units: { length: 'in', angle: 'rad' } }),
+        /Nicht unterstützte CAD-Austauscheinheiten/,
+      ],
+      [manifestBytesOf({ ...valid, occurrences: [] }), /Vorkommen im CAD-Austauschmanifest erfordern 1 bis 500/],
+    ];
+  for (const [manifestBytes, error] of cases)
+    await assert.rejects(importCadExchangePackage(null, syntheticArchive(manifestBytes)), error);
+});
+
+test('The package reader checks the digest and the STEP format before the native reader', async () => {
+  const encoder = new TextEncoder(),
+    otherStep = encoder.encode('ISO-10303-21;\nHEADER;\nENDSEC;\n\nEND-ISO-10303-21;\n'),
+    wrongDigest = packageManifest();
+  assert.notEqual(wrongDigest.step.sha256, createHash('sha256').update(otherStep).digest('hex'));
+  await assert.rejects(
+    importCadExchangePackage(null, syntheticArchive(manifestBytesOf(wrongDigest), otherStep)),
+    /stimmt nicht mit der SHA-256-Prüfsumme/,
+  );
+
+  const notStep = encoder.encode('PK\u0003\u0004keine STEP-Datei');
+  await assert.rejects(
+    importCadExchangePackage(null, syntheticArchive(manifestBytesOf(packageManifest(manifest(), notStep)), notStep)),
+    /keine STEP-Datei im unterstützten Textformat/,
+  );
+});
+
+test('A real F6 archive yields the validated manifest and a placed preview tree', async () => {
   const oc = await loadCadKernel({ print: () => {}, printErr: () => {} }),
     shape = buildCadRecipe(oc, { type: 'box', size: [10, 6, 4] }),
     parts = [
@@ -909,6 +1119,38 @@ test('Package STEP binds repeated and independent parts with identical display n
     );
     assert.equal(archiveSpare.name, 'Lager');
 
+    // F7: the package reader returns the validated manifest and the same
+    // placed tree. Identical display names keep separate occurrence IDs and
+    // keep their own world placements.
+    const {
+        manifest: previewManifest,
+        tree: [previewRoot],
+      } = await importCadExchangePackage(oc, archive),
+      [previewDrive, previewSpare] = previewRoot.children,
+      [previewLeft, previewRight] = previewDrive.children;
+    assert.deepEqual(previewManifest, archiveManifest);
+    assert.equal(previewRoot.name, 'Baugruppe');
+    assert.equal(previewDrive.name, 'Antrieb');
+    assert.deepEqual(
+      [previewLeft, previewRight, previewSpare].map(({ occurrenceId, name, definitionId, definitionName }) => [
+        occurrenceId,
+        name,
+        definitionId,
+        definitionName,
+      ]),
+      [
+        ['left', 'Lager', 'bearing-a', 'Läger'],
+        ['right', 'Lager', 'bearing-a', 'Läger'],
+        ['spare', 'Lager', 'bearing-b', 'Läger'],
+      ],
+    );
+    assert.deepEqual(
+      [previewLeft, previewRight, previewSpare].map(({ worldTransform }) => worldTransform[12]),
+      [0, 30, 0],
+    );
+    assert.ok(previewLeft.brep?.data && previewRight.brep?.data && previewSpare.brep?.data);
+    assert.deepEqual(previewLeft.brep.data, previewRight.brep.data);
+
     // Without optional data the same writer produces a geometry-only package.
     const plainArchive = await exportCadExchangePackage(oc, catalog, parts, assemblyTree),
       plainEntries = unzipSync(plainArchive),
@@ -923,6 +1165,47 @@ test('Package STEP binds repeated and independent parts with identical display n
         ({ occurrenceId }) => occurrenceId,
       ),
       ['left', 'right', 'spare'],
+    );
+    const {
+      manifest: plainPreviewManifest,
+      tree: [plainPreviewRoot],
+    } = await importCadExchangePackage(oc, plainArchive);
+    assert.deepEqual(plainPreviewManifest, plainManifest);
+    for (const section of ['sketches', 'parameters', 'features', 'joints'])
+      assert.equal(Object.hasOwn(plainPreviewManifest, section), false);
+    assert.deepEqual(
+      [
+        plainPreviewRoot.children[0].children[0],
+        plainPreviewRoot.children[0].children[1],
+        plainPreviewRoot.children[1],
+      ].map(({ occurrenceId }) => occurrenceId),
+      ['left', 'right', 'spare'],
+    );
+
+    // Contradictory STEP aliases and manifest/STEP disagreements are rejected
+    // through the package reader as well.
+    const contradictoryStep = new TextEncoder().encode(
+        new TextDecoder().decode(archiveGeometry).replaceAll('FORMNARO-O-right', 'FORMNARO-O-left'),
+      ),
+      contradictoryManifest = structuredClone(archiveManifest);
+    contradictoryManifest.step.sha256 = createHash('sha256').update(contradictoryStep).digest('hex');
+    await assert.rejects(
+      importCadExchangePackage(oc, await createCadExchangeArchive(contradictoryManifest, contradictoryStep)),
+      /Unbekanntes STEP-Vorkommen/,
+    );
+
+    const conflicting = structuredClone(archiveManifest);
+    conflicting.occurrences[0].definitionId = 'bearing-b';
+    await assert.rejects(
+      importCadExchangePackage(oc, await createCadExchangeArchive(conflicting, archiveGeometry)),
+      /widersprüchliche STEP-Definition/,
+    );
+
+    const missingOccurrence = structuredClone(archiveManifest);
+    missingOccurrence.occurrences.push({ id: 'missing', name: 'Lager', definitionId: 'bearing-a' });
+    await assert.rejects(
+      importCadExchangePackage(oc, await createCadExchangeArchive(missingOccurrence, archiveGeometry)),
+      /fehlt in der STEP-Geometrie/,
     );
   } finally {
     shape.delete();
