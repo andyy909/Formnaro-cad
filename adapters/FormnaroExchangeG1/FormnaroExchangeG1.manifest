@@ -1,0 +1,11 @@
+{
+  "autodeskProduct": "Fusion360",
+  "type": "script",
+  "author": "Formnaro",
+  "description": {
+    "": "Öffnet ein CAD-Austauschpaket und erzeugt seine Komponenten."
+  },
+  "version": "0.1.0",
+  "supportedOS": "windows",
+  "editEnabled": true
+}
