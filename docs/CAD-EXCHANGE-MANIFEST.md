@@ -59,6 +59,45 @@ bytes whose SHA-256 does not match the manifest. The validator remains the
 single owner of record rules; the writer only merges validated optional
 sections into the geometry manifest.
 
+## Package reading
+
+`src/cad-exchange-package-read.js` provides the callable reader
+`importCadExchangePackage(oc, archiveBytes)`. It takes the ZIP bytes as data in
+memory and returns `{ manifest, tree }` only after the complete package check:
+
+- The archive is a `Uint8Array` of at most 34 MiB + 64 KiB. The payload budget
+  inside it is 34 MiB, formed by the 30 MiB STEP limit and the 4 MiB manifest
+  limit. ZIP headers, names, data descriptors and the end record use the
+  separate 64 KiB allowance, so framing never shrinks the payload budget. The
+  values are exported as `CAD_EXCHANGE_PACKAGE_LIMITS`.
+- The top level contains exactly the two unique entries of the archive section.
+  Folders, unknown names, duplicate names, missing entries and empty entries are
+  rejected. The reader reads the central directory first and rejects an entry
+  whose declared uncompressed size exceeds its limit or whose combined declared
+  size exceeds the payload budget.
+- `manifest.json` is strict UTF-8 without a byte-order mark and valid JSON. The
+  existing v1 validator checks the header, definitions, occurrences and every
+  optional section. The returned manifest is the validated copy, so a
+  geometry-only package keeps the geometry-only shape.
+- ZIP integrity is checked for both entries: the bytes that fflate inflates
+  must match both the declared uncompressed length and the central-directory
+  CRC-32. Corrupted, truncated and internally inconsistent archives are
+  rejected.
+- `geometry.step` must start with the Part 21 header and match `step.sha256`.
+  The existing `importCadExchangeStep` then checks the digest and binds the
+  native STEP geometry and placements through the definition and occurrence
+  aliases. Missing, additional or conflicting aliases reject the package.
+- The returned `tree` is the local assembly tree from the native reader. A group
+  has `name` and `children`; a leaf adds `occurrenceId`, `definitionId`,
+  `definitionName`, `worldTransform`, `brep` and `stats`. The transform uses the
+  same column-major millimetre convention as other STEP imports.
+- Reading changes no project, writes no host file and executes no package data.
+  The native STEP limits still apply: 30 MiB, 500 solid occurrences, 1000 tree
+  entries and 12 levels. Nothing is returned partially.
+
+The reader is the preview entry point. An import report per part, project
+adoption, a new file or export dialog and add-ins remain follow-up work.
+
 ## Definitions and occurrences
 
 Both arrays require 1–500 records. Each definition contains an `id` and a
@@ -152,8 +191,8 @@ The package STEP uses AP214 and the same native geometry path as Formnaro's
 ordinary STEP export. The ordinary export continues to use display names.
 The current manifest scope covers geometry binding, optional sketches, named
 length parameters, the first feature types and joints. The package archive is
-specified in [Package archive](#package-archive); the package-wide check and
-the package reader remain specified in the subsequent exchange tickets.
+specified in [Package archive](#package-archive); the package reader is
+specified in [Package reading](#package-reading).
 
 ## Parameters (optional)
 
