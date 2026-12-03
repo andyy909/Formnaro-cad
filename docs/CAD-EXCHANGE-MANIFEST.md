@@ -70,7 +70,8 @@ would refuse because of a different limit.
 
 `src/cad-exchange-package-read.js` provides the callable reader
 `importCadExchangePackage(oc, archiveBytes)`. It takes the ZIP bytes as data in
-memory and returns `{ manifest, tree }` only after the complete package check:
+memory and returns `{ manifest, tree, report }` only after the complete package
+check:
 
 - The archive is a `Uint8Array` of at most 34 MiB + 64 KiB. The payload budget
   inside it is 34 MiB, formed by the 30 MiB STEP limit and the 4 MiB manifest
@@ -109,8 +110,59 @@ memory and returns `{ manifest, tree }` only after the complete package check:
   The native STEP limits still apply: 30 MiB, 500 solid occurrences, 1000 tree
   entries and 12 levels. Nothing is returned partially.
 
-The reader is the preview entry point. An import report per part, project
-adoption, a new file or export dialog and add-ins remain follow-up work.
+The reader is the preview entry point and returns the import report described
+below. Project adoption, a new file or export dialog and add-ins remain
+follow-up work.
+
+## Import report
+
+After the complete package check succeeds, the reader returns
+`{ manifest, tree, report }`. `src/cad-exchange-import-report.js` provides the
+pure builder `createCadExchangeImportReport(manifest, tree)`, which the reader
+calls with its already validated manifest and placed preview tree. The report
+is a reading summary only: it creates no project object, file or dialog, and it
+neither changes its inputs nor repeats the package check. Package errors stay
+errors, so a damaged or contradictory package never yields a partial report.
+
+The report contains exactly one row per solid leaf in the order of the checked
+STEP assembly tree. `row` is the 1-based position. `occurrenceId` identifies the
+row uniquely and `definitionId` binds the design data of the shared definition.
+`name` and `definitionName` are display information only and may repeat, so
+same-named parts and several instances of one definition stay distinguishable
+by their row and occurrence ID.
+
+Every row reports `geometrySource: "step"`: the actual preview geometry is the
+bound STEP body of that occurrence, not a rebuilt model. The optional manifest
+sections are listed as design data next to it. The `status` distinguishes three
+cases per definition:
+
+| `status` | Meaning |
+| --- | --- |
+| `construction-features` | The definition has at least one feature. `features` names every feature with its type and sketch, and `sketches` names every sketch of the definition. |
+| `sketches-without-features` | The definition has sketches but no features. `sketches` names them; `features` is empty. |
+| `step-geometry` | The definition has neither sketches nor features. Both lists are empty; the part is pure STEP preview geometry. |
+
+`sketches` keeps manifest order and contains `{ id, curveCount }`.
+`features` keeps manifest order and contains `{ id, type, sketchId, parameters }`.
+A feature's `parameters` contains exactly the length or diameter parameter it
+references, as `{ role, id, name, value }` with `role` `length` for an extrusion
+and `diameter` for a hole. Parameters are therefore never inferred from names or
+geometry: an unreferenced prepared parameter does not appear at all, while a
+shared parameter appears in each referencing feature. Dimension values are the
+manifest design values, not measurements of the STEP solid.
+
+`joints` lists only the joints whose exact `parentOccurrenceId` or
+`childOccurrenceId` is this row's occurrence, in manifest order, as
+`{ id, name, kind, role }` with `role` `parent` or `child`. A joint therefore
+appears exactly on its two endpoint rows and never on another instance of the
+same definition.
+
+The top-level `reconstruction: false` states that F8 reads an exported package
+and has not reconstructed anything. `nativeEditability: "not-checked"` leaves
+native editability explicitly open: the report neither confirms nor denies it,
+because F8 does not examine that question. Those fields and the per-row status
+describe the package content; they are not a promise about later project
+adoption, which remains F9 work.
 
 ## Definitions and occurrences
 

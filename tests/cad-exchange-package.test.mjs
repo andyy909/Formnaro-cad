@@ -10,6 +10,7 @@ import {
   importCadExchangePackage,
 } from '../src/cad-exchange-package-read.js';
 import { exportCadExchangeStep, importCadExchangeStep } from '../src/cad-exchange-package-step.js';
+import { CAD_EXCHANGE_REPORT_STATUS, createCadExchangeImportReport } from '../src/cad-exchange-import-report.js';
 import { loadCadKernel } from '../src/cad-kernel-loader.js';
 import { buildCadRecipe } from '../src/cad-recipes.js';
 
@@ -1312,10 +1313,32 @@ test('A real F6 archive yields the validated manifest and a placed preview tree'
     const {
       manifest: plainPreviewManifest,
       tree: [plainPreviewRoot],
+      report: plainPreviewReport,
     } = await importCadExchangePackage(oc, plainArchive);
     assert.deepEqual(plainPreviewManifest, plainManifest);
     for (const section of ['sketches', 'parameters', 'features', 'joints'])
       assert.equal(Object.hasOwn(plainPreviewManifest, section), false);
+    // A geometry-only package reports every leaf as pure STEP geometry.
+    assert.deepEqual(
+      plainPreviewReport.parts.map(({ occurrenceId, status }) => [occurrenceId, status]),
+      [
+        ['left', 'step-geometry'],
+        ['right', 'step-geometry'],
+        ['spare', 'step-geometry'],
+      ],
+    );
+    assert.deepEqual(
+      plainPreviewReport.parts.map(({ sketches, features, joints }) => [
+        sketches.length,
+        features.length,
+        joints.length,
+      ]),
+      [
+        [0, 0, 0],
+        [0, 0, 0],
+        [0, 0, 0],
+      ],
+    );
     assert.deepEqual(
       [
         plainPreviewRoot.children[0].children[0],
@@ -1350,6 +1373,236 @@ test('A real F6 archive yields the validated manifest and a placed preview tree'
       importCadExchangePackage(oc, await createCadExchangeArchive(missingOccurrence, archiveGeometry)),
       /fehlt in der STEP-Geometrie/,
     );
+  } finally {
+    shape.delete();
+  }
+});
+
+test('A real F6 package reports one row per STEP leaf with shared and separate definitions', async () => {
+  const reportCatalog = {
+      definitions: [
+        { id: 'bearing-a', name: 'Läger' },
+        { id: 'bearing-b', name: 'Läger' },
+        { id: 'carrier-c', name: 'Träger' },
+      ],
+      occurrences: [
+        { id: 'left', definitionId: 'bearing-a', name: 'Lager' },
+        { id: 'right', definitionId: 'bearing-a', name: 'Lager' },
+        { id: 'spare', definitionId: 'bearing-b', name: 'Lager' },
+        { id: 'plain', definitionId: 'carrier-c', name: 'Lager' },
+      ],
+    },
+    // bearing-b carries only a sketch, carrier-c neither a sketch nor a feature.
+    seatSketch = { ...closedSketch('seat-outline'), definitionId: 'bearing-b' },
+    sections = {
+      sketches: [closedSketch('outline'), seatSketch],
+      parameters: [
+        { id: 'plate-thickness', name: 'Plattenstärke', value: 8 },
+        { id: 'bore-diameter', name: 'Bohrungsdurchmesser', value: 6 },
+        { id: 'plate-width', name: 'Plattenbreite', value: 20 },
+      ],
+      features: [
+        {
+          id: 'plate-body',
+          definitionId: 'bearing-a',
+          type: 'extrude',
+          sketchId: 'outline',
+          profile: ['bottom', 'right', 'top', 'left'],
+          lengthParameterId: 'plate-thickness',
+        },
+        {
+          id: 'bore',
+          definitionId: 'bearing-a',
+          type: 'hole',
+          sketchId: 'outline',
+          position: [10, 5],
+          diameterParameterId: 'bore-diameter',
+          extent: 'through',
+        },
+      ],
+      joints: [
+        {
+          id: 'hinge',
+          name: 'Drehgelenk',
+          kind: 'revolute',
+          parentOccurrenceId: 'left',
+          childOccurrenceId: 'right',
+          parentFrame: { origin: [0, 0, 0], xAxis: [1, 0, 0], yAxis: [0, 1, 0] },
+          childFrame: { origin: [0, 0, 0], xAxis: [0, 1, 0], yAxis: [-1, 0, 0] },
+          limits: { min: -Math.PI / 2, max: Math.PI / 2 },
+        },
+        {
+          id: 'slide',
+          name: 'Schubgelenk',
+          kind: 'prismatic',
+          parentOccurrenceId: 'right',
+          childOccurrenceId: 'spare',
+          parentFrame: { origin: [5, 0, 0], xAxis: [0, 0, 1], yAxis: [1, 0, 0] },
+          childFrame: { origin: [0, 0, 0], xAxis: [0, 0, 1], yAxis: [1, 0, 0] },
+          limits: { min: 0, max: 40 },
+        },
+        {
+          id: 'seat',
+          name: 'Feste Verbindung',
+          kind: 'fixed',
+          parentOccurrenceId: 'left',
+          childOccurrenceId: 'plain',
+          parentFrame: { origin: [-2, 1, 0], xAxis: [0, 1, 0], yAxis: [0, 0, 1] },
+          childFrame: { origin: [2, 1, 0], xAxis: [0, 1, 0], yAxis: [0, 0, 1] },
+        },
+        {
+          id: 'lock',
+          name: 'Feststellung',
+          kind: 'fixed',
+          parentOccurrenceId: 'spare',
+          childOccurrenceId: 'plain',
+          parentFrame: { origin: [0, 0, 0], xAxis: [1, 0, 0], yAxis: [0, 0, 1] },
+          childFrame: { origin: [0, 0, 0], xAxis: [1, 0, 0], yAxis: [0, 0, 1] },
+        },
+      ],
+    },
+    oc = await loadCadKernel({ print: () => {}, printErr: () => {} }),
+    shape = buildCadRecipe(oc, { type: 'box', size: [10, 6, 4] }),
+    parts = [
+      { occurrenceId: 'right', shape, placement: { translation: [30, 0, 0] } },
+      { occurrenceId: 'spare', shape },
+      { occurrenceId: 'left', shape },
+      { occurrenceId: 'plain', shape, placement: { translation: [0, 40, 0] } },
+    ],
+    assemblyTree = {
+      name: 'Baugruppe',
+      children: [
+        { name: 'Antrieb', children: [{ partIndex: 2 }, { partIndex: 0 }] },
+        { name: 'Halter', children: [{ partIndex: 1 }, { partIndex: 3 }] },
+      ],
+    };
+  try {
+    const archive = await exportCadExchangePackage(oc, reportCatalog, parts, assemblyTree, sections),
+      {
+        manifest: reportManifest,
+        tree: [reportRoot],
+        report,
+      } = await importCadExchangePackage(oc, archive);
+    assert.deepEqual(CAD_EXCHANGE_REPORT_STATUS, {
+      STEP_GEOMETRY: 'step-geometry',
+      SKETCHES_WITHOUT_FEATURES: 'sketches-without-features',
+      CONSTRUCTION_FEATURES: 'construction-features',
+    });
+
+    // One row per leaf in exactly the checked STEP tree order. Equal display
+    // names stay distinct through occurrenceId; the shared and the separate
+    // definitions carry their own definitionId.
+    const stepOrder = [];
+    (function walk(nodes) {
+      for (const node of nodes) node.children ? walk(node.children) : stepOrder.push(node.occurrenceId);
+    })(reportRoot.children);
+    assert.deepEqual(stepOrder, ['left', 'right', 'spare', 'plain']);
+    assert.deepEqual(
+      report.parts.map(({ row, occurrenceId }) => [row, occurrenceId]),
+      [
+        [1, 'left'],
+        [2, 'right'],
+        [3, 'spare'],
+        [4, 'plain'],
+      ],
+    );
+    assert.deepEqual(
+      report.parts.map(({ occurrenceId }) => occurrenceId),
+      stepOrder,
+    );
+    assert.equal(new Set(report.parts.map(({ occurrenceId }) => occurrenceId)).size, 4);
+    assert.deepEqual(
+      report.parts.map(({ name }) => name),
+      ['Lager', 'Lager', 'Lager', 'Lager'],
+    );
+    assert.deepEqual(
+      report.parts.map(({ definitionId }) => definitionId),
+      ['bearing-a', 'bearing-a', 'bearing-b', 'carrier-c'],
+    );
+    assert.deepEqual(
+      report.parts.map(({ definitionName }) => definitionName),
+      ['Läger', 'Läger', 'Läger', 'Träger'],
+    );
+    assert.equal(report.geometrySource, 'step');
+    assert.deepEqual(
+      report.parts.map(({ geometrySource, status }) => [geometrySource, status]),
+      [
+        ['step', 'construction-features'],
+        ['step', 'construction-features'],
+        ['step', 'sketches-without-features'],
+        ['step', 'step-geometry'],
+      ],
+    );
+    assert.equal(report.reconstruction, false);
+    // F8 did not examine native editability, so the report must leave it open
+    // rather than claim that the parts are or are not natively editable.
+    assert.equal(report.nativeEditability, 'not-checked');
+    assert.equal(Object.hasOwn(report, 'nativeEditable'), false);
+
+    const [left, right, spare, plain] = report.parts;
+    assert.notEqual(left, right);
+    assert.deepEqual(left.features, right.features);
+    assert.notEqual(left.features[0], right.features[0]);
+    assert.deepEqual(left.sketches, [{ id: 'outline', curveCount: 5 }]);
+    assert.deepEqual(
+      left.features.map(({ id, type, sketchId }) => [id, type, sketchId]),
+      [
+        ['plate-body', 'extrude', 'outline'],
+        ['bore', 'hole', 'outline'],
+      ],
+    );
+    // Only parameters referenced by this definition's features appear, each on
+    // its own feature. The prepared but unreferenced plate-width is absent.
+    assert.deepEqual(
+      left.features.map(({ parameters }) => parameters.map(({ role, id, name, value }) => [role, id, name, value])),
+      [[['length', 'plate-thickness', 'Plattenstärke', 8]], [['diameter', 'bore-diameter', 'Bohrungsdurchmesser', 6]]],
+    );
+    assert.equal(JSON.stringify(report).includes('plate-width'), false);
+    assert.equal(JSON.stringify(report).includes('Plattenbreite'), false);
+
+    assert.deepEqual(spare.sketches, [{ id: 'seat-outline', curveCount: 5 }]);
+    assert.deepEqual(spare.features, []);
+    assert.deepEqual(plain.sketches, []);
+    assert.deepEqual(plain.features, []);
+
+    // Joints hang on the exact occurrence rows of their two endpoints, keep
+    // their manifest order and never migrate to another instance of the same
+    // definition.
+    assert.deepEqual(left.joints, [
+      { id: 'hinge', name: 'Drehgelenk', kind: 'revolute', role: 'parent' },
+      { id: 'seat', name: 'Feste Verbindung', kind: 'fixed', role: 'parent' },
+    ]);
+    assert.deepEqual(right.joints, [
+      { id: 'hinge', name: 'Drehgelenk', kind: 'revolute', role: 'child' },
+      { id: 'slide', name: 'Schubgelenk', kind: 'prismatic', role: 'parent' },
+    ]);
+    assert.deepEqual(spare.joints, [
+      { id: 'slide', name: 'Schubgelenk', kind: 'prismatic', role: 'child' },
+      { id: 'lock', name: 'Feststellung', kind: 'fixed', role: 'parent' },
+    ]);
+    assert.deepEqual(plain.joints, [
+      { id: 'seat', name: 'Feste Verbindung', kind: 'fixed', role: 'child' },
+      { id: 'lock', name: 'Feststellung', kind: 'fixed', role: 'child' },
+    ]);
+    assert.deepEqual(
+      report.parts.flatMap(({ joints }) => joints.map(({ id }) => id)),
+      ['hinge', 'seat', 'hinge', 'slide', 'slide', 'lock', 'seat', 'lock'],
+    );
+
+    // The builder is read-only: it copies its inputs, and the package reader
+    // keeps the same manifest and tree beside the report.
+    const manifestSnapshot = structuredClone(reportManifest),
+      treeSnapshot = structuredClone(reportRoot),
+      direct = createCadExchangeImportReport(reportManifest, [reportRoot]);
+    assert.deepEqual(direct, report);
+    direct.parts[0].features[0].parameters[0].value = 999;
+    direct.parts[0].sketches.length = 0;
+    direct.parts[0].joints.length = 0;
+    assert.deepEqual(reportManifest, manifestSnapshot);
+    assert.deepEqual(reportRoot, treeSnapshot);
+    assert.equal(report.parts[0].features[0].parameters[0].value, 8);
+    assert.equal(report.parts[0].sketches.length, 1);
+    assert.equal(report.parts[0].joints.length, 2);
   } finally {
     shape.delete();
   }

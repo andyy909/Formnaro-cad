@@ -3,6 +3,7 @@ import { validateCadExchangeManifest } from './cad-exchange-manifest.js';
 import { CAD_EXCHANGE_PACKAGE_LIMITS, cadExchangeLimitText } from './cad-exchange-package-limits.js';
 import { CAD_EXCHANGE_ARCHIVE_FILES } from './cad-exchange-package.js';
 import { importCadExchangeStep } from './cad-exchange-package-step.js';
+import { createCadExchangeImportReport } from './cad-exchange-import-report.js';
 
 const {
   archiveBytes: MAX_ARCHIVE_BYTES,
@@ -321,8 +322,9 @@ function readCadExchangeManifest(manifestBytes) {
 /** Read the v1 package from its ZIP bytes as data only. Archive layout, ZIP
  * integrity, declared lengths, UTF-8 JSON, manifest rules, SHA-256 and STEP
  * aliases are checked before the native reader binds the local assembly tree.
- * Returns `{ manifest, tree }` and never changes a project, writes a host file
- * or executes package content. */
+ * Returns `{ manifest, tree, report }` and never changes a project, writes a
+ * host file or executes package content. The report is a read-only summary of
+ * the same checked package. */
 export async function importCadExchangePackage(oc, archiveBytes) {
   const { manifestBytes, stepBytes } = readCadExchangeArchive(archiveBytes),
     manifest = readCadExchangeManifest(manifestBytes),
@@ -332,5 +334,6 @@ export async function importCadExchangePackage(oc, archiveBytes) {
     throw new CadExchangePackageError(
       'Die STEP-Geometrie im CAD-Austauschpaket ist keine STEP-Datei im unterstützten Textformat.',
     );
-  return { manifest, tree: await importCadExchangeStep(oc, manifest, stepBytes) };
+  const tree = await importCadExchangeStep(oc, manifest, stepBytes);
+  return { manifest, tree, report: createCadExchangeImportReport(manifest, tree) };
 }
