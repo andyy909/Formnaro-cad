@@ -15,11 +15,11 @@
       "nodes": 10
     },
     {
-      "file": "solid-schraubstock.ocad",
+      "file": "solid-schraubstock.fnpack",
       "name": "Pr\u00e4zisionsschraubstock",
-      "bytes": 1163377,
-      "sha256": "9067cc808728bd1e28302be370dba09d0483c27bcec0d0165081198b172c16b5",
-      "nodes": 2
+      "bytes": 35305453,
+      "sha256": "3e1580430a3a6205dcae7f3847b2e330f2cb9bdf5583d5ec7da52e6eeda0b73f",
+      "nodes": 38
     }
   ]
 }

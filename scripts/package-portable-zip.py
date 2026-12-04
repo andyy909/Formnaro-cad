@@ -57,12 +57,19 @@ for name in ['Formnaro starten.lnk', 'Projekte.lnk', 'Bibliothek und Einstellung
     rows.append({'source': str(file), 'name': name, 'bytes': file.stat().st_size, 'sha256': digest(file)})
 examples = Path(__file__).resolve().parents[1] / 'packaging/examples'
 example_manifest = json.loads((examples / 'manifest.json').read_text(encoding='utf-8'))
-allowed_examples = {'atlas-5.ocad', 'schraeggetriebe-6zu1.ocad', 'solid-schraubstock.ocad'}
+allowed_examples = {'atlas-5.ocad', 'schraeggetriebe-6zu1.ocad', 'solid-schraubstock.fnpack'}
 assert {row['file'] for row in example_manifest['examples']} == allowed_examples
 for example in example_manifest['examples']:
     file = examples / example['file']
     assert file.is_file() and not file.is_symlink() and digest(file) == example['sha256']
-    project = json.loads(file.read_text(encoding='utf-8-sig'))
+    if file.suffix == '.fnpack':
+        with file.open('rb') as stream:
+            header = stream.read(64)
+            assert header[:8] == b'FNPACK\r\n'
+            index_length = int.from_bytes(header[12:16], 'little')
+            project = json.loads(stream.read(index_length))['project']
+    else:
+        project = json.loads(file.read_text(encoding='utf-8-sig'))
     assert isinstance(project.get('nodes'), list) and project['nodes']
     rows.append({'source': str(file), 'name': 'Programmdateien/Projekte/Beispiele/' + file.name,
                  'bytes': file.stat().st_size, 'sha256': example['sha256']})

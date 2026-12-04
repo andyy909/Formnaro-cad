@@ -32,6 +32,10 @@ function createProjectFiles({directory,cacheDirectory=path.join(path.dirname(dir
   async function open(args={}){
     if(active)throw Error('Eine Projektauswahl ist bereits geöffnet.');active=true;
     try{await fs.mkdir(directory,{recursive:true});let file;
+      if(args.example==='vise'){
+        try{return {opened:true,...await packs.open(path.join(directory,'Beispiele','solid-schraubstock.fnpack'))};}
+        catch(error){if(error.code==='ENOENT')return {opened:false};throw error;}
+      }
       if(args.id!==undefined){file=allowed.get(args.id);if(!file)throw Error('Projekt zuerst in der Übersicht auswählen.');}
       else{const result=await dialog.showOpenDialog(win,{title:args.language==='en'?'Open project':'Projekt öffnen',defaultPath:directory,properties:['openFile'],filters:[{name:args.language==='en'?'Formnaro project':'Formnaro-Projekt',extensions:['ocad','fnpack']}]});if(result.canceled||!result.filePaths?.[0])return {opened:false};file=path.resolve(result.filePaths[0]);}
       if(!projectExtension(file))throw Error('Eine .ocad- oder .fnpack-Projektdatei auswählen.');if(path.extname(file).toLowerCase()==='.fnpack'){const result=await packs.open(file),id=allow(file);opened.set(id,{fnpack:result.fnpack.sourceId});const warning=await remember(file);return {opened:true,...result,file:await metadata(file),warning};}const handle=await fs.open(file,'r');let bytes;
