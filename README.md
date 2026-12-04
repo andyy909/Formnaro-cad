@@ -41,7 +41,10 @@ Formnaro is a **portable app for Windows x64**. No installer, no account — Fre
 | --- | --- | --- |
 | **0.157.0-r2** · stable | STEP assemblies, faster CAD display and portable AI setup | **[Windows x64 ZIP](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.0-r2/Formnaro-v0.157.0-r2-Windows.zip)** · [Release notes](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.0-r2) · [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.0-r2/SHA256SUMS.txt) |
 | **0.148.0-r5** · nightly | Tablet pairing, direct part transfer with Android Pilot 35 r32, and the Orca 3MF seam fix | [Windows x64 ZIP](https://github.com/andyy909/Formnaro-cad/releases/download/v0.148.0-r5/Formnaro-v0.148.0-r5-Windows.zip) · [Release notes](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.148.0-r5) · [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v0.148.0-r5/SHA256SUMS.txt) |
-| **Android 0.6.0-r2** · tablet | Sketch on the tablet, continue on the PC — Android 10 or later | [APK](https://github.com/andyy909/Formnaro-Android/releases/download/v0.6.0-r2/Formnaro-CAD-0.6.0-r2.apk) (≈ 19 MB) · [Release notes](https://github.com/andyy909/Formnaro-Android/releases/tag/v0.6.0-r2) |
+| **Android 0.6.0-r2** · previous signing key | Sketch on the tablet, continue on the PC — Android 10 or later | [APK](https://github.com/andyy909/Formnaro-Android/releases/download/v0.6.0-r2/Formnaro-CAD-0.6.0-r2.apk) (≈ 19 MB) · [Release notes](https://github.com/andyy909/Formnaro-Android/releases/tag/v0.6.0-r2) |
+| **Android 0.6.0-r4** · new signing key | Shared agent chat with Formnaro for Windows; dark mode on fresh installs | [Release notes and download](https://github.com/andyy909/Formnaro-Android/releases/tag/v0.6.0-r4) |
+
+**Android updates:** 0.6.0-r2 remains the direct update path for installations using the previous signing key. 0.6.0-r4 is a newer release signed with a different key. For migration from r2 on Android 13 or later, the [release notes](https://github.com/andyy909/Formnaro-Android/releases/tag/v0.6.0-r4) specify a separate migration APK; the regular r4 APK is not that bridge.
 
 Extract the whole ZIP into a writable folder and open **Formnaro starten**. [All releases](https://github.com/andyy909/Formnaro-cad/releases) · [Releases and verification](docs/AKTUELLER-STAND.md) · [Packaging policy](docs/PORTABLE-PAKETE.md)
 
@@ -133,7 +136,7 @@ An open gearbox concept, for example for a slow rotary table. Only the input sha
 
 | | |
 | --- | --- |
-| **Current version** | Formnaro 0.157.0-r2 for Windows x64 · Formnaro CAD 0.6.0-r2 for Android 10+ |
+| **Public releases** | Formnaro 0.157.0-r2 for Windows x64 · Android 0.6.0-r2 and 0.6.0-r4 (see update note above) |
 | **Installation** | None — portable ZIP, FreeCAD and Python included |
 | **Internet** | Not needed for modelling; only for optional cloud AI |
 | **Price** | Free and open source (MIT), no account |
