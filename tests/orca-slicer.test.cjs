@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { zipSync, strToU8 } = require('fflate');
-const { profiles, stageProfiles } = require('../backend/orca-profiles.cjs');
+const { profiles, publicProfiles, stageProfiles } = require('../backend/orca-profiles.cjs');
 const { createOrcaSlicer, readSliceStatistics, sliceSchema } = require('../backend/orca-slicer.cjs');
 const { releaseAsset, systemVersion } = require('../backend/orca-portable.cjs');
 const { startBridge, registerOrcaSlicer } = require('../backend/api-bridge.cjs');
@@ -96,6 +96,51 @@ test('Linux vendor cache profiles reset relative extrusion at each layer', async
   ]);
   const process = [...catalog.records.values()].find(record => record.category === 'process');
   assert.equal(process?.value.before_layer_change_gcode, 'G92 E0');
+});
+
+test('An unconfigured vendor cache exposes all compatible profiles and its printer defaults', async t => {
+  const { root, write } = fixture(t);
+  const exe = write('bin/orca-slicer', '');
+  const machineName = 'Fixture Printer 0.4 nozzle';
+  const processName = '0.20mm Standard @Fixture Printer 0.4 nozzle';
+  const derivedName = '0.28mm Draft @Fixture Printer 0.4';
+  const filamentName = 'Fixture PLA @Fixture Printer 0.4 nozzle';
+  const prefixed = value => {
+    const bytes = Buffer.from(value), length = Buffer.alloc(8);
+    length.writeBigUInt64LE(BigInt(bytes.length));
+    return Buffer.concat([length, bytes]);
+  };
+  const entry = (category, name, body = Buffer.alloc(0)) => {
+    const relative = `${category}/${name}.json`;
+    const title = Buffer.from(name), pathBytes = Buffer.from(relative);
+    return Buffer.concat([prefixed(name), prefixed(relative), body]);
+  };
+  const cache = Buffer.concat([
+    Buffer.from('vendor'),
+    entry('process', 'fdm_process_common'),
+    entry('process', processName, prefixed(machineName)),
+    entry('process', derivedName),
+    entry('filament', filamentName, prefixed(machineName)),
+    entry('machine', machineName, Buffer.concat([prefixed(filamentName), prefixed(processName)])),
+  ]);
+  const cacheFile = path.join(root, 'resources', 'profiles', 'Fixture.opc');
+  fs.mkdirSync(path.dirname(cacheFile), { recursive: true });
+  fs.writeFileSync(cacheFile, cache);
+  const catalog = await profiles(exe, path.join(root, 'config'));
+  assert.deepEqual(catalog.choices.machine.map(record => record.name), [machineName]);
+  assert.deepEqual(catalog.choices.process.map(record => record.name), [processName, derivedName]);
+  assert.deepEqual(catalog.choices.filament.map(record => record.name), [filamentName]);
+  assert.deepEqual(Object.values(catalog.defaults).map(id => catalog.records.get(id)?.name),
+    [machineName, processName, filamentName]);
+  assert.deepEqual(catalog.choices.process[0].value.compatible_printers, [machineName]);
+  assert.deepEqual(catalog.choices.process[1].value.compatible_printers, [machineName]);
+  assert.equal(catalog.choices.process[0].value.before_layer_change_gcode, 'G92 E0');
+  const visible = publicProfiles(catalog);
+  assert.equal(visible.machine[0].group, 'Fixture');
+  assert.deepEqual(visible.process[0].machines, [machineName]);
+  const staged = await stageProfiles(catalog, catalog.defaults, path.join(root, 'stage'));
+  for (const file of staged.paths) assert(fs.existsSync(file), file);
+  assert.equal(fs.existsSync(path.join(root, 'stage/system/Fixture/process/fdm_process_common.json')), false);
 });
 
 test('Kobra 3 preserves four full-height exclusion strips in the isolated Orca profile', async t => {

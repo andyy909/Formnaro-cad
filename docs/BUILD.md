@@ -25,8 +25,8 @@ unprivilegierte Namespaces erlaubt; andernfalls mit einem isolierten
 temporären Benutzerverzeichnis. Der separate STL-Konverter wird für Linux
 getrennt gebaut und in `resources/converter` abgelegt.
 
-Die Linux-Buildnummer steht im Argument, zum Beispiel `r9`. Fenster und
-Anleitung zeigen dann **Formnaro 0.157.1 · Linux Build 9**. Das Paket wird
+Die Linux-Buildnummer steht im Argument, zum Beispiel `r10`. Fenster und
+Anleitung zeigen dann **Formnaro 0.157.1 · Linux Build 10**. Das Paket wird
 zusätzlich als `output/Formnaro-v<VERSION>-r<N>-Linux-x64.tar.gz` mit einer
 gleichnamigen `.sha256`-Datei und einem Baubericht geschrieben. Für die
 Abnahme wird das Archiv in einen neuen Ordner mit Leerzeichen im Pfad entpackt.
@@ -68,9 +68,9 @@ fehlende Laufzeit dann beim Aufruf.
 ### Entpacktes Paket prüfen
 
 ```
-node scripts/verify-linux-package.mjs "<Pfad mit Leerzeichen>/Formnaro-v0.157.1-r9-Linux" \
-  --report work/linux-build/r9/verifikation.json
-cd "<Pfad mit Leerzeichen>/Formnaro-v0.157.1-r9-Linux"
+node scripts/verify-linux-package.mjs "<Pfad mit Leerzeichen>/Formnaro-v0.157.1-r10-Linux" \
+  --report work/linux-build/r10/verifikation.json
+cd "<Pfad mit Leerzeichen>/Formnaro-v0.157.1-r10-Linux"
 sha256sum -c SHA256SUMS.txt
 ```
 
@@ -89,6 +89,15 @@ vorhandene Installation oder eine ausgewählte AppImage kann ebenfalls verwendet
 werden. Slicing läuft headless mit `QT_QPA_PLATFORM=offscreen`; das Öffnen des
 Modells startet OrcaSlicer normal. Eine bereits vorhandene AppImage wird für
 die Profilerkennung einmalig nach `Daten/orca-resources` entpackt.
+
+Orca 2.5 legt die mitgelieferten Herstellerprofile in OPC-Caches ab. Formnaro
+liest deren vollständige Tabelle und zeigt Drucker sowie die zum gewählten
+Drucker passenden Prozess- und Filamentprofile. Druckerstandardwerte aus dem
+Cache werden für die Vorauswahl verwendet. Direkt nach der portablen
+Einrichtung ist der Profilordner noch leer; der 3D-Druck-Dialog nennt dann den
+Profilordner und den nächsten Schritt. Nach dem Orca-Einrichtungsassistenten
+lädt **Profile neu laden** die gespeicherten Profile erneut, ohne Formnaro zu
+starten.
 
 Die AppImage benötigt die Systembibliothek WebKitGTK 4.1. Unter Debian/Ubuntu:
 `libwebkit2gtk-4.1-0` und `libopengl0`, unter Fedora `webkit2gtk4.1`, unter Arch

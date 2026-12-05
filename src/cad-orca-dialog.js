@@ -15,7 +15,7 @@ export function createOrcaDialog({ $, request, modal, getModalSequence, prepare,
         <label class="dialog-label">Orca-Installation<select id="orca-mode"><option value="system">Vorhandene Installation</option><option value="portable">Portable Installation</option></select></label>
         <p id="orca-instance-info"></p>
         <progress id="orca-download" max="100" aria-label="Orca-Download" hidden></progress>
-        <div class="modal-actions"><button id="orca-launch" hidden>OrcaSlicer öffnen</button><button id="orca-portable">OrcaSlicer portabel einrichten</button><button id="orca-check">Nach Update suchen</button></div>
+        <div class="modal-actions"><button id="orca-launch" hidden>OrcaSlicer öffnen</button><button id="orca-portable">OrcaSlicer portabel einrichten</button><button id="orca-check">Nach Update suchen</button><button id="orca-reload" hidden>Profile neu laden</button></div>
       </section>
       <section id="orca-controls" hidden>
         <label class="dialog-label">Teile
@@ -54,17 +54,41 @@ export function createOrcaDialog({ $, request, modal, getModalSequence, prepare,
     const hasProfiles = () => categories.every(category => field(category).value);
     $('orca-scope').value = hasSelection() ? 'selection' : 'all';
 
-    function fill(select, values, selected, placeholder) {
-      select.replaceChildren(new Option(placeholder, ''),
-        ...values.map(value => new Option(value.name + (value.custom ? ' (Benutzerprofil)' : ''), value.id)));
+    function fill(select, values, selected, placeholder, grouped = false) {
+      const option = value => new Option(value.name + (value.custom ? ' (Benutzerprofil)' : ''), value.id);
+      const children = [new Option(placeholder, '')];
+      if (grouped) {
+        const groups = new Map();
+        for (const value of values) {
+          const key = value.group || 'Weitere';
+          if (!groups.has(key)) groups.set(key, []);
+          groups.get(key).push(option(value));
+        }
+        for (const [name, options] of groups) {
+          const group = document.createElement('optgroup');
+          group.label = name;
+          group.append(...options);
+          children.push(group);
+        }
+      } else children.push(...values.map(option));
+      select.replaceChildren(...children);
       select.value = values.some(value => value.id === selected) ? selected : '';
+    }
+
+    function compatible(category, machine) {
+      const values = state.choices[category];
+      const names = [machine?.name, machine?.parent].filter(Boolean);
+      const exact = values.filter(value => Array.isArray(value.machines) &&
+        value.machines.some(name => names.includes(name)));
+      if (exact.length) return exact;
+      const grouped = machine?.group ? values.filter(value => value.group === machine.group) : [];
+      return grouped.length ? grouped : values;
     }
 
     function linked(proposed = {}) {
       const machine = state.choices.machine.find(value => value.id === field('machine').value);
       for (const [category, fallback] of [['process', 'defaultProcess'], ['filament', 'defaultFilament']]) {
-        const values = state.choices[category].filter(value => machine &&
-          (!value.machines.length || value.machines.includes(machine.name) || value.machines.includes(machine.parent)));
+        const values = compatible(category, machine);
         const suggested = values.find(value => value.name === machine?.[fallback])?.id;
         const pick = proposed[category] || suggested;
         fill(field(category), values, pick, 'Profil auswählen');
@@ -80,7 +104,7 @@ export function createOrcaDialog({ $, request, modal, getModalSequence, prepare,
       $('orca-agent').disabled = running;
       $('orca-choose').disabled = running;
       for (const id of ['orca-mode','orca-launch','orca-check']) $(id).disabled = running || blocked;
-      for (const id of ['orca-portable','orca-install-chat']) $(id).disabled = running;
+      for (const id of ['orca-portable','orca-install-chat','orca-reload']) $(id).disabled = running;
       $('orca-cancel').hidden = !running;
       for (const category of categories) field(category).disabled = running;
       $('orca-scope').disabled = running;
@@ -134,6 +158,7 @@ export function createOrcaDialog({ $, request, modal, getModalSequence, prepare,
       $('orca-instance-info').textContent = value.available ? [value.version ? 'OrcaSlicer ' + value.version : 'OrcaSlicer',value.executable,
         value.connected ? 'Chat verbunden' : value.pluginPresent ? 'Chat-Plugin bereitgestellt' : 'Chat-Plugin noch einrichten'].join(' · ') : '';
       $('orca-launch').hidden = !value.available;
+      $('orca-reload').hidden = !value.available;
       $('orca-controls').hidden = !value.available;
       $('orca-choose').hidden = !value.supported;
       $('orca-install-chat').hidden = !value.available;
@@ -144,12 +169,14 @@ export function createOrcaDialog({ $, request, modal, getModalSequence, prepare,
         setStatus(value.supported ? 'OrcaSlicer wurde nicht gefunden.' : 'Die OrcaSlicer-Brücke unterstützt dieses Betriebssystem nicht.');
         return;
       }
-      fill(field('machine'), value.choices.machine, value.defaults.machine, 'Drucker auswählen');
+      fill(field('machine'), value.choices.machine, value.defaults.machine, 'Drucker auswählen', true);
       linked(value.defaults);
       updateResults();
       setStatus(value.dependencies?.ok === false ? value.dependencies.message :
         running ? 'Ein Orca-Auftrag läuft …' :
-        value.version && /^v?(?:[01]\.|2\.[0-4](?:\.|$))/.test(value.version) ? 'Für den Chat und die Druckstatistik wird OrcaSlicer ab 2.5 benötigt.' : value.choices.machine.length ? '' : 'Richte zuerst einen Drucker in OrcaSlicer ein.');
+        value.version && /^v?(?:[01]\.|2\.[0-4](?:\.|$))/.test(value.version) ? 'Für den Chat und die Druckstatistik wird OrcaSlicer ab 2.5 benötigt.' :
+        !value.choices.machine.length ? 'Keine Orca-Profile gefunden. Öffne OrcaSlicer, schließe den Einrichtungsassistenten mit Drucker und Filament ab und wähle danach „Profile neu laden“. Profilordner: ' + value.profileDir :
+        !value.defaults.machine ? 'Wähle Drucker, Prozess und Filament für den Druck.' : '');
     }
 
     const perform = operation => async () => {
@@ -208,7 +235,9 @@ export function createOrcaDialog({ $, request, modal, getModalSequence, prepare,
         if (current()) {
           display(result);
           if (args.action === 'checkRelease' && !result.updateAvailable) setStatus('Die portable Version ist aktuell.');
-          if (args.action === 'installPortable') setStatus('Portables Orca eingerichtet. Im Orca-Menü neben „Datei“ unter Plugins den Formnaro Chat aktivieren.');
+          if (args.action === 'installPortable' && result.dependencies?.ok !== false) setStatus(result.choices?.machine.length
+            ? 'Portables Orca eingerichtet. Im Orca-Menü neben „Datei“ unter Plugins den Formnaro Chat aktivieren.'
+            : 'Portables Orca eingerichtet. Öffne OrcaSlicer, schließe den Einrichtungsassistenten mit Drucker und Filament ab und wähle danach „Profile neu laden“.');
         }
       } finally {
         clearInterval(timer);
@@ -220,7 +249,16 @@ export function createOrcaDialog({ $, request, modal, getModalSequence, prepare,
     $('orca-mode').onchange = perform(() => manage({action:'selectInstance',mode:$('orca-mode').value}));
     $('orca-launch').onclick = perform(async () => {
       await request({action:'launchInstance'});
-      setStatus('Orca geöffnet. Nach der Druckerauswahl den 3D-Druck-Dialog erneut öffnen.');
+      setStatus('Orca geöffnet. Schließe den Einrichtungsassistenten mit Drucker und Filament ab und wähle danach „Profile neu laden“.');
+    });
+    $('orca-reload').onclick = perform(async () => {
+      setStatus('Profile werden aus OrcaSlicer neu geladen …');
+      const value = await request({action:'setup'});
+      if (!current()) return;
+      display(value);
+      setStatus(value.choices.machine.length
+        ? 'Profile aus OrcaSlicer neu geladen.'
+        : 'Noch keine Orca-Profile gefunden. Schließe zuerst den Einrichtungsassistenten in OrcaSlicer ab.');
     });
     $('orca-check').onclick = perform(() => manage({action:'checkRelease'}));
     $('orca-portable').onclick = perform(() => manage({action:'installPortable'}));

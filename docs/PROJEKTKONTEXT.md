@@ -299,13 +299,18 @@ diese Kennung für die Anfrage.
 ## Formnaro und OrcaSlicer
 
 Unter **3D-Druck** lässt sich die lokale Orca-Installation auswählen oder die
-passende portable Windows-Version von der offiziellen GitHub-Veröffentlichung
-einrichten. Formnaro prüft den SHA-256 des Archivs. Versionierte Programme
-liegen unter `tools/orca-slicer`, das gemeinsame portable Profil in
-`data_dir`. Formnaro startet die gewählte EXE mit ihrem Datenverzeichnis.
-Druckerauswahl und für den Agenten gemerkte Profile gelten pro Profilordner.
-Bei Orca 2.5 können ausgewählte Herstellerprofile in OPC-Dateien liegen.
-Die Druckvorbereitung überlässt Orca die Auflösung dieser Profile.
+passende portable Windows- oder Linux-Version von der offiziellen
+GitHub-Veröffentlichung einrichten. Formnaro prüft den SHA-256 des Archivs.
+Versionierte Programme liegen unter `tools/orca-slicer`, das gemeinsame portable
+Profil in `data_dir`. Formnaro startet die gewählte EXE beziehungsweise AppRun
+mit ihrem Datenverzeichnis. Druckerauswahl und für den Agenten gemerkte Profile
+gelten pro Profilordner. Bei Orca 2.5 liegen die mitgelieferten
+Herstellerprofile in OPC-Dateien. Formnaro liest deren vollständige Tabelle,
+zeigt zum gewählten Drucker passende Prozess- und Filamentprofile und übernimmt
+die Druckerstandardwerte. Ist der Profilordner nach der portablen Einrichtung
+noch leer, nennt der Dialog den nächsten Schritt und den Pfad; **Profile neu
+laden** übernimmt die nach dem Orca-Assistenten gespeicherten Profile. Die
+Druckvorbereitung überlässt Orca die Auflösung der vererbten Profile.
 
 
 Der Reiter **Formnaro Chat** im Orca-Hauptfenster öffnet denselben Agenten bereits auf der Startseite, auch ohne geladenes Modell. Die angedockte Seitenleiste gehört zu Orcas 3D-Ansicht. Nach dem Wiederherstellen des Fensters fragt der Chat den aktuellen Verlauf sofort bei Formnaro ab.

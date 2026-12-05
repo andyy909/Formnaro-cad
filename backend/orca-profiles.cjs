@@ -21,6 +21,101 @@ async function json(file) {
   return JSON.parse(text.replace(/^\uFEFF/, '').replace(/\r?\n#[\s\S]*$/, ''));
 }
 
+function cacheTable(bytes) {
+  const entries = [];
+  const seen = new Set();
+  for (let start = 8; start <= bytes.length - 16; start++) {
+    const rawNameLength = bytes.readBigUInt64LE(start - 8);
+    if (rawNameLength < 1n || rawNameLength > 250n) continue;
+    const nameLength = Number(rawNameLength);
+    const pathLengthOffset = start + nameLength;
+    if (pathLengthOffset + 8 > bytes.length) continue;
+    const name = bytes.toString('utf8', start, pathLengthOffset);
+    if (!name.trim() || /[\x00-\x1f]/.test(name)) continue;
+    const rawPathLength = bytes.readBigUInt64LE(pathLengthOffset);
+    if (rawPathLength < 1n || rawPathLength > 1024n) continue;
+    const pathLength = Number(rawPathLength);
+    const pathStart = pathLengthOffset + 8;
+    const body = pathStart + pathLength;
+    if (body > bytes.length) continue;
+    const relative = bytes.toString('utf8', pathStart, body);
+    if (!relative.endsWith('.json')) continue;
+    const parts = relative.split('/');
+    if (!categories.includes(parts[0]) ||
+        parts.some(part => !part || part === '.' || part === '..' || /[\\:<>|"*?\x00-\x1f]/.test(part))) continue;
+    const key = [parts[0], name, relative].join('\0');
+    if (seen.has(key)) continue;
+    seen.add(key);
+    entries.push({ name, category: parts[0], filename: parts.slice(1).join(path.sep), start, body });
+  }
+  return entries.sort((a, b) => a.start - b.start);
+}
+
+function cacheChoice(entry) {
+  if (entry.category === 'machine') return !/^fdm_/i.test(entry.name) && !/common$/i.test(entry.name);
+  // Process and filament bases are inherited building blocks, not selectable
+  // presets. Vendor presets carry their printer suffix after '@'.
+  return entry.name.includes('@') && !/^fdm_/i.test(entry.name);
+}
+
+function referencedNames(bytes, from, to, names) {
+  const found = new Set();
+  for (let start = from; start < to; start++) {
+    const rawLength = bytes.readBigUInt64LE(start - 8);
+    if (rawLength < 1n || rawLength > 250n) continue;
+    const length = Number(rawLength);
+    if (start + length > to) continue;
+    const value = bytes.toString('utf8', start, start + length);
+    if (names.has(value)) found.add(value);
+  }
+  return found;
+}
+
+function nameCompatibility(name, machines) {
+  if (!name.includes('@')) return [];
+  const normalize = value => value.toLowerCase().replace(/\bnozzle\b/g, '').replace(/[^a-z0-9.]+/g, '');
+  const suffix = normalize(name.slice(name.lastIndexOf('@') + 1));
+  if (!suffix) return [];
+  return machines.filter(machine => {
+    const model = normalize(machine);
+    return model.includes(suffix) || suffix.includes(model);
+  });
+}
+
+function cachedProfiles(file, group, bytes) {
+  const entries = cacheTable(bytes);
+  const names = { machine: new Set(), process: new Set(), filament: new Set() };
+  for (const entry of entries) if (cacheChoice(entry)) names[entry.category].add(entry.name);
+  const known = new Set([...names.machine, ...names.process, ...names.filament]);
+  const records = [];
+  for (let index = 0; index < entries.length; index++) {
+    const entry = entries[index];
+    if (!cacheChoice(entry)) continue;
+    const end = entries[index + 1]?.start ?? bytes.length;
+    const found = referencedNames(bytes, entry.body + 8, end, known);
+    const value = { name: entry.name, type: entry.category, from: 'User', inherits: entry.name, instantiation: 'true' };
+    if (entry.category === 'process') {
+      // The binary vendor cache does not expose the resolved layer G-code.
+      // Orca 2.5 defaults to relative extrusion and rejects a process profile
+      // without a per-layer reset. This keeps the synthesized profile valid.
+      value.before_layer_change_gcode = 'G92 E0';
+      const compatible = [...found].filter(name => names.machine.has(name) && name !== entry.name);
+      value.compatible_printers = compatible.length ? compatible : nameCompatibility(entry.name, [...names.machine]);
+    } else if (entry.category === 'filament') {
+      const compatible = [...found].filter(name => names.machine.has(name) && name !== entry.name);
+      value.compatible_printers = compatible.length ? compatible : nameCompatibility(entry.name, [...names.machine]);
+    } else {
+      const process = [...found].find(name => names.process.has(name));
+      const filament = [...found].find(name => names.filament.has(name));
+      if (process) value.default_print_profile = process;
+      if (filament) value.default_filament_profile = [filament];
+    }
+    const id = createHash('sha256').update('cache/' + group + '/' + entry.category + '/' + entry.name).digest('hex').slice(0, 20);
+    records.push({ id, name: entry.name, category: entry.category, value, group, source: 'cache', filename: entry.filename });
+  }
+  return records;
+}
+
 async function profiles(executable, userDirectory, saved = {}, extraRoots = []) {
   const config = await json(path.join(userDirectory, 'OrcaSlicer.conf')).catch(() => null);
   const executableDirectory = path.dirname(executable);
@@ -86,10 +181,25 @@ async function profiles(executable, userDirectory, saved = {}, extraRoots = []) 
     if ((await fs.lstat(directory).catch(() => null))?.isDirectory()) await readGroup(directory, folder, 'user');
   }
 
-  // Orca 2.5 stores bundled presets in binary vendor caches. Let Orca resolve
-  // those by name from its own cache, including any inherited settings.
+  // Orca 2.5 stores bundled presets in binary vendor caches. Read the complete
+  // cache instead of only the presets named in OrcaSlicer.conf so the dialog
+  // offers every compatible profile after the Orca setup wizard. Orca resolves
+  // the inherited settings by name from its own cache.
   const configured = Array.isArray(config?.orca_presets) ? config.orca_presets : [config?.orca_presets ?? config?.presets];
   const known = new Set([...records.values()].map(r => r.category + '/' + r.name));
+  for (const [cache, file] of caches) {
+    const group = path.basename(cache, '.opc');
+    if (manufacturers.has(group + '.json')) continue;
+    const bytes = await fs.readFile(file);
+    for (const record of cachedProfiles(file, group, bytes)) {
+      const key = record.category + '/' + record.name;
+      if (known.has(key)) continue;
+      known.add(key);
+      records.set(record.id, record);
+    }
+  }
+  // Older caches may not expose a complete table. Keep the name-based fallback
+  // for any preset that is explicitly configured but still missing.
   const wanted = new Map();
   for (const row of configured) for (const category of categories) {
     const name = first(row?.[category]);
@@ -116,13 +226,11 @@ async function profiles(executable, userDirectory, saved = {}, extraRoots = []) 
             parts.some(part => !part || part === '.' || part === '..' || /[\\:<>|"*?\x00-\x1f]/.test(part))) continue;
         const id = createHash('sha256').update('cache/' + group + '/' + key).digest('hex').slice(0, 20);
         const value = { name, type: category, from: 'User', inherits: name, instantiation: 'true' };
-        // The binary vendor cache does not expose the resolved layer G-code.
-        // Orca 2.5 defaults to relative extrusion and rejects a process profile
-        // without a per-layer reset. This keeps the synthesized profile valid.
         if (category === 'process') value.before_layer_change_gcode = 'G92 E0';
         if (category !== 'machine') value.compatible_printers = configured.filter(row =>
           first(row?.[category]) === name && typeof row?.machine === 'string').map(row => row.machine);
         records.set(id, { id, name, value, category, source: 'cache', group, filename: path.join(...parts) });
+        known.add(key);
         wanted.delete(key);
         break;
       }
@@ -134,7 +242,9 @@ async function profiles(executable, userDirectory, saved = {}, extraRoots = []) 
     record.value.type === category && !path.dirname(record.filename).split(path.sep).includes('base') && (record.source === 'user' || record.value.instantiation === 'true' || record.value.instantiation === true))
     .sort((a, b) => Number(b.source === 'user') - Number(a.source === 'user') || a.name.localeCompare(b.name))]));
   const named = (category, name) => choices[category].find(record => record.name === name);
-  const machine = choices.machine.find(record => record.id === saved.machine) ?? named('machine', config?.presets?.machine);
+  const machine = choices.machine.find(record => record.id === saved.machine) ??
+    named('machine', config?.presets?.machine) ??
+    (choices.machine.length === 1 ? choices.machine[0] : undefined);
   const orcaDefaults = configured.find(row => row?.machine === machine?.name);
   const configuredMachine = machine?.name === (orcaDefaults?.machine || config?.presets?.machine);
   const process = named('process', configuredMachine ? orcaDefaults?.process : undefined) ??
@@ -150,10 +260,11 @@ async function profiles(executable, userDirectory, saved = {}, extraRoots = []) 
 
 function publicProfiles(snapshot) {
   return Object.fromEntries(categories.map(category => [category, snapshot.choices[category].map(
-    ({ id, name, source, value }) => ({
-      id, name, custom: source === 'user',
+    ({ id, name, source, value, group }) => ({
+      id, name, group, custom: source === 'user',
       ...(category === 'machine' ? {
-        defaultProcess: first(value.default_print_profile), defaultFilament: first(value.default_filament_profile), parent: value.inherits,
+        defaultProcess: first(value.default_print_profile), defaultFilament: first(value.default_filament_profile),
+        parent: value.inherits === name ? undefined : value.inherits,
       } : {
         machines: Array.isArray(value.compatible_printers) ? value.compatible_printers : [],
       }),
@@ -194,7 +305,11 @@ async function stageProfiles(snapshot, selection, directory) {
   const files = new Map();
   let migratedKobraBed = false;
   const selected = new Set(Object.values(selection));
-  const profiles = [...snapshot.all].sort((a, b) => Number(selected.has(a.id)) - Number(selected.has(b.id)));
+  // Cache profiles only need to be materialized when selected. Their inherited
+  // definitions stay available in the copied OPC files and in Orca's cache.
+  const profiles = snapshot.all
+    .filter(record => selected.has(record.id) || record.source !== 'cache')
+    .sort((a, b) => Number(selected.has(a.id)) - Number(selected.has(b.id)));
   for (const record of profiles) {
     const folder = record.source !== 'user'
       ? path.join(system, record.group, record.category) : path.join(user, record.category);
