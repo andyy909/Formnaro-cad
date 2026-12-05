@@ -37,10 +37,13 @@ const guide=path.join(root,'LIES-MICH-LINUX.txt');
 check(fs.existsSync(guide),'Startanleitung vorhanden');
 if(fs.existsSync(guide)){
  const text=fs.readFileSync(guide,'utf8');
- check(/Formnaro 0\.157\.1 · Linux Build 9/.test(text),'Startanleitung nennt Formnaro 0.157.1 · Linux Build 9');
+ check(/Formnaro 0\.157\.1 · Linux Build 10/.test(text),'Startanleitung nennt Formnaro 0.157.1 · Linux Build 10');
  check(/Formnaro starten\.sh/.test(text),'Startanleitung nennt Formnaro starten.sh');
  check(/FreeCAD-1\.1\.4/.test(text),'Startanleitung nennt FreeCAD 1.1.4');
  check(/STL-Konverter/.test(text),'Startanleitung nennt den STL-Konverter');
+ check(/libwebkit2gtk-4\.1-0/.test(text),'Startanleitung nennt das Debian-WebKitGTK-Paket');
+ check(/libopengl0/.test(text),'Startanleitung nennt das Debian-OpenGL-Paket');
+ check(/Profile neu laden/.test(text),'Startanleitung nennt das Neuladen der Orca-Profile');
 }
 const examples=path.join(runtime,'Projekte','Beispiele');
 const exampleFiles=fs.existsSync(examples)?fs.readdirSync(examples):[];

@@ -144,9 +144,13 @@ CAD-WASM-Kern, Beispiele und Projekte.
 ${converterIncluded?'Der native Linux-STL-Konverter ist enthalten.':'Der separate STL-Konverter ist in dieser Ausgabe noch nicht enthalten; die STL→STEP-Funktion meldet das beim Aufruf.'}
 
 3D-Druck: OrcaSlicer wird bei Bedarf portabel eingerichtet. Dafür werden die
-Systembibliotheken WebKitGTK 4.1 benötigt (Debian/Ubuntu: libwebkit2gtk-4.1-0
-und libopengl0, Fedora: webkit2gtk4.1, Arch: webkit2gtk-4.1). Fehlt eine
-Bibliothek, zeigt Formnaro die Paketnamen an.
+Systembibliotheken WebKitGTK 4.1 und OpenGL benötigt. Unter Debian 13:
+  sudo apt install libwebkit2gtk-4.1-0 libopengl0
+JavaScriptCoreGTK wird von APT als Abhängigkeit installiert. Fehlt eine
+Bibliothek, zeigt Formnaro die Paketnamen an. Nach der portablen Einrichtung
+OrcaSlicer öffnen, den Einrichtungsassistenten mit Drucker und Filament
+abschließen und in Formnaro „Profile neu laden“ wählen. Die Profile bleiben im
+portablen Ordner tools/orca-slicer/data_dir erhalten.
 
 Eigene Daten liegen portabel in Daten/ und Projekte/. Die
 FreeCAD-Quellen liegen als separates ZIP daneben. Die SHA-256-Prüfsumme des
