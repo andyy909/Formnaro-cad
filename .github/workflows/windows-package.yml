@@ -1,0 +1,144 @@
+name: Windows package
+
+# Builds and verifies the portable Windows x64 package on a real Windows host.
+# The Linux CI jobs only run source tests; this workflow is the packaging job.
+on:
+  workflow_dispatch:
+    inputs:
+      revision:
+        description: 'Revision suffix (r1, r2, ...)'
+        required: true
+        default: r1
+        type: string
+      runner:
+        description: 'Runner label (windows-latest, or a label of your Windows runner with a de-DE voice)'
+        required: true
+        default: windows-latest
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-package-${{ github.ref }}-${{ inputs.revision }}
+  cancel-in-progress: false
+
+jobs:
+  package:
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 300
+    env:
+      FORMNARO_RELEASE_OUTPUT_ROOT: '${{ github.workspace }}\output'
+      FORMNARO_RELEASE_BUILD_ROOT: '${{ github.workspace }}\work\build'
+      FORMNARO_REQUIRE_SIGNATURE: '0'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .node-version
+          cache: npm
+
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+
+      - name: Install Node dependencies
+        run: npm ci
+
+      # The FreeCAD runtime is a build input, not a source file. Cache the
+      # extracted 1.1.4 runtime; setup:cad-runtime recreates it on a miss.
+      - name: Restore FreeCAD 1.1.4 runtime
+        id: freecad
+        uses: actions/cache@v4
+        with:
+          path: freecad-runtime/runtime
+          key: freecad-1.1.4-${{ runner.os }}-${{ hashFiles('scripts/setup-freecad-runtime.mjs') }}
+
+      - name: Prepare integrated FreeCAD runtime
+        if: steps.freecad.outputs.cache-hit != 'true'
+        run: npm run setup:cad-runtime
+
+      # The STL converter is a pinned Windows PyInstaller artifact. The helper
+      # fetches the official release archive, verifies its published SHA256 and
+      # the converter pin from converter/provenance.json.
+      - name: Restore pinned converter runtime
+        uses: actions/cache@v4
+        with:
+          path: |
+            converter/runtime-v010-outerskin
+            work/downloads/Formnaro-v0.157.0-r2-Windows.zip
+          key: converter-${{ hashFiles('converter/provenance.json') }}-${{ runner.os }}
+
+      - name: Fetch pinned converter runtime
+        run: node scripts/fetch-converter-runtime.mjs
+
+      - name: Install PE audit tooling
+        run: python -m pip install -r scripts/requirements-packaging.txt
+
+      - name: Verify CAD kernel runtime
+        run: node cad-kernel-build/verify-runtime.mjs
+
+      # The speech acceptance suite synthesizes a German test sentence through
+      # System.Speech. A fresh Windows Server runner usually has no de-DE voice.
+      # Best effort: install the speech capability, then fail early with a clear
+      # message instead of failing after the long build.
+      - name: Install German speech voice (best effort)
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          try {
+            Add-WindowsCapability -Online -Name 'Language.Speech~~~de-DE~0.0.1.0' -ErrorAction Stop | Out-Null
+          } catch {
+            Write-Warning "Language.Speech capability could not be installed: $($_.Exception.Message)"
+          }
+
+      - name: Check German speech voice
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Speech
+          $cultures = (New-Object System.Speech.Synthesis.SpeechSynthesizer).GetInstalledVoices() |
+            ForEach-Object { $_.VoiceInfo.Culture.Name }
+          if ($cultures -notcontains 'de-DE') {
+            throw "Keine deutsche Systemstimme (de-DE) installiert. Die offizielle Sprach-Abnahme benötigt sie. Installiere die Sprachfunktion oder nutze einen Windows-Runner mit de-DE-Stimme: $($cultures -join ', ')"
+          }
+
+      - name: Build and verify Windows package
+        run: npm run package -- ${{ inputs.revision }}
+
+      - name: Record artifact checksums
+        shell: pwsh
+        run: |
+          Get-ChildItem -Path output -Recurse -Filter *.zip | ForEach-Object {
+            (Get-FileHash -Algorithm SHA256 -LiteralPath $_.FullName).Hash + '  ' + $_.Name
+          } | Set-Content -Encoding ascii output/SHA256SUMS.txt
+          Get-Content output/SHA256SUMS.txt
+
+      - name: Upload package and acceptance reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: formnaro-windows-${{ inputs.revision }}-${{ github.run_number }}
+          path: |
+            output/**/*.zip
+            output/**/Abnahme.json
+            output/**/Starten.txt
+            output/SHA256SUMS.txt
+            work/current-release/**
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Write job summary
+        if: always()
+        shell: pwsh
+        run: |
+          @(
+            '## Formnaro Windows package',
+            '',
+            "- Revision: ``${{ inputs.revision }}``",
+            "- Runner: ``${{ inputs.runner }}``",
+            "- Artifact: ``formnaro-windows-${{ inputs.revision }}-${{ github.run_number }}``",
+            '',
+            'Unsigned test/release candidate. The separate clean-Windows and visual acceptance still apply.'
+          ) | Add-Content -Path $env:GITHUB_STEP_SUMMARY -Encoding utf8

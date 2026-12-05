@@ -1,5 +1,9 @@
 # Aktuelle Windows-Ausgabe bauen
 
+Der reproduzierbare Paketlauf auf einem Windows-Runner ist in
+[WINDOWS-CI-BUILD.md](WINDOWS-CI-BUILD.md) beschrieben. Der Linux-CI-Job baut
+weiterhin keine Windows-Ausgabe.
+
 Die Standardbefehle verwenden die Version aus package.json:
 
 Die folgenden Befehle dienen der großen Release-/Abschlussabnahme. Sie werden
