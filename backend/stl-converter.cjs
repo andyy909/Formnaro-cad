@@ -76,7 +76,7 @@ async function readArtifacts(directory,descriptors){
 }
 function createStlConverter({command,prefix=[],tempRoot=os.tmpdir(),timeoutMs=600000,onProgress=()=>{},spawnProcess=spawn}={}){
  let active=null;
- const childEnvironment=()=>{const env={};for(const key of ['SystemRoot','SYSTEMROOT','WINDIR','ComSpec','COMSPEC','SystemDrive','PATH','PATHEXT','TEMP','TMP','USERPROFILE','APPDATA','LOCALAPPDATA','PROGRAMDATA','ProgramFiles','ProgramFiles(x86)','OS','PROCESSOR_ARCHITECTURE','NUMBER_OF_PROCESSORS'])if(process.env[key])env[key]=process.env[key];return {...env,PYTHONNOUSERSITE:'1',PYTHONDONTWRITEBYTECODE:'1',OPENBLAS_NUM_THREADS:'1',OMP_NUM_THREADS:'1',MKL_NUM_THREADS:'1',NUMBA_NUM_THREADS:'1'};};
+ const childEnvironment=()=>{const env={};for(const key of ['SystemRoot','SYSTEMROOT','WINDIR','ComSpec','COMSPEC','SystemDrive','PATH','PATHEXT','TEMP','TMP','TMPDIR','HOME','USERPROFILE','APPDATA','LOCALAPPDATA','PROGRAMDATA','ProgramFiles','ProgramFiles(x86)','OS','PROCESSOR_ARCHITECTURE','NUMBER_OF_PROCESSORS','LANG','LC_ALL','XDG_RUNTIME_DIR'])if(process.env[key])env[key]=process.env[key];return {...env,PYTHONNOUSERSITE:'1',PYTHONDONTWRITEBYTECODE:'1',OPENBLAS_NUM_THREADS:'1',OMP_NUM_THREADS:'1',MKL_NUM_THREADS:'1',NUMBA_NUM_THREADS:'1'};};
  async function cancel(id){const job=active;if(!job||id!==undefined&&job.id!==id)return false;job.cancelled=true;job.child?.kill();await job.done;return true;}
  async function execute(args){
   const options=validate(args),action=args.action??'convert';
@@ -149,7 +149,8 @@ function createStlConverter({command,prefix=[],tempRoot=os.tmpdir(),timeoutMs=60
  return {convert:args=>execute({...args,action:'convert'}),analyse:args=>execute({...args,action:'analyse'}),cancel,state:()=>active?{id:active.id,pid:active.child?.pid,cancelled:active.cancelled}:null};
 }
 function installStlConverter(win,{directory,ipcMain=require('electron').ipcMain,command,prefix,tempRoot,waitForClose=false}={}){
- const runner=createStlConverter({command:command??path.join(directory,'Formnaro-Konverter.exe'),prefix,tempRoot,onProgress:value=>{if(!win.webContents.isDestroyed())win.webContents.send('cad-stl:progress',value);}});
+ const executable=process.platform==='win32'?'Formnaro-Konverter.exe':'Formnaro-Konverter';
+ const runner=createStlConverter({command:command??path.join(directory,executable),prefix,tempRoot,onProgress:value=>{if(!win.webContents.isDestroyed())win.webContents.send('cad-stl:progress',value);}});
  const sender=event=>{if(event.sender!==win.webContents||event.senderFrame!==win.webContents.mainFrame||win.webContents.isDestroyed())throw Error('Invalid window.');};
  for(const action of ['convert','analyse'])ipcMain.handle('cad-stl:'+action,async(event,args)=>{try{sender(event);return {ok:true,value:await runner[action](args)};}catch(error){return {ok:false,error:error.message,code:error.code};}});
  ipcMain.handle('cad-stl:cancel',async(event,args)=>{try{sender(event);if(!args||typeof args.id!=='string')throw Error('Ungültiger Abbruchauftrag.');return {ok:true,value:await runner.cancel(args.id)};}catch(error){return {ok:false,error:error.message};}});

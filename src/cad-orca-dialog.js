@@ -73,12 +73,14 @@ export function createOrcaDialog({ $, request, modal, getModalSequence, prepare,
     }
 
     function enable() {
-      $('orca-slice').disabled = running || !hasProfiles();
-      $('orca-configure').disabled = running || !hasProfiles();
-      $('orca-open-model').disabled = running;
+      const blocked = state?.dependencies?.ok === false;
+      $('orca-slice').disabled = running || blocked || !hasProfiles();
+      $('orca-configure').disabled = running || blocked || !hasProfiles();
+      $('orca-open-model').disabled = running || blocked;
       $('orca-agent').disabled = running;
       $('orca-choose').disabled = running;
-      for (const id of ['orca-mode','orca-portable','orca-launch','orca-check','orca-install-chat']) $(id).disabled = running;
+      for (const id of ['orca-mode','orca-launch','orca-check']) $(id).disabled = running || blocked;
+      for (const id of ['orca-portable','orca-install-chat']) $(id).disabled = running;
       $('orca-cancel').hidden = !running;
       for (const category of categories) field(category).disabled = running;
       $('orca-scope').disabled = running;
@@ -139,13 +141,14 @@ export function createOrcaDialog({ $, request, modal, getModalSequence, prepare,
       if (!value.available) {
         enable();
         updateResults();
-        setStatus(value.supported ? 'OrcaSlicer wurde nicht gefunden.' : 'Die OrcaSlicer-Brücke unterstützt Windows.');
+        setStatus(value.supported ? 'OrcaSlicer wurde nicht gefunden.' : 'Die OrcaSlicer-Brücke unterstützt dieses Betriebssystem nicht.');
         return;
       }
       fill(field('machine'), value.choices.machine, value.defaults.machine, 'Drucker auswählen');
       linked(value.defaults);
       updateResults();
-      setStatus(running ? 'Ein Orca-Auftrag läuft …' :
+      setStatus(value.dependencies?.ok === false ? value.dependencies.message :
+        running ? 'Ein Orca-Auftrag läuft …' :
         value.version && /^v?(?:[01]\.|2\.[0-4](?:\.|$))/.test(value.version) ? 'Für den Chat und die Druckstatistik wird OrcaSlicer ab 2.5 benötigt.' : value.choices.machine.length ? '' : 'Richte zuerst einen Drucker in OrcaSlicer ein.');
     }
 

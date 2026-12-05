@@ -6,6 +6,7 @@ const path = require('node:path');
 const { zipSync, strToU8 } = require('fflate');
 const { profiles, stageProfiles } = require('../backend/orca-profiles.cjs');
 const { createOrcaSlicer, readSliceStatistics, sliceSchema } = require('../backend/orca-slicer.cjs');
+const { releaseAsset, systemVersion } = require('../backend/orca-portable.cjs');
 const { startBridge, registerOrcaSlicer } = require('../backend/api-bridge.cjs');
 
 function fixture(t) {
@@ -53,6 +54,50 @@ test('Discovers Orca defaults and stages inherited preset files without credenti
   assert.deepEqual(JSON.parse(fs.readFileSync(parent)).post_process, ['fixture']);
 });
 
+test('A Linux-style binary in bin/ finds the bundled profiles one directory above', async t => {
+  const { root, write } = fixture(t);
+  const exe = write('bin/orca-slicer', '');
+  write('config/OrcaSlicer.conf', JSON.stringify({ presets: { machine: 'Machine' } }));
+  write('resources/profiles/Vendor/machine/Machine.json', {
+    name: 'Machine', type: 'machine', instantiation: 'true', default_print_profile: 'Process',
+    default_filament_profile: ['PLA'],
+  });
+  write('resources/profiles/Vendor/process/Process.json', { name: 'Process', type: 'process', instantiation: 'true' });
+  write('resources/profiles/Vendor/filament/PLA.json', { name: 'PLA', type: 'filament', instantiation: 'true' });
+  const catalog = await profiles(exe, path.join(root, 'config'));
+  assert.deepEqual(Object.values(catalog.defaults).map(id => catalog.records.get(id)?.name), ['Machine', 'Process', 'PLA']);
+});
+
+test('Linux vendor cache profiles reset relative extrusion at each layer', async t => {
+  const { root, write } = fixture(t);
+  const exe = write('bin/orca-slicer', '');
+  write('config/OrcaSlicer.conf', JSON.stringify({
+    presets: { machine: 'Cache Machine', process: 'Cache Process', filament: 'Cache Filament' },
+  }));
+  const entry = (category, name) => {
+    const relative = `${category}/${name}.json`;
+    const title = Buffer.from(name), pathBytes = Buffer.from(relative);
+    const titleLength = Buffer.alloc(8), pathLength = Buffer.alloc(8);
+    titleLength.writeBigUInt64LE(BigInt(title.length), 0);
+    pathLength.writeBigUInt64LE(BigInt(pathBytes.length), 0);
+    return Buffer.concat([titleLength, title, pathLength, pathBytes]);
+  };
+  const cache = Buffer.concat([
+    Buffer.from('vendor'),
+    entry('machine', 'Cache Machine'),
+    entry('process', 'Cache Process'),
+    entry('filament', 'Cache Filament'),
+  ]);
+  fs.mkdirSync(path.join(root, 'resources', 'profiles'), { recursive: true });
+  fs.writeFileSync(path.join(root, 'resources', 'profiles', 'Vendor.opc'), cache);
+  const catalog = await profiles(exe, path.join(root, 'config'));
+  assert.deepEqual(Object.values(catalog.defaults).map(id => catalog.records.get(id)?.name), [
+    'Cache Machine', 'Cache Process', 'Cache Filament',
+  ]);
+  const process = [...catalog.records.values()].find(record => record.category === 'process');
+  assert.equal(process?.value.before_layer_change_gcode, 'G92 E0');
+});
+
 test('Kobra 3 preserves four full-height exclusion strips in the isolated Orca profile', async t => {
   const { root, write } = fixture(t);
   const machineName = 'Anycubic Kobra 3 0.6 nozzle';
@@ -74,6 +119,30 @@ test('Kobra 3 preserves four full-height exclusion strips in the isolated Orca p
   assert.equal(areas.length, 4);
   assert.deepEqual(areas.flat(), edges);
   assert.deepEqual(JSON.parse(fs.readFileSync(source)).bed_exclude_area, edges);
+});
+
+test('Linux release assets and version names are selected without a Windows download', { skip: process.platform !== 'linux' }, async () => {
+  const release = { assets: [
+    { name: 'OrcaSlicer_Windows_V2.5.3_x64_portable.zip' },
+    { name: 'OrcaSlicer_Linux_AppImage_Ubuntu2404_aarch64_V2.5.3.AppImage' },
+    { name: 'OrcaSlicer_Linux_AppImage_Ubuntu2404_V2.5.3.AppImage' },
+  ] };
+  assert.equal(releaseAsset(release, 'v2.5.3').name, process.arch === 'arm64'
+    ? 'OrcaSlicer_Linux_AppImage_Ubuntu2404_aarch64_V2.5.3.AppImage'
+    : 'OrcaSlicer_Linux_AppImage_Ubuntu2404_V2.5.3.AppImage');
+  assert.equal(await systemVersion('/tmp/OrcaSlicer_Linux_AppImage_Ubuntu2404_V2.5.3.AppImage'), 'v2.5.3');
+});
+
+test('Linux portable installation extracts the AppImage and keeps its runtime layout', { skip: process.platform !== 'linux' }, async t => {
+  const { root } = fixture(t);
+  const script = '#!/bin/sh\n[ "$1" = "--appimage-extract" ] || exit 1\nmkdir -p squashfs-root/bin squashfs-root/resources/profiles\nprintf "#!/bin/sh\\n" > squashfs-root/AppRun\nchmod +x squashfs-root/AppRun\n: > squashfs-root/bin/orca-slicer\nexit 0\n';
+  const bytes = Buffer.from(script);
+  t.mock.method(global, 'fetch', async () => new Response(bytes));
+  const { install } = require('../backend/orca-portable.cjs');
+  const release = { version: 'v2.5.3', url: 'https://example.invalid/orca', size: bytes.length,
+    digest: require('node:crypto').createHash('sha256').update(bytes).digest('hex') };
+  const directory = await install(root, release, new AbortController().signal, () => {});
+  for (const item of ['AppRun','bin/orca-slicer','resources/profiles']) assert(fs.existsSync(path.join(directory,item)), item);
 });
 
 test('Reads only real per-plate Orca statistics and rejects an empty or incomplete result', () => {
@@ -148,11 +217,13 @@ test('Shared chat authenticates and can use another bridge operation while start
   assert.deepEqual(await accepted.json(), { scene: { revision: 'fedcba9876543210' } });
 });
 
-test('Each instance restores its own profile selection after a restart', { skip: process.platform !== 'win32' }, async t => {
+test('Each instance restores its own profile selection after a restart', async t => {
   const { root, write } = fixture(t);
-  const system = write('system/orca-slicer.exe', '');
+  const exeName = process.platform === 'linux' ? 'AppRun' : 'orca-slicer.exe';
+  const system = write('system/' + exeName, '');
   write('app/orca-slicer.json', { executable: system });
-  write('portable/v2.5.1/orca-slicer.exe', '');
+  const portableExe = write('portable/v2.5.1/' + exeName, '');
+  if (process.platform === 'linux') { fs.chmodSync(system, 0o755); fs.chmodSync(portableExe, 0o755); }
   write('portable/version.json', { version: 'v2.5.1' });
   for (const [folder, name] of [['system/data_dir', 'System'], ['portable/data_dir', 'Portable']]) {
     write(folder + '/OrcaSlicer.conf', { presets: { machine: name },
@@ -172,7 +243,7 @@ test('Each instance restores its own profile selection after a restart', { skip:
   }
   service.dispose();
   const next = createOrcaSlicer({ ...options, dialog: { showOpenDialog: async () => ({
-    filePaths: [path.join(root, 'portable/v2.5.1/orca-slicer.exe')], canceled: false }) } });
+    filePaths: [path.join(root, 'portable/v2.5.1/' + exeName)], canceled: false }) } });
   assert.equal((await next.agentRequest({ action: 'status' })).profiles.machine, 'Portable');
   await next.desktopRequest({ action: 'selectInstance', mode: 'system' });
   assert.equal((await next.agentRequest({ action: 'status' })).profiles.machine, 'System');

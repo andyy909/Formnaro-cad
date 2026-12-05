@@ -21,9 +21,23 @@ async function json(file) {
   return JSON.parse(text.replace(/^\uFEFF/, '').replace(/\r?\n#[\s\S]*$/, ''));
 }
 
-async function profiles(executable, userDirectory, saved = {}) {
+async function profiles(executable, userDirectory, saved = {}, extraRoots = []) {
   const config = await json(path.join(userDirectory, 'OrcaSlicer.conf')).catch(() => null);
-  const installed = path.join(path.dirname(executable), 'resources', 'profiles');
+  const executableDirectory = path.dirname(executable);
+  const installedCandidates = [
+    path.join(executableDirectory, 'resources', 'profiles'),
+    path.join(executableDirectory, '..', 'share', 'orca-slicer', 'resources', 'profiles'),
+    path.join(executableDirectory, '..', 'share', 'OrcaSlicer', 'resources', 'profiles'),
+    path.join(executableDirectory, '..', 'resources', 'profiles'),
+    '/usr/share/orca-slicer/resources/profiles',
+    '/usr/share/OrcaSlicer/resources/profiles',
+    '/opt/OrcaSlicer/resources/profiles',
+    ...extraRoots.map(root => path.join(root, 'resources', 'profiles')),
+  ];
+  let installed = installedCandidates[0];
+  for (const candidate of installedCandidates) {
+    if ((await fs.lstat(candidate).catch(() => null))?.isDirectory()) { installed = candidate; break; }
+  }
   const system = path.join(userDirectory, 'system');
   const user = path.join(userDirectory, 'user');
   const records = new Map();
@@ -102,6 +116,10 @@ async function profiles(executable, userDirectory, saved = {}) {
             parts.some(part => !part || part === '.' || part === '..' || /[\\:<>|"*?\x00-\x1f]/.test(part))) continue;
         const id = createHash('sha256').update('cache/' + group + '/' + key).digest('hex').slice(0, 20);
         const value = { name, type: category, from: 'User', inherits: name, instantiation: 'true' };
+        // The binary vendor cache does not expose the resolved layer G-code.
+        // Orca 2.5 defaults to relative extrusion and rejects a process profile
+        // without a per-layer reset. This keeps the synthesized profile valid.
+        if (category === 'process') value.before_layer_change_gcode = 'G92 E0';
         if (category !== 'machine') value.compatible_printers = configured.filter(row =>
           first(row?.[category]) === name && typeof row?.machine === 'string').map(row => row.machine);
         records.set(id, { id, name, value, category, source: 'cache', group, filename: path.join(...parts) });

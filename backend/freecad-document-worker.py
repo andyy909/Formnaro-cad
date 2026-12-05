@@ -1,5 +1,5 @@
 """Read and recompute archived native documents inside the CAD AppContainer."""
-import base64, hashlib, importlib, io, json, math, re, sys, traceback, zipfile
+import base64, hashlib, importlib, io, json, math, os, re, sys, traceback, zipfile
 from pathlib import Path, PurePosixPath
 import FreeCAD as App
 import Part
@@ -304,7 +304,7 @@ try:
         fail('Das FCStd-Dokument hat mehr als 4096 Objekte.', 'FREECAD_DOCUMENT_LIMIT')
     selected, candidates = choose_result(doc)
     output.update(ok=True, sourceDigest=request['sourceDigest'], engineVersion='.'.join(App.Version()[:3]),
-                  occt=Part.OCC_VERSION, isolation='windows-appcontainer', tree=catalog(doc, selected, candidates))
+                  occt=Part.OCC_VERSION, isolation=os.environ.get('FORMNARO_CAD_ISOLATION', 'windows-appcontainer'), tree=catalog(doc, selected, candidates))
     if request['action'] == 'export':
         if selected is None:
             fail('Einen Ergebniskörper für den Import wählen.')
