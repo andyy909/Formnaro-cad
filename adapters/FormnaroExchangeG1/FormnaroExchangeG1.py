@@ -1,20 +1,28 @@
-"""Fusion-Skript für den Komponentenbaum eines geprüften Formnaro-Pakets."""
+"""Fusion-Skript für den nativen Geometrieimport eines geprüften Formnaro-Pakets."""
 import json
 from pathlib import Path
 import shutil
 import subprocess
+import sys
+import tempfile
+
+SCRIPT_DIR = Path(__file__).resolve().parent
+if str(SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPT_DIR))
+
+from fusion_geometry import build_plan, referenced_steps
 
 ATTR_GROUP = "FormnaroExchange"
-READER = Path(__file__).resolve().with_name("read-package.mjs")
+READER = SCRIPT_DIR / "read-package.mjs"
 
 
-def read_plan(filename):
+def read_plan(filename, directory):
     node = shutil.which("node")
     if not node:
         raise RuntimeError("Node.js wurde im PATH nicht gefunden.")
     try:
         result = subprocess.run(
-            [node, str(READER), filename],
+            [node, str(READER), str(filename), str(directory)],
             capture_output=True, encoding="utf-8", errors="replace", timeout=120,
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), check=False,
         )
@@ -41,60 +49,116 @@ def set_attribute(entity, key, value):
         raise RuntimeError(f"Die Formnaro-Kennung {key} konnte nicht gespeichert werden.")
 
 
-def add_components(core, parent, nodes, definitions):
+def root_proxy(occurrence, parent_proxy, label):
+    """Liefert das Vorkommen in der Wurzelbaugruppe, bei Bedarf als Proxy."""
+    if parent_proxy is None:
+        return occurrence
+    proxy = occurrence.createForAssemblyContext(parent_proxy)
+    if proxy is None:
+        raise RuntimeError(f"Für {label} konnte kein Vorkommen im Wurzelkontext erzeugt werden.")
+    return proxy
+
+
+def import_definition(app, component, step_path, definition_id):
+    manager = app.importManager
+    options = manager.createSTEPImportOptions(str(step_path))
+    if options is None:
+        raise RuntimeError(f"Fusion konnte den STEP-Import für die Definition {definition_id} nicht vorbereiten.")
+    options.isViewFit = False
+    if not manager.importToTarget(options, component):
+        raise RuntimeError(f"Die STEP-Definition {definition_id} konnte nicht importiert werden.")
+
+
+def check_step_files(plan, workspace):
+    root = workspace.resolve()
+    for definition_id, step_file in referenced_steps(plan):
+        path = (root / step_file).resolve()
+        if path.parent != root or not path.is_file():
+            raise RuntimeError(
+                f"Die STEP-Datei der Definition {definition_id} fehlt im Arbeitsordner."
+            )
+
+
+def add_components(app, core, parent, nodes, components, instances, workspace, parent_proxy):
     for node in nodes:
-        if "children" in node:
-            group = parent.occurrences.addNewComponent(core.Matrix3D.create())
-            if group is None:
-                raise RuntimeError(f"Baugruppe konnte nicht erzeugt werden: {node['name']}")
-            group.component.name = node["name"]
-            add_components(core, group.component, node["children"], definitions)
+        matrix = make_transform(core, node.local)
+        if node.kind == "group":
+            occurrence = parent.occurrences.addNewComponent(matrix)
+            if occurrence is None:
+                raise RuntimeError(f"Baugruppe konnte nicht erzeugt werden: {node.name}")
+            occurrence.component.name = node.name
+            if node.id is not None:
+                set_attribute(occurrence, "groupId", node.id)
+                set_attribute(occurrence.component, "groupId", node.id)
+            proxy = root_proxy(occurrence, parent_proxy, node.id or node.name)
+            if node.id is not None:
+                instances[node.id] = proxy
+            add_components(
+                app, core, occurrence.component, node.children,
+                components, instances, workspace, proxy,
+            )
             continue
 
-        key = node["definitionId"]
-        matrix = make_transform(core, node["worldTransform"])
-        if key in definitions:
-            occurrence = parent.occurrences.addExistingComponent(definitions[key], matrix)
-        else:
+        definition = components.get(node.definition_id)
+        if definition is None:
             occurrence = parent.occurrences.addNewComponent(matrix)
-            if occurrence is not None:
-                component = occurrence.component
-                component.name = node["definitionName"]
-                set_attribute(component, "definitionId", key)
-                definitions[key] = component
-        if occurrence is None:
-            raise RuntimeError(f"Vorkommen konnte nicht erzeugt werden: {node['occurrenceId']}")
-        set_attribute(occurrence, "occurrenceId", node["occurrenceId"])
-        set_attribute(occurrence, "occurrenceName", node["name"])
+            if occurrence is None:
+                raise RuntimeError(f"Vorkommen konnte nicht erzeugt werden: {node.occurrence_id}")
+            definition = occurrence.component
+            definition.name = node.definition_name
+            set_attribute(definition, "definitionId", node.definition_id)
+            import_definition(app, definition, workspace / node.step_file, node.definition_id)
+            components[node.definition_id] = definition
+        else:
+            occurrence = parent.occurrences.addExistingComponent(definition, matrix)
+            if occurrence is None:
+                raise RuntimeError(f"Vorkommen konnte nicht erzeugt werden: {node.occurrence_id}")
+        set_attribute(occurrence, "occurrenceId", node.occurrence_id)
+        set_attribute(occurrence, "occurrenceName", node.name)
+        instances[node.occurrence_id] = root_proxy(occurrence, parent_proxy, node.occurrence_id)
+    return instances
 
 
-def import_selected(app, core, read=read_plan):
+def import_selected(app, core, read=read_plan, make_workspace=tempfile.mkdtemp,
+                    release_workspace=shutil.rmtree):
     ui = app.userInterface
     dialog = ui.createFileDialog()
     dialog.title = "CAD-Austauschpaket öffnen"
     dialog.filter = "Formnaro-Austauschpaket (*.fnexchange);;Alle Dateien (*.*)"
     dialog.isMultiSelectEnabled = False
     if dialog.showOpen() != core.DialogResults.DialogOK:
-        return
+        return None
 
-    nodes = read(dialog.filename)
-    document = app.documents.add(core.DocumentTypes.FusionDesignDocumentType)
-    if document is None:
-        raise RuntimeError("Fusion konnte kein neues Dokument öffnen.")
+    workspace = Path(make_workspace(prefix="formnaro-fusion-"))
+    document = None
     try:
+        package = read(dialog.filename, workspace)
+        if not isinstance(package, dict):
+            raise RuntimeError("Das CAD-Austauschpaket lieferte keinen gültigen Plan.")
+        plan = build_plan(package.get("nodes", []), package.get("definitions", []))
+        check_step_files(plan, workspace)
+
+        document = app.documents.add(core.DocumentTypes.FusionDesignDocumentType)
+        if document is None:
+            raise RuntimeError("Fusion konnte kein neues Dokument öffnen.")
         design = document.products.itemByProductType("DesignProductType")
         if design is None:
             raise RuntimeError("Fusion konnte das neue Design nicht öffnen.")
-        add_components(core, design.rootComponent, nodes, {})
+        return add_components(
+            app, core, design.rootComponent, plan, {}, {}, workspace, None,
+        )
     except Exception as error:
-        try:
-            if not document.close(False):
-                raise RuntimeError("Fusion hat das Schließen abgelehnt.")
-        except Exception as close_error:
-            raise RuntimeError(
-                f"{error}\nDas neu angelegte Teildokument konnte nicht geschlossen werden: {close_error}"
-            ) from error
+        if document is not None:
+            try:
+                if not document.close(False):
+                    raise RuntimeError("Fusion hat das Schließen abgelehnt.")
+            except Exception as close_error:
+                raise RuntimeError(
+                    f"{error}\nDas neu angelegte Teildokument konnte nicht geschlossen werden: {close_error}"
+                ) from error
         raise
+    finally:
+        release_workspace(workspace, ignore_errors=True)
 
 
 def run(_context):
