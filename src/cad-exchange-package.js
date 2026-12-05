@@ -9,11 +9,21 @@ export const CAD_EXCHANGE_ARCHIVE_FILES = Object.freeze({
   manifest: 'manifest.json',
   geometry: 'geometry.step',
 });
-const OPTIONAL_SECTIONS = Object.freeze(['sketches', 'parameters', 'features', 'joints']);
+const OPTIONAL_SECTIONS = Object.freeze([
+  'version',
+  'sketches',
+  'parameters',
+  'features',
+  'joints',
+  'groups',
+  'screwDrives',
+  'fixedBaseId',
+]);
 
-// Optional design sections are accepted as one plain object. The manifest
-// validator owns their record rules, so a geometry-only package simply omits
-// the object and keeps the geometry-only manifest shape.
+// Optional design and motion sections are accepted as one plain object. The
+// manifest validator owns their record rules, so a geometry-only package simply
+// omits the object and keeps the geometry-only manifest shape. Version 2 is
+// requested explicitly by the caller; a v1 header rejects motion fields.
 function readOptionalSections(source) {
   if (source === undefined) return null;
   if (!source || typeof source !== 'object' || ![Object.prototype, null].includes(Object.getPrototypeOf(source)))
@@ -27,10 +37,12 @@ function readOptionalSections(source) {
   return sections;
 }
 
-/** Write the v1 archive from an already validated manifest and the exact STEP
- * bytes it describes. The v1 size contract is enforced here as well, because a
- * package that the reader would refuse must never be produced. Validation,
- * limits, digest and buffer ownership run before any archive bytes are created. */
+/** Write the archive from an already validated manifest and the exact STEP
+ * bytes it describes. Version 1 and 2 share both archive entries; the manifest
+ * validator owns the version-specific rules. The size contract is enforced here
+ * as well, because a package that the reader would refuse must never be
+ * produced. Validation, limits, digest and buffer ownership run before any
+ * archive bytes are created. */
 export async function createCadExchangeArchive(manifest, stepBytes) {
   const validated = validateCadExchangeManifest(manifest),
     limits = CAD_EXCHANGE_PACKAGE_LIMITS,

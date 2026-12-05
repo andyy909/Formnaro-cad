@@ -1,5 +1,6 @@
 const FORMAT = 'formnaro-cad-exchange',
   VERSION = 1,
+  MOTION_VERSION = 2,
   UNITS = Object.freeze({ length: 'mm', angle: 'rad' }),
   COORDINATES = Object.freeze({ handedness: 'right', up: '+Z' }),
   MAX_RECORDS = 500,
@@ -10,6 +11,7 @@ const FORMAT = 'formnaro-cad-exchange',
   MAX_TRAVEL = 100000,
   JOINT_KINDS = Object.freeze(['fixed', 'revolute', 'prismatic']),
   AXIS_TOLERANCE = 1e-9,
+  MATRIX_TOLERANCE = 1e-6,
   ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,95}$/,
   SHA256 = /^[0-9a-f]{64}$/;
 
@@ -284,10 +286,154 @@ function readJointLimits(source, jointId, kind) {
   return { min: value.min, max: value.max };
 }
 
+// A v2 limit has one finite side, one open side or both sides open. Open sides
+// are stored explicitly as null, so a reader never has to guess a default.
+function readJointLimitsV2(source, jointId, kind) {
+  const value = fields(source, ['min', 'max'], 'Grenzen des CAD-Austauschgelenks ' + jointId),
+    limit = kind === 'revolute' ? MAX_ANGLE : MAX_TRAVEL;
+  for (const side of ['min', 'max']) {
+    const bound = value[side];
+    if (bound === null) continue;
+    if (typeof bound !== 'number' || !Number.isFinite(bound))
+      throw Error('CAD-Austauschgelenk benötigt je Grenze einen endlichen Wert oder null (' + jointId + ').');
+    if (Math.abs(bound) > limit)
+      throw Error('CAD-Austauschgelenk überschreitet den zulässigen Bewegungsbereich (' + jointId + ').');
+  }
+  if (value.min !== null && value.max !== null && value.min > value.max)
+    throw Error('CAD-Austauschgelenk benötigt geordnete Grenzen mit min <= max (' + jointId + ').');
+  return { min: value.min, max: value.max };
+}
+
+// World matrices use the same homogeneous convention as the frames: X/Y/Z in
+// columns 0/1/2, translation in column 3 and [0,0,0,1] as the last row. Group
+// matrices must stay rigid; a scaled or sheared matrix cannot be rebuilt.
+function readWorldTransform(source, groupId) {
+  const message = 'Ungültige Weltmatrix der CAD-Austauschgruppe (' + groupId + ').';
+  if (!Array.isArray(source) || source.length !== 4) throw Error(message);
+  const matrix = Array.from(source, (row) => {
+    if (!Array.isArray(row) || row.length !== 4 || !row.every((value) => Number.isFinite(value))) throw Error(message);
+    return [...row];
+  });
+  if (![0, 0, 0, 1].every((expected, index) => Math.abs(matrix[3][index] - expected) <= AXIS_TOLERANCE))
+    throw Error('Die Weltmatrix der CAD-Austauschgruppe benötigt die letzte Zeile [0,0,0,1] (' + groupId + ').');
+  const columns = [0, 1, 2].map((column) => [matrix[0][column], matrix[1][column], matrix[2][column]]);
+  for (const column of columns)
+    if (Math.abs(Math.hypot(...column) - 1) > MATRIX_TOLERANCE)
+      throw Error('Die Weltmatrix der CAD-Austauschgruppe benötigt Einheitsvektoren (' + groupId + ').');
+  for (const [first, second] of [
+    [0, 1],
+    [0, 2],
+    [1, 2],
+  ])
+    if (
+      Math.abs(columns[first].reduce((sum, value, index) => sum + value * columns[second][index], 0)) > MATRIX_TOLERANCE
+    )
+      throw Error('Die Weltmatrix der CAD-Austauschgruppe benötigt senkrechte Achsen (' + groupId + ').');
+  if (
+    Math.abs(
+      columns[0][0] * (columns[1][1] * columns[2][2] - columns[1][2] * columns[2][1]) -
+        columns[0][1] * (columns[1][0] * columns[2][2] - columns[1][2] * columns[2][0]) +
+        columns[0][2] * (columns[1][0] * columns[2][1] - columns[1][1] * columns[2][0]) -
+        1,
+    ) > MATRIX_TOLERANCE
+  )
+    throw Error('Die Weltmatrix der CAD-Austauschgruppe muss starr mit Determinante +1 sein (' + groupId + ').');
+  return matrix;
+}
+
+// A v2 group names one exported leaf and the positive distance to its group
+// ancestor. The pair (anchor, levels) identifies exactly one path, so the same
+// pair twice is a duplicate. Whether the depth fits the STEP tree is checked by
+// the shared package reader, which owns that tree.
+function readGroups(source, occurrenceIds) {
+  if (!Array.isArray(source)) throw Error('Gruppen im CAD-Austauschmanifest erfordern eine Liste.');
+  if (source.length > MAX_RECORDS)
+    throw Error('Gruppen im CAD-Austauschmanifest erlauben höchstens ' + MAX_RECORDS + ' Einträge.');
+  const ids = new Set(),
+    paths = new Set();
+  return Array.from(source, (entry, index) => {
+    const label = 'Gruppen, Eintrag ' + (index + 1),
+      value = fields(entry, ['id', 'anchorOccurrenceId', 'ancestorLevels', 'worldTransform'], label),
+      id = readId(value.id, 'Ungültige Gruppenkennung im CAD-Austauschmanifest.');
+    if (ids.has(id)) throw Error('Doppelte Gruppenkennung im CAD-Austauschmanifest (' + id + ').');
+    if (occurrenceIds.has(id)) throw Error('CAD-Austauschgruppe und Blatt benötigen getrennte Kennungen (' + id + ').');
+    ids.add(id);
+    if (typeof value.anchorOccurrenceId !== 'string' || !occurrenceIds.has(value.anchorOccurrenceId))
+      throw Error('Unbekannter Gruppenanker im CAD-Austauschmanifest (' + id + ').');
+    if (!Number.isSafeInteger(value.ancestorLevels) || value.ancestorLevels < 1)
+      throw Error('CAD-Austauschgruppe benötigt eine positive ganzzahlige Ankertiefe (' + id + ').');
+    const path = value.anchorOccurrenceId + '\u0000' + value.ancestorLevels;
+    if (paths.has(path)) throw Error('Doppelter Gruppenpfad im CAD-Austauschmanifest (' + id + ').');
+    paths.add(path);
+    return {
+      id,
+      anchorOccurrenceId: value.anchorOccurrenceId,
+      ancestorLevels: value.ancestorLevels,
+      worldTransform: readWorldTransform(value.worldTransform, id),
+    };
+  });
+}
+
+// The screw drive is a pure coupling record: it references one revolute and one
+// prismatic joint by ID and never derives anything from names.
+function readScrewDrives(source, joints) {
+  if (!Array.isArray(source)) throw Error('Schraubantriebe im CAD-Austauschmanifest erfordern eine Liste.');
+  if (source.length > MAX_JOINTS)
+    throw Error('Schraubantriebe im CAD-Austauschmanifest erlauben höchstens ' + MAX_JOINTS + ' Einträge.');
+  const byId = new Map(joints.map((joint) => [joint.id, joint])),
+    ids = new Set(),
+    usedRotary = new Set(),
+    usedLinear = new Set();
+  return Array.from(source, (entry, index) => {
+    const label = 'Schraubantriebe, Eintrag ' + (index + 1),
+      value = fields(entry, ['id', 'rotaryJointId', 'linearJointId', 'leadMmPerTurn', 'direction'], label),
+      id = readId(value.id, 'Ungültige Antriebskennung im CAD-Austauschmanifest.'),
+      rotary = byId.get(value.rotaryJointId),
+      linear = byId.get(value.linearJointId);
+    if (ids.has(id)) throw Error('Doppelte Antriebskennung im CAD-Austauschmanifest (' + id + ').');
+    ids.add(id);
+    if (!rotary) throw Error('Unbekanntes Drehgelenk für CAD-Austauschschraubantrieb (' + id + ').');
+    if (!linear) throw Error('Unbekanntes Schubgelenk für CAD-Austauschschraubantrieb (' + id + ').');
+    if (rotary.kind !== 'revolute')
+      throw Error('CAD-Austauschschraubantrieb benötigt ein Drehgelenk als rotaryJointId (' + id + ').');
+    if (linear.kind !== 'prismatic')
+      throw Error('CAD-Austauschschraubantrieb benötigt ein Schubgelenk als linearJointId (' + id + ').');
+    if (rotary.id === linear.id)
+      throw Error('CAD-Austauschschraubantrieb benötigt zwei verschiedene Gelenke (' + id + ').');
+    if (usedRotary.has(rotary.id))
+      throw Error('CAD-Austauschgelenk wird von mehreren Antrieben referenziert (' + rotary.id + ').');
+    if (usedLinear.has(linear.id))
+      throw Error('CAD-Austauschgelenk wird von mehreren Antrieben referenziert (' + linear.id + ').');
+    usedRotary.add(rotary.id);
+    usedLinear.add(linear.id);
+    if (typeof value.leadMmPerTurn !== 'number' || !Number.isFinite(value.leadMmPerTurn) || value.leadMmPerTurn <= 0)
+      throw Error('CAD-Austauschschraubantrieb benötigt eine positive, endliche Steigung (' + id + ').');
+    if (value.direction !== 1 && value.direction !== -1)
+      throw Error('CAD-Austauschschraubantrieb benötigt die Richtung +1 oder -1 (' + id + ').');
+    return {
+      id,
+      rotaryJointId: rotary.id,
+      linearJointId: linear.id,
+      leadMmPerTurn: value.leadMmPerTurn,
+      direction: value.direction,
+    };
+  });
+}
+
+// The fixed base is optional for a v2 package without drives. Once present it
+// is validated like an endpoint, and a non-fixed joint child is moved.
+function readFixedBase(source, endpointIds, joints) {
+  const id = readId(source, 'Ungültige feste Basis im CAD-Austauschmanifest.');
+  if (!endpointIds.has(id)) throw Error('Unbekannte feste Basis im CAD-Austauschmanifest (' + id + ').');
+  if (joints.some((joint) => joint.kind !== 'fixed' && joint.childOccurrenceId === id))
+    throw Error('Die feste Basis im CAD-Austauschmanifest ist bewegt (' + id + ').');
+  return id;
+}
+
 // Joints describe design intent only. Closed chains and several joints on one
 // occurrence stay valid here; whether a mechanism can be rebuilt is decided
-// during reconstruction. A joint may not connect an occurrence to itself.
-function readJoints(source, occurrenceIds) {
+// during reconstruction. A joint may not connect an endpoint to itself.
+function readJointRecords(source, endpointIds, labels, limits) {
   const ids = new Set();
   return Array.from(readEntries(source, 'Gelenke', MAX_JOINTS), (entry, index) => {
     const label = 'Gelenke, Eintrag ' + (index + 1);
@@ -312,12 +458,12 @@ function readJoints(source, occurrenceIds) {
       name = readName(value.name, 'Ungültiger Gelenkname im CAD-Austauschmanifest.');
     if (ids.has(id)) throw Error('Doppelte Gelenkkennung im CAD-Austauschmanifest (' + id + ').');
     ids.add(id);
-    if (typeof value.parentOccurrenceId !== 'string' || !occurrenceIds.has(value.parentOccurrenceId))
-      throw Error('Unbekanntes Elternvorkommen für CAD-Austauschgelenk (' + id + ').');
-    if (typeof value.childOccurrenceId !== 'string' || !occurrenceIds.has(value.childOccurrenceId))
-      throw Error('Unbekanntes Kindvorkommen für CAD-Austauschgelenk (' + id + ').');
+    if (typeof value.parentOccurrenceId !== 'string' || !endpointIds.has(value.parentOccurrenceId))
+      throw Error(labels.parent + ' für CAD-Austauschgelenk (' + id + ').');
+    if (typeof value.childOccurrenceId !== 'string' || !endpointIds.has(value.childOccurrenceId))
+      throw Error(labels.child + ' für CAD-Austauschgelenk (' + id + ').');
     if (value.parentOccurrenceId === value.childOccurrenceId)
-      throw Error('CAD-Austauschgelenk benötigt zwei verschiedene Vorkommen (' + id + ').');
+      throw Error('CAD-Austauschgelenk benötigt ' + labels.same + ' (' + id + ').');
     const joint = {
       id,
       name,
@@ -327,8 +473,26 @@ function readJoints(source, occurrenceIds) {
       parentFrame: readJointFrame(value.parentFrame, id, 'Eltern'),
       childFrame: readJointFrame(value.childFrame, id, 'Kind'),
     };
-    return kind === 'fixed' ? joint : { ...joint, limits: readJointLimits(value.limits, id, kind) };
+    return kind === 'fixed' ? joint : { ...joint, limits: limits(value.limits, id, kind) };
   });
+}
+
+function readJoints(source, occurrenceIds) {
+  return readJointRecords(
+    source,
+    occurrenceIds,
+    { parent: 'Unbekanntes Elternvorkommen', child: 'Unbekanntes Kindvorkommen', same: 'zwei verschiedene Vorkommen' },
+    readJointLimits,
+  );
+}
+
+function readMotionJoints(source, endpointIds) {
+  return readJointRecords(
+    source,
+    endpointIds,
+    { parent: 'Unbekannter Elternendpunkt', child: 'Unbekannter Kindendpunkt', same: 'zwei verschiedene Endpunkte' },
+    readJointLimitsV2,
+  );
 }
 
 /** Validate and copy the part of the manifest that binds solid geometry. */
@@ -349,19 +513,33 @@ export function validateCadExchangeParts(source) {
   return { definitions, occurrences };
 }
 
-export function createCadExchangeManifest(parts, sha256) {
-  return {
+/** Build the manifest header for the requested contract version. Version 1
+ * stays a geometry-only shape; version 2 may carry motion sections. Every
+ * caller still validates the result before an archive is written. */
+export function createCadExchangeManifest(parts, sha256, options = {}) {
+  const version = options.version ?? VERSION;
+  if (version !== VERSION && version !== MOTION_VERSION) throw Error('Nicht unterstützte CAD-Austauschversion.');
+  const manifest = {
     format: FORMAT,
-    version: VERSION,
+    version,
     units: { ...UNITS },
     coordinates: { ...COORDINATES },
     step: { sha256 },
     definitions: parts.definitions,
     occurrences: parts.occurrences,
   };
+  if (version === MOTION_VERSION) {
+    for (const key of ['sketches', 'parameters', 'features', 'joints', 'groups', 'screwDrives', 'fixedBaseId'])
+      if (Object.hasOwn(options, key)) manifest[key] = options[key];
+  } else {
+    for (const key of ['groups', 'screwDrives', 'fixedBaseId'])
+      if (Object.hasOwn(options, key))
+        throw Error('Unbekannter optionaler Bereich im CAD-Austauschpaket (' + key + ').');
+  }
+  return manifest;
 }
 
-export function validateCadExchangeManifest(source) {
+function validateCadExchangeManifestV1(source) {
   const value = fields(
       source,
       ['format', 'version', 'units', 'coordinates', 'step', 'definitions', 'occurrences'],
@@ -395,4 +573,58 @@ export function validateCadExchangeManifest(source) {
   if (features) manifest.features = features;
   if (joints) manifest.joints = joints;
   return manifest;
+}
+
+/** Version 2 adds assembly groups and the screw-drive coupling. Joint
+ * endpoints may name an exported leaf or a registered group, and the group
+ * set must cover every referenced group. */
+function validateCadExchangeManifestV2(source) {
+  const value = fields(
+      source,
+      ['format', 'version', 'units', 'coordinates', 'step', 'definitions', 'occurrences'],
+      'Kopf',
+      ['sketches', 'parameters', 'features', 'joints', 'groups', 'screwDrives', 'fixedBaseId'],
+    ),
+    units = fields(value.units, ['length', 'angle'], 'Einheiten'),
+    coordinates = fields(value.coordinates, ['handedness', 'up'], 'Koordinatensystem'),
+    step = fields(value.step, ['sha256'], 'STEP');
+  if (value.format !== FORMAT) throw Error('Unbekanntes CAD-Austauschformat.');
+  if (value.version !== MOTION_VERSION) throw Error('Nicht unterstützte CAD-Austauschversion.');
+  if (units.length !== UNITS.length || units.angle !== UNITS.angle)
+    throw Error('Nicht unterstützte CAD-Austauscheinheiten.');
+  if (coordinates.handedness !== COORDINATES.handedness || coordinates.up !== COORDINATES.up)
+    throw Error('Nicht unterstütztes CAD-Austauschkoordinatensystem.');
+  if (typeof step.sha256 !== 'string' || !SHA256.test(step.sha256))
+    throw Error('CAD-Austauschmanifest benötigt eine SHA-256-Prüfsumme für STEP.');
+  const parts = validateCadExchangeParts(value),
+    manifest = createCadExchangeManifest(parts, step.sha256, { version: MOTION_VERSION }),
+    definitionIds = new Set(parts.definitions.map(({ id }) => id)),
+    occurrenceIds = new Set(parts.occurrences.map(({ id }) => id)),
+    groups = Object.hasOwn(value, 'groups') ? readGroups(value.groups, occurrenceIds) : null,
+    endpointIds = new Set([...occurrenceIds, ...(groups ?? []).map(({ id }) => id)]),
+    sketches = Object.hasOwn(value, 'sketches') ? readSketches(value.sketches, definitionIds) : null,
+    parameters = Object.hasOwn(value, 'parameters') ? readParameters(value.parameters) : null,
+    features = Object.hasOwn(value, 'features')
+      ? readFeatures(value.features, sketches ?? [], definitionIds, new Set((parameters ?? []).map(({ id }) => id)))
+      : null,
+    joints = Object.hasOwn(value, 'joints') ? readMotionJoints(value.joints, endpointIds) : null,
+    screwDrives = Object.hasOwn(value, 'screwDrives') ? readScrewDrives(value.screwDrives, joints ?? []) : null;
+  if (groups) manifest.groups = groups;
+  if (sketches) manifest.sketches = sketches;
+  if (parameters) manifest.parameters = parameters;
+  if (features) manifest.features = features;
+  if (joints) manifest.joints = joints;
+  if (screwDrives) manifest.screwDrives = screwDrives;
+  if (Object.hasOwn(value, 'fixedBaseId'))
+    manifest.fixedBaseId = readFixedBase(value.fixedBaseId, endpointIds, joints ?? []);
+  else if (screwDrives?.length)
+    throw Error('CAD-Austauschmanifest benötigt für den Schraubantrieb eine feste Basis (fixedBaseId).');
+  return manifest;
+}
+
+export function validateCadExchangeManifest(source) {
+  const version = source && typeof source === 'object' ? source.version : undefined;
+  if (version === MOTION_VERSION) return validateCadExchangeManifestV2(source);
+  if (version !== undefined && version !== VERSION) throw Error('Nicht unterstützte CAD-Austauschversion.');
+  return validateCadExchangeManifestV1(source);
 }

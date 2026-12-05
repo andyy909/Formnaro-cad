@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import test from 'node:test';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
-import { validateCadExchangeManifest } from '../src/cad-exchange-manifest.js';
+import { createCadExchangeManifest, validateCadExchangeManifest } from '../src/cad-exchange-manifest.js';
 import { createCadExchangeArchive, exportCadExchangePackage } from '../src/cad-exchange-package.js';
 import { CAD_EXCHANGE_PACKAGE_LIMITS } from '../src/cad-exchange-package-limits.js';
 import {
@@ -327,7 +327,7 @@ test('The v1 manifest has an explicit millimetre, radian and Z-up contract', () 
 test('The manifest rejects unsupported headers, ambiguous IDs and missing geometry references', () => {
   const cases = [
     [(m) => (m.format = 'fnpack'), /format/i],
-    [(m) => (m.version = 2), /version/i],
+    [(m) => (m.version = 3), /version/i],
     [(m) => (m.units.length = 'in'), /einheiten/i],
     [(m) => (m.coordinates.up = '+Y'), /koordinatensystem/i],
     [(m) => (m.step.sha256 = 'abc'), /SHA-256/],
@@ -1070,7 +1070,7 @@ test('The package reader decodes a strict UTF-8 manifest and applies the v1 vali
       [strToU8('\ufeff' + JSON.stringify(valid)), /Byte-Order-Markierung/],
       [strToU8('{'), /kein gültiges JSON/],
       [manifestBytesOf({ ...valid, format: 'fnpack' }), /Unbekanntes CAD-Austauschformat/],
-      [manifestBytesOf({ ...valid, version: 2 }), /Nicht unterstützte CAD-Austauschversion/],
+      [manifestBytesOf({ ...valid, version: 3 }), /Nicht unterstützte CAD-Austauschversion/],
       [
         manifestBytesOf({ ...valid, units: { length: 'in', angle: 'rad' } }),
         /Nicht unterstützte CAD-Austauscheinheiten/,
@@ -1603,6 +1603,498 @@ test('A real F6 package reports one row per STEP leaf with shared and separate d
     assert.equal(report.parts[0].features[0].parameters[0].value, 8);
     assert.equal(report.parts[0].sketches.length, 1);
     assert.equal(report.parts[0].joints.length, 2);
+  } finally {
+    shape.delete();
+  }
+});
+
+// ---------------------------------------------------------------------------
+// v2: groups on assembly endpoints and the screw drive
+// ---------------------------------------------------------------------------
+
+const IDENTITY_TRANSFORM = [
+  [1, 0, 0, 0],
+  [0, 1, 0, 0],
+  [0, 0, 1, 0],
+  [0, 0, 0, 1],
+];
+
+function frameAt(origin = [0, 0, 0], xAxis = [1, 0, 0], yAxis = [0, 1, 0]) {
+  return { origin, xAxis, yAxis };
+}
+
+// Synthetic v2 fixture: a revolute and a prismatic joint end on registered
+// groups, a fixed seat holds the base and one screw drive couples both joints.
+function motionManifest() {
+  const value = manifest();
+  value.version = 2;
+  value.occurrences.push({ id: 'base', definitionId: 'bearing-b', name: 'Lager' });
+  value.groups = [
+    {
+      id: 'group-drive',
+      anchorOccurrenceId: 'left',
+      ancestorLevels: 1,
+      worldTransform: structuredClone(IDENTITY_TRANSFORM),
+    },
+    {
+      id: 'group-root',
+      anchorOccurrenceId: 'left',
+      ancestorLevels: 2,
+      worldTransform: structuredClone(IDENTITY_TRANSFORM),
+    },
+  ];
+  value.joints = [
+    {
+      id: 'hinge',
+      name: 'Drehgelenk',
+      kind: 'revolute',
+      parentOccurrenceId: 'group-drive',
+      childOccurrenceId: 'right',
+      parentFrame: frameAt(),
+      childFrame: frameAt(),
+      limits: { min: null, max: Math.PI },
+    },
+    {
+      id: 'slide',
+      name: 'Schubgelenk',
+      kind: 'prismatic',
+      parentOccurrenceId: 'group-drive',
+      childOccurrenceId: 'spare',
+      parentFrame: frameAt([5, 0, 0], [0, 0, 1], [1, 0, 0]),
+      childFrame: frameAt(),
+      limits: { min: -5, max: 20 },
+    },
+    {
+      id: 'seat',
+      name: 'Feste Verbindung',
+      kind: 'fixed',
+      parentOccurrenceId: 'left',
+      childOccurrenceId: 'base',
+      parentFrame: frameAt(),
+      childFrame: frameAt(),
+    },
+  ];
+  value.screwDrives = [
+    { id: 'drive', rotaryJointId: 'hinge', linearJointId: 'slide', leadMmPerTurn: 3, direction: -1 },
+  ];
+  value.fixedBaseId = 'group-drive';
+  return value;
+}
+
+test('The v2 manifest binds groups, open joint limits, the screw drive and a fixed base', () => {
+  const input = motionManifest(),
+    validated = validateCadExchangeManifest(input);
+  assert.deepEqual(validated, input);
+  assert.equal(validated.version, 2);
+  assert.deepEqual(
+    validated.groups.map(({ id, anchorOccurrenceId, ancestorLevels }) => [id, anchorOccurrenceId, ancestorLevels]),
+    [
+      ['group-drive', 'left', 1],
+      ['group-root', 'left', 2],
+    ],
+  );
+  assert.deepEqual(validated.joints[0].limits, { min: null, max: Math.PI });
+  assert.deepEqual(validated.joints[1].limits, { min: -5, max: 20 });
+  assert.equal(Object.hasOwn(validated.joints[2], 'limits'), false);
+  assert.deepEqual(validated.screwDrives, [
+    { id: 'drive', rotaryJointId: 'hinge', linearJointId: 'slide', leadMmPerTurn: 3, direction: -1 },
+  ]);
+  assert.equal(validated.fixedBaseId, 'group-drive');
+
+  // The validator copies its input; later caller edits cannot reach the result.
+  input.groups[0].worldTransform[0][0] = 2;
+  input.groups[0].ancestorLevels = 99;
+  input.joints[0].limits.max = 99;
+  input.screwDrives[0].direction = 1;
+  input.fixedBaseId = 'right';
+  assert.equal(validated.groups[0].worldTransform[0][0], 1);
+  assert.equal(validated.groups[0].ancestorLevels, 1);
+  assert.equal(validated.joints[0].limits.max, Math.PI);
+  assert.equal(validated.screwDrives[0].direction, -1);
+  assert.equal(validated.fixedBaseId, 'group-drive');
+
+  // Both open sides mean unlimited. One open side stays a one-sided limit.
+  for (const limits of [
+    { min: null, max: null },
+    { min: 0, max: null },
+    { min: null, max: 0 },
+  ]) {
+    const open = motionManifest();
+    open.joints[0].limits = limits;
+    assert.deepEqual(validateCadExchangeManifest(open).joints[0].limits, limits);
+  }
+
+  // Exact boundary values remain valid, a tiny positive lead is enough.
+  const bounds = motionManifest();
+  bounds.joints[0].limits = { min: -200 * Math.PI, max: 200 * Math.PI };
+  bounds.joints[1].limits = { min: -100000, max: 100000 };
+  bounds.screwDrives[0].leadMmPerTurn = 1e-9;
+  assert.deepEqual(validateCadExchangeManifest(bounds).joints[0].limits, bounds.joints[0].limits);
+  assert.deepEqual(validateCadExchangeManifest(bounds).joints[1].limits, bounds.joints[1].limits);
+  assert.equal(validateCadExchangeManifest(bounds).screwDrives[0].leadMmPerTurn, 1e-9);
+
+  // A v2 package without drives does not need a base; a present base is still
+  // validated and used.
+  const driven = motionManifest();
+  delete driven.screwDrives;
+  delete driven.fixedBaseId;
+  const plain = validateCadExchangeManifest(driven);
+  assert.equal(Object.hasOwn(plain, 'screwDrives'), false);
+  assert.equal(Object.hasOwn(plain, 'fixedBaseId'), false);
+  driven.fixedBaseId = 'base';
+  assert.equal(validateCadExchangeManifest(driven).fixedBaseId, 'base');
+  const emptyDrives = motionManifest();
+  emptyDrives.screwDrives = [];
+  delete emptyDrives.fixedBaseId;
+  assert.deepEqual(validateCadExchangeManifest(emptyDrives).screwDrives, []);
+
+  // The node plan may carry v2 sections explicitly through the writer.
+  assert.deepEqual(
+    createCadExchangeManifest(manifest(), '0'.repeat(64), {
+      version: 2,
+      groups: validateCadExchangeManifest(motionManifest()).groups,
+    }).groups,
+    validateCadExchangeManifest(motionManifest()).groups,
+  );
+  assert.throws(
+    () => createCadExchangeManifest(manifest(), '0'.repeat(64), { groups: [] }),
+    /Unbekannter optionaler Bereich im CAD-Austauschpaket \(groups\)/,
+  );
+});
+
+test('The v2 manifest rejects malformed groups, drives, bases and unknown versions', () => {
+  const cases = [
+    [(m) => (m.groups = {}), /Gruppen im CAD-Austauschmanifest erfordern eine Liste/],
+    [(m) => (m.groups[0] = null), /Felder im CAD-Austauschmanifest \(Gruppen, Eintrag 1\)/],
+    [(m) => delete m.groups[0].worldTransform, /Felder im CAD-Austauschmanifest \(Gruppen, Eintrag 1\)/],
+    [(m) => (m.groups[0].id = 'bad id'), /Gruppenkennung/],
+    [(m) => (m.groups[1].id = m.groups[0].id), /Doppelte Gruppenkennung/],
+    [(m) => (m.groups[0].id = 'left'), /getrennte Kennungen/],
+    [(m) => (m.groups[0].anchorOccurrenceId = 'missing'), /Unbekannter Gruppenanker/],
+    [(m) => (m.groups[0].ancestorLevels = 0), /positive ganzzahlige Ankertiefe/],
+    [(m) => (m.groups[0].ancestorLevels = 1.5), /positive ganzzahlige Ankertiefe/],
+    [(m) => (m.groups[0].ancestorLevels = '1'), /positive ganzzahlige Ankertiefe/],
+    [(m) => (m.groups[1].ancestorLevels = 1), /Doppelter Gruppenpfad/],
+    [(m) => (m.groups[0].worldTransform = null), /Weltmatrix der CAD-Austauschgruppe/],
+    [(m) => (m.groups[0].worldTransform = [[1, 0, 0, 0]]), /Weltmatrix der CAD-Austauschgruppe/],
+    [(m) => (m.groups[0].worldTransform[0] = [1, 0, 0]), /Weltmatrix der CAD-Austauschgruppe/],
+    [(m) => (m.groups[0].worldTransform[0][0] = '1'), /Weltmatrix der CAD-Austauschgruppe/],
+    [(m) => (m.groups[0].worldTransform[3] = [0, 0, 0, 2]), /letzte Zeile \[0,0,0,1\]/],
+    [(m) => (m.groups[0].worldTransform[0][0] = 2), /Einheitsvektoren/],
+    [
+      (m) => {
+        m.groups[0].worldTransform[0][1] = 0.6;
+        m.groups[0].worldTransform[1][1] = 0.8;
+      },
+      /senkrechte Achsen/,
+    ],
+    [
+      (m) => {
+        m.groups[0].worldTransform[0] = [-1, 0, 0, 0];
+      },
+      /Determinante \+1/,
+    ],
+    [(m) => (m.joints[0].parentOccurrenceId = 'missing'), /Unbekannter Elternendpunkt/],
+    [(m) => (m.joints[0].childOccurrenceId = 'group-missing'), /Unbekannter Kindendpunkt/],
+    [(m) => (m.joints[0].childOccurrenceId = m.joints[0].parentOccurrenceId), /zwei verschiedene Endpunkte/],
+    [(m) => (m.groups = []), /Unbekannter Elternendpunkt/],
+    [(m) => (m.joints[0].limits.min = '0'), /endlichen Wert oder null/],
+    [(m) => (m.joints[0].limits.max = Infinity), /endlichen Wert oder null/],
+    [(m) => (m.joints[0].limits = { min: 0, max: -1 }), /geordnete Grenzen/],
+    [(m) => (m.joints[0].limits.max = 200 * Math.PI + 1), /Bewegungsbereich/],
+    [(m) => (m.joints[1].limits.min = -100001), /Bewegungsbereich/],
+    [(m) => (m.screwDrives = {}), /Schraubantriebe im CAD-Austauschmanifest erfordern eine Liste/],
+    [(m) => (m.screwDrives[0].id = 'bad id'), /Antriebskennung/],
+    [(m) => m.screwDrives.push({ ...structuredClone(m.screwDrives[0]) }), /Doppelte Antriebskennung/],
+    [(m) => (m.screwDrives[0].rotaryJointId = 'missing'), /Unbekanntes Drehgelenk/],
+    [(m) => (m.screwDrives[0].linearJointId = 'missing'), /Unbekanntes Schubgelenk/],
+    [(m) => (m.screwDrives[0].rotaryJointId = 'slide'), /benötigt ein Drehgelenk als rotaryJointId/],
+    [(m) => (m.screwDrives[0].linearJointId = 'hinge'), /benötigt ein Schubgelenk als linearJointId/],
+    [(m) => (m.screwDrives[0].leadMmPerTurn = 0), /positive, endliche Steigung/],
+    [(m) => (m.screwDrives[0].leadMmPerTurn = -3), /positive, endliche Steigung/],
+    [(m) => (m.screwDrives[0].leadMmPerTurn = NaN), /positive, endliche Steigung/],
+    [(m) => (m.screwDrives[0].leadMmPerTurn = Infinity), /positive, endliche Steigung/],
+    [(m) => (m.screwDrives[0].direction = 0), /Richtung \+1 oder -1/],
+    [(m) => (m.screwDrives[0].direction = 2), /Richtung \+1 oder -1/],
+    [(m) => (m.screwDrives[0].direction = -2), /Richtung \+1 oder -1/],
+    [(m) => (m.screwDrives[0].direction = NaN), /Richtung \+1 oder -1/],
+    [(m) => (m.screwDrives[0].direction = '1'), /Richtung \+1 oder -1/],
+    [(m) => delete m.fixedBaseId, /feste Basis \(fixedBaseId\)/],
+    [(m) => (m.fixedBaseId = 'missing'), /Unbekannte feste Basis/],
+    [(m) => (m.fixedBaseId = 'right'), /feste Basis im CAD-Austauschmanifest ist bewegt/],
+    [(m) => (m.fixedBaseId = null), /Ungültige feste Basis/],
+  ];
+  for (const [change, error] of cases) {
+    const input = motionManifest();
+    change(input);
+    assert.throws(() => validateCadExchangeManifest(input), error);
+  }
+
+  // A referenced group must be registered even when the ID pattern is valid.
+  const unregistered = motionManifest();
+  unregistered.groups = [unregistered.groups[1]];
+  assert.throws(() => validateCadExchangeManifest(unregistered), /Unbekannter Elternendpunkt/);
+
+  // Each rotary and each linear joint may feed at most one drive.
+  const reused = motionManifest();
+  reused.joints.push({ ...structuredClone(reused.joints[1]), id: 'slide-2', childOccurrenceId: 'left' });
+  reused.screwDrives.push({
+    id: 'drive-2',
+    rotaryJointId: 'hinge',
+    linearJointId: 'slide-2',
+    leadMmPerTurn: 4,
+    direction: 1,
+  });
+  assert.throws(() => validateCadExchangeManifest(reused), /mehreren Antrieben referenziert/);
+
+  // Version 1 keeps rejecting every v2-only header field.
+  for (const key of ['groups', 'screwDrives', 'fixedBaseId']) {
+    const legacy = manifest();
+    legacy[key] = key === 'fixedBaseId' ? 'left' : [];
+    assert.throws(() => validateCadExchangeManifest(legacy), /Felder im CAD-Austauschmanifest \(Kopf\)/);
+  }
+  for (const version of [0, 3, 1.5, '2', null])
+    assert.throws(
+      () => validateCadExchangeManifest({ ...motionManifest(), version }),
+      /Nicht unterstützte CAD-Austauschversion/,
+    );
+});
+
+test('A v2 package round-trips groups and drives through the checked STEP tree', async () => {
+  const motionCatalog = {
+      definitions: [
+        { id: 'bearing-a', name: 'Läger' },
+        { id: 'bearing-b', name: 'Läger' },
+      ],
+      occurrences: [
+        { id: 'left', definitionId: 'bearing-a', name: 'Lager' },
+        { id: 'right', definitionId: 'bearing-a', name: 'Lager' },
+        { id: 'spare', definitionId: 'bearing-b', name: 'Lager' },
+        { id: 'base', definitionId: 'bearing-b', name: 'Lager' },
+      ],
+    },
+    oc = await loadCadKernel({ print: () => {}, printErr: () => {} }),
+    shape = buildCadRecipe(oc, { type: 'box', size: [10, 6, 4] }),
+    parts = [
+      { occurrenceId: 'left', shape },
+      { occurrenceId: 'right', shape, placement: { translation: [30, 0, 0] } },
+      { occurrenceId: 'spare', shape, placement: { translation: [0, 20, 0] } },
+      { occurrenceId: 'base', shape, placement: { translation: [0, 0, 20] } },
+    ],
+    // left and right share the folder 'Antrieb'; spare and base stay directly
+    // below the root. group-drive therefore resolves one level above left and
+    // group-root two levels above it.
+    assemblyTree = {
+      name: 'Baugruppe',
+      children: [
+        { name: 'Antrieb', children: [{ partIndex: 0 }, { partIndex: 1 }] },
+        { partIndex: 2 },
+        { partIndex: 3 },
+      ],
+    },
+    groups = [
+      {
+        id: 'group-drive',
+        anchorOccurrenceId: 'left',
+        ancestorLevels: 1,
+        worldTransform: structuredClone(IDENTITY_TRANSFORM),
+      },
+      {
+        id: 'group-root',
+        anchorOccurrenceId: 'left',
+        ancestorLevels: 2,
+        worldTransform: structuredClone(IDENTITY_TRANSFORM),
+      },
+    ],
+    joints = [
+      {
+        id: 'hinge',
+        name: 'Drehgelenk',
+        kind: 'revolute',
+        parentOccurrenceId: 'group-drive',
+        childOccurrenceId: 'right',
+        parentFrame: frameAt(),
+        childFrame: frameAt(),
+        limits: { min: -Math.PI, max: Math.PI },
+      },
+      {
+        id: 'slide',
+        name: 'Schubgelenk',
+        kind: 'prismatic',
+        parentOccurrenceId: 'group-drive',
+        childOccurrenceId: 'spare',
+        parentFrame: frameAt(),
+        childFrame: frameAt(),
+        limits: { min: -5, max: 20 },
+      },
+      {
+        id: 'seat',
+        name: 'Feste Verbindung',
+        kind: 'fixed',
+        parentOccurrenceId: 'left',
+        childOccurrenceId: 'base',
+        parentFrame: frameAt(),
+        childFrame: frameAt(),
+      },
+    ],
+    drives = [{ id: 'drive', rotaryJointId: 'hinge', linearJointId: 'slide', leadMmPerTurn: 3, direction: -1 }];
+  try {
+    const geometry = await exportCadExchangeStep(oc, motionCatalog, parts, assemblyTree),
+      motion = {
+        ...geometry.manifest,
+        version: 2,
+        groups: structuredClone(groups),
+        joints: structuredClone(joints),
+        screwDrives: structuredClone(drives),
+        fixedBaseId: 'group-drive',
+      },
+      expected = validateCadExchangeManifest(motion),
+      archive = await createCadExchangeArchive(motion, geometry.stepBytes),
+      {
+        manifest: read,
+        tree: [root],
+        report,
+      } = await importCadExchangePackage(oc, archive);
+    assert.deepEqual(read, expected);
+    assert.equal(read.version, 2);
+    assert.deepEqual(
+      read.groups.map(({ id }) => id),
+      ['group-drive', 'group-root'],
+    );
+    assert.equal(read.fixedBaseId, 'group-drive');
+    assert.deepEqual(read.joints[0].limits, { min: -Math.PI, max: Math.PI });
+    assert.deepEqual(read.screwDrives, [
+      { id: 'drive', rotaryJointId: 'hinge', linearJointId: 'slide', leadMmPerTurn: 3, direction: -1 },
+    ]);
+
+    const leaves = [];
+    (function walk(nodes) {
+      for (const node of nodes) node.children ? walk(node.children) : leaves.push(node.occurrenceId);
+    })(root.children);
+    assert.deepEqual(leaves, ['left', 'right', 'spare', 'base']);
+    assert.equal(root.children[0].name, 'Antrieb');
+    assert.equal(report.parts.length, 4);
+    // The v2 report still binds the joint rows to the same leaves.
+    assert.deepEqual(
+      report.parts[0].joints.map(({ id }) => id),
+      ['seat'],
+    );
+    assert.deepEqual(
+      report.parts[1].joints.map(({ id }) => id),
+      ['hinge'],
+    );
+    assert.deepEqual(
+      report.parts[2].joints.map(({ id }) => id),
+      ['slide'],
+    );
+
+    // The writer path carries the explicit v2 sections through the same
+    // validated archive and reads back identically.
+    const written = await exportCadExchangePackage(oc, motionCatalog, parts, assemblyTree, {
+        version: 2,
+        groups,
+        joints,
+        screwDrives: drives,
+        fixedBaseId: 'group-drive',
+      }),
+      writtenManifest = JSON.parse(strFromU8(unzipSync(written)['manifest.json']));
+    assert.equal(writtenManifest.version, 2);
+    assert.deepEqual(writtenManifest.groups, validateCadExchangeManifest(motion).groups);
+    assert.deepEqual(writtenManifest.joints, validateCadExchangeManifest(motion).joints);
+    assert.deepEqual(writtenManifest.screwDrives, validateCadExchangeManifest(motion).screwDrives);
+    const writtenRead = await importCadExchangePackage(oc, written);
+    assert.deepEqual(writtenRead.manifest, validateCadExchangeManifest(writtenManifest));
+
+    // v2 with joints but no screw drive and no base needs and uses no fixing.
+    const withoutDrive = { ...geometry.manifest, version: 2, groups, joints };
+    delete withoutDrive.screwDrives;
+    delete withoutDrive.fixedBaseId;
+    const withoutDriveRead = await importCadExchangePackage(
+      oc,
+      await createCadExchangeArchive(withoutDrive, geometry.stepBytes),
+    );
+    assert.equal(Object.hasOwn(withoutDriveRead.manifest, 'screwDrives'), false);
+    assert.equal(Object.hasOwn(withoutDriveRead.manifest, 'fixedBaseId'), false);
+    assert.deepEqual(withoutDriveRead.manifest.groups, validateCadExchangeManifest(motion).groups);
+  } finally {
+    shape.delete();
+  }
+});
+
+test('The shared package reader rejects invalid group anchors and duplicate paths in the STEP tree', async () => {
+  const oc = await loadCadKernel({ print: () => {}, printErr: () => {} }),
+    shape = buildCadRecipe(oc, { type: 'box', size: [10, 6, 4] }),
+    catalog = {
+      definitions: [{ id: 'bearing-a', name: 'Läger' }],
+      occurrences: [
+        { id: 'left', definitionId: 'bearing-a', name: 'Lager' },
+        { id: 'right', definitionId: 'bearing-a', name: 'Lager' },
+        { id: 'spare', definitionId: 'bearing-a', name: 'Lager' },
+      ],
+    },
+    parts = [
+      { occurrenceId: 'left', shape },
+      { occurrenceId: 'right', shape },
+      { occurrenceId: 'spare', shape },
+    ],
+    identity = structuredClone(IDENTITY_TRANSFORM);
+  try {
+    const nested = await exportCadExchangeStep(oc, catalog, parts, {
+        name: 'Baugruppe',
+        children: [{ name: 'Antrieb', children: [{ partIndex: 0 }, { partIndex: 1 }] }, { partIndex: 2 }],
+      }),
+      flat = await exportCadExchangeStep(oc, catalog, parts, {
+        name: 'Baugruppe',
+        children: [{ partIndex: 0 }, { partIndex: 1 }, { partIndex: 2 }],
+      });
+    const archiveOf = (geometry, groups) =>
+      createCadExchangeArchive({ ...geometry.manifest, version: 2, groups }, geometry.stepBytes);
+
+    // spare is a direct child of the root in the flat tree: depth 2 does not exist.
+    await assert.rejects(
+      importCadExchangePackage(
+        oc,
+        await archiveOf(flat, [
+          { id: 'group-deep', anchorOccurrenceId: 'spare', ancestorLevels: 2, worldTransform: identity },
+        ]),
+      ),
+      /Gruppenanker überschreitet die Baumtiefe im geprüften STEP-Baum \(group-deep\)/,
+    );
+    // Depth 1 reaches the root and stays valid.
+    const rootRead = await importCadExchangePackage(
+      oc,
+      await archiveOf(flat, [
+        { id: 'group-root', anchorOccurrenceId: 'spare', ancestorLevels: 1, worldTransform: identity },
+      ]),
+    );
+    assert.deepEqual(
+      rootRead.manifest.groups.map(({ id }) => id),
+      ['group-root'],
+    );
+
+    // Two anchors below the same folder identify the same container path.
+    await assert.rejects(
+      importCadExchangePackage(
+        oc,
+        await archiveOf(nested, [
+          { id: 'group-left', anchorOccurrenceId: 'left', ancestorLevels: 1, worldTransform: identity },
+          { id: 'group-right', anchorOccurrenceId: 'right', ancestorLevels: 1, worldTransform: identity },
+        ]),
+      ),
+      /Doppelter Gruppenpfad im geprüften STEP-Baum \(group-right\)/,
+    );
+    // A different anchor at a different depth is a different path.
+    const distinct = await importCadExchangePackage(
+      oc,
+      await archiveOf(nested, [
+        { id: 'group-folder', anchorOccurrenceId: 'left', ancestorLevels: 1, worldTransform: identity },
+        { id: 'group-root', anchorOccurrenceId: 'right', ancestorLevels: 2, worldTransform: identity },
+      ]),
+    );
+    assert.deepEqual(
+      distinct.manifest.groups.map(({ id }) => id),
+      ['group-folder', 'group-root'],
+    );
   } finally {
     shape.delete();
   }
