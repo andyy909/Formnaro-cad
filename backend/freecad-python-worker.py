@@ -70,7 +70,7 @@ try:
                 for name,content in entries.items():z.writestr(name,content)
                 z.writestr('GuiDocument.xml',ET.tostring(root,encoding='utf-8',xml_declaration=True))
         output['stepReadback']=readback_proof
-    output.update(ok=True,engineVersion='.'.join(App.Version()[:3]),occt=Part.OCC_VERSION,report=report,measurements=measurements,isolation='windows-appcontainer',resultObject=value.Name if not data['inspectOnly'] else None,documentObjects=[dict(name=o.Name,label=o.Label,type=o.TypeId) for o in doc.Objects])
+    output.update(ok=True,engineVersion='.'.join(App.Version()[:3]),occt=Part.OCC_VERSION,report=report,measurements=measurements,isolation=os.environ.get('FORMNARO_CAD_ISOLATION','windows-appcontainer'),resultObject=value.Name if not data['inspectOnly'] else None,documentObjects=[dict(name=o.Name,label=o.Label,type=o.TypeId) for o in doc.Objects])
 except BaseException as e:
     output=dict(ok=False,error=str(e)[:16000],traceback=traceback.format_exc()[-24000:],code='FREECAD_PYTHON_FAILED')
 (job/'result.json').write_text(json.dumps(output,allow_nan=False),encoding='utf-8')

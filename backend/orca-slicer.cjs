@@ -4,7 +4,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawn, execFile } = require('node:child_process');
 const { promisify } = require('node:util');
-const { randomUUID } = require('node:crypto');
+const { randomUUID, createHash } = require('node:crypto');
 const { unzipSync } = require('fflate');
 const { categories, profiles, publicProfiles, stageProfiles } = require('./orca-profiles.cjs');
 
@@ -59,6 +59,9 @@ function cliOverrides(args) {
 
 function sliceFailure(error, directory) {
   const details = String(error.stderr || error.stdout || '').split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+  const dependency = details.find(value => /missing host|libwebkit2gtk|libjavascriptcoregtk|libopengl|libmspack|error while loading shared libraries/i.test(value));
+  if (dependency && process.platform === 'linux')
+    return failure('ORCA_DEPENDENCY', 'OrcaSlicer benötigt zusätzliche Linux-Systembibliotheken. Installiere das Paket für WebKitGTK 4.1 (Debian/Ubuntu: libwebkit2gtk-4.1-0, Fedora: webkit2gtk4.1, Arch: webkit2gtk-4.1) und starte den Auftrag erneut. ' + dependency.replaceAll(directory, 'Orca-Auftrag').slice(0, 400));
   const line = details.find(value => /exclusion area|too (?:large|tall)|outside|collision|invalid option|support|invalid config/i.test(value));
   const reason = line?.replaceAll(directory, 'Orca-Auftrag').slice(0, 480);
   return failure('ORCA_SLICE_FAILED', error.killed ? 'OrcaSlicer hat das Zeitlimit erreicht.' :
@@ -83,9 +86,30 @@ function readSliceStatistics(bytes) {
   return plates;
 }
 
+async function linuxDependencies(exe) {
+  if (process.platform !== 'linux' || !exe) return null;
+  let binary = exe;
+  if (path.basename(exe) === 'AppRun') binary = path.join(path.dirname(exe), 'bin', 'orca-slicer');
+  else if (/[.]AppImage$/i.test(exe)) return null;
+  if (!statFile(binary)) return null;
+  try {
+    const runtimeRoot = path.basename(exe) === 'AppRun' ? path.dirname(exe) : path.dirname(path.dirname(binary));
+    const libraryPath = [path.dirname(binary), path.join(runtimeRoot, 'lib'), path.join(runtimeRoot, 'lib', 'orca-runtime'), process.env.LD_LIBRARY_PATH].filter(Boolean).join(':');
+    const { stdout } = await execute('ldd', [binary], { timeout: 5000, maxBuffer: 2 * 1024 * 1024, env: { ...process.env, LD_LIBRARY_PATH: libraryPath } });
+    const missing = [...new Set((stdout.match(/lib[\w.+-]+\.so[\w.-]*\s+=>\s+not found/g) ?? []).map(line => line.split(/\s+/)[0]))]
+      .filter(name => /webkit|javascriptcore|opengl|mspack/i.test(name));
+    if (!missing.length) return { ok: true, missing: [] };
+    return { ok: false, missing,
+      message: 'OrcaSlicer benötigt WebKitGTK 4.1. Fehlende Systembibliothek: ' + missing.join(', ') +
+        '. Debian/Ubuntu: sudo apt install libwebkit2gtk-4.1-0 libopengl0; Fedora: sudo dnf install webkit2gtk4.1; Arch: sudo pacman -S webkit2gtk-4.1.' };
+  } catch { return null; }
+}
+
 function createOrcaSlicer({ dataDirectory, bridgeDirectory, orcaConfigDirectory, portableRoot = path.join(path.dirname(process.execPath), 'tools', 'orca-slicer'), dialog, window, writeAtomic, run = execute }) {
   const settingsFile = path.join(dataDirectory, 'orca-slicer.json');
-  const systemData = orcaConfigDirectory ?? path.join(process.env.APPDATA || os.homedir(), 'OrcaSlicer');
+  const systemData = orcaConfigDirectory ?? (process.platform === 'linux'
+    ? path.join(process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'), 'OrcaSlicer')
+    : path.join(process.env.APPDATA || os.homedir(), 'OrcaSlicer'));
   let saved = {};
   try {
     const value = JSON.parse(fs.readFileSync(settingsFile, 'utf8'));
@@ -100,7 +124,7 @@ function createOrcaSlicer({ dataDirectory, bridgeDirectory, orcaConfigDirectory,
   function portableVersion() {
     try {
       const value = JSON.parse(fs.readFileSync(manifest, 'utf8')).version;
-      if (portable.versionPattern.test(value) && statFile(path.join(portableRoot, value, 'orca-slicer.exe'))) return value;
+      if (portable.versionPattern.test(value) && statFile(path.join(portableRoot, value, portable.portableExecutableName))) return value;
     } catch { /* No managed installation yet. */ }
     return null;
   }
@@ -113,21 +137,88 @@ function createOrcaSlicer({ dataDirectory, bridgeDirectory, orcaConfigDirectory,
   function executable() {
     if (mode() === 'portable') {
       const version = portableVersion();
-      return version && path.join(portableRoot, version, 'orca-slicer.exe');
+      return version && path.join(portableRoot, version, portable.portableExecutableName);
     }
     return systemExecutable();
   }
   function systemExecutable() {
-    if (process.platform !== 'win32') return undefined;
-    return [saved.executable, process.env.ProgramFiles && path.join(process.env.ProgramFiles, 'OrcaSlicer', 'orca-slicer.exe'),
-      process.env.LOCALAPPDATA && path.join(process.env.LOCALAPPDATA, 'Programs', 'OrcaSlicer', 'orca-slicer.exe')]
-      .find(file => typeof file === 'string' && path.isAbsolute(file) && path.basename(file).toLowerCase() === 'orca-slicer.exe' && statFile(file));
+    if (process.platform === 'win32')
+      return [saved.executable, process.env.ProgramFiles && path.join(process.env.ProgramFiles, 'OrcaSlicer', 'orca-slicer.exe'),
+        process.env.LOCALAPPDATA && path.join(process.env.LOCALAPPDATA, 'Programs', 'OrcaSlicer', 'orca-slicer.exe')]
+        .find(file => typeof file === 'string' && path.isAbsolute(file) && path.basename(file).toLowerCase() === 'orca-slicer.exe' && statFile(file));
+    if (process.platform !== 'linux') return undefined;
+    const home = os.homedir();
+    const pathNames = (process.env.PATH ?? '').split(path.delimiter).filter(Boolean).map(directory => path.join(directory, 'orca-slicer'));
+    const candidates = [saved.executable, '/usr/bin/orca-slicer', '/usr/local/bin/orca-slicer', '/opt/OrcaSlicer/orca-slicer',
+      path.join(home, '.local', 'bin', 'orca-slicer'), path.join(home, 'bin', 'orca-slicer'), ...pathNames];
+    const found = candidates.find(file => typeof file === 'string' && path.isAbsolute(file) && statFile(file) && linuxExecutable(file));
+    if (found) return found;
+    for (const directory of [path.join(home, 'Applications'), path.join(home, 'Downloads'), path.join(home, 'Desktop'), path.join(home, '.local', 'bin')]) {
+      let entries = [];
+      try { entries = fs.readdirSync(directory); } catch { continue; }
+      const appImage = entries.filter(name => /^OrcaSlicer.*[.]AppImage$/i.test(name)).sort().reverse()
+        .map(name => path.join(directory, name)).find(statFile);
+      if (appImage) return appImage;
+    }
+    return undefined;
+  }
+
+  function linuxExecutable(file) {
+    if (process.platform !== 'linux') return true;
+    if (/[.]AppImage$/i.test(file)) return statFile(file);
+    try { fs.accessSync(file, fs.constants.X_OK); return statFile(file); } catch { return false; }
+  }
+
+  function ensureRunnable(exe) {
+    if (process.platform === 'linux' && /[.]AppImage$/i.test(exe)) {
+      try { fs.accessSync(exe, fs.constants.X_OK); }
+      catch { fs.chmodSync(exe, (fs.statSync(exe).mode & 0o777) | 0o111); }
+    }
+    return exe;
+  }
+
+  function appImageCacheRoot(exe) {
+    if (process.platform !== 'linux' || !/[.]AppImage$/i.test(exe ?? '')) return null;
+    const key = createHash('sha256').update(path.resolve(exe)).digest('hex').slice(0, 16);
+    return path.join(dataDirectory, 'orca-resources', key);
+  }
+
+  function appImageProfileRoots(exe) {
+    const root = appImageCacheRoot(exe);
+    return root && statFile(path.join(root, 'resources', 'profiles', 'blacklist.json')) ? [root] : [];
+  }
+
+  async function ensureAppImageProfiles(exe) {
+    const root = appImageCacheRoot(exe);
+    if (!root || appImageProfileRoots(exe).length) return root;
+    await files.mkdir(path.dirname(root), { recursive: true });
+    const temp = await files.mkdtemp(path.join(path.dirname(root), '.extract-'));
+    try {
+      await ensureRunnable(exe);
+      await run(exe, ['--appimage-extract', 'resources/profiles'], { cwd: temp, windowsHide: true, encoding: 'utf8',
+        timeout: 120000, maxBuffer: 2 * 1024 * 1024, env: { ...process.env } });
+      const source = path.join(temp, 'squashfs-root');
+      await files.access(path.join(source, 'resources', 'profiles'));
+      await files.mkdir(root, { recursive: true });
+      fs.cpSync(source, root, { recursive: true, verbatimSymlinks: true });
+      return root;
+    } catch { return null; }
+    finally { await files.rm(temp, { recursive: true, force: true }).catch(() => {}); }
+  }
+
+  function nativeEnvironment(exe, gui = false) {
+    const env = { ...process.env };
+    if (process.platform === 'linux') {
+      if (/[.]AppImage$/i.test(exe)) env.APPIMAGE_EXTRACT_AND_RUN = '1';
+      if (!gui) env.QT_QPA_PLATFORM = 'offscreen';
+    }
+    return env;
   }
 
   function installed() {
     const exe = executable();
-    if (!exe) throw failure('ORCA_UNAVAILABLE', 'OrcaSlicer wurde nicht gefunden. Wähle orca-slicer.exe im 3D-Druck-Dialog.');
-    return exe;
+    if (!exe) throw failure('ORCA_UNAVAILABLE', 'OrcaSlicer wurde nicht gefunden. Wähle die OrcaSlicer-Datei im 3D-Druck-Dialog.');
+    return ensureRunnable(exe);
   }
 
   function persist(update) {
@@ -139,7 +230,7 @@ function createOrcaSlicer({ dataDirectory, bridgeDirectory, orcaConfigDirectory,
 
   async function catalog() {
     const exe = installed();
-    return profiles(exe, profileDirectory(exe), saved.picks?.[profileKey()] ?? (mode() === 'system' && !saved.picks ? saved : {}));
+    return profiles(exe, profileDirectory(exe), saved.picks?.[profileKey()] ?? (mode() === 'system' && !saved.picks ? saved : {}), appImageProfileRoots(exe));
   }
 
   function profileKey() {
@@ -227,7 +318,7 @@ function createOrcaSlicer({ dataDirectory, bridgeDirectory, orcaConfigDirectory,
           '--load-settings', process + ';' + machine, '--load-filaments', filament, '--load-defaultfila',
           '--arrange', '1', '--allow-rotations=0', '--ensure-on-bed', '--slice', '0',
           '--export-statistics', '--outputdir', directory, '--export-3mf', path.basename(output), ...overrides, input],
-        { cwd: directory, windowsHide: true, encoding: 'utf8', timeout: 300000, maxBuffer: 2 * 1024 * 1024, signal: localSignal });
+        { cwd: directory, windowsHide: true, encoding: 'utf8', timeout: 300000, maxBuffer: 2 * 1024 * 1024, signal: localSignal, env: nativeEnvironment(exe) });
       } catch (error) {
         localSignal.throwIfAborted();
         throw sliceFailure(error, directory);
@@ -267,8 +358,9 @@ function createOrcaSlicer({ dataDirectory, bridgeDirectory, orcaConfigDirectory,
     return new Promise((resolve, reject) => {
       const args = ['--datadir', profileDir];
       if (file) args.push(file);
-      const child = spawn(exe, args, { cwd: path.dirname(exe), detached: true, stdio: 'ignore',
-        env: bridgeDirectory ? { ...process.env, FORMNARO_ORCA_CONNECTION_FILE: path.join(bridgeDirectory, 'ai-bridge.json') } : process.env });
+      const environment = nativeEnvironment(exe, true);
+      if (bridgeDirectory) environment.FORMNARO_ORCA_CONNECTION_FILE = path.join(bridgeDirectory, 'ai-bridge.json');
+      const child = spawn(exe, args, { cwd: path.dirname(exe), detached: true, stdio: 'ignore', env: environment });
       child.once('error', reject);
       child.once('spawn', () => { child.unref(); resolve(); });
     });
@@ -276,15 +368,17 @@ function createOrcaSlicer({ dataDirectory, bridgeDirectory, orcaConfigDirectory,
 
   async function setup() {
     const exe = executable();
-    const state = { available: !!exe, supported: process.platform === 'win32', busy: !!active || !!installation, mode: mode(), portableVersion: portableVersion(),
+    const state = { available: !!exe, supported: portable.supportedPlatform, busy: !!active || !!installation, mode: mode(), portableVersion: portableVersion(),
       version: mode() === 'portable' ? portableVersion() : await portable.systemVersion(exe),
       latestVersion: lastRelease?.version, updateAvailable: !!lastRelease && portable.isNewer(lastRelease.version, portableVersion()), executable: exe, profileDir: profileDirectory(exe),
       pluginPresent: statFile(path.join(profileDirectory(exe), 'orca_plugins/formnaro_chat/orca-formnaro-chat.py')) === true,
       connected: Date.now() - (contacts.get(mode()) ?? 0) < 6000,
       recent: [...recent.values()].reverse().flatMap(value => value.receipt ? [value.receipt] : []) };
     if (!exe) return state;
+    await ensureAppImageProfiles(exe);
     const snapshot = await catalog();
-    return { ...state, choices: publicProfiles(snapshot), defaults: snapshot.defaults };
+    const dependencies = await linuxDependencies(exe);
+    return { ...state, ...(dependencies ? { dependencies } : {}), choices: publicProfiles(snapshot), defaults: snapshot.defaults };
   }
 
   async function agentRequest(args, { signal, rpc } = {}) {
@@ -318,7 +412,7 @@ function createOrcaSlicer({ dataDirectory, bridgeDirectory, orcaConfigDirectory,
       changeMode({mode: args.mode});
       return setup();
     }
-    if (keysOnly(args,['action']) && args.action === 'installPortable' && process.platform === 'win32') {
+    if (keysOnly(args,['action']) && args.action === 'installPortable' && portable.supportedPlatform) {
       if (active || installation) throw Error('Ein Orca-Auftrag läuft.');
       installation = new AbortController();
       installProgress = 'Release wird geprüft …';
@@ -357,9 +451,10 @@ function createOrcaSlicer({ dataDirectory, bridgeDirectory, orcaConfigDirectory,
         const normalized = bytes => bytes.toString('utf8').replaceAll('\r\n', '\n');
         if (normalized(existing) === normalized(plugin)) return true;
         const previous = selectedMode === 'portable'
-          ? ['317504c62a05c5230a2b0098a07ef403bc99c2c121c689281a8c378bc4f7a34e']
+          ? ['317504c62a05c5230a2b0098a07ef403bc99c2c121c689281a8c378bc4f7a34e', 'ce17609412dbb4f4df05077db44ce1e3c30a980edcaa81e710bd8847c5992375']
           : ['2539024188a29bfcf16bcae86b683b60b535d6fa15df2e27b56283edafe29404',
-             'e2a47af9efdde0153f5634d7550403fa4cf544a29bf5b7f1e40e3ee0b06ef478'];
+             'e2a47af9efdde0153f5634d7550403fa4cf544a29bf5b7f1e40e3ee0b06ef478',
+             'ce17609412dbb4f4df05077db44ce1e3c30a980edcaa81e710bd8847c5992375'];
         const digest = require('node:crypto').createHash('sha256').update(normalized(existing)).digest('hex');
         if (!previous.includes(digest))
           throw failure('ORCA_PLUGIN', 'Im Orca-Pluginordner liegt eine andere Version. Bitte über Orcas Pluginverwaltung aktualisieren.');
@@ -369,14 +464,19 @@ function createOrcaSlicer({ dataDirectory, bridgeDirectory, orcaConfigDirectory,
       }
       return true;
     }
-    if (keysOnly(args, ['action']) && args.action === 'chooseExecutable' && process.platform === 'win32') {
+    if (keysOnly(args, ['action']) && args.action === 'chooseExecutable' && portable.supportedPlatform) {
       if (active || installation) throw failure('ORCA_BUSY', 'Ein Orca-Auftrag läuft bereits.');
-      const result = await dialog.showOpenDialog(window, { title: 'orca-slicer.exe auswählen',
-        properties: ['openFile'], filters: [{ name: 'OrcaSlicer', extensions: ['exe'] }] });
+      const windows = process.platform === 'win32';
+      const result = await dialog.showOpenDialog(window, windows
+        ? { title: 'orca-slicer.exe auswählen', properties: ['openFile'], filters: [{ name: 'OrcaSlicer', extensions: ['exe'] }] }
+        : { title: 'OrcaSlicer auswählen', properties: ['openFile'], filters: [{ name: 'OrcaSlicer', extensions: ['AppImage', 'appimage'] }, { name: 'Alle Dateien', extensions: ['*'] }] });
       if (!result.canceled) {
         const file = result.filePaths[0];
-        if (!statFile(file) || path.basename(file).toLowerCase() !== 'orca-slicer.exe')
-          throw failure('ORCA_INPUT', 'Bitte die Datei orca-slicer.exe auswählen.');
+        const name = path.basename(file);
+        const valid = windows ? name.toLowerCase() === 'orca-slicer.exe'
+          : statFile(file) && (/[.]AppImage$/i.test(name) || /^(?:orca[-_ ]?slicer|apprun)$/i.test(name) || linuxExecutable(file));
+        if (!valid) throw failure('ORCA_INPUT', windows ? 'Bitte die Datei orca-slicer.exe auswählen.'
+          : 'Bitte eine OrcaSlicer-AppImage oder das Programm AppRun auswählen.');
         if (active || installation) throw Error('Ein Orca-Auftrag läuft.');
         const version = portableVersion();
         const location = path.relative(portableRoot, file).split(path.sep);

@@ -159,7 +159,10 @@
     "test:surfaces": "node --test --test-concurrency=1 tests/cad-surfaces.test.mjs tests/freecad-surfaces.test.cjs tests/surfaces-release-config.test.mjs",
     "setup:windows-dictation": "node scripts/setup-windows-dictation.mjs",
     "prebuild": "node scripts/setup-windows-dictation.mjs",
-    "module:graph": "node scripts/module-graph.mjs"
+    "module:graph": "node scripts/module-graph.mjs",
+    "setup:cad-runtime:linux": "node scripts/setup-freecad-runtime-linux.mjs",
+    "package:linux": "node scripts/package-linux.mjs",
+    "verify:linux-package": "node scripts/verify-linux-package.mjs"
   },
   "dependencies": {
     "fflate": "0.8.3",

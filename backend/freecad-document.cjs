@@ -36,7 +36,7 @@ async function runDocument(value,{signal,exe,timeout=300000}={}){
   const read=async n=>{const file=path.join(job,n),s=await fs.lstat(file);if(!s.isFile()||s.isSymbolicLink()||s.size>LIMIT||path.dirname(await fs.realpath(file))!==await fs.realpath(job))fail('Ungültige native FCStd-Ergebnisdatei.');return fs.readFile(file);};
   const result=JSON.parse(await read('result.json'));
   if(!result.ok)throw Object.assign(Error(result.error),{code:result.code??'FREECAD_DOCUMENT_FAILED',feedback:{traceback:result.traceback}});
-  if(result.sourceDigest!==documentJob.sourceDigest||result.isolation!=='windows-appcontainer')fail('FCStd-Antwort gehört nicht zum aktuellen Quelldokument.');
+  if(result.sourceDigest!==documentJob.sourceDigest||!(result.isolation==='windows-appcontainer'||/^linux-(?:bwrap|subprocess)$/.test(result.isolation??'')))fail('FCStd-Antwort gehört nicht zum aktuellen Quelldokument.');
   if(documentJob.action==='export')return {...result,stepBase64:(await read('result.step')).toString('base64')};
   if(documentJob.action==='edit')return {...result,stepBase64:(await read('result.step')).toString('base64'),documentBase64:(await read('result.FCStd')).toString('base64')};
   return result;

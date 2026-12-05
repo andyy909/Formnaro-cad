@@ -8,10 +8,33 @@ const { execFile } = require('node:child_process');
 const extract = require('node:util').promisify(execFile);
 const repository = 'OrcaSlicer/OrcaSlicer';
 const versionPattern = /^v\d+\.\d+\.\d+$/;
+const supportedPlatform = process.platform === 'win32' || process.platform === 'linux';
+const portableExecutableName = process.platform === 'linux' ? 'AppRun' : 'orca-slicer.exe';
 
 const versionCache = new Map();
 async function systemVersion(exe) {
-  if (!exe || process.platform !== 'win32') return null;
+  if (!exe) return null;
+  if (process.platform === 'linux') {
+    if (versionCache.has(exe)) return versionCache.get(exe);
+    let version = null;
+    for (const name of [path.basename(exe), path.basename(path.dirname(exe))]) {
+      const match = name.match(/[Vv](\d+\.\d+\.\d+)/);
+      if (match) { version = 'v' + match[1]; break; }
+    }
+    if (!version) {
+      try {
+        if (/[.]AppImage$/i.test(exe)) await fs.chmod(exe, (await fs.stat(exe)).mode | 0o111);
+        const environment = { ...process.env };
+        if (/[.]AppImage$/i.test(exe)) environment.APPIMAGE_EXTRACT_AND_RUN = '1';
+        const { stdout } = await extract(exe, ['--help'], { windowsHide: true, timeout: 8000, maxBuffer: 2 * 1024 * 1024, env: environment });
+        const match = stdout.match(/OrcaSlicer-(\d+\.\d+\.\d+)/);
+        if (match) version = 'v' + match[1];
+      } catch { /* Missing host libraries or a non-Orca executable. */ }
+    }
+    versionCache.set(exe, version);
+    return version;
+  }
+  if (process.platform !== 'win32') return null;
   if (versionCache.has(exe)) return versionCache.get(exe);
   const reg = path.join(process.env.SystemRoot, 'System32', 'reg.exe');
   for (const hive of ['HKLM','HKCU']) {
@@ -40,13 +63,37 @@ async function latest(signal) {
   const release = await response.json();
   const version = release.tag_name;
   if (!versionPattern.test(version) || release.draft || release.prerelease) throw Error('Kein stabiles Orca-Release gefunden.');
-  const arch = { x64: 'x64', arm64: 'arm64' }[process.arch];
-  const name = 'OrcaSlicer_Windows_' + version.toUpperCase() + '_' + arch + '_portable.zip';
-  const asset = release.assets?.find(a => a.name.toLowerCase() === name.toLowerCase());
-  if (!arch || !asset || !/^sha256:[a-f0-9]{64}$/.test(asset.digest) || !Number.isSafeInteger(asset.size) || asset.size <= 0 ||
+  const asset = releaseAsset(release, version);
+  if (!asset || !/^sha256:[a-f0-9]{64}$/.test(asset.digest) || !Number.isSafeInteger(asset.size) || asset.size <= 0 ||
       asset.browser_download_url !== 'https://github.com/' + repository + '/releases/download/' + version + '/' + asset.name)
-    throw Error('Kein passendes Windows-Archiv mit SHA-256 für diesen PC.');
+    throw Error('Kein passendes Orca-Archiv mit SHA-256 für diesen PC und dieses Betriebssystem.');
   return { version, url: asset.browser_download_url, digest: asset.digest.slice(7), size: asset.size };
+}
+
+
+function releaseAsset(release, version) {
+  const assets = Array.isArray(release.assets) ? release.assets : [];
+  const tag = version.toUpperCase();
+  if (process.platform === 'win32') {
+    const arch = { x64: 'x64', arm64: 'arm64' }[process.arch];
+    if (!arch) return null;
+    const name = 'OrcaSlicer_Windows_' + tag + '_' + arch + '_portable.zip';
+    return assets.find(asset => asset.name.toLowerCase() === name.toLowerCase()) ?? null;
+  }
+  if (process.platform === 'linux') {
+    if (!['x64', 'arm64'].includes(process.arch)) return null;
+    const suffix = process.arch === 'arm64' ? 'aarch64_' : '';
+    const names = ['OrcaSlicer_Linux_AppImage_Ubuntu2404_' + suffix + tag + '.AppImage'];
+    if (process.arch === 'x64') names.push('OrcaSlicer_Linux_AppImage_Ubuntu2404_x86_64_' + tag + '.AppImage');
+    for (const name of names) {
+      const asset = assets.find(value => value.name.toLowerCase() === name.toLowerCase());
+      if (asset) return asset;
+    }
+    return assets.find(asset => /^OrcaSlicer_Linux_AppImage_/i.test(asset.name) &&
+      asset.name.toLowerCase().endsWith(tag.toLowerCase() + '.appimage') &&
+      (process.arch === 'arm64' ? /(?:aarch64|arm64)/i.test(asset.name) : !/(?:aarch64|arm64)/i.test(asset.name))) ?? null;
+  }
+  return null;
 }
 
 async function install(root, release, signal, report) {
@@ -56,12 +103,12 @@ async function install(root, release, signal, report) {
   try {
     const prior = JSON.parse(await fs.readFile(path.join(destination, receipt), 'utf8'));
     if (prior.digest === release.digest && prior.version === release.version) {
-      await fs.access(path.join(destination, 'orca-slicer.exe'));
+      await fs.access(path.join(destination, portableExecutableName));
       return destination;
     }
   } catch { /* First installation. Existing unrelated directories are preserved. */ }
   const temp = await fs.mkdtemp(path.join(root, '.installation-'));
-  const archive = path.join(temp, 'release.zip');
+  const archive = path.join(temp, process.platform === 'linux' ? 'release.AppImage' : 'release.zip');
   try {
     const download = await fetch(release.url, { signal: AbortSignal.any([signal, AbortSignal.timeout(900000)]) });
     if (!download.ok) throw Error('Download fehlgeschlagen (GitHub ' + download.status + ').');
@@ -79,12 +126,19 @@ async function install(root, release, signal, report) {
     report('OrcaSlicer wird entpackt …');
     const unpacked = path.join(temp, 'programm');
     await fs.mkdir(unpacked);
-    await extract(path.join(process.env.SystemRoot, 'System32', 'tar.exe'), ['-xf', archive, '-C', unpacked],
-      { windowsHide: true, signal, timeout: 300000 });
     let folder = unpacked;
-    const children = await fs.readdir(folder, { withFileTypes: true });
-    if (children.length === 1 && children[0].isDirectory()) folder = path.join(folder, children[0].name);
-    for (const item of ['orca-slicer.exe','OrcaSlicer.dll','resources/profiles']) await fs.access(path.join(folder,item));
+    if (process.platform === 'linux') {
+      await fs.chmod(archive, 0o755);
+      await extract(archive, ['--appimage-extract'], { cwd: unpacked, signal, timeout: 300000 });
+      folder = path.join(unpacked, 'squashfs-root');
+      for (const item of ['AppRun','bin/orca-slicer']) await fs.access(path.join(folder,item));
+    } else {
+      await extract(path.join(process.env.SystemRoot, 'System32', 'tar.exe'), ['-xf', archive, '-C', unpacked],
+        { windowsHide: true, signal, timeout: 300000 });
+      const children = await fs.readdir(folder, { withFileTypes: true });
+      if (children.length === 1 && children[0].isDirectory()) folder = path.join(folder, children[0].name);
+      for (const item of ['orca-slicer.exe','OrcaSlicer.dll','resources/profiles']) await fs.access(path.join(folder,item));
+    }
     signal.throwIfAborted();
     await fs.writeFile(path.join(folder, receipt), JSON.stringify(release), {flag:'wx'});
     await fs.rename(folder, destination);
@@ -102,4 +156,4 @@ function isNewer(candidate, current) {
   return index >= 0 && next[index] > old[index];
 }
 
-module.exports = { latest, install, versionPattern, systemVersion, isNewer };
+module.exports = { latest, install, versionPattern, systemVersion, isNewer, releaseAsset, portableExecutableName, supportedPlatform };

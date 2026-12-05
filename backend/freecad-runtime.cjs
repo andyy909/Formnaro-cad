@@ -5,31 +5,67 @@ const message='Die integrierte CAD-Laufzeit fehlt oder ist beschädigt. Formnaro
 const fail=detail=>Object.assign(Error(message+(detail?' ('+detail+')':'')),{code:'FREECAD_RUNTIME_INVALID'});
 function readManifest(root){const bytes=fs.readFileSync(path.join(root,'manifest.json'));if(isPackaged()&&createHash('sha256').update(bytes).digest('hex')!==require('./freecad-runtime-pin.json').sha256)throw fail('Manifestprüfsumme');return JSON.parse(bytes);}
 function isPackaged(){return !!process.versions.electron&&!!require('electron').app?.isPackaged;}
-function runtimeRoot(){return isPackaged()?path.join(process.resourcesPath,'freecad'):path.resolve(__dirname,'../freecad-runtime/runtime');}
+function runtimeRoot(){
+ const override=process.env.FORMNARO_FREECAD_RUNTIME;
+ if(override)return path.resolve(override);
+ return isPackaged()?path.join(process.resourcesPath,'freecad'):path.resolve(__dirname,process.platform==='linux'?'../freecad-runtime/linux':'../freecad-runtime/runtime');
+}
 function external(){
  for(const root of [process.env.ProgramFiles,process.env['ProgramFiles(x86)']].filter(Boolean)){
   let names=[];try{names=fs.readdirSync(root).filter(n=>/^FreeCAD(?:[ ._-]|$)/i.test(n)).sort().reverse();}catch{}
   for(const name of names){const file=path.join(root,name,'bin/FreeCADCmd.exe');if(fs.existsSync(file))return file;}
  }return null;
 }
+// Manifests produced for the Windows bundle carry the Windows core files. Tests
+// and older fixtures omit the explicit platform field, so the core file names
+// decide which layout is being inspected.
+function manifestPlatform(manifest){
+ if(manifest?.platform==='linux')return 'linux';
+ if(Array.isArray(manifest?.files)&&manifest.files.some(row=>String(row.file).toLowerCase()==='bin/freecadcmd.exe'))return 'win32';
+ return process.platform;
+}
+const windowsCoreFiles=['bin/FreeCADCmd.exe','bin/FreeCAD.exe','bin/FreeCAD.pyd','bin/FreeCADApp.dll','bin/FreeCADBase.dll','bin/FreeCADGui.dll','bin/FreeCADGui.pyd','bin/python3.dll','bin/python311.dll','lib/Part.pyd','lib/Sketcher.pyd','lib/Mesh.pyd','lib/MeshPart.pyd','lib/Import.pyd','lib/Surface.pyd','formnaro-container.exe'];
+function coreFiles(manifest){
+ const platform=manifestPlatform(manifest);
+ if(platform==='linux')return Array.isArray(manifest.coreFiles)&&manifest.coreFiles.length?manifest.coreFiles:['AppRun','usr/bin/freecadcmd','usr/bin/freecad'];
+ return windowsCoreFiles;
+}
+function executableFor(manifest,root){
+ const platform=manifestPlatform(manifest);
+ return path.join(root,platform==='linux'?(manifest.executable??'usr/bin/freecadcmd'):'bin/FreeCADCmd.exe');
+}
 function resolveRuntime({root=runtimeRoot(),packaged=isPackaged(),findExternal=external}={}){
  if(fs.existsSync(root)||packaged){
   try{
-   const m=readManifest(root);
-   if(m.schema!==1||m.version!=='1.1.4'||!Array.isArray(m.files)||!m.files.length)throw fail('Manifest');
-   for(const file of ['bin/FreeCADCmd.exe','bin/FreeCAD.exe','bin/python311.dll','formnaro-container.exe'])if(!fs.statSync(path.join(root,file)).isFile()||!m.files.some(row=>row.file.toLowerCase()===file.toLowerCase()))throw fail(file);
-   return {available:true,executable:path.join(root,'bin/FreeCADCmd.exe'),root,version:m.version,bundled:true,externalInstallation:false};
-  }catch(e){return {available:false,executable:null,root,bundled:true,externalInstallation:false,error:message,code:'FREECAD_RUNTIME_INVALID'};}
+   const manifest=readManifest(root);
+   if(manifest.schema!==1||manifest.version!=='1.1.4'||!Array.isArray(manifest.files)||!manifest.files.length)throw fail('Manifest');
+   const platform=manifestPlatform(manifest);
+   if(platform!=='win32'&&platform!=='linux')throw fail('Plattform');
+   const required=platform==='linux'?coreFiles(manifest):['bin/FreeCADCmd.exe','bin/FreeCAD.exe','bin/python311.dll','formnaro-container.exe'];
+   for(const file of required){
+    let isFile=false;try{isFile=fs.statSync(path.join(root,file)).isFile();}catch{}
+    if(!isFile||!manifest.files.some(row=>String(row.file).toLowerCase()===file.toLowerCase()))throw fail(file);
+   }
+   return {available:true,executable:executableFor(manifest,root),root,version:manifest.version,bundled:true,externalInstallation:false,platform};
+  }catch(e){return {available:false,executable:null,root,bundled:true,externalInstallation:false,platform:process.platform,error:message,code:'FREECAD_RUNTIME_INVALID'};}
  }
- const executable=findExternal();return {available:!!executable,executable,bundled:false,externalInstallation:!!executable};
+ const executable=findExternal();
+ return {available:!!executable,executable,bundled:false,externalInstallation:!!executable,platform:process.platform};
 }
-const startupFiles=new Set(['bin/freecadcmd.exe','bin/freecad.exe','bin/freecad.pyd','bin/freecadapp.dll','bin/freecadbase.dll','bin/freecadgui.dll','bin/freecadgui.pyd','bin/python3.dll','bin/python311.dll','lib/part.pyd','lib/sketcher.pyd','lib/mesh.pyd','lib/meshpart.pyd','lib/import.pyd','lib/surface.pyd','formnaro-container.exe']);
 async function verifyRuntime(root=runtimeRoot(),{signal,background=!!process.versions.electron,startupOnly=false}={}){
  signal?.throwIfAborted();
  let manifest;try{manifest=readManifest(root);}catch{throw fail('Manifest');}
  if(manifest.schema!==1||manifest.version!=='1.1.4'||!Array.isArray(manifest.files)||!manifest.files.length)throw fail('Manifest');
- const totalFiles=manifest.files.length;manifest={...manifest,totalFiles,scope:startupOnly?'startup-core':'complete',files:startupOnly?manifest.files.filter(row=>typeof row.file==='string'&&startupFiles.has(row.file.toLowerCase())):manifest.files};
- if(!manifest.files.length||startupOnly&&(manifest.files.length!==startupFiles.size||new Set(manifest.files.map(row=>row.file.toLowerCase())).size!==startupFiles.size))throw fail('Kernkomponenten');
+ const totalFiles=manifest.files.length;
+ if(startupOnly){
+  const required=new Set(coreFiles(manifest).map(name=>name.toLowerCase()));
+  const rows=manifest.files.filter(row=>typeof row.file==='string'&&required.has(row.file.toLowerCase()));
+  if(rows.length!==required.size||new Set(rows.map(row=>row.file.toLowerCase())).size!==required.size)throw fail('Kernkomponenten');
+  manifest={...manifest,totalFiles,scope:'startup-core',files:rows};
+ }else{
+  manifest={...manifest,totalFiles,scope:'complete'};
+ }
+ if(!manifest.files.length)throw fail('Kernkomponenten');
  if(!background)return require('./freecad-integrity-worker.cjs').verifyFiles(root,manifest,{signal});
  // Use the already delivered executable in its Node mode: file I/O is then
  // independent of Electron's live message loop, including worker-thread I/O.
@@ -39,7 +75,8 @@ async function verifyRuntime(root=runtimeRoot(),{signal,background=!!process.ver
  try{
  const script=path.join(host,'verify.cjs');await fs.promises.writeFile(script,source,{flag:'wx'});signal?.throwIfAborted();
  return await new Promise((resolve,reject)=>{
-  const env={ELECTRON_RUN_AS_NODE:'1',FORMNARO_INTEGRITY_CHILD:'1'};for(const key of ['SystemRoot','WINDIR','SystemDrive','TEMP','TMP'])if(process.env[key])env[key]=process.env[key];
+  const env={ELECTRON_RUN_AS_NODE:'1',FORMNARO_INTEGRITY_CHILD:'1'};
+  for(const key of ['SystemRoot','WINDIR','SystemDrive','TEMP','TMP','HOME','PATH','LANG','LC_ALL','XDG_RUNTIME_DIR'])if(process.env[key])env[key]=process.env[key];
   const child=spawn(process.execPath,[script,'formnaro-integrity',root],{env,windowsHide:true,stdio:['pipe','pipe','pipe']});let done=false,stdout='',stderr='';
   const finish=(error,value)=>{if(done)return;done=true;signal?.removeEventListener('abort',abort);if(error)reject(error);else resolve(value);};
   const abort=()=>{if(!done)child.kill();};
@@ -71,4 +108,4 @@ async function prepareRuntime(exe,{signal}={}){
  }
  return s;
 }
-module.exports={resolveRuntime,verifyRuntime,prepareRuntime,runtimeRoot,message};
+module.exports={resolveRuntime,verifyRuntime,prepareRuntime,runtimeRoot,message,manifestPlatform};

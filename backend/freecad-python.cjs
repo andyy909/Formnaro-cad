@@ -22,7 +22,18 @@ async function execute(exe,args,{cwd,env,signal,timeout=300000}={}){
  });
 }
 async function runPythonJob({job,exe,script,inputs,inspectOnly,signal,timeout,documentJob,planJob}){
- if(process.platform!=='win32')throw failure('Die vollständige lokale FreeCAD-Python-Umgebung benötigt zurzeit Windows. Die vorhandenen CAD-Pläne bleiben verfügbar.','FREECAD_PYTHON_UNAVAILABLE');
+ if(!['win32','linux'].includes(process.platform))throw failure('Die vollständige lokale FreeCAD-Python-Umgebung benötigt zurzeit Windows oder Linux. Die vorhandenen CAD-Pläne bleiben verfügbar.','FREECAD_PYTHON_UNAVAILABLE');
+ if(process.platform==='linux'){
+  const runtime=await require('./freecad-runtime.cjs').prepareRuntime(exe,{signal});
+  const workerName=planJob?'freecad-worker.py':documentJob?'freecad-document-worker.py':'freecad-python-worker.py';
+  for(const file of [workerName,'formnaro_freecad.py'])await fs.writeFile(path.join(job,file===workerName?'worker.py':file),await fs.readFile(path.join(__dirname,file)));
+  for(const [name,code]of Object.entries(script.modules??{}))await fs.writeFile(path.join(job,name),code);
+  await fs.writeFile(path.join(job,'user.py'),script.code);await fs.writeFile(path.join(job,'input.json'),JSON.stringify(planJob??(documentJob?{documentJob}:{script,inspectOnly,inputs})));
+  let worker=path.join(job,'worker.py');
+  if(script.gui){exe=path.join(runtime.root,'usr/bin/freecad');worker=path.join(job,'worker.FCMacro');await fs.writeFile(worker,"from pathlib import Path\nimport sys\nsys.path.insert(0,str(Path.cwd()))\nimport FreeCADGui\nfrom PySide import QtCore\ntry:\n exec(compile((Path.cwd()/'worker.py').read_text(encoding='utf-8'),str(Path.cwd()/'worker.py'),'exec'),{'__file__':str(Path.cwd()/'worker.py'),'__name__':'__main__'})\nfinally:\n QtCore.QTimer.singleShot(0,FreeCADGui.getMainWindow().close)\n");}
+  await require('./freecad-linux.cjs').run({exe,runtime,job,worker,gui:!!script.gui,signal,timeout});
+  return;
+ }
  const host=await fs.mkdtemp(path.join(path.dirname(job),'formnaro-cad-host-'));
  try{
  const runtime=await require('./freecad-runtime.cjs').prepareRuntime(exe,{signal});
@@ -44,7 +55,7 @@ async function runPythonJob({job,exe,script,inputs,inspectOnly,signal,timeout,do
  // unrelated application variables never reach the native Python process.
  const env={};for(const k of ['SystemRoot','WINDIR','SystemDrive','ComSpec','ProgramData','ProgramFiles','ProgramFiles(x86)','LOCALAPPDATA','USERPROFILE','USERNAME','USERDOMAIN','OS','PROCESSOR_ARCHITECTURE','NUMBER_OF_PROCESSORS','PATHEXT'])if(process.env[k])env[k]=process.env[k];
  Object.assign(env,{PATH:path.dirname(exe)+';'+path.join(process.env.WINDIR,'System32'),TEMP:job,TMP:job,HOME:job,APPDATA:job,FREECAD_USER_HOME:job,FREECAD_USER_DATA:job,FREECAD_USER_TEMP:job,FORMNARO_FREECAD_JOB:job,PYTHONDONTWRITEBYTECODE:'1',QT_QPA_PLATFORM:'offscreen'});
- let worker=path.join(job,'worker.py');if(script.gui){exe=path.join(path.dirname(exe),'FreeCAD.exe');worker=path.join(job,'worker.FCMacro');await fs.writeFile(worker,"from pathlib import Path\nimport FreeCADGui\nfrom PySide import QtCore\ntry:\n exec(compile((Path.cwd()/'worker.py').read_text(encoding='utf-8'),str(Path.cwd()/'worker.py'),'exec'),{'__file__':str(Path.cwd()/'worker.py'),'__name__':'__main__'})\nfinally:\n QtCore.QTimer.singleShot(0,FreeCADGui.getMainWindow().close)\n");}
+ let worker=path.join(job,'worker.py');if(script.gui){exe=path.join(path.dirname(exe),'FreeCAD.exe');worker=path.join(job,'worker.FCMacro');await fs.writeFile(worker,"from pathlib import Path\nimport sys\nsys.path.insert(0,str(Path.cwd()))\nimport FreeCADGui\nfrom PySide import QtCore\ntry:\n exec(compile((Path.cwd()/'worker.py').read_text(encoding='utf-8'),str(Path.cwd()/'worker.py'),'exec'),{'__file__':str(Path.cwd()/'worker.py'),'__name__':'__main__'})\nfinally:\n QtCore.QTimer.singleShot(0,FreeCADGui.getMainWindow().close)\n");}
  const containerName='formnaro.cad.'+require('node:crypto').randomUUID().replaceAll('-','');
  try{await execute(path.join(host,'container.exe'),[exe,job,worker,containerName],{cwd:job,env,signal,timeout});}
   catch(error){try{const f=path.join(job,'process.log'),stat=await fs.lstat(f);if(stat.isFile()&&!stat.isSymbolicLink()&&stat.size<=64000&&path.dirname(await fs.realpath(f))===await fs.realpath(job))error.message+='\n'+(await fs.readFile(f,'utf8')).slice(-12000);}catch{}throw error;}

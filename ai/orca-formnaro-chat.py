@@ -20,7 +20,8 @@ import orca
 
 
 INSTANCE = "system"
-DEFAULT_PROFILE = Path(os.environ.get("APPDATA", str(Path.home()))) / "offlinecad"
+CONFIG_HOME = Path(os.environ.get("XDG_CONFIG_HOME") or (Path.home() / ".config"))
+DEFAULT_PROFILE = Path(os.environ.get("APPDATA") or CONFIG_HOME) / "offlinecad"
 CONNECTION = Path(os.environ.get("FORMNARO_ORCA_CONNECTION_FILE", DEFAULT_PROFILE / "ai-bridge.json"))
 MAX_REPLY = 384_000
 DISCONNECTED = "Formnaro starten und im Agenten-Chat die lokale Verbindung einschalten."

@@ -4,6 +4,97 @@ Der reproduzierbare Paketlauf auf einem Windows-Runner ist in
 [WINDOWS-CI-BUILD.md](WINDOWS-CI-BUILD.md) beschrieben. Der Linux-CI-Job baut
 weiterhin keine Windows-Ausgabe.
 
+## Native Linux-Ausgabe
+
+Formnaro lässt sich ohne Wine als natives Linux-x64-Paket bauen. Der Bau lädt
+die offizielle FreeCAD-1.1.4-AppImage einmalig, entpackt sie und erzeugt eine
+eigene Integritätsliste. Die Windows-Paketierung bleibt davon unberührt.
+
+```
+npm ci
+npm run build
+node scripts/setup-freecad-runtime-linux.mjs
+npm run package:linux -- r1
+```
+
+`setup:cad-runtime:linux` ist die Kurzform des zweiten Schritts. Die Ausgabe
+liegt unter `output/Formnaro-v<VERSION>-r<N>-Linux/`. Das Programm wird mit
+`Formnaro-linux-x64/Formnaro` oder `Formnaro starten.sh` gestartet. Die
+FreeCAD-Laufzeit läuft mit einer Bubblewrap-Sandbox, sofern der Rechner
+unprivilegierte Namespaces erlaubt; andernfalls mit einem isolierten
+temporären Benutzerverzeichnis. Der separate STL-Konverter wird für Linux
+getrennt gebaut und in `resources/converter` abgelegt.
+
+Die Linux-Buildnummer steht im Argument, zum Beispiel `r9`. Fenster und
+Anleitung zeigen dann **Formnaro 0.157.1 · Linux Build 9**. Das Paket wird
+zusätzlich als `output/Formnaro-v<VERSION>-r<N>-Linux-x64.tar.gz` mit einer
+gleichnamigen `.sha256`-Datei und einem Baubericht geschrieben. Für die
+Abnahme wird das Archiv in einen neuen Ordner mit Leerzeichen im Pfad entpackt.
+
+### FreeCAD- und Konverter-Paket
+
+Die FreeCAD-Laufzeit stammt aus der offiziellen
+`FreeCAD_1.1.4-Linux-x86_64-py311.AppImage`. Das Einrichtungsskript prüft die
+SHA-256-Prüfsumme, entpackt die AppImage und legt Manifest, Quellenhinweis und
+den Quelltext unter `freecad-runtime/linux/` ab. Der Paketbau übernimmt nur
+die Laufzeitdateien und entfernt Entwicklerwerkzeuge, ungenutzte Workbenches
+und die beiden toten `ld`-Buildlinks.
+
+Der Linux-Konverter wird mit Python 3.11 oder neuer in einer eigenen Umgebung
+gebaut. Die Engine-Quellen und Abhängigkeiten sind in
+`converter/provenance.json` gebunden.
+
+```
+cd converter
+python3 -m venv .venv-linux
+.venv-linux/bin/pip install uv
+UV_PROJECT_ENVIRONMENT=.venv-linux .venv-linux/bin/uv sync --frozen --extra dev
+.venv-linux/bin/python -m PyInstaller --noconfirm \
+  --distpath runtime-v010-linux-build \
+  --workpath ../work/converter-linux/pyinstaller \
+  Formnaro-Konverter-linux.spec
+mkdir -p runtime-v010-linux
+cp -a runtime-v010-linux-build/Formnaro-Konverter/. runtime-v010-linux/
+cp README.md provenance.json runtime-v010-linux/
+cp -a runtime-v010-outerskin/Lizenzen runtime-v010-linux/
+cp -a examples runtime-v010-linux/
+```
+
+Der Paketbau erkennt `converter/runtime-v010-linux/Formnaro-Konverter` und
+kopiert den Konverter samt Beispielen nach `resources/converter`. Fehlt er,
+läuft der Bau mit einer Warnung weiter; die STL-zu-STEP-Funktion meldet die
+fehlende Laufzeit dann beim Aufruf.
+
+### Entpacktes Paket prüfen
+
+```
+node scripts/verify-linux-package.mjs "<Pfad mit Leerzeichen>/Formnaro-v0.157.1-r9-Linux" \
+  --report work/linux-build/r9/verifikation.json
+cd "<Pfad mit Leerzeichen>/Formnaro-v0.157.1-r9-Linux"
+sha256sum -c SHA256SUMS.txt
+```
+
+Der Prüfer vergleicht jede Datei und jeden relativen Symlink mit dem
+FreeCAD-Manifest, prüft Startskript, Beispiele, Konverter, Lizenzen und das
+Quellenarchiv. Die Dateien dieses Linux-Ports verwenden in den vorhandenen
+Dateien CRLF-Zeilen; vor einem Commit läuft `git -c core.whitespace=cr-at-eol
+diff --check` daher ohne die falschen Leerzeichenmeldungen durch.
+
+### OrcaSlicer unter Linux
+
+Die 3D-Druck-Vorbereitung nutzt unter Linux dieselbe Brücke wie unter Windows.
+„OrcaSlicer portabel einrichten“ lädt die offizielle Linux-AppImage von GitHub,
+prüft die SHA-256-Prüfsumme und entpackt sie unter `tools/orca-slicer`. Eine
+vorhandene Installation oder eine ausgewählte AppImage kann ebenfalls verwendet
+werden. Slicing läuft headless mit `QT_QPA_PLATFORM=offscreen`; das Öffnen des
+Modells startet OrcaSlicer normal. Eine bereits vorhandene AppImage wird für
+die Profilerkennung einmalig nach `Daten/orca-resources` entpackt.
+
+Die AppImage benötigt die Systembibliothek WebKitGTK 4.1. Unter Debian/Ubuntu:
+`libwebkit2gtk-4.1-0` und `libopengl0`, unter Fedora `webkit2gtk4.1`, unter Arch
+`webkit2gtk-4.1`. Fehlt sie, zeigt Formnaro die konkreten Paketnamen an und
+blockiert das Slicen, bis die Bibliothek installiert ist.
+
 Die Standardbefehle verwenden die Version aus package.json:
 
 Die folgenden Befehle dienen der großen Release-/Abschlussabnahme. Sie werden
