@@ -319,7 +319,39 @@ function readCadExchangeManifest(manifestBytes) {
   return validateCadExchangeManifest(source);
 }
 
-/** Read the v1 package from its ZIP bytes as data only. Archive layout, ZIP
+// v2 group records identify a path through the checked STEP tree. Names are
+// never used as identity: the anchor must be an exported leaf and
+// ancestorLevels must reach an existing container. Each resolved container may
+// be named by at most one record, so two IDs cannot claim the same path.
+function validateCadExchangeGroupAnchors(tree, manifest) {
+  if (manifest.version !== 2 || !manifest.groups?.length) return;
+  const leaves = new Map(),
+    resolvedPaths = new Set();
+  function visit(node, ancestors) {
+    if (Array.isArray(node.children)) {
+      node.children.forEach((child) => visit(child, [...ancestors, node]));
+      return;
+    }
+    if (leaves.has(node.occurrenceId))
+      throw new CadExchangePackageError('Doppeltes Blatt im geprüften STEP-Baum (' + node.occurrenceId + ').');
+    leaves.set(node.occurrenceId, ancestors);
+  }
+  tree.forEach((node) => visit(node, []));
+  for (const group of manifest.groups) {
+    const ancestors = leaves.get(group.anchorOccurrenceId);
+    if (!ancestors) throw new CadExchangePackageError('Gruppenanker fehlt im geprüften STEP-Baum (' + group.id + ').');
+    if (group.ancestorLevels > ancestors.length)
+      throw new CadExchangePackageError(
+        'Gruppenanker überschreitet die Baumtiefe im geprüften STEP-Baum (' + group.id + ').',
+      );
+    const resolved = ancestors[ancestors.length - group.ancestorLevels];
+    if (resolvedPaths.has(resolved))
+      throw new CadExchangePackageError('Doppelter Gruppenpfad im geprüften STEP-Baum (' + group.id + ').');
+    resolvedPaths.add(resolved);
+  }
+}
+
+/** Read the package from its ZIP bytes as data only. Archive layout, ZIP
  * integrity, declared lengths, UTF-8 JSON, manifest rules, SHA-256 and STEP
  * aliases are checked before the native reader binds the local assembly tree.
  * Returns `{ manifest, tree, report }` and never changes a project, writes a
@@ -335,5 +367,6 @@ export async function importCadExchangePackage(oc, archiveBytes) {
       'Die STEP-Geometrie im CAD-Austauschpaket ist keine STEP-Datei im unterstützten Textformat.',
     );
   const tree = await importCadExchangeStep(oc, manifest, stepBytes);
+  validateCadExchangeGroupAnchors(tree, manifest);
   return { manifest, tree, report: createCadExchangeImportReport(manifest, tree) };
 }
