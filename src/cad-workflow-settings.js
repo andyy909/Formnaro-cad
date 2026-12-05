@@ -40,7 +40,7 @@ export function validateWorkflowSettings(value) {
   )
     throw Error('Import: gültige Einheit, Verwendung und SVG-Höhe von mehr als 0 bis 10.000 mm wählen.');
   if (
-    !['stl', 'step', 'obj', '3mf', 'glb', 'gltf', 'svg'].includes(output.format) ||
+    !['stl', 'step', 'fnexchange', 'obj', '3mf', 'glb', 'gltf', 'svg'].includes(output.format) ||
     !['all', 'selection'].includes(output.scope)
   )
     throw Error('Ungültiges Exportformat oder ungültiger Umfang.');
