@@ -6,8 +6,12 @@ FORMNARO r3 AUF DEM MAC TESTEN
    erscheinen kurze Anweisungen zu Finder, Anzeige, Trackpad und anderen
    Dingen, die du selbst beobachten musst. Ohne Zubehör kannst du den
    jeweiligen Punkt überspringen.
-4. Zum Schluss öffnet sich der Finder mit einer ZIP-Datei namens
-   „Formnaro-Testbericht-…“. Schicke diese Datei zurück.
+4. Zum Schluss wird die ZIP „Formnaro-Testbericht-…“ in Downloads gespeichert.
+   Apple Mail öffnet automatisch einen Entwurf an kontakt@formnaro.de
+   mit dieser ZIP im Anhang. Prüfe die Nachricht und klicke in Mail auf
+   „Senden“. Ist Apple Mail nicht eingerichtet oder erlaubst du die
+   Steuerung von Mail nicht, hänge die im Finder markierte ZIP in deinem
+   E-Mail-Programm selbst an.
 
 Du brauchst keine Entwicklerwerkzeuge und kein Konto. Wenn die offizielle
 Formnaro-r3-ZIP schon in Downloads liegt, verwendet der Test sie. Andernfalls

@@ -42,8 +42,22 @@ finish() {
   if [ ! -f "$report_dir/Bericht.html" ]; then
     printf '%s\n' 'Der Test konnte nicht vollständig gestartet werden. Einzelheiten stehen in Startprotokoll.txt.' > "$report_dir/Ergebnis.txt"
   fi
-  /usr/bin/ditto -c -k --keepParent "$report_dir" "$final_zip" && /usr/bin/open -R "$final_zip"
+  if ! /usr/bin/ditto -c -k --keepParent "$report_dir" "$final_zip.tmp" ||
+     ! mv -f "$final_zip.tmp" "$final_zip"; then
+    rm -f "$final_zip.tmp"
+    /usr/bin/open -R "$report_dir" || true
+    rm -rf "$scratch"
+    return 1
+  fi
+  /usr/bin/open -R "$final_zip" || true
   rm -rf "$scratch"
+}
+
+open_report_email() {
+  if ! /usr/bin/osascript "$kit/Support/Mail-Entwurf.applescript" "$final_zip" >/dev/null 2>&1; then
+    /usr/bin/open -R "$final_zip" || true
+    dialog "Apple Mail konnte keinen Entwurf mit Anhang vorbereiten. Die Bericht-ZIP ist im Finder ausgewählt. Hänge sie in deinem E-Mail-Programm an eine Nachricht an kontakt@formnaro.de an." ok >/dev/null 2>&1 || true
+  fi
 }
 interrupted() {
   if [ -n "$runner_pid" ]; then
@@ -67,7 +81,7 @@ fail() {
 if [ "$(/usr/sbin/sysctl -n hw.optional.arm64 2>/dev/null)" != 1 ]; then
   fail "Dieses Paket braucht einen Mac mit Apple-Chip."
 fi
-choice="$(dialog "Dieser Test prüft Formnaro r3 mit einem separaten Testprofil. Deine Projekte werden dabei nicht verwendet. Bei «Komplett» folgen kurze Aufgaben zu den Funktionen, die nur du am Mac beurteilen kannst. Am Ende erscheint eine ZIP-Datei, die du zurückschicken kannst." start)" || choice=Abbrechen
+choice="$(dialog "Dieser Test prüft Formnaro r3 mit einem separaten Testprofil. Deine Projekte werden dabei nicht verwendet. Bei «Komplett» folgen kurze Aufgaben zu den Funktionen, die nur du am Mac beurteilen kannst. Am Ende wird der Bericht als ZIP gespeichert und ein E-Mail-Entwurf mit Anhang an kontakt@formnaro.de geöffnet." start)" || choice=Abbrechen
 [ "$choice" != Abbrechen ] || fail "Test vor dem Start abgebrochen."
 mode=auto
 [ "$choice" != Komplett ] || mode=guided
@@ -109,5 +123,10 @@ kill "$tail_pid" 2>/dev/null || true
 if [ "$rc" -ne 0 ] && [ ! -f "$report_dir/Bericht.html" ]; then
   fail "Der Testmotor konnte nicht starten. Öffne Formnaro r3 aus dem offiziellen ZIP einmal im Finder und versuche es erneut."
 fi
-finish
-dialog "Der Test ist beendet. Im Finder ist die ZIP-Datei mit dem Bericht ausgewählt. Bitte schicke genau diese Datei zurück." ok >/dev/null 2>&1 || true
+if ! finish; then
+  dialog "Die Bericht-ZIP konnte nicht erstellt werden. Der Ordner mit den Einzeldateien ist im Finder ausgewählt." ok >/dev/null 2>&1 || true
+  exit 1
+fi
+if [ "$rc" -eq 0 ] && [ -f "$report_dir/Bericht.html" ] && [ -s "$final_zip" ]; then
+  open_report_email
+fi
