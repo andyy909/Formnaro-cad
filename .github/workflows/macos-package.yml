@@ -133,6 +133,7 @@ jobs:
       - name: Build the native STL converter
         working-directory: converter
         run: |
+          set -o pipefail
           python3 -m venv .venv-macos
           .venv-macos/bin/pip install uv
           UV_PROJECT_ENVIRONMENT=.venv-macos .venv-macos/bin/uv sync --frozen --extra dev
