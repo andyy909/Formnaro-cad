@@ -10,7 +10,7 @@ final class SavePanelTests: XCTestCase {
         // directory is.  Node receives this path in the "ready" event and
         // writes the numbered command files into it.
         let root = URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true)
-            .appendingPathComponent("formnaro-save-panel", isDirectory: true)
+            .appendingPathComponent("formnaro-save-panel-\(ProcessInfo.processInfo.processIdentifier)", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         logResponse(["state": "ready", "directory": root.path])
 
