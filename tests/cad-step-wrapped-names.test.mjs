@@ -39,8 +39,10 @@ test('Long Unicode assembly and part names survive the STEP round trip', () => {
     const bytes = exportCadStep(oc, [{ shape: box, name: names.part, color: '#cc3322', opacity: 1 }], {
       assemblyTree: { name: names.root, children: [{ name: names.group, children: [{ partIndex: 0 }] }] },
     });
-    assert.match(decode(bytes), /\\X2\\\r?\n/, 'Der Schreiber bricht die Hexfolge um.');
-    const [root] = importCadStepAssembly(oc, bytes);
+    // Reproduce a line break inside the hex sequence regardless of writer version.
+    const wrapped = decode(bytes).replace(/(\\X2\\\s*[0-9a-f]{2})\s*(?=[0-9a-f]{2})/gi, '$1\r\n');
+    assert.ok(/\\X2\\\s*[0-9a-f]{2}\r\n[0-9a-f]{2}/i.test(wrapped), 'Die Testdaten enthalten einen Hex-Umbruch.');
+    const [root] = importCadStepAssembly(oc, encode(wrapped));
     assert.equal(root.name, names.root);
     assert.equal(root.children[0].name, names.group);
     assert.equal(root.children[0].children[0].name, names.part);
