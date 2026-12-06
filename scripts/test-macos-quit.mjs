@@ -7,6 +7,7 @@ import {spawn} from 'node:child_process';
 import {mkdir, open, readFile, writeFile} from 'node:fs/promises';
 import {setTimeout as delay} from 'node:timers/promises';
 import path from 'node:path';
+import { gpuArguments } from './macos-gpu-args.mjs';
 
 const [bundleDir, resultDir] = process.argv.slice(2).map(value => path.resolve(value));
 assert(bundleDir && resultDir, 'Pass the extracted package directory and evidence directory.');
@@ -19,7 +20,7 @@ const handle = await open(logFile, 'w');
 let child;
 try {
   child = spawn(executable, ['--remote-debugging-address=127.0.0.1', '--remote-debugging-port=0',
-    '--inspect=127.0.0.1:0', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-gpu-sandbox'], {
+    '--inspect=127.0.0.1:0', ...gpuArguments()], {
     cwd: bundleDir, stdio: ['ignore', handle.fd, handle.fd], detached: true,
   });
 } finally {

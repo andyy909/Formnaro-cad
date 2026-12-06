@@ -5,6 +5,7 @@ import { open, mkdir, readFile, readdir, rename, stat, writeFile } from 'node:fs
 import { setTimeout as delay } from 'node:timers/promises';
 import path from 'node:path';
 import { run as runFreeCAD } from '../backend/freecad-macos.cjs';
+import { gpuArguments } from './macos-gpu-args.mjs';
 
 const [bundleDir, resultDir, driverPath, xcuiProject, uiDir] = process.argv.slice(2).map(p => path.resolve(p));
 assert(bundleDir && resultDir && driverPath && xcuiProject && uiDir, 'Pass the extracted package directory and evidence directory and AppKit driver.');
@@ -61,12 +62,13 @@ async function screenshot(filename) {
 try {
   const build = JSON.parse(await readFile(path.join(bundleDir, 'BUILD-MACOS.json'), 'utf8'));
   assert.ok(['r1', 'r2', 'r3'].includes(build.revision), 'unexpected revision ' + build.revision);
-  assert.equal(build.arch, process.arch);
+  // Rosetta runs an x64 package on arm64 Node; the expectation is explicit.
+  assert.equal(build.arch, process.env.FORMNARO_PACKAGE_ARCH || process.arch);
   checks.package = { version: build.version, revision: build.revision, architecture: build.arch };
 
   const handle = await open(log, 'w');
   try {
-    processHandle = spawn(executable, ['--remote-debugging-address=127.0.0.1', '--remote-debugging-port=0', '--inspect=127.0.0.1:0', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-gpu-sandbox'], {
+    processHandle = spawn(executable, ['--remote-debugging-address=127.0.0.1', '--remote-debugging-port=0', '--inspect=127.0.0.1:0', ...gpuArguments()], {
       cwd: bundleDir, stdio: ['ignore', handle.fd, handle.fd], detached: true,
     });
     processHandle.once('error', error => { spawnError = error; });

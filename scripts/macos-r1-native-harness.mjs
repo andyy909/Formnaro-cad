@@ -7,6 +7,7 @@ import { spawn } from 'node:child_process';
 import { open, readFile, rename, writeFile } from 'node:fs/promises';
 import { setTimeout as delay } from 'node:timers/promises';
 import path from 'node:path';
+import { gpuArguments } from './macos-gpu-args.mjs';
 
 export async function waitFor(probe, timeout, description) {
   const end = Date.now() + timeout;
@@ -81,9 +82,7 @@ export async function startApp({ bundleDir, resultDir, logName = 'Formnaro-start
         '--remote-debugging-address=127.0.0.1',
         '--remote-debugging-port=0',
         '--inspect=127.0.0.1:0',
-        '--use-angle=swiftshader',
-        '--enable-unsafe-swiftshader',
-        '--disable-gpu-sandbox',
+        ...gpuArguments(),
       ],
       { cwd: bundleDir, stdio: ['ignore', handle.fd, handle.fd], detached: true },
     );

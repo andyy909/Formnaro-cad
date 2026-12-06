@@ -354,7 +354,8 @@ function parseFnpack(bytes) {
 try {
   assert.equal(bundleName.includes('r1'), true);
   const build = JSON.parse(await readFile(path.join(bundleDir, 'BUILD-MACOS.json'), 'utf8'));
-  assert.equal(build.arch, process.arch, 'package architecture must match the runner');
+  assert.equal(build.arch, process.env.FORMNARO_PACKAGE_ARCH || process.arch,
+    'package architecture must match the expectation');
   checks.package = { version: build.version, revision: build.revision, architecture: build.arch, bundle: bundleName };
 
   // ---- phase 1: fresh process, edit, regular Save As through the native panel
