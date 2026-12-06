@@ -31,7 +31,7 @@ async function waitFor(probe, timeout, description) {
 }
 
 let processHandle, socket, mainSocket, spawnError, xcui;
-const pending = new Map(), exceptions = [];
+const pending = new Map(), exceptions = [], consoleMessages = [];
 let id = 0;
 function send(method, params = {}, timeout = 30000, client = socket) {
   const request = ++id;
@@ -92,9 +92,12 @@ try {
       receive(data);
     } else if (data.method === 'Runtime.exceptionThrown') {
       exceptions.push(data.params.exceptionDetails.exception?.description ?? data.params.exceptionDetails.text);
+    } else if (data.method === 'Runtime.consoleAPICalled') {
+      consoleMessages.push(data.params.args?.map(item => item.value ?? item.description ?? '').join(' '));
     }
   }
   socket.addEventListener('message', onMessage);
+  await send('Runtime.enable');
   const inspector = await waitFor(async () =>
     (await readFile(log, 'utf8')).match(/Debugger listening on (ws:\/\/127\.0\.0\.1:\d+\/[^\s]+)/)?.[1],
   10000, 'the loopback main-process inspector');
@@ -475,6 +478,7 @@ assert proof['volumeMatches'] and proof['boundsMatch'], proof
     try { process.kill(-processHandle.pid, 'SIGKILL'); } catch {}
   }
   report.rendererExceptions = exceptions;
+  report.console = consoleMessages.slice(-60);
   await saveReport();
   console.log(JSON.stringify(report, null, 2));
 }
