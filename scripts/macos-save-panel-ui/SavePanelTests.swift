@@ -35,14 +35,35 @@ final class SavePanelTests: XCTestCase {
             let names = try XCTUnwrap(labels[command.action])
             var result: [String: String] = [:]
             if command.action == "keep" || command.action == "replace" {
-                // The overwrite confirmation is a nested sheet.  Its Replace
-                // button is not exposed consistently on the hosted runner, so
-                // use the standard alert keys: Escape keeps the old file,
-                // Return accepts the default Replace action.
+                // The overwrite confirmation is a nested sheet.  Its buttons
+                // are action-button-1 (Replace) and action-button-2 (Cancel);
+                // labels are not reliable on the hosted runner.
                 Thread.sleep(forTimeInterval: 2.0)
-                app.typeKey(command.action == "keep" ? XCUIKeyboardKey.escape : XCUIKeyboardKey.return,
-                            modifierFlags: [])
-                result["key"] = command.action
+                if app.sheets.count > 1 {
+                    let alert = app.sheets.element(boundBy: 1)
+                    let target = command.action == "keep"
+                        ? alert.buttons["action-button-2"]
+                        : alert.buttons["action-button-1"]
+                    if target.exists {
+                        result["alertButton"] = target.identifier
+                        target.click()
+                    } else {
+                        let count = alert.buttons.count
+                        if count > 0 {
+                            let fallback = command.action == "keep" ? count - 1 : 0
+                            result["alertButton"] = alert.buttons.element(boundBy: fallback).identifier
+                            alert.buttons.element(boundBy: fallback).click()
+                        } else {
+                            app.typeKey(command.action == "keep" ? XCUIKeyboardKey.escape : XCUIKeyboardKey.return,
+                                        modifierFlags: [])
+                            result["key"] = command.action
+                        }
+                    }
+                } else {
+                    app.typeKey(command.action == "keep" ? XCUIKeyboardKey.escape : XCUIKeyboardKey.return,
+                                modifierFlags: [])
+                    result["key"] = command.action
+                }
                 result["request"] = String(requestNumber)
                 logResponse(result)
                 requestNumber += 1

@@ -1,0 +1,91 @@
+name: macOS runtime only
+
+# Focused re-run of the package/runtime checks after the broad matrix has
+# already run.  Kept separate so a runtime fix does not repeat 630 Node tests.
+on:
+  push:
+    branches: [macos-runtime-only]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  ARTIFACT_ID: '15970553414'
+  ARTIFACT_RUN: '47608709628'
+  ARCHIVE_SHA256: '5c9055d29189e18fb0d545ee0ee4cec224be351975bbe99c7764a0ec682c597d'
+
+jobs:
+  runtime:
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.13'
+      - name: Download and unpack the verified package
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          artifact-ids: ${{ env.ARTIFACT_ID }}
+          merge-multiple: true
+          run-id: ${{ env.ARTIFACT_RUN }}
+          github-token: ${{ github.token }}
+          path: work/macos-input
+      - name: Verify the archive and unpack it
+        run: |
+          cd work/macos-input/output
+          archive=Formnaro-v0.157.1-r1-macOS-arm64.zip
+          printf '%s  %s\n' "$ARCHIVE_SHA256" "$archive" | shasum -a 256 -c
+          ditto -x -k "$archive" ../../macos-unpacked
+          package="$PWD/../../macos-unpacked/Formnaro-v0.157.1-r1-macOS-arm64"
+          echo "PACKAGE=$package" >> "$GITHUB_ENV"
+          rm -f "$archive"
+          df -h /
+      - name: Install Node dependencies for the verifier
+        run: npm ci
+      - name: Verify the extracted package
+        continue-on-error: true
+        run: node scripts/verify-macos-package.mjs "$PACKAGE" --report work/macos-acceptance/verifikation.json
+      - name: First start, profile, menu, theme and clean shutdown
+        if: always()
+        run: node scripts/test-macos-package-smoke.mjs "$PACKAGE" work/macos-acceptance/runtime
+      - name: Confirmed autosave, crash restart and corrupt project
+        if: always()
+        run: node scripts/test-macos-recovery.mjs "$PACKAGE" work/macos-acceptance/recovery
+      - name: Native FreeCAD and Python tests against the bundled runtime
+        if: always()
+        run: |
+          mkdir -p freecad-runtime
+          ln -s "$PACKAGE/Formnaro.app/Contents/Resources/freecad" freecad-runtime/macos
+          FORMNARO_FREECAD_RUNTIME="$PWD/freecad-runtime/macos" \
+            node --test --test-concurrency=1 \
+              tests/freecad.test.cjs \
+              tests/freecad-python.test.cjs \
+              tests/freecad-rerun.test.mjs \
+              tests/freecad-surfaces.test.cjs \
+              tests/freecad-python-integration.test.mjs
+      - name: Report package verifier outcome
+        if: always()
+        run: |
+          node -e "const r=require('./work/macos-acceptance/verifikation.json'); console.log(r.ok ? 'package verifier: ok' : 'package verifier: ' + r.failures.join('; ')); if (!r.ok) process.exitCode = 1"
+      - name: Upload runtime evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: macOS-r1-runtime-only-evidence
+          path: |
+            work/macos-acceptance/runtime/*.json
+            work/macos-acceptance/runtime/*.log
+            work/macos-acceptance/recovery/*.json
+            work/macos-acceptance/recovery/*.log
+            work/macos-acceptance/verifikation.json
+          if-no-files-found: ignore
+          retention-days: 14
