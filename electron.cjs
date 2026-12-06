@@ -26,7 +26,7 @@ fs.mkdirSync(profilePath,{recursive:true});
 app.setPath('userData',profilePath);
 app.setPath('sessionData',profilePath);
 app.whenReady().then(async () => {
-  Menu.setApplicationMenu(null);
+  if(process.platform==='darwin')require('./backend/app-menu.cjs').installApplicationMenu(Menu);else Menu.setApplicationMenu(null);
   session.defaultSession.webRequest.onBeforeRequest((details, callback) => {
     if(verifyPath&&/^https?:/i.test(details.url))toolVerificationExternal.push(details.url);
     callback({ cancel: /^https?:/i.test(details.url) });
@@ -103,6 +103,10 @@ app.whenReady().then(async () => {
   const performanceFixtures=cadMiniPerformanceVerifyArg&&process.env.FORMNARO_PERFORMANCE_FIXTURES;
   const performanceDialogs=performanceFixtures?require('./backend/mixed-project-verification.cjs').verificationDialogs(path.dirname(verifyPath)):null;
   const projects=companion&&!verifyPath&&!diagnosticHost?path.join(profilePath,'Projekte'):projectDirectory(app,{verificationPath:verifyPath});
+  if(process.platform==='darwin'&&!verifyPath&&!practiceChild&&!diagnosticHost)require('./backend/first-run-macos.cjs').seedExamples({
+    source:app.isPackaged?path.join(process.resourcesPath,'examples'):path.resolve(__dirname,'packaging/examples'),
+    target:path.join(projects,'Beispiele'),
+  });
   const projectStore=installProjects(win,{directory:projects,...(fnpackVerifyArg?{onPackRead:event=>packReads.push(event)}:{}),...((performanceDialogs??mixedDialogs)?{dialog:(performanceDialogs??mixedDialogs).projectDialog}:{})});
   if(!practiceChild) {
     const {ipcMain,dialog,shell,clipboard}=require('electron');

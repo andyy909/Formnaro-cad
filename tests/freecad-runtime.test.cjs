@@ -16,3 +16,19 @@ test('An integrity child that cannot enter Node mode exits before loading Electr
 test('Ordinary startup checks core binaries while complete acceptance also checks optional module files',async t=>{const {root}=fixture(t),core=await verifyRuntime(root,{startupOnly:true});assert.equal(core.scope,'startup-core');assert.equal(core.files,16);assert.equal(core.totalFiles,17);fs.writeFileSync(path.join(root,'Mod/helper.py'),'bad');assert((await verifyRuntime(root,{startupOnly:true})).ok);await assert.rejects(verifyRuntime(root),{code:'FREECAD_RUNTIME_INVALID'});});
 test('A damaged core interpreter is rejected by the normal startup check',async t=>{const {root}=fixture(t);fs.writeFileSync(path.join(root,'bin/python311.dll'),'bad');await assert.rejects(verifyRuntime(root,{startupOnly:true,background:true}),{code:'FREECAD_RUNTIME_INVALID'});});
 test('Startup verification requires each of the sixteen distinct core entries in development manifests',async t=>{const {root,m}=fixture(t);for(const files of [m.files.slice(0,1),m.files.filter(row=>row.file!=='lib/Surface.pyd'),[...m.files.filter(row=>row.file!=='lib/Surface.pyd'),m.files[0]]]){fs.writeFileSync(path.join(root,'manifest.json'),JSON.stringify({...m,files}));await assert.rejects(verifyRuntime(root,{startupOnly:true}),{code:'FREECAD_RUNTIME_INVALID'});}});
+test('macOS manifest selects the bundled FreeCADCmd and verifies its signed bundle subset',async t=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'formnaro-cad-macos-'));t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+ const core=['FreeCAD.app/Contents/Resources/bin/freecadcmd','FreeCAD.app/Contents/Resources/bin/freecad','FreeCAD.app/Contents/Resources/bin/python','FreeCAD.app/Contents/Resources/lib/libFreeCADBase.dylib','FreeCAD.app/Contents/Resources/lib/libFreeCADApp.dylib','FreeCAD.app/Contents/Resources/lib/libFreeCADGui.dylib','FreeCAD.app/Contents/Resources/lib/libpython3.11.dylib'];
+ const files=core.map(file=>{const data=Buffer.from(file);fs.mkdirSync(path.dirname(path.join(root,file)),{recursive:true});fs.writeFileSync(path.join(root,file),data,{mode:0o755});return {file,size:data.length,sha256:createHash('sha256').update(data).digest('hex')};});
+ const link='FreeCAD.app/Contents/Resources/share/terminfo/7a/z29a',extra='FreeCAD.app/Contents/Resources/share/terminfo/7b/z29b';
+ fs.mkdirSync(path.dirname(path.join(root,link)),{recursive:true});fs.writeFileSync(path.join(root,link),'terminfo');fs.mkdirSync(path.dirname(path.join(root,extra)),{recursive:true});fs.symlinkSync('../7a/z29a',path.join(root,extra));
+ files.push({file:link,size:8,sha256:createHash('sha256').update('terminfo').digest('hex')},{file:extra,link:'../7a/z29a'});
+ const m={schema:1,version:'1.1.4',platform:'macos',arch:process.arch,executable:'FreeCAD.app/Contents/Resources/bin/freecadcmd',coreFiles:core,files};
+ fs.writeFileSync(path.join(root,'manifest.json'),JSON.stringify(m));
+ let searched=0;const r=resolveRuntime({root,packaged:true,findExternal:()=>{searched++;return 'external';}});
+ assert.equal(searched,0);assert(r.available&&r.platform==='darwin');
+ assert.equal(r.executable,path.join(root,'FreeCAD.app/Contents/Resources/bin/freecadcmd'));
+ const startup=await verifyRuntime(root,{startupOnly:true});assert.equal(startup.scope,'startup-core');assert.equal(startup.files,7);assert.equal(startup.totalFiles,9);
+ assert.equal((await verifyRuntime(root)).files,9);
+ fs.rmSync(path.join(root,link));await assert.rejects(verifyRuntime(root),{code:'FREECAD_RUNTIME_INVALID'});
+});

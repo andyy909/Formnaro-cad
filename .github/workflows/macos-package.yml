@@ -1,0 +1,134 @@
+name: macOS package
+
+# Builds and verifies the unsigned portable macOS arm64 test package on a real
+# macOS host. Standard GitHub-hosted runners are free for public repositories;
+# the runner has 3 cores, 7 GB RAM and a 14 GB disk, so the build removes the
+# disk image and staging folders as soon as they are no longer needed.
+on:
+  push:
+    branches: [macos-build-1]
+  workflow_dispatch:
+    inputs:
+      revision:
+        description: 'Revision suffix (r1, r2, ...)'
+        required: true
+        default: r1
+        type: string
+      runner:
+        description: 'Runner label (macos-latest, macos-15 or a self-hosted macOS label)'
+        required: true
+        default: macos-15
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-package-${{ github.ref }}-${{ inputs.revision || 'r1' }}
+  cancel-in-progress: false
+
+jobs:
+  package:
+    runs-on: ${{ inputs.runner || 'macos-15' }}
+    timeout-minutes: 150
+    env:
+      FORMNARO_MACOS_REVISION: ${{ inputs.revision || 'r1' }}
+      FORMNARO_MACOS_OUTPUT_ROOT: '${{ github.workspace }}/output'
+      FORMNARO_MACOS_BUILD_ROOT: '${{ github.workspace }}/work/build'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .node-version
+          cache: npm
+
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.13'
+
+      - name: Check runner identity and free disk
+        run: |
+          uname -m
+          sw_vers
+          df -h /
+          test "$(uname -m)" = "arm64"
+
+      - name: Install Node dependencies
+        run: npm ci
+
+      - name: Verify test inventory for Windows, Linux and macOS
+        run: node scripts/run-tests.mjs --verify-coverage
+
+      - name: Check the platform-independent core suites
+        run: |
+          node --test --test-concurrency=1 \
+            tests/macos-paths.test.cjs \
+            tests/freecad-runtime.test.cjs \
+            tests/converter-runtime-directory.test.cjs \
+            tests/program-storage.test.cjs \
+            tests/projects.test.cjs \
+            tests/layout-files.test.cjs \
+            tests/layout.test.mjs \
+            tests/app-recovery.test.mjs \
+            tests/cad-recovery.test.mjs \
+            tests/cad-analysis-native.test.mjs \
+            tests/cad-homogeneous-display.test.mjs
+
+      - name: Prepare the integrated FreeCAD runtime
+        run: node scripts/setup-freecad-runtime-macos.mjs
+
+      - name: Report disk after runtime setup
+        run: df -h /
+
+      - name: Build the native STL converter
+        working-directory: converter
+        run: |
+          python3 -m venv .venv-macos
+          .venv-macos/bin/pip install uv
+          UV_PROJECT_ENVIRONMENT=.venv-macos .venv-macos/bin/uv sync --frozen --extra dev
+          .venv-macos/bin/python -m PyInstaller --noconfirm \
+            --distpath runtime-v010-macos-build \
+            --workpath ../work/converter-macos/pyinstaller \
+            Formnaro-Konverter-macos.spec
+          mkdir -p runtime-v010-macos
+          cp -a runtime-v010-macos-build/Formnaro-Konverter/. runtime-v010-macos/
+          cp README.md provenance.json runtime-v010-macos/
+          .venv-macos/bin/python collect-licenses.py runtime-v010-macos/Lizenzen
+          cp -a examples runtime-v010-macos/
+          test -x runtime-v010-macos/Formnaro-Konverter
+          # The runner disk is small: keep only the assembled runtime.
+          rm -rf runtime-v010-macos-build ../work/converter-macos .venv-macos
+          df -h /
+
+      - name: Build the macOS package
+        run: node scripts/package-macos.mjs "$FORMNARO_MACOS_REVISION"
+
+      - name: Free the runtime source before verification
+        run: |
+          rm -rf freecad-runtime/macos
+          df -h /
+
+      - name: Verify the extracted package
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          package="$FORMNARO_MACOS_OUTPUT_ROOT/Formnaro-v$version-$FORMNARO_MACOS_REVISION-macOS-arm64"
+          test -d "$package"
+          node scripts/verify-macos-package.mjs "$package" \
+            --report "work/macos-build/$FORMNARO_MACOS_REVISION/verifikation.json"
+
+      - name: Upload package and verification report
+        uses: actions/upload-artifact@v4
+        with:
+          name: Formnaro-${{ inputs.revision || 'r1' }}-macOS-arm64
+          if-no-files-found: error
+          retention-days: 14
+          path: |
+            output/Formnaro-v*-${{ inputs.revision || 'r1' }}-macOS-arm64.zip
+            output/Formnaro-v*-${{ inputs.revision || 'r1' }}-macOS-arm64.zip.sha256
+            output/Formnaro-v*-${{ inputs.revision || 'r1' }}-macOS-arm64.BUILD.json
+            output/Formnaro-v*-${{ inputs.revision || 'r1' }}-macOS-arm64/LIES-MICH-MACOS.txt
+            output/Formnaro-v*-${{ inputs.revision || 'r1' }}-macOS-arm64/NICHT-FREIGEGEBEN.txt
+            work/macos-build/${{ inputs.revision || 'r1' }}/verifikation.json

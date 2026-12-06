@@ -57,11 +57,12 @@ function validate(args){
  if(args.commands!==undefined&&(!Array.isArray(args.commands)||args.commands.length>20||Buffer.byteLength(JSON.stringify(args.commands))>JSON_LIMIT))throw Error('Ungültige Regionsbefehle.');
  return options;
 }
-function runtimeDirectory({packaged=false,resourcesPath=process.resourcesPath,root=path.resolve(__dirname,'..')}={}){
+function runtimeDirectory({packaged=false,resourcesPath=process.resourcesPath,root=path.resolve(__dirname,'..'),platform=process.platform}={}){
  if(packaged){if(typeof resourcesPath!=='string')throw Error('Portable resources directory missing');return path.join(resourcesPath,'converter');}
  const meta=JSON.parse(require('node:fs').readFileSync(path.join(root,'converter/provenance.json'),'utf8'));
- if(!/^runtime-v010(?:-[a-z0-9]+)*$/.test(meta.runtimeDirectory))throw Error('Invalid converter runtime directory');
- return path.join(root,'converter',meta.runtimeDirectory);
+ const directory=platform==='darwin'?(meta.runtimeDirectoryMacos??meta.runtimeDirectory):meta.runtimeDirectory;
+ if(!/^runtime-v010(?:-[a-z0-9]+)*$/.test(directory))throw Error('Invalid converter runtime directory');
+ return path.join(root,'converter',directory);
 }
 async function readArtifacts(directory,descriptors){
  const allowedArtifacts={preview:'result.vorschau.stl',repaired_stl:'result.repariert.stl',repaired_3mf:'result.repariert.3mf'},artifacts={},artifactHashes={};let size=0;

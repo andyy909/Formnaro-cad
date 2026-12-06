@@ -6,7 +6,7 @@ const WRITE_ERROR='Daten konnten nicht im Programmordner gespeichert werden. Bit
 const asyncRecoveryKeys=new Set(['offlinecad-autosave-v7','offlinecad-autosave-v8']);
 const pendingRecoveryWrites=new Set();
 function dataDirectory(app,{root,verificationPath}={}){
-  return verificationPath?path.join(path.dirname(verificationPath),'portable-data'):path.join(root||(app.isPackaged?path.dirname(app.getPath('exe')):path.resolve(__dirname,'..')),'Daten');
+  return verificationPath?path.join(path.dirname(verificationPath),'portable-data'):path.join(require('./app-paths.cjs').portableRoot(app,{root}),'Daten');
 }
 // Settings, credentials and libraries need the same Windows file-lock handling
 // as durable tasks. Only the final atomic rename retries; old data stays intact.

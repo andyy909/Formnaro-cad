@@ -5,7 +5,7 @@ const projectExtension=file=>['.ocad','.fnpack'].includes(path.extname(file).toL
 const MAX_BYTES=50*1024*1024,MAX_RECENT=20;
 const digest=bytes=>crypto.createHash('sha256').update(bytes).digest('hex');
 const projectId=file=>digest(process.platform==='win32'?file.toLowerCase():file);
-function projectDirectory(app,{verificationPath}={}){return verificationPath?path.join(path.dirname(verificationPath),'Projekte'):path.join(app.isPackaged?path.dirname(app.getPath('exe')):path.resolve(__dirname,'..'),'Projekte');}
+function projectDirectory(app,{verificationPath}={}){return verificationPath?path.join(path.dirname(verificationPath),'Projekte'):path.join(require('./app-paths.cjs').portableRoot(app),'Projekte');}
 function createProjectFiles({directory,cacheDirectory=path.join(path.dirname(directory),'Daten','Vorschaubilder'),win,dialog,shell,write=writeAtomic,onPackRead=()=>{}}={}){
   directory=path.resolve(directory);cacheDirectory=path.resolve(cacheDirectory);const index=path.join(directory,'.letzte-projekte.json'),allowed=new Map(),opened=new Map(),packs=createFnpackStore({recoveryFile:path.join(path.dirname(cacheDirectory),'Paket-Autosicherung.fnpack'),onRead:onPackRead});let active=false;
   let recentQueue=Promise.resolve();

@@ -5,6 +5,20 @@ aktiven Quellstand und in der Windows-CI nicht mehr geführt. `mini/` enthält
 den Web-Build und die Gradle-App für Android. Das Hauptprogramm behält seine
 Windows- und Linux-Prüfgruppen. Frühere Stände sind in der Git-Historie erreichbar.
 
+2026-12-06 macOS: Ein eigener, unsignierter Testkandidat für Apple Silicon
+wird vorbereitet. Umfang sind CAD, STEP/STL, Projektverwaltung und die
+integrierte FreeCAD-1.1.4-Laufzeit (offizielles arm64-DMG, unveränderte
+FreeCAD.app); OrcaSlicing, lokale KI, Sprache und Windows-Diktat bleiben
+zunächst Windows/Linux. Ein `.app`-Bundle schreibt nicht neben sich, deshalb
+liegen Daten unter `~/Library/Application Support/offlinecad`; die Beispiele
+werden beim ersten Start dorthin kopiert. FreeCAD-Python läuft mit privatem
+HOME/TMPDIR (`macos-subprocess`). Paketbau über
+`scripts/setup-freecad-runtime-macos.mjs`, `scripts/package-macos.mjs` und
+`scripts/verify-macos-package.mjs`, CI über den Workflow
+`macos-package.yml` auf einem öffentlichen Apple-Silicon-Runner. Signatur und
+Notarisierung sind nicht enthalten. Der erste Lauf auf echter macOS-Hardware
+und die Abnahme durch eine Person mit Mac stehen aus.
+
 ## CAD-Vereinigung und Kernfehler (verbindlich)
 
 `cadFuseMany` zerlegt mehrkörperige Verbünde in Einzelkörper und clustert sie über

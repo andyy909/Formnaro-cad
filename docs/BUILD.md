@@ -80,6 +80,77 @@ Quellenarchiv. Die Dateien dieses Linux-Ports verwenden in den vorhandenen
 Dateien CRLF-Zeilen; vor einem Commit läuft `git -c core.whitespace=cr-at-eol
 diff --check` daher ohne die falschen Leerzeichenmeldungen durch.
 
+## Native macOS-Ausgabe (unsignierter Testkandidat)
+
+Die macOS-Ausgabe ist ein eigener Port. Sie ist auf Apple Silicon (arm64)
+ausgelegt und wird nicht signiert oder notarisiert. Vorgesehen sind CAD,
+STEP/STL, Projektverwaltung und die integrierte FreeCAD-Python-Laufzeit;
+OrcaSlicing, lokale KI, Sprache und Windows-Diktat bleiben vorerst
+Windows/Linux vorbehalten.
+
+Voraussetzungen: macOS 14 oder neuer, Xcode Command Line Tools (für `sips`,
+`iconutil`, `hdiutil`, `codesign`), Python 3.13 und Node 22.23.4.
+
+```
+npm ci
+npm run build
+node scripts/setup-freecad-runtime-macos.mjs
+cd converter
+python3 -m venv .venv-macos
+.venv-macos/bin/pip install uv
+UV_PROJECT_ENVIRONMENT=.venv-macos .venv-macos/bin/uv sync --frozen --extra dev
+.venv-macos/bin/python -m PyInstaller --noconfirm \
+  --distpath runtime-v010-macos-build \
+  --workpath ../work/converter-macos/pyinstaller \
+  Formnaro-Konverter-macos.spec
+mkdir -p runtime-v010-macos
+cp -a runtime-v010-macos-build/Formnaro-Konverter/. runtime-v010-macos/
+cp README.md provenance.json runtime-v010-macos/
+.venv-macos/bin/python collect-licenses.py runtime-v010-macos/Lizenzen
+cp -a examples runtime-v010-macos/
+cd ..
+npm run package:macos -- r1
+node scripts/verify-macos-package.mjs \
+  "output/Formnaro-v0.157.1-r1-macOS-arm64" \
+  --report work/macos-build/r1/verifikation.json
+```
+
+`setup:cad-runtime:macos` lädt die offizielle
+`FreeCAD_1.1.4-macOS-arm64-py311.dmg`, prüft die SHA-256-Prüfsumme, bindet das
+Image mit `hdiutil` ein und kopiert `FreeCAD.app` **unverändert** mit `ditto`.
+Die vorhandene Developer-ID-Signatur von FreeCAD bleibt dadurch gültig; die
+Laufzeit wird nicht beschnitten. Die FreeCAD-Quellen liegen als separates ZIP
+neben dem Paket. Das entpackte ZIP wird als Ganzes in einen eigenen Ordner
+gelegt; enthalten sind `Formnaro.app`, `LIES-MICH-MACOS.txt`,
+`NICHT-FREIGEGEBEN.txt`, `SHA256SUMS.txt` und das Quellen-ZIP.
+
+Die unsignierte Ausgabe blockiert macOS beim ersten Start. Einmalig:
+
+```
+xattr -dr com.apple.quarantine "Formnaro.app"
+```
+
+Danach startet `Formnaro.app` normal; alternativ Rechtsklick → Öffnen. Auf
+fremden Rechnern die App zuerst aus dem Quarantäneordner (z. B. Downloads)
+herausbewegen, weil macOS sie sonst read-only und zufällig versetzt startet
+(App Translocation).
+
+macOS speichert eigene Daten unter
+`~/Library/Application Support/offlinecad` (`Daten`, `Projekte`, `Layouts`).
+Die Beispiele werden beim ersten Start aus dem App-Bundle dorthin kopiert.
+Der FreeCAD-Python-Prozess läuft mit privatem `HOME`/`TMPDIR` und minimaler
+Umgebung (`macos-subprocess`); eine Kernel-Sandbox wie AppContainer oder
+bubblewrap gibt es in dieser Testausgabe nicht.
+
+Derselbe Ablauf läuft im Workflow
+[macos-package.yml](../.github/workflows/macos-package.yml) auf einem
+GitHub-gehosteten Apple-Silicon-Runner. Pushes auf `macos-build-1` bauen
+Revision `r1` auf `macos-15`. Der Workflow kann auch manuell gestartet werden
+(`workflow_dispatch`) und benötigt keine Apple-Developer-Anmeldung. Sobald
+eine signierte Verteilung gewünscht ist, kommen Developer-ID-Zertifikat,
+Hardened Runtime, `codesign` für die verschachtelte FreeCAD.app und
+`notarytool` als eigene Schritte hinzu.
+
 ### OrcaSlicer unter Linux
 
 Die 3D-Druck-Vorbereitung nutzt unter Linux dieselbe Brücke wie unter Windows.

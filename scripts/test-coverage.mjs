@@ -1,7 +1,7 @@
 import { posix } from 'node:path';
 import { selectNodeTests } from './select-node-tests.mjs';
 
-export const coveragePlatforms = ['win32', 'linux'];
+export const coveragePlatforms = ['win32', 'linux', 'darwin'];
 
 export function validateInventory(discovered, manifest) {
   const present = new Map(discovered.map(({ file, kind }) => [file, kind]));

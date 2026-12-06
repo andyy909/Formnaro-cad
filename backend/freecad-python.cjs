@@ -1,5 +1,7 @@
 const fs=require('node:fs/promises'),sync=require('node:fs'),path=require('node:path'),os=require('node:os'),{spawn}=require('node:child_process');
 const failure=(message,code='FREECAD_PYTHON_INVALID')=>Object.assign(Error(message),{code});
+// Both native workers execute the same small GUI bootstrap macro.
+const guiMacro="from pathlib import Path\nimport sys\nsys.path.insert(0,str(Path.cwd()))\nimport FreeCADGui\nfrom PySide import QtCore\ntry:\n exec(compile((Path.cwd()/'worker.py').read_text(encoding='utf-8'),str(Path.cwd()/'worker.py'),'exec'),{'__file__':str(Path.cwd()/'worker.py'),'__name__':'__main__'})\nfinally:\n QtCore.QTimer.singleShot(0,FreeCADGui.getMainWindow().close)\n";
 function validateModules(modules={}){
  if(!modules||Object.getPrototypeOf(modules)!==Object.prototype||Object.keys(modules).length>32||JSON.stringify(modules).length>4000000)throw failure('Ungültige FreeCAD-Python-Module.');
  const seen=new Set();for(const [name,text] of Object.entries(modules)){
@@ -22,7 +24,18 @@ async function execute(exe,args,{cwd,env,signal,timeout=300000}={}){
  });
 }
 async function runPythonJob({job,exe,script,inputs,inspectOnly,signal,timeout,documentJob,planJob}){
- if(!['win32','linux'].includes(process.platform))throw failure('Die vollständige lokale FreeCAD-Python-Umgebung benötigt zurzeit Windows oder Linux. Die vorhandenen CAD-Pläne bleiben verfügbar.','FREECAD_PYTHON_UNAVAILABLE');
+ if(!['win32','linux','darwin'].includes(process.platform))throw failure('Die vollständige lokale FreeCAD-Python-Umgebung benötigt zurzeit Windows, Linux oder macOS. Die vorhandenen CAD-Pläne bleiben verfügbar.','FREECAD_PYTHON_UNAVAILABLE');
+ if(process.platform==='darwin'){
+  const runtime=await require('./freecad-runtime.cjs').prepareRuntime(exe,{signal});
+  const workerName=planJob?'freecad-worker.py':documentJob?'freecad-document-worker.py':'freecad-python-worker.py';
+  for(const file of [workerName,'formnaro_freecad.py'])await fs.writeFile(path.join(job,file===workerName?'worker.py':file),await fs.readFile(path.join(__dirname,file)));
+  for(const [name,code]of Object.entries(script.modules??{}))await fs.writeFile(path.join(job,name),code);
+  await fs.writeFile(path.join(job,'user.py'),script.code);await fs.writeFile(path.join(job,'input.json'),JSON.stringify(planJob??(documentJob?{documentJob}:{script,inspectOnly,inputs})));
+  let worker=path.join(job,'worker.py');
+  if(script.gui){exe=path.join(runtime.root,'FreeCAD.app/Contents/Resources/bin/freecad');worker=path.join(job,'worker.FCMacro');await fs.writeFile(worker,guiMacro);}
+  await require('./freecad-macos.cjs').run({exe,runtime,job,worker,gui:!!script.gui,signal,timeout});
+  return;
+ }
  if(process.platform==='linux'){
   const runtime=await require('./freecad-runtime.cjs').prepareRuntime(exe,{signal});
   const workerName=planJob?'freecad-worker.py':documentJob?'freecad-document-worker.py':'freecad-python-worker.py';
@@ -30,7 +43,7 @@ async function runPythonJob({job,exe,script,inputs,inspectOnly,signal,timeout,do
   for(const [name,code]of Object.entries(script.modules??{}))await fs.writeFile(path.join(job,name),code);
   await fs.writeFile(path.join(job,'user.py'),script.code);await fs.writeFile(path.join(job,'input.json'),JSON.stringify(planJob??(documentJob?{documentJob}:{script,inspectOnly,inputs})));
   let worker=path.join(job,'worker.py');
-  if(script.gui){exe=path.join(runtime.root,'usr/bin/freecad');worker=path.join(job,'worker.FCMacro');await fs.writeFile(worker,"from pathlib import Path\nimport sys\nsys.path.insert(0,str(Path.cwd()))\nimport FreeCADGui\nfrom PySide import QtCore\ntry:\n exec(compile((Path.cwd()/'worker.py').read_text(encoding='utf-8'),str(Path.cwd()/'worker.py'),'exec'),{'__file__':str(Path.cwd()/'worker.py'),'__name__':'__main__'})\nfinally:\n QtCore.QTimer.singleShot(0,FreeCADGui.getMainWindow().close)\n");}
+  if(script.gui){exe=path.join(runtime.root,'usr/bin/freecad');worker=path.join(job,'worker.FCMacro');await fs.writeFile(worker,guiMacro);}
   await require('./freecad-linux.cjs').run({exe,runtime,job,worker,gui:!!script.gui,signal,timeout});
   return;
  }

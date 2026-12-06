@@ -55,6 +55,16 @@ EXE und im Quellbetrieb am Repository-Stamm. `work/` enthält lokale Historie
 und Belege außerhalb von Git. Bestehende Nutzerdateien und Arbeitsdaten
 bei Prüfungen schützen.
 
+Das macOS-Paket ist ein unsignierter Testkandidat. Ein `.app`-Bundle kann
+nicht zuverlässig neben sich schreiben, weil macOS unsignierte Downloads
+versetzt und read-only startet (App Translocation). `backend/app-paths.cjs`
+legt `Daten`, `Projekte` und `Layouts` deshalb im Profil
+`~/Library/Application Support/offlinecad` ab; die Beispiele werden beim
+ersten Start aus `Contents/Resources/examples` dorthin kopiert. FreeCAD-Python
+läuft über `backend/freecad-macos.cjs` mit privatem `HOME`/`TMPDIR` und
+minimaler Umgebung. Die verschachtelte FreeCAD.app bleibt unverändert, damit
+ihre upstream-signierte Laufzeit gültig bleibt.
+
 Die lokale KI-Schnittstelle verwendet die in Formnaro angezeigte
 `ai-bridge.json`. Die Verbindung und der Python-Fallback stehen in
 [AGENTS.md](../AGENTS.md). Verbindungsdatei und Token bleiben vertraulich.
@@ -106,7 +116,8 @@ bei Bedarf die zugehörigen Desktopprüfungen wählen.
 
 `npm run test:inventory` schreibt `tests/manifest.json`. Der lesende Befehl
 `npm run test:all -- --verify-coverage` vergleicht den Dateibestand mit dem
-Manifest und prüft die vollständige Gruppenzuordnung für Windows und Linux.
+Manifest und prüft die vollständige Gruppenzuordnung für Windows, Linux und
+macOS.
 `npm run test:all` führt die passenden Node-Tests aus. Mit
 `npm run test:all -- --include-failing` lassen sich dokumentierte
 Fehler und Zeitüberschreitungen gezielt diagnostizieren.
@@ -114,9 +125,10 @@ Fehler und Zeitüberschreitungen gezielt diagnostizieren.
 Die [CI](../.github/workflows/build.yml) läuft bei Pull Requests zu allen
 Zielbranches sowie bei Pushes auf `main` oder Tags. Windows und Linux
 verwenden je zwei nach Laufzeiten verteilte Testgruppen. Jede Gruppe prüft
-die tatsächlich erfolgreich ausgeführten Dateien. Der erste Windows-Job
-prüft zusätzlich Links, Formatliste, Lint, Kernel-Runtime, Build und
-Standardtests. Die Mini-Teilprojekte haben eigene bestehende Jobs.
+die tatsächlich erfolgreich ausgeführten Dateien. macOS-Pakete baut nur der
+Workflow `macos-package.yml` auf einem
+Apple-Silicon-Runner. Der erste Windows-Job prüft zusätzlich Links,
+Formatliste, Lint, Kernel-Runtime, Build und Standardtests. Die Mini-Teilprojekte haben eigene bestehende Jobs.
 [Wartbarkeit Phase 3](WARTBARKEIT-PHASE3.md) dokumentiert die CI-Befehle
 und die sechs Formatausnahmen.
 
@@ -128,6 +140,11 @@ des Release-Prüfprogramms. `npm run package -- r1` baut ein Paket und
 führt die vorgesehenen Paketprüfungen aus. Die Skripte verwenden die
 Versionsnummer aus `package.json` und schreiben Nachweise unter
 `work/current-release/`.
+
+Für die macOS-Testausgabe sind `setup:cad-runtime:macos`, `package:macos` und
+`verify:macos-package` sowie der Workflow `macos-package.yml`
+zuständig. Sie erzeugen ein unsigniertes ZIP mit `Formnaro.app`; Signatur und
+Notarisierung sind nicht enthalten.
 
 Für eine weitere Testausgabe derselben Version die nächste freie
 Paketrevision verwenden. Bei der EXE-Abnahme im isolierten Profil die

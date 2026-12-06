@@ -3,7 +3,7 @@ const {writeAtomic}=require('./files.cjs');
 const schema=import('./layout-data.mjs');
 const MAX_BYTES=512*1024;
 function layoutDirectory(app,{root,verificationPath}={}){
-  return verificationPath?path.join(path.dirname(verificationPath),'portable-layouts'):path.join(root||(app.isPackaged?path.dirname(app.getPath('exe')):path.resolve(__dirname,'..')),'Layouts');
+  return verificationPath?path.join(path.dirname(verificationPath),'portable-layouts'):path.join(require('./app-paths.cjs').portableRoot(app,{root}),'Layouts');
 }
 function createLayoutStore(directory,{write=writeAtomic}={}){
   const filename=path.join(path.resolve(directory),'layouts.json');let busy=false;

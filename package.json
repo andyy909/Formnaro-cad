@@ -162,7 +162,10 @@
     "module:graph": "node scripts/module-graph.mjs",
     "setup:cad-runtime:linux": "node scripts/setup-freecad-runtime-linux.mjs",
     "package:linux": "node scripts/package-linux.mjs",
-    "verify:linux-package": "node scripts/verify-linux-package.mjs"
+    "verify:linux-package": "node scripts/verify-linux-package.mjs",
+    "setup:cad-runtime:macos": "node scripts/setup-freecad-runtime-macos.mjs",
+    "package:macos": "node scripts/package-macos.mjs",
+    "verify:macos-package": "node scripts/verify-macos-package.mjs"
   },
   "dependencies": {
     "fflate": "0.8.3",

@@ -4,7 +4,7 @@ const {validateScript,runPythonJob}=require('./freecad-python.cjs');
 const LIMIT=32*1024*1024;
 const runtime=require('./freecad-runtime.cjs');
 function executable(){return runtime.resolveRuntime().executable;}
-function status(){const s=runtime.resolveRuntime(),linux=process.platform==='linux';return {...s,engine:'FreeCAD',pythonAPI:s.available&&(linux||process.platform==='win32'),pythonIsolation:linux?require('./freecad-linux.cjs').isolation():process.platform==='win32'?'windows-appcontainer':null};}
+function status(){const s=runtime.resolveRuntime(),linux=process.platform==='linux',mac=process.platform==='darwin';return {...s,engine:'FreeCAD',pythonAPI:s.available&&(linux||mac||process.platform==='win32'),pythonIsolation:linux?require('./freecad-linux.cjs').isolation():mac?require('./freecad-macos.cjs').isolation():process.platform==='win32'?'windows-appcontainer':null};}
 function failure(message,code='FREECAD_FAILED'){return Object.assign(Error(message),{code});}
 async function readResult(job,name,code){
  const file=path.join(job,name),stat=await fs.lstat(file);

@@ -160,6 +160,7 @@
   "bridgeSourceSha256": "877a171ce6136258ee0f802fcb7a8aa6d6a145d690ad966f9616a22dc2ee05a7",
   "headlessExeSha256": "0dc768623b199fa94773a60f5d27e29ee19d6bf8beb3557c350a212785d8057c",
   "runtimeDirectory": "runtime-v010-outerskin",
+  "runtimeDirectoryMacos": "runtime-v010-macos",
   "runtimeSecurity": {
     "previousBuild": {
       "headlessExeSha256": "0a82abeca93a30f5ddbdf3698dd094326bf247aba87b25e958a033fc922fd464",

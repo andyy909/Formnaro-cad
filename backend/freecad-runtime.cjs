@@ -8,7 +8,7 @@ function isPackaged(){return !!process.versions.electron&&!!require('electron').
 function runtimeRoot(){
  const override=process.env.FORMNARO_FREECAD_RUNTIME;
  if(override)return path.resolve(override);
- return isPackaged()?path.join(process.resourcesPath,'freecad'):path.resolve(__dirname,process.platform==='linux'?'../freecad-runtime/linux':'../freecad-runtime/runtime');
+ return isPackaged()?path.join(process.resourcesPath,'freecad'):path.resolve(__dirname,process.platform==='linux'?'../freecad-runtime/linux':process.platform==='darwin'?'../freecad-runtime/macos':'../freecad-runtime/runtime');
 }
 function external(){
  for(const root of [process.env.ProgramFiles,process.env['ProgramFiles(x86)']].filter(Boolean)){
@@ -21,17 +21,22 @@ function external(){
 // decide which layout is being inspected.
 function manifestPlatform(manifest){
  if(manifest?.platform==='linux')return 'linux';
+ if(manifest?.platform==='macos'||manifest?.platform==='darwin')return 'darwin';
  if(Array.isArray(manifest?.files)&&manifest.files.some(row=>String(row.file).toLowerCase()==='bin/freecadcmd.exe'))return 'win32';
+ if(Array.isArray(manifest?.files)&&manifest.files.some(row=>String(row.file).toLowerCase()==='freecad.app/contents/resources/bin/freecadcmd'))return 'darwin';
  return process.platform;
 }
 const windowsCoreFiles=['bin/FreeCADCmd.exe','bin/FreeCAD.exe','bin/FreeCAD.pyd','bin/FreeCADApp.dll','bin/FreeCADBase.dll','bin/FreeCADGui.dll','bin/FreeCADGui.pyd','bin/python3.dll','bin/python311.dll','lib/Part.pyd','lib/Sketcher.pyd','lib/Mesh.pyd','lib/MeshPart.pyd','lib/Import.pyd','lib/Surface.pyd','formnaro-container.exe'];
+const macosCoreFiles=['FreeCAD.app/Contents/Resources/bin/freecadcmd','FreeCAD.app/Contents/Resources/bin/freecad','FreeCAD.app/Contents/Resources/bin/python','FreeCAD.app/Contents/Resources/lib/libFreeCADBase.dylib','FreeCAD.app/Contents/Resources/lib/libFreeCADApp.dylib','FreeCAD.app/Contents/Resources/lib/libFreeCADGui.dylib','FreeCAD.app/Contents/Resources/lib/libpython3.11.dylib'];
 function coreFiles(manifest){
  const platform=manifestPlatform(manifest);
  if(platform==='linux')return Array.isArray(manifest.coreFiles)&&manifest.coreFiles.length?manifest.coreFiles:['AppRun','usr/bin/freecadcmd','usr/bin/freecad'];
+ if(platform==='darwin')return Array.isArray(manifest.coreFiles)&&manifest.coreFiles.length?manifest.coreFiles:macosCoreFiles;
  return windowsCoreFiles;
 }
 function executableFor(manifest,root){
  const platform=manifestPlatform(manifest);
+ if(platform==='darwin')return path.join(root,manifest.executable??'FreeCAD.app/Contents/Resources/bin/freecadcmd');
  return path.join(root,platform==='linux'?(manifest.executable??'usr/bin/freecadcmd'):'bin/FreeCADCmd.exe');
 }
 function resolveRuntime({root=runtimeRoot(),packaged=isPackaged(),findExternal=external}={}){
@@ -40,8 +45,8 @@ function resolveRuntime({root=runtimeRoot(),packaged=isPackaged(),findExternal=e
    const manifest=readManifest(root);
    if(manifest.schema!==1||manifest.version!=='1.1.4'||!Array.isArray(manifest.files)||!manifest.files.length)throw fail('Manifest');
    const platform=manifestPlatform(manifest);
-   if(platform!=='win32'&&platform!=='linux')throw fail('Plattform');
-   const required=platform==='linux'?coreFiles(manifest):['bin/FreeCADCmd.exe','bin/FreeCAD.exe','bin/python311.dll','formnaro-container.exe'];
+   if(platform!=='win32'&&platform!=='linux'&&platform!=='darwin')throw fail('Plattform');
+   const required=platform==='linux'||platform==='darwin'?coreFiles(manifest):['bin/FreeCADCmd.exe','bin/FreeCAD.exe','bin/python311.dll','formnaro-container.exe'];
    for(const file of required){
     let isFile=false;try{isFile=fs.statSync(path.join(root,file)).isFile();}catch{}
     if(!isFile||!manifest.files.some(row=>String(row.file).toLowerCase()===file.toLowerCase()))throw fail(file);
