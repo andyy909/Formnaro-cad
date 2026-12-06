@@ -54,34 +54,39 @@ final class SavePanelTests: XCTestCase {
         XCTFail("No shutdown message from the runtime test")
     }
 
-    /// The native save panel is hosted by a separate AppKit service.  Its
-    /// accessibility tree can take several seconds to populate on a fresh
-    /// runner, so wait for the actual button instead of enumerating a stale
-    /// snapshot.  The overwrite confirmation is a sheet on top of the panel;
-    /// wait for its Replace button before looking for the Cancel button.
+    /// The save panel is a sheet with the stable identifier "save-panel"; its
+    /// default button is "OKButton".  Querying the whole application also
+    /// finds the Touch Bar "Save" button and fails with multiple matches, so
+    /// keep the save/cancel lookup inside the sheet.  The overwrite
+    /// confirmation is a separate sheet/alert on top and is looked up in the
+    /// application scope.
     @MainActor
     private func findButton(app: XCUIApplication, labels: [String], keepingOverwriteDialog: Bool) -> XCUIElement? {
         if keepingOverwriteDialog {
-            guard firstExisting(app: app, labels: ["Replace", "Ersetzen"], timeout: 45) != nil else {
+            guard firstExisting(scope: app, labels: ["Replace", "Ersetzen"], timeout: 45) != nil else {
                 return nil
             }
-            return firstExisting(app: app, labels: labels, timeout: 15)
+            return firstExisting(scope: app, labels: labels, timeout: 15)
         }
-        return firstExisting(app: app, labels: labels, timeout: 45)
+        let sheet = app.sheets.matching(identifier: "save-panel").firstMatch
+        if let button = firstExisting(scope: sheet, labels: labels, timeout: 45) {
+            return button
+        }
+        return firstExisting(scope: app, labels: labels, timeout: 5)
     }
 
     @MainActor
-    private func firstExisting(app: XCUIApplication, labels: [String], timeout: TimeInterval) -> XCUIElement? {
+    private func firstExisting(scope: XCUIElement, labels: [String], timeout: TimeInterval) -> XCUIElement? {
         let deadline = Date().addingTimeInterval(timeout)
         repeat {
             for label in labels {
-                let element = app.buttons[label]
+                let element = scope.buttons[label]
                 if element.exists && element.isHittable { return element }
             }
             Thread.sleep(forTimeInterval: 0.5)
         } while Date() < deadline
         for label in labels {
-            let element = app.buttons[label]
+            let element = scope.buttons[label]
             if element.exists { return element }
         }
         return nil

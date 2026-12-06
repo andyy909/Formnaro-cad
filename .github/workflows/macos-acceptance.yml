@@ -60,12 +60,25 @@ jobs:
           echo "PACKAGE=$PWD/../../macos-unpacked/Formnaro-v0.157.1-r1-macOS-arm64" >> "$GITHUB_ENV"
           rm -f "$archive"
           df -h /
+      - name: Install Node dependencies for the verifier
+        run: npm ci
       - name: Verify the extracted package
         run: node scripts/verify-macos-package.mjs "$PACKAGE" --report work/macos-acceptance/verifikation.json
       - name: First start, profile, menu, theme and clean shutdown
         run: node scripts/test-macos-package-smoke.mjs "$PACKAGE" work/macos-acceptance/runtime
       - name: Confirmed autosave, crash restart and corrupt project
         run: node scripts/test-macos-recovery.mjs "$PACKAGE" work/macos-acceptance/recovery
+      - name: Native FreeCAD and Python tests against the bundled runtime
+        run: |
+          mkdir -p freecad-runtime
+          ln -s "$PACKAGE/Formnaro.app/Contents/Resources/freecad" freecad-runtime/macos
+          FORMNARO_FREECAD_RUNTIME="$PWD/freecad-runtime/macos" \
+            node --test --test-concurrency=1 \
+              tests/freecad.test.cjs \
+              tests/freecad-python.test.cjs \
+              tests/freecad-rerun.test.mjs \
+              tests/freecad-surfaces.test.cjs \
+              tests/freecad-python-integration.test.mjs
       - name: Upload runtime evidence
         if: always()
         uses: actions/upload-artifact@v4

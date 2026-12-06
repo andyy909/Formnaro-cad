@@ -195,6 +195,8 @@ try {
   await chmod(writeProtected, 0o555);
   checks.readOnly = { directory: writeProtected, mode: (await stat(writeProtected)).mode & 0o777 };
   await chmod(writeProtected, 0o755);
+  await evaluate('window.__cadTest.resetProject()', 60000);
+  await evaluate('window.__cadTest.settled()', 60000);
 
   await quit();
   checks.cleanShutdown = child.exitCode === 0;

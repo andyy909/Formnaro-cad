@@ -191,6 +191,8 @@ try {
   assert.equal(model.kind, 'cad');
   assert.equal(model.hasBrep, true);
   checks.model = model;
+  await evaluate('window.__cadTest.resetProject()', 60000);
+  await evaluate('window.__cadTest.settled()', 60000);
 
   await evaluate(`(() => {
     window.__cadTest.ui.settings.open();
