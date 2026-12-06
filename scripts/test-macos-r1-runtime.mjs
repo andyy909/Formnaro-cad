@@ -259,6 +259,7 @@ try {
   };
   const finishExport = async () => {
     await waitFor(() => evaluate("!document.getElementById('modal').open"), 45000, 'the export to finish');
+    await evaluate('window.__cadTest.settled()', 90000);
     const unchanged = await evaluate(`(() => {
       const app = window.__cadTest, before = globalThis.__formnaroExportBefore;
       return before.model === app.serialize() && before.undo === app.undoDepth();
