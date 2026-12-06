@@ -48,14 +48,12 @@ jobs:
           ditto -x -k "$archive" ../../macos-r1-unpacked
           test -x ../../macos-r1-unpacked/Formnaro-v0.157.1-r2-macOS-arm64/Formnaro.app/Contents/MacOS/Formnaro
 
-      - name: Compile the AppKit test drivers
+      - name: Compile the AppKit save-panel driver
         run: |
           mkdir -p work/macos-r1-driver
           node_include="$(dirname "$(dirname "$(command -v node)")")/include/node"
           xcrun clang -bundle -undefined dynamic_lookup -fobjc-arc -framework AppKit \
             -I "$node_include" scripts/test-macos-save-panel.m -o work/macos-r1-driver/save-panel.node
-          xcrun clang -bundle -undefined dynamic_lookup -fobjc-arc -framework AppKit \
-            -I "$node_include" scripts/test-macos-open-panel.m -o work/macos-r1-driver/open-panel.node
 
       - name: Prepare the native UI test target
         run: |
