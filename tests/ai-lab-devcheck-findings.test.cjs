@@ -215,6 +215,9 @@ test('Markdown-Kurzbericht hat Kopf, Tabelle, Abschnitte und Schlusssatz',async(
  assert.match(md,/^## Erstreaktion auf den Kontext$/m);
  assert.ok(md.trimEnd().endsWith('Denktexte sind Hinweise, keine Belege. Bewertungen stammen aus den CAD-Prüfungen.'));
  const piped=findingsMarkdown({check:{},runs:[{caseId:'a|b',runId:'r1',outcome:{status:'passed',firstTry:true},tokens:{input:1,output:2},seconds:1}]});
+ const windowsPath=String.raw`C:\Formnaro\Reports`;
+ const exported=findingsMarkdown({check:{},runs:[{caseId:windowsPath,runId:'r2',outcome:{status:'passed'}}]});
+ assert.ok(exported.includes(String.raw`| C:\\Formnaro\\Reports |`),'ordinary Windows paths retain their backslashes in Markdown');
  const row=piped.split('\n').find(line=>line.includes('a\\|b'));
  assert.ok(row,'Zeile mit maskiertem Namen');
  assert.equal((row.match(/(?<!\\)\|/g)??[]).length,7,'sechs Spalten ergeben sieben unmaskierte Striche');

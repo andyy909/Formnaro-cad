@@ -210,7 +210,7 @@ export function developmentFindings(report,records){
 }
 
 const cell=value=>{
- const text=String(value??'').replace(/\|/g,'\\|').replace(/\r?\n/g,' ').trim();
+ const text=String(value??'').replace(/\\/g,'\\\\').replace(/\|/g,'\\|').replace(/\r?\n/g,' ').trim();
  return text||'–';
 };
 const runResult=run=>{
