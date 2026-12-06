@@ -2,3 +2,4 @@ run=47629915569
 artifact=15980030701
 zip=Formnaro-v0.157.1-r2-macOS-arm64.zip
 sha256=31debdb8f4ea0a6d70d44d4080f6aec7d1bd2d9fe6ec8d5575d89eb0e0d4f074
+retry=r2-directory
