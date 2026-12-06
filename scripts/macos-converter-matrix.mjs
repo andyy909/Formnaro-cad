@@ -61,13 +61,12 @@ if (!macho.ok) fail(`converter Mach-O architecture check failed: ${macho.without
 
 const worker = path.join(out, 'freecad-import.py');
 fs.writeFileSync(worker, `import json
-import sys
 from pathlib import Path
 
 import FreeCAD
 import Part
 
-step = Path(sys.argv[1])
+step = Path.cwd() / 'result.step'
 target = step.with_suffix(step.suffix + '.freecad.json')
 shape = Part.read(str(step))
 solids = list(shape.Solids)

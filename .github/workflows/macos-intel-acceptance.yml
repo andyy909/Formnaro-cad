@@ -49,8 +49,8 @@ env:
   PACKAGE_ARTIFACT_ID: ${{ inputs.package_artifact_id || '16001375758' }}
   REVISION: ${{ inputs.revision || 'r1' }}
   ARCHIVE_SHA256: ${{ inputs.archive_sha256 || 'f44e719ffb1de0fa5d3477089169d8f02467075cdcc932231aeb15f779052a39' }}
-  REFERENCE_URL: ${{ inputs.reference_url }}
-  REFERENCE_SHA256: ${{ inputs.reference_sha256 }}
+  REFERENCE_URL: ${{ inputs.reference_url || 'https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-macos-r3/Formnaro-v0.157.1-r3-macOS-arm64.zip' }}
+  REFERENCE_SHA256: ${{ inputs.reference_sha256 || 'b443842a37e72303bfc1ea744adabd9b4a15eacbc17f60d85472af32767baed0' }}
   FORMNARO_MACOS_OUTPUT_ROOT: '${{ github.workspace }}/output'
 
 jobs:
@@ -121,9 +121,12 @@ jobs:
           sw_vers
           test "$(uname -m)" = arm64
       - name: Download and verify the published r3 reference
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p work/reference
-          curl -L --fail --silent --show-error -o work/reference/Formnaro-v0.157.1-r3-macOS-arm64.zip "$REFERENCE_URL"
+          gh release download v0.157.1-macos-r3 --repo andyy909/Formnaro-cad \
+            --pattern Formnaro-v0.157.1-r3-macOS-arm64.zip --dir work/reference --clobber
           cd work/reference
           printf '%s  %s\n' "$REFERENCE_SHA256" Formnaro-v0.157.1-r3-macOS-arm64.zip | shasum -a 256 -c
           ditto -x -k Formnaro-v0.157.1-r3-macOS-arm64.zip unpacked
