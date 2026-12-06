@@ -241,9 +241,18 @@ try {
       if (!format.value) throw Error('Export format missing');
       format.dispatchEvent(new Event('change', { bubbles: true }));
       document.getElementById('export-scope').value = 'selection';
-      document.getElementById('export-confirm').click();
     })()`);
-    return waitForPanel();
+    await waitFor(() => evaluate("!document.getElementById('export-confirm').disabled"),
+      10000, 'the export confirm button');
+    await evaluate("document.getElementById('export-confirm').click()");
+    try {
+      return await waitForPanel();
+    } catch (error) {
+      const status = await evaluate(`({ status: document.getElementById('export-status')?.textContent,
+        toast: document.getElementById('toast')?.textContent,
+        modal: document.getElementById('modal')?.open })`).catch(() => null);
+      throw Error(error.message + (status ? ' | ' + JSON.stringify(status) : ''));
+    }
   };
   const finishExport = async () => {
     await waitFor(() => evaluate("!document.getElementById('modal').open"), 45000, 'the export to finish');
