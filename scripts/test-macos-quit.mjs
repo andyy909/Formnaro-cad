@@ -94,7 +94,7 @@ try {
   report.checks.startedAt = new Date().toISOString();
   const started = Date.now();
   await call('Runtime.evaluate', {
-    expression: "process.getBuiltinModule('electron').app.quit(); true",
+    expression: "process.mainModule.require('electron').app.quit(); true",
     awaitPromise: false, returnByValue: true,
   }, inspector, 10000).catch(() => {});
   const exit = await Promise.race([
