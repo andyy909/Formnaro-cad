@@ -3,3 +3,4 @@ artifact=15981620604
 zip=Formnaro-v0.157.1-r3-macOS-arm64.zip
 sha256=b443842a37e72303bfc1ea744adabd9b4a15eacbc17f60d85472af32767baed0
 retry=accept-r3
+retry=freecad-assembly-import

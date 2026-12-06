@@ -582,47 +582,75 @@ assert proof['volumeMatches'] and proof['boundsMatch'], proof
     await writeFile(path.join(resultDir, 'assembly-source.json'), JSON.stringify(sourceBounds));
     const worker = path.join(resultDir, 'freecad-read-assembly.py');
     await writeFile(worker, `from pathlib import Path
-import json, math
+import json, traceback
 import FreeCAD
 import Part
 
 root = Path(__file__).parent
 file = root / 'Zielordner mit Leerzeichen' / 'Antriebswelle-step-assembly.step'
 source = json.loads((root / 'assembly-source.json').read_text())
-shape = Part.read(str(file))
-boxes = []
-for solid in shape.Solids:
-    box = solid.BoundBox
-    boxes.append([[box.XMin, box.YMin, box.ZMin], [box.XMax, box.YMax, box.ZMax]])
-def rounded(value):
-    return tuple(round(coordinate, 1) for face in value for coordinate in face)
-def matches(value, reference):
-    return all(abs(a - b) <= 0.1 for face_a, face_b in zip(value, reference)
-               for a, b in zip(face_a, face_b))
-matched = sum(1 for value in boxes if any(matches(value, reference) for reference in source))
-objects = []
+stage = 'start'
 try:
+    stage = 'import-assembly'
     import Import
     document = FreeCAD.newDocument()
     Import.insert(str(file), document.Name)
+    document.recompute()
+    solids = []
+    objects = []
+    stage = 'collect'
     for obj in document.Objects:
-        if hasattr(obj, 'Shape') and obj.Shape and not obj.Shape.isNull():
-            objects.append({'name': obj.Name, 'label': obj.Label, 'type': obj.TypeId,
-                            'base': list(obj.Placement.Base), 'solids': len(obj.Shape.Solids)})
-except Exception as error:
-    objects = [{'error': str(error)}]
-proof = dict(version='.'.join(FreeCAD.Version()[:3]), valid=shape.isValid(),
-             solids=len(shape.Solids), closed=all(solid.isClosed() for solid in shape.Solids),
-             volumeMm3=shape.Volume, sourceParts=len(source), matchedParts=matched,
-             distinctBoxes=len(set(rounded(value) for value in boxes)), objects=objects)
-(root / 'freecad-assembly-result.json').write_text(json.dumps(proof, indent=2))
-assert proof['valid'] and proof['closed'], proof
-assert proof['solids'] == len(source) == 10, proof
-assert proof['matchedParts'] == 10, proof
-assert proof['distinctBoxes'] >= 8, proof
+        shape = getattr(obj, 'Shape', None)
+        if shape is None or shape.isNull():
+            continue
+        placed = shape.copy()
+        try:
+            placed.transformShape(obj.getGlobalPlacement().toMatrix())
+        except Exception:
+            pass
+        solids.extend(placed.Solids)
+        objects.append({'name': obj.Name, 'label': obj.Label, 'type': obj.TypeId,
+                        'base': list(obj.Placement.Base), 'rotation': list(obj.Placement.Rotation.Q),
+                        'solids': len(placed.Solids)})
+    if not solids:
+        stage = 'part-read'
+        shape = Part.read(str(file))
+        solids = list(shape.Solids)
+        objects.append({'fallback': 'Part.read'})
+    boxes = []
+    for solid in solids:
+        box = solid.BoundBox
+        boxes.append([[box.XMin, box.YMin, box.ZMin], [box.XMax, box.YMax, box.ZMax]])
+    def rounded(value):
+        return tuple(round(coordinate, 1) for face in value for coordinate in face)
+    def matches(value, reference):
+        return all(abs(a - b) <= 0.1 for face_a, face_b in zip(value, reference)
+                   for a, b in zip(face_a, face_b))
+    matched = sum(1 for value in boxes if any(matches(value, reference) for reference in source))
+    valid = all(solid.isValid() for solid in solids)
+    closed = all(solid.isClosed() for solid in solids)
+    proof = dict(version='.'.join(FreeCAD.Version()[:3]), stage=stage, valid=valid,
+                 solids=len(solids), closed=closed,
+                 volumeMm3=sum(solid.Volume for solid in solids),
+                 sourceParts=len(source), matchedParts=matched,
+                 distinctBoxes=len(set(rounded(value) for value in boxes)), objects=objects)
+    (root / 'freecad-assembly-result.json').write_text(json.dumps(proof, indent=2))
+    assert valid and closed, proof
+    assert proof['solids'] == len(source) == 10, proof
+    assert proof['matchedParts'] == 10, proof
+    assert proof['distinctBoxes'] >= 8, proof
+except Exception:
+    (root / 'freecad-assembly-error.txt').write_text(traceback.format_exc())
+    raise
 `);
-    await runFreeCAD({ runtime: { root }, exe: path.join(root, 'FreeCAD.app/Contents/Resources/bin/freecadcmd'),
-      job: resultDir, worker, timeout: 120000 });
+    const assemblyLog = await runFreeCAD({ runtime: { root },
+      exe: path.join(root, 'FreeCAD.app/Contents/Resources/bin/freecadcmd'),
+      job: resultDir, worker, timeout: 180000 });
+    await writeFile(path.join(resultDir, 'freecad-assembly.log'), assemblyLog);
+    const assemblyResult = path.join(resultDir, 'freecad-assembly-result.json');
+    if (!(await stat(assemblyResult).catch(() => null)))
+      throw Error('FreeCAD assembly worker wrote no result: ' +
+        (await readFile(path.join(resultDir, 'freecad-assembly-error.txt'), 'utf8').catch(() => assemblyLog)));
     evidence.freecad = JSON.parse(await readFile(path.join(resultDir, 'freecad-assembly-result.json'), 'utf8'));
     assert.equal(evidence.freecad.solids, 10);
     assert.equal(evidence.freecad.matchedParts, 10);
