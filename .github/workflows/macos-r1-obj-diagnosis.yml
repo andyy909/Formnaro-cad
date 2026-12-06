@@ -1,6 +1,8 @@
 name: macOS r1 OBJ diagnosis
 
 on:
+  push:
+    branches: [macos-obj-diag]
   workflow_dispatch:
 
 permissions:
