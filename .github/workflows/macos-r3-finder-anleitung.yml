@@ -1,0 +1,77 @@
+name: Capture Formnaro r3 walkthrough on macOS
+on:
+  push:
+    branches: [qa/macos-r3-finder-anleitung]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  capture:
+    runs-on: macos-15
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          artifact-ids: '15981620604'
+          merge-multiple: true
+          run-id: '47633566451'
+          github-token: ${{ github.token }}
+          path: work/r3-input
+      - name: Capture the genuine Finder and Formnaro dialogs
+        run: |
+          set -euo pipefail
+          shots="$PWD/work/shots"
+          mkdir -p "$shots"
+          archive=Formnaro-v0.157.1-r3-macOS-arm64.zip
+          demo="$HOME/Downloads/Formnaro-macOS-r3-mit-Test"
+          mkdir -p "$demo/Formnaro-Mac-Test"
+          mv "work/r3-input/output/$archive" "$demo/"
+          cp -a qa/macos-r3/. "$demo/Formnaro-Mac-Test/"
+          (
+            cd "$demo"
+            printf '%s  %s\n' b443842a37e72303bfc1ea744adabd9b4a15eacbc17f60d85472af32767baed0 "$archive" | shasum -a 256 -c
+            ditto -x -k "$archive" .
+          )
+          capture() { /usr/sbin/screencapture -x "$shots/$1.png" || true; }
+          /usr/bin/open -R "$demo/$archive"
+          sleep 2
+          capture 01-programm-zip
+          app="$demo/${archive%.zip}/Formnaro.app"
+          /usr/bin/open -R "$app"
+          sleep 2
+          capture 02-finder-app
+          /usr/bin/open -a "$app"
+          sleep 12
+          capture 03-app-geoeffnet
+          /usr/bin/open -R "$demo/Formnaro-Mac-Test/Formnaro-Test-starten.command"
+          sleep 2
+          capture 04-finder-test
+          awk '/^on run argv$/{capture=1} /^OSA$/{exit} capture{print}' qa/macos-r3/Formnaro-Test-starten.command > "$shots/demo.applescript"
+          /usr/bin/osascript "$shots/demo.applescript" 'Dieser Test prüft Formnaro r3 mit einem separaten Testprofil. Bei «Komplett» folgen kurze Aufgaben zu den Funktionen, die nur du am Mac beurteilen kannst.' start >/dev/null 2>&1 &
+          prompt=$!
+          sleep 2
+          capture 05-komplett
+          kill "$prompt" 2>/dev/null || true
+          wait "$prompt" 2>/dev/null || true
+          /usr/bin/osascript "$shots/demo.applescript" 'Die Bericht-ZIP ist fertig. Möchtest du sie per Mail an kontakt@formnaro.de schicken oder anders übermitteln?' delivery >/dev/null 2>&1 &
+          prompt=$!
+          sleep 2
+          capture 06-versand
+          kill "$prompt" 2>/dev/null || true
+          wait "$prompt" 2>/dev/null || true
+          mkdir -p "$RUNNER_TEMP/Demo-Bericht"
+          printf '%s\n' 'Musterdatei für die Klickanleitung' > "$RUNNER_TEMP/Demo-Bericht/Bericht.txt"
+          ditto -c -k "$RUNNER_TEMP/Demo-Bericht" "$HOME/Downloads/Formnaro-Testbericht-Beispiel.zip"
+          /usr/bin/open -R "$HOME/Downloads/Formnaro-Testbericht-Beispiel.zip"
+          sleep 2
+          capture 07-finder-bericht
+          rm "$shots/demo.applescript"
+          ls -lh "$shots"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: macOS-r3-Finder-Aufnahmen
+          path: work/shots/*.png
