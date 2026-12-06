@@ -63,10 +63,18 @@ test('component plan writes one local STEP per definition and rejects corrupt in
     const { stdout, stderr } = await read();
     assert.equal(stderr, '');
     const plan = JSON.parse(stdout);
-    assert.deepEqual(Object.keys(plan), ['version', 'nodes', 'definitions', 'joints', 'screwDrives']);
+    assert.deepEqual(Object.keys(plan), [
+      'version',
+      'nodes',
+      'definitions',
+      'joints',
+      'screwDrives',
+      'fixedBaseId',
+    ]);
     assert.equal(plan.version, 1);
     assert.deepEqual(plan.joints, []);
     assert.deepEqual(plan.screwDrives, []);
+    assert.equal(plan.fixedBaseId, null);
 
     const [root] = plan.nodes;
     assert.deepEqual(Object.keys(root), ['name', 'children']);
@@ -166,6 +174,207 @@ test('component plan writes one local STEP per definition and rejects corrupt in
     shared.delete();
     wide.delete();
     tall.delete();
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('v2 plan resolves group anchors and passes validated motion data', async () => {
+  const oc = await loadCadKernel({ print: () => {}, printErr: () => {} });
+  const dir = await mkdtemp(fileURLToPath(new URL('./.g1-test-', import.meta.url)));
+  const packagePath = join(dir, 'Bewegung.fnexchange');
+  const workDir = join(dir, 'Arbeitsordner Bewegung');
+  await mkdir(workDir);
+  const helper = fileURLToPath(new URL('./read-package.mjs', import.meta.url));
+  const read = (target = workDir) =>
+    promisify(execFile)(process.execPath, [helper, packagePath, target]);
+  const base = buildCadRecipe(oc, { type: 'box', size: [30, 30, 6] });
+  const shared = buildCadRecipe(oc, { type: 'box', size: [10, 6, 4] });
+  const identity = [
+    [1, 0, 0, 0],
+    [0, 1, 0, 0],
+    [0, 0, 1, 0],
+    [0, 0, 0, 1],
+  ];
+  const atTwenty = [
+    [1, 0, 0, 20],
+    [0, 1, 0, 0],
+    [0, 0, 1, 0],
+    [0, 0, 0, 1],
+  ];
+  const frame = { origin: [0, 0, 0], xAxis: [1, 0, 0], yAxis: [0, 1, 0] };
+  const joints = [
+    {
+      id: 'j-rev',
+      name: 'Spindel drehen',
+      kind: 'revolute',
+      parentOccurrenceId: 'base-leaf',
+      childOccurrenceId: 'g-a',
+      parentFrame: frame,
+      childFrame: frame,
+      limits: { min: -Math.PI, max: Math.PI },
+    },
+    {
+      id: 'j-lin',
+      name: 'Schlitten schieben',
+      kind: 'prismatic',
+      parentOccurrenceId: 'g-a',
+      childOccurrenceId: 'g-b',
+      parentFrame: frame,
+      childFrame: { origin: [-20, 0, 0], xAxis: [1, 0, 0], yAxis: [0, 1, 0] },
+      limits: { min: -5, max: 5 },
+    },
+  ];
+  const screwDrives = [
+    { id: 'screw', rotaryJointId: 'j-rev', linearJointId: 'j-lin', leadMmPerTurn: 3, direction: -1 },
+  ];
+  const catalog = {
+    definitions: [
+      { id: 'base', name: 'Grundplatte' },
+      { id: 'shared', name: 'Schlitten' },
+    ],
+    occurrences: [
+      { id: 'base-leaf', name: 'Grundplatte', definitionId: 'base' },
+      { id: 'anchor-a', name: 'Spindel', definitionId: 'shared' },
+      { id: 'anchor-a2', name: 'Mutter', definitionId: 'shared' },
+      { id: 'anchor-b', name: 'Ausleger', definitionId: 'shared' },
+    ],
+  };
+  try {
+    const archive = await exportCadExchangePackage(
+      oc,
+      catalog,
+      [
+        { occurrenceId: 'base-leaf', shape: base },
+        { occurrenceId: 'anchor-a', shape: shared },
+        {
+          occurrenceId: 'anchor-a2',
+          shape: shared,
+          placement: { translation: [10, 0, 0] },
+        },
+        {
+          occurrenceId: 'anchor-b',
+          shape: shared,
+          placement: { translation: [20, 0, 0] },
+        },
+      ],
+      {
+        name: 'Antrieb',
+        children: [
+          { partIndex: 0 },
+          {
+            name: 'Gruppe A',
+            children: [{ partIndex: 1 }, { partIndex: 2 }],
+          },
+          { name: 'Gruppe B', children: [{ partIndex: 3 }] },
+        ],
+      },
+      {
+        version: 2,
+        groups: [
+          { id: 'g-a', anchorOccurrenceId: 'anchor-a', ancestorLevels: 1, worldTransform: identity },
+          { id: 'g-b', anchorOccurrenceId: 'anchor-b', ancestorLevels: 1, worldTransform: atTwenty },
+        ],
+        joints,
+        screwDrives,
+        fixedBaseId: 'base-leaf',
+      },
+    );
+    await writeFile(packagePath, archive);
+
+    const { stdout, stderr } = await read();
+    assert.equal(stderr, '');
+    const plan = JSON.parse(stdout);
+    assert.equal(plan.version, 1);
+    assert.deepEqual(plan.joints, joints);
+    assert.deepEqual(plan.screwDrives, screwDrives);
+    assert.equal(plan.fixedBaseId, 'base-leaf');
+
+    const [root] = plan.nodes;
+    assert.deepEqual(Object.keys(root), ['name', 'children']);
+    const [baseLeaf, groupA, groupB] = root.children;
+
+    // Leaf data keeps the verified occurrence anchor for the Python caller.
+    assert.equal(baseLeaf.occurrenceId, 'base-leaf');
+    assert.deepEqual(baseLeaf.worldTransform.slice(12, 15), [0, 0, 0]);
+
+    // Both group folders contain instances of the same definition. The anchor
+    // leaf decides which folder is which, never the shared definition or name.
+    assert.deepEqual(Object.keys(groupA), ['name', 'groupId', 'worldTransform', 'children']);
+    assert.equal(groupA.name, 'Gruppe A');
+    assert.equal(groupA.groupId, 'g-a');
+    assert.deepEqual(groupA.worldTransform, identity.flat());
+    assert.deepEqual(
+      groupA.children.map(({ occurrenceId, definitionId }) => [occurrenceId, definitionId]),
+      [
+        ['anchor-a', 'shared'],
+        ['anchor-a2', 'shared'],
+      ],
+    );
+
+    assert.deepEqual(Object.keys(groupB), ['name', 'groupId', 'worldTransform', 'children']);
+    assert.equal(groupB.groupId, 'g-b');
+    // Manifest rows are converted once to the flat column-major matrix of the
+    // tree protocol; translation lives in column 3.
+    assert.deepEqual(groupB.worldTransform, [
+      1, 0, 0, 0,
+      0, 1, 0, 0,
+      0, 0, 1, 0,
+      20, 0, 0, 1,
+    ]);
+    assert.deepEqual(
+      groupB.children.map(({ occurrenceId }) => occurrenceId),
+      ['anchor-b'],
+    );
+    assert.deepEqual(plan.definitions.map(({ id }) => id), ['base', 'shared']);
+
+    // The second group claims a leaf of the first group's folder. Anchors alone
+    // make that path ambiguous; an unknown anchor and an impossible depth are
+    // refused as well. Every case keeps the group ids, so the joints stay valid
+    // and only the anchor resolution can fail.
+    const files = unzipSync(archive);
+    const manifest = JSON.parse(strFromU8(files['manifest.json']));
+    const cases = [
+      [
+        'mehrdeutiger Gruppenanker',
+        (group) => ({ ...group, anchorOccurrenceId: 'anchor-a2' }),
+        /Doppelter Gruppenpfad im geprüften STEP-Baum/,
+      ],
+      [
+        'unbekannter Gruppenanker',
+        (group) => ({ ...group, anchorOccurrenceId: 'fehlt' }),
+        /Unbekannter Gruppenanker im CAD-Austauschmanifest/,
+      ],
+      [
+        'Anker tiefer als der Baum',
+        (group) => ({ ...group, ancestorLevels: 99 }),
+        /Gruppenanker überschreitet die Baumtiefe im geprüften STEP-Baum/,
+      ],
+    ];
+    for (const [index, [name, change, pattern]] of cases.entries()) {
+      const bytes = zipSync({
+        ...files,
+        'manifest.json': strToU8(
+          JSON.stringify({
+            ...manifest,
+            groups: manifest.groups.map((group) =>
+              group.id === 'g-b' ? change(group) : group,
+            ),
+          }),
+        ),
+      });
+      const target = join(dir, `gruppe-korrupt-${index}`);
+      await mkdir(target);
+      await writeFile(packagePath, bytes);
+      await assert.rejects(
+        read(target),
+        (error) => error.code === 1 && !error.stdout && pattern.test(error.stderr),
+        name,
+      );
+      assert.deepEqual(await readdir(target), [], `${name}: kein Definitions-Step geschrieben`);
+    }
+  } finally {
+    base.delete();
+    shared.delete();
     await rm(dir, { recursive: true, force: true });
   }
 });

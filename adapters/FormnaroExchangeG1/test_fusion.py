@@ -2,7 +2,9 @@ import math
 from pathlib import Path
 from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 
+import fusion_joints
 from FormnaroExchangeG1 import ATTR_GROUP, import_selected
 from fusion_geometry import checked_world, local_transform, multiply
 
@@ -28,6 +30,9 @@ class Matrix:
         self.cells[row][column] = value
         return True
 
+    def getCell(self, row, column):
+        return self.cells[row][column]
+
 
 class Attributes(dict):
     def add(self, group, key, value):
@@ -39,12 +44,19 @@ class Proxy:
     def __init__(self, native, context):
         self.native = native
         self.context = context
+        self.isGrounded = False
+
+    @property
+    def transform(self):
+        return self.native.transform
 
 
 class Occurrence:
     def __init__(self, component, matrix):
         self.component = component
         self.matrix = matrix
+        self.transform = matrix
+        self.isGrounded = False
         self.attributes = Attributes()
 
     def createForAssemblyContext(self, context):
@@ -141,13 +153,15 @@ class FusionTests(unittest.TestCase):
 
         return read
 
-    def package(self, nodes, definitions):
+    def package(self, nodes, definitions, joints=None, screw_drives=None,
+                fixed_base_id=None):
         return {
             "version": 1,
             "nodes": nodes,
             "definitions": definitions,
-            "joints": [],
-            "screwDrives": [],
+            "joints": joints or [],
+            "screwDrives": screw_drives or [],
+            "fixedBaseId": fixed_base_id,
         }
 
     def test_local_transform_removes_parent_rotation_and_translation(self):
@@ -188,7 +202,11 @@ class FusionTests(unittest.TestCase):
         ]
         package = self.package(nodes, definitions)
 
-        instances = import_selected(self.app, self.core, self.reader(package))
+        result = import_selected(self.app, self.core, self.reader(package))
+        instances = result.instances
+        self.assertEqual(result.joints, {})
+        self.assertEqual(result.screw_links, {})
+        self.assertIsNone(result.fixed_base_id)
 
         self.assertEqual(self.created, ["design"])
         self.assertEqual(self.read_calls, [("Geprüftes Paket.fnexchange", self.workspace)])
@@ -328,6 +346,220 @@ class FusionTests(unittest.TestCase):
 
         with self.assertRaisesRegex(RuntimeError, "Vorkommen"):
             import_selected(self.app, self.core, self.reader(package))
+        self.assertEqual(self.created, ["design"])
+        self.assertEqual(self.closed, [False])
+        self.assertIs(self.app.activeDocument, self.foreign)
+        self.assertFalse(Path(self.workspace).exists())
+
+    # ------------------------------------------------------------------
+    # v2: Bewegungsrekonstruktion nach der vollständigen Geometrie
+    # ------------------------------------------------------------------
+
+    def motion(self, events):
+        """Ersetzt nur die nativen Schreibzugriffe, nicht die FU09-Logik."""
+        original_fix = fusion_joints._fix_base
+
+        def fix(occurrence, base_id):
+            events.append(("fix", base_id))
+            return original_fix(occurrence, base_id)
+
+        def joint(_api, _root, plan):
+            events.append(("joint", plan.id))
+            return SimpleNamespace(id=plan.id)
+
+        def limits(_joint, plan, result):
+            result.limits[plan.id] = {"kind": plan.kind}
+
+        class Patches:
+            def __enter__(self):
+                self.stack = [
+                    patch.object(fusion_joints, "_fix_base", side_effect=fix),
+                    patch.object(fusion_joints, "native_api", return_value=None),
+                    patch.object(fusion_joints, "_create_joint", side_effect=joint),
+                    patch.object(fusion_joints, "_apply_limits", side_effect=limits),
+                ]
+                for item in self.stack:
+                    item.start()
+                return self
+
+            def __exit__(self, *_):
+                for item in reversed(self.stack):
+                    item.stop()
+                return False
+
+        return Patches()
+
+    def test_v2_fixes_base_once_before_joints_and_links_screw_drive(self):
+        events = []
+        nodes = [
+            leaf("base", "basis", IDENTITY, "Basis"),
+            {
+                "name": "Maschine",
+                "children": [
+                    {
+                        "name": "Antrieb",
+                        "groupId": "g1",
+                        "worldTransform": IDENTITY,
+                        "children": [leaf("shared", "teil", IDENTITY, "Teil")],
+                    },
+                ],
+            },
+        ]
+        definitions = [
+            {"id": "base", "stepFile": "definition-1.step"},
+            {"id": "shared", "stepFile": "definition-2.step"},
+        ]
+        frame = {"origin": [0, 0, 0], "xAxis": [1, 0, 0], "yAxis": [0, 1, 0]}
+        joints = [
+            {
+                "id": "j1", "name": "Drehen", "kind": "revolute",
+                "parentOccurrenceId": "basis", "childOccurrenceId": "g1",
+                "parentFrame": frame, "childFrame": frame,
+                "limits": {"min": -1.0, "max": 1.0},
+            },
+            {
+                "id": "j2", "name": "Schieben", "kind": "prismatic",
+                "parentOccurrenceId": "g1", "childOccurrenceId": "teil",
+                "parentFrame": frame, "childFrame": frame,
+                "limits": {"min": -5.0, "max": 5.0},
+            },
+        ]
+        drives = [{
+            "id": "d1", "rotaryJointId": "j1", "linearJointId": "j2",
+            "leadMmPerTurn": 3.0, "direction": -1,
+        }]
+        package = self.package(
+            nodes, definitions, joints=joints, screw_drives=drives,
+            fixed_base_id="basis",
+        )
+
+        import FormnaroExchangeG1 as adapter
+
+        def links(_root, joints_by_id, screw_drives):
+            events.append(
+                ("links", tuple(joints_by_id), tuple(d["id"] for d in screw_drives))
+            )
+            return {"d1": object()}
+
+        with self.motion(events), patch.object(
+                adapter, "build_screw_links", side_effect=links):
+            result = import_selected(self.app, self.core, self.reader(package))
+
+        self.assertEqual(events, [
+            ("fix", "basis"),
+            ("joint", "j1"),
+            ("joint", "j2"),
+            ("links", ("j1", "j2"), ("d1",)),
+        ])
+        self.assertEqual(sum(event[0] == "fix" for event in events), 1)
+        self.assertEqual(result.fixed_base_id, "basis")
+        self.assertEqual(set(result.joints), {"j1", "j2"})
+        self.assertEqual(set(result.screw_links), {"d1"})
+        self.assertTrue(result.instances["basis"].isGrounded)
+
+        # Nested groups stay distinct root-context proxies with their own
+        # occurrence per instance, exactly as FU05 provided them.
+        machine = self.root.occurrences[1]
+        self.assertIs(result.instances["g1"].context, machine)
+        self.assertIs(result.instances["teil"].context, result.instances["g1"])
+        self.assertIsNot(result.instances["g1"], result.instances["teil"])
+
+    def test_v2_joints_without_drive_and_without_base_do_not_ground(self):
+        events = []
+        frame = {"origin": [0, 0, 0], "xAxis": [1, 0, 0], "yAxis": [0, 1, 0]}
+        package = self.package(
+            [leaf("a", "basis", IDENTITY), leaf("b", "arm", IDENTITY)],
+            [
+                {"id": "a", "stepFile": "definition-1.step"},
+                {"id": "b", "stepFile": "definition-2.step"},
+            ],
+            joints=[{
+                "id": "j1", "name": "Drehen", "kind": "revolute",
+                "parentOccurrenceId": "basis", "childOccurrenceId": "arm",
+                "parentFrame": frame, "childFrame": frame,
+                "limits": {"min": None, "max": 2.0},
+            }],
+        )
+
+        import FormnaroExchangeG1 as adapter
+
+        calls = []
+        with self.motion(events), patch.object(
+                adapter, "build_screw_links",
+                side_effect=lambda *args: calls.append(args) or {}):
+            result = import_selected(self.app, self.core, self.reader(package))
+
+        self.assertEqual(events, [("joint", "j1")])
+        self.assertIsNone(result.fixed_base_id)
+        self.assertFalse(result.instances["basis"].isGrounded)
+        self.assertEqual(calls, [(self.root, result.joints, [])])
+
+    def test_v2_optional_base_is_grounded_when_present_without_drives(self):
+        events = []
+        frame = {"origin": [0, 0, 0], "xAxis": [1, 0, 0], "yAxis": [0, 1, 0]}
+        package = self.package(
+            [leaf("a", "basis", IDENTITY), leaf("b", "arm", IDENTITY)],
+            [
+                {"id": "a", "stepFile": "definition-1.step"},
+                {"id": "b", "stepFile": "definition-2.step"},
+            ],
+            joints=[{
+                "id": "j1", "name": "Schieben", "kind": "prismatic",
+                "parentOccurrenceId": "basis", "childOccurrenceId": "arm",
+                "parentFrame": frame, "childFrame": frame,
+                "limits": {"min": 0.0, "max": 10.0},
+            }],
+            fixed_base_id="basis",
+        )
+
+        with self.motion(events):
+            result = import_selected(self.app, self.core, self.reader(package))
+
+        self.assertEqual(events, [("fix", "basis"), ("joint", "j1")])
+        self.assertTrue(result.instances["basis"].isGrounded)
+
+    def test_v1_remains_geometry_only_without_motion_modules(self):
+        package = self.package(
+            [leaf("a", "links", IDENTITY)],
+            [{"id": "a", "stepFile": "definition-1.step"}],
+        )
+
+        import FormnaroExchangeG1 as adapter
+
+        with patch.object(adapter, "build_joints", side_effect=AssertionError), \
+                patch.object(adapter, "build_screw_links", side_effect=AssertionError):
+            result = import_selected(self.app, self.core, self.reader(package))
+
+        self.assertEqual(set(result.instances), {"links"})
+        self.assertEqual(result.joints, {})
+        self.assertEqual(result.screw_links, {})
+        self.assertIsNone(result.fixed_base_id)
+        self.assertEqual(self.closed, [])
+
+    def test_motion_failure_closes_partial_document_and_names_the_id(self):
+        frame = {"origin": [0, 0, 0], "xAxis": [1, 0, 0], "yAxis": [0, 1, 0]}
+        package = self.package(
+            [leaf("a", "basis", IDENTITY), leaf("b", "arm", IDENTITY)],
+            [
+                {"id": "a", "stepFile": "definition-1.step"},
+                {"id": "b", "stepFile": "definition-2.step"},
+            ],
+            joints=[{
+                "id": "j1", "name": "Drehen", "kind": "revolute",
+                "parentOccurrenceId": "basis", "childOccurrenceId": "arm",
+                "parentFrame": frame, "childFrame": frame,
+                "limits": {"min": -1.0, "max": 1.0},
+            }],
+        )
+
+        def reject(*_args):
+            raise fusion_joints.JointError("Gelenk j1: native Achse fehlt.")
+
+        with patch.object(fusion_joints, "native_api", return_value=None), \
+                patch.object(fusion_joints, "_create_joint", side_effect=reject):
+            with self.assertRaisesRegex(RuntimeError, "j1"):
+                import_selected(self.app, self.core, self.reader(package))
+
         self.assertEqual(self.created, ["design"])
         self.assertEqual(self.closed, [False])
         self.assertIs(self.app.activeDocument, self.foreign)

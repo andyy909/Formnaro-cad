@@ -11,9 +11,23 @@ if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
 from fusion_geometry import build_plan, referenced_steps
+from fusion_joints import build_joints
+from fusion_motion import build_screw_links
 
 ATTR_GROUP = "FormnaroExchange"
 READER = SCRIPT_DIR / "read-package.mjs"
+
+
+class ImportResult:
+    """Ergebnis des Imports: Instanzen, native Gelenke und Schraubkopplungen."""
+
+    __slots__ = ("instances", "joints", "screw_links", "fixed_base_id")
+
+    def __init__(self, instances, joints=None, screw_links=None, fixed_base_id=None):
+        self.instances = instances
+        self.joints = {} if joints is None else joints
+        self.screw_links = {} if screw_links is None else screw_links
+        self.fixed_base_id = fixed_base_id
 
 
 def read_plan(filename, directory):
@@ -79,6 +93,21 @@ def check_step_files(plan, workspace):
             )
 
 
+def motion_sections(package):
+    """Liest die validierten Bewegungsdaten aus dem Node-Plan."""
+    joints = package.get("joints", [])
+    screw_drives = package.get("screwDrives", [])
+    fixed_base_id = package.get("fixedBaseId")
+    if not isinstance(joints, (list, tuple)):
+        raise RuntimeError("Die Gelenkliste des CAD-Austauschpakets ist ungültig.")
+    if not isinstance(screw_drives, (list, tuple)):
+        raise RuntimeError("Die Schraubantriebsliste des CAD-Austauschpakets ist ungültig.")
+    if fixed_base_id is not None and (
+            not isinstance(fixed_base_id, str) or not fixed_base_id):
+        raise RuntimeError("Die feste Basis des CAD-Austauschpakets ist ungültig.")
+    return list(joints), list(screw_drives), fixed_base_id
+
+
 def add_components(app, core, parent, nodes, components, instances, workspace, parent_proxy):
     for node in nodes:
         matrix = make_transform(core, node.local)
@@ -137,6 +166,7 @@ def import_selected(app, core, read=read_plan, make_workspace=tempfile.mkdtemp,
             raise RuntimeError("Das CAD-Austauschpaket lieferte keinen gültigen Plan.")
         plan = build_plan(package.get("nodes", []), package.get("definitions", []))
         check_step_files(plan, workspace)
+        joints, screw_drives, fixed_base_id = motion_sections(package)
 
         document = app.documents.add(core.DocumentTypes.FusionDesignDocumentType)
         if document is None:
@@ -144,9 +174,17 @@ def import_selected(app, core, read=read_plan, make_workspace=tempfile.mkdtemp,
         design = document.products.itemByProductType("DesignProductType")
         if design is None:
             raise RuntimeError("Fusion konnte das neue Design nicht öffnen.")
-        return add_components(
-            app, core, design.rootComponent, plan, {}, {}, workspace, None,
-        )
+        root = design.rootComponent
+        # First every body and instance, then the joints on the complete
+        # instance map. FU09 fixes fixedBaseId before the first joint, so the
+        # motion coupling in FU10 sees the finished native joints.
+        instances = add_components(app, core, root, plan, {}, {}, workspace, None)
+        joints_by_id = {}
+        screw_links = {}
+        if joints or screw_drives or fixed_base_id is not None:
+            joints_by_id = build_joints(root, instances, joints, fixed_base_id)
+            screw_links = build_screw_links(root, joints_by_id, screw_drives)
+        return ImportResult(instances, joints_by_id, screw_links, fixed_base_id)
     except Exception as error:
         if document is not None:
             try:
