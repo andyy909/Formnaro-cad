@@ -66,6 +66,17 @@ test('Native export caches preserve translated source names/styles and independe
 });
 
 
+test('Cold mesh export of a disjoint uniform multicolor group skips the material Boolean partition',async()=>{
+ const service=createCadService({oc});try{const a=service.nativeNode({type:'box',size:[10,10,10]},{id:'a',name:'Erster Koerper',color:'#225588'}),b=service.nativeNode({type:'box',size:[4,4,20]},{id:'b',name:'Zweiter Koerper',color:'#225588',transform:(()=>{const m=cadIdentity();m[12]=30;return m;})()});
+ const group={id:'group',kind:'cad',source:'group',name:'Gleichfarbige Gruppe',color:'#225588',solid:true,multicolor:true,transform:cadIdentity(),operation:'union',children:[a,b],brep:a.brep,stats:a.stats},project=await service.rebuild(createCadProject({nodes:[group]}));
+ const cutBuild=oc.BRepAlgoAPI_Cut.prototype.Build,commonBuild=oc.BRepAlgoAPI_Common.prototype.Build;let cuts=0,commons=0;
+ oc.BRepAlgoAPI_Cut.prototype.Build=function(...args){cuts++;return cutBuild.apply(this,args);};oc.BRepAlgoAPI_Common.prototype.Build=function(...args){commons++;return commonBuild.apply(this,args);};let parts;
+ try{parts=service.exportMeshes(project,{deflection:.2,angleDegrees:20});}finally{oc.BRepAlgoAPI_Cut.prototype.Build=cutBuild;oc.BRepAlgoAPI_Common.prototype.Build=commonBuild;}
+ assert.deepEqual(parts.map(part=>part.name),['Erster Koerper','Zweiter Koerper']);assert.equal(cuts,0,'Mesh export ran a material difference');assert.equal(commons,0,'Mesh export ran a material intersection');assert.ok(parts.every(part=>part.mesh.triangles.length>0),'Mesh export produced no triangles');
+ }finally{service.dispose();}
+});
+
+
 test('Strictly separated export joins bodies without any boolean or pairwise intersections',()=>{
  const service=createCadService({oc}),common=oc.BRepAlgoAPI_Common,build=oc.BRepAlgoAPI_Fuse.prototype.Build;let commons=0,builds=0,combined;
  const wrapper=function(...args){commons++;return Reflect.construct(common,args,common);};Object.assign(wrapper,common);wrapper.prototype=common.prototype;

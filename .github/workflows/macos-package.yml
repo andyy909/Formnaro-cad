@@ -6,7 +6,19 @@ name: macOS package
 # disk image and staging folders as soon as they are no longer needed.
 on:
   push:
-    branches: [macos-build-1]
+    branches: [macos-build-1, macos-obj-fix]
+    paths:
+      - 'src/**'
+      - 'backend/**'
+      - 'scripts/**'
+      - 'converter/**'
+      - 'packaging/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'index.html'
+      - 'electron.cjs'
+      - 'preload.cjs'
+      - '.github/workflows/macos-package.yml'
   workflow_dispatch:
     inputs:
       revision:
@@ -32,7 +44,7 @@ jobs:
     runs-on: ${{ inputs.runner || 'macos-15' }}
     timeout-minutes: 150
     env:
-      FORMNARO_MACOS_REVISION: ${{ inputs.revision || 'r1' }}
+      FORMNARO_MACOS_REVISION: ${{ inputs.revision || (github.ref_name == 'macos-obj-fix' && 'r2') || 'r1' }}
       FORMNARO_MACOS_OUTPUT_ROOT: '${{ github.workspace }}/output'
       FORMNARO_MACOS_BUILD_ROOT: '${{ github.workspace }}/work/build'
     steps:

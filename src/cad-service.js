@@ -384,7 +384,7 @@ export function createCadService({oc,maxEntries=128,maxBytes=64*1024*1024,finish
   }
   function exportMeshes(project,quality={deflection:.01,angleDegrees:5},{ids}={}){
     const outputs=[];
-    for(const node of productionNodes(project,{ids})){const parts=cadColorPartsNative(oc,node,{regionCache:colorRegionCache});try{for(const part of parts)for(const output of cadStepMeshParts(part,exportMesh(part.shape,quality)))outputs.push({id:node.id,...output});}finally{parts.forEach(part=>part.shape.delete());}}
+    for(const node of productionNodes(project,{ids})){const parts=cadExportPartsNative(oc,node,{regionCache:colorRegionCache});try{for(const part of parts)for(const output of cadStepMeshParts(part,exportMesh(part.shape,quality)))outputs.push({id:node.id,...output});}finally{parts.forEach(part=>part.shape.delete());}}
     return outputs;
   }
   function exportStep(project,{ids,stepAssembly=false}={}){

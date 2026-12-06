@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { spawn, execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { open, mkdir, readFile, readdir, rename, stat, writeFile } from 'node:fs/promises';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -123,6 +123,43 @@ try {
   testPage.searchParams.set('test', '1');
   await send('Page.navigate', { url: testPage.href });
   await waitFor(() => evaluate('!!window.__cadTest'), 150000, 'the CAD test interface');
+  // Wait for the real computation signal instead of a fixed panel delay. The
+  // dialog opens only after the export result exists; a slow mesh export must
+  // not be mistaken for a hang and discarded by closing the dialog.
+  await evaluate(`(() => {
+    const controller = window.__cadTest.controller;
+    if (!controller.__r1ExportTrace) {
+      controller.__r1ExportTrace = true;
+      const exportModel = controller.exportModel.bind(controller);
+      controller.exportModel = (options = {}) => {
+        const started = performance.now();
+        window.__r1Export = { format: options.format, state: 'running', started };
+        const pending = exportModel(options);
+        pending.then(
+          result => { window.__r1Export = { format: options.format, state: 'resolved',
+            bytes: result?.data?.length ?? null, elapsedMs: performance.now() - started }; },
+          error => { window.__r1Export = { format: options.format, state: 'rejected',
+            message: error?.message, code: error?.code, elapsedMs: performance.now() - started }; },
+        );
+        return pending;
+      };
+      const query = controller.query.bind(controller);
+      controller.query = (kind, options) => {
+        if (kind !== 'svgProjection') return query(kind, options);
+        const started = performance.now();
+        window.__r1Export = { format: 'svg', state: 'running', started };
+        const pending = query(kind, options);
+        pending.then(
+          () => { window.__r1Export = { format: 'svg', state: 'resolved',
+            elapsedMs: performance.now() - started }; },
+          error => { window.__r1Export = { format: 'svg', state: 'rejected',
+            message: error?.message, code: error?.code, elapsedMs: performance.now() - started }; },
+        );
+        return pending;
+      };
+    }
+    return true;
+  })()`, 20000);
   const bytes = await readFile(path.join(resources, 'examples', filename));
   checks.gearbox = await evaluate(`(async () => {
     const app = window.__cadTest;
@@ -223,15 +260,16 @@ try {
   const native = async (...args) => JSON.parse(await evaluate(
     `globalThis.__formnaroSavePanelTest(...${JSON.stringify(args)})`, 20000, mainSocket));
   let panelSerial = 0;
+  const exportTimings = checks.exports = {};
   const waitForPanel = async () => {
     const panel = await waitFor(async () => {
       const current = await native('inspect');
       return current?.visible && current.serial > panelSerial && current;
-    }, 35000, 'a new macOS save panel');
+    }, 45000, 'a new macOS save panel');
     panelSerial = panel.serial;
     return panel;
   };
-  const openExport = async (format = 'step') => {
+  const openExport = async (format = 'step', scope = 'selection') => {
     const stale = await native('inspect');
     if (stale?.visible) await native('cancel');
     await evaluate(`window.__cadTest.select([{rootId:${JSON.stringify(shaft.id)},path:[]}])`);
@@ -243,11 +281,24 @@ try {
       format.value = ${JSON.stringify(format)};
       if (!format.value) throw Error('Export format missing');
       format.dispatchEvent(new Event('change', { bubbles: true }));
-      document.getElementById('export-scope').value = 'selection';
+      document.getElementById('export-scope').value = ${JSON.stringify(scope)};
     })()`);
     await waitFor(() => evaluate("!document.getElementById('export-confirm').disabled"),
       10000, 'the export confirm button');
+    await evaluate('window.__r1Export = null; true');
+    const started = Date.now();
     await evaluate("document.getElementById('export-confirm').click()");
+    const outcome = await waitFor(async () => {
+      const value = await evaluate('window.__r1Export');
+      return value && value.state !== 'running' ? value : undefined;
+    }, 240000, 'the CAD export computation').catch(async error => {
+      const state = await evaluate('window.__r1Export').catch(() => null);
+      throw Error(error.message + (state ? ' | ' + JSON.stringify(state) : ''));
+    });
+    exportTimings[format] = { ...outcome, panelWaitMs: Date.now() - started };
+    await saveReport();
+    if (outcome.state === 'rejected')
+      throw Error('The export computation failed: ' + (outcome.message ?? 'unknown'));
     try {
       return await waitForPanel();
     } catch (error) {
@@ -296,6 +347,76 @@ try {
     await saveReport();
   };
   const sha256 = value => createHash('sha256').update(value).digest('hex');
+  // Content checks beyond a magic number: the saved file must still describe
+  // usable geometry and links after the native Save click.
+  const zipEntries = file => execFileSync('unzip', ['-Z1', file], { encoding: 'utf8' })
+    .trim().split('\n').filter(Boolean);
+  const unzipText = (file, entry) => execFileSync('unzip', ['-p', file, entry], {
+    encoding: 'utf8', maxBuffer: 256 * 1024 * 1024,
+  });
+  const inspectObj = file => {
+    const entries = zipEntries(file);
+    assert.ok(entries.includes('model.obj') && entries.includes('model.mtl'), 'OBJ archive entries missing');
+    const obj = unzipText(file, 'model.obj'), mtl = unzipText(file, 'model.mtl');
+    const vertices = (obj.match(/^v /gm) ?? []).length,
+      faces = (obj.match(/^f /gm) ?? []).length,
+      maxIndex = Math.max(0, ...(obj.match(/^f (\d+) (\d+) (\d+)$/gm) ?? [])
+        .flatMap(line => line.split(' ').slice(1).map(Number)));
+    return { entries, vertices, faces, maxIndex, verticesInRange: maxIndex <= vertices,
+      mtllib: /^mtllib model\.mtl$/m.test(obj), materials: (mtl.match(/^newmtl /gm) ?? []).length,
+      usesMaterials: (obj.match(/^usemtl /gm) ?? []).length,
+      nonEmpty: vertices > 0 && faces > 0 && maxIndex <= vertices };
+  };
+  const inspectGltf = (bytes, label) => {
+    const doc = JSON.parse(bytes.toString('utf8'));
+    assert.equal(doc.asset?.version, '2.0', label + ' asset version');
+    assert.ok(Array.isArray(doc.meshes) && doc.meshes.length > 0, label + ' has no meshes');
+    assert.ok(Array.isArray(doc.accessors) && doc.accessors.length >= 2, label + ' has no accessors');
+    assert.ok(Array.isArray(doc.bufferViews) && doc.bufferViews.length >= 2, label + ' has no bufferViews');
+    const primitives = doc.meshes.flatMap(mesh => mesh.primitives ?? []);
+    const meshes = doc.meshes.map(mesh => ({ name: mesh.name ?? null, primitives: mesh.primitives?.length ?? 0 }));
+    return { version: doc.asset.version, meshes, primitives: primitives.length,
+      indexed: primitives.every(primitive => primitive.indices !== undefined),
+      positions: primitives.every(primitive => primitive.attributes?.POSITION !== undefined),
+      nodes: doc.nodes?.length ?? 0, buffers: doc.buffers?.length ?? 0 };
+  };
+  const inspectGlb = bytes => {
+    assert.equal(bytes.toString('ascii', 0, 4), 'glTF', 'GLB magic');
+    assert.equal(bytes.readUInt32LE(4), 2, 'GLB version');
+    assert.equal(bytes.readUInt32LE(8), bytes.length, 'GLB declared length');
+    const jsonLength = bytes.readUInt32LE(12);
+    assert.equal(bytes.readUInt32LE(16), 0x4e4f534a, 'GLB first chunk is not JSON');
+    const json = JSON.parse(bytes.toString('utf8', 20, 20 + jsonLength).replace(/\u0000+$/, ''));
+    const binOffset = 20 + jsonLength;
+    const binLength = bytes.readUInt32LE(binOffset);
+    assert.equal(bytes.readUInt32LE(binOffset + 4), 0x004e4942, 'GLB second chunk is not BIN');
+    assert.ok(binLength <= bytes.length - binOffset - 8, 'GLB BIN chunk is truncated');
+    const parsed = inspectGltf(Buffer.from(JSON.stringify(json)), 'GLB JSON');
+    return { ...parsed, jsonChunkBytes: jsonLength, binChunkBytes: binLength };
+  };
+  const inspect3mf = file => {
+    const entries = zipEntries(file);
+    assert.ok(entries.includes('3D/3dmodel.model'), '3MF model part missing');
+    assert.ok(entries.includes('[Content_Types].xml'), '3MF content types missing');
+    assert.ok(entries.includes('_rels/.rels'), '3MF relationships missing');
+    const model = unzipText(file, '3D/3dmodel.model');
+    const vertices = (model.match(/<vertex\b/g) ?? []).length,
+      triangles = (model.match(/<triangle\b/g) ?? []).length,
+      objects = (model.match(/<object\b/g) ?? []).length;
+    return { entries, vertices, triangles, objects, hasMesh: /<mesh>/.test(model),
+      nonEmpty: vertices > 0 && triangles > 0 };
+  };
+  const inspectSvg = bytes => {
+    const text = bytes.toString('utf8');
+    assert.match(text, /<svg[ >]/, 'SVG root missing');
+    const paths = text.match(/<path\b[^>]*\bd="([^"]*)"/g) ?? [];
+    const polylines = text.match(/<(?:polygon|polyline)\b[^>]*\bpoints="([^"]*)"/g) ?? [];
+    const numbers = [...paths, ...polylines].flatMap(value =>
+      (value.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number)).filter(Number.isFinite);
+    const moves = (text.match(/[ML]\s*-?\d/g) ?? []).length;
+    return { elements: paths.length + polylines.length, numbers: numbers.length,
+      moves, nonEmpty: numbers.length >= 6 && moves > 0 };
+  };
   // A new export can have a different timestamp in its STEP header.
   const stepGeometry = bytes => {
     const dataStart = bytes.indexOf(Buffer.from('\nDATA;'));
@@ -409,27 +530,102 @@ assert proof['volumeMatches'] and proof['boundsMatch'], proof
   for (const [format, extension, validate] of [
     ['stl', 'stl', bytes => /^solid /i.test(bytes.toString('ascii', 0, 80)) &&
       /endsolid /i.test(bytes.subarray(-120).toString('ascii'))],
-    ['obj', 'zip', bytes => bytes.readUInt32LE(0) === 0x04034b50 &&
-      bytes.includes(Buffer.from('.obj')) && bytes.includes(Buffer.from('.mtl'))],
-    ['gltf', 'gltf', bytes => JSON.parse(bytes.toString('utf8')).asset.version === '2.0'],
-    ['glb', 'glb', bytes => bytes.toString('ascii', 0, 4) === 'glTF' && bytes.readUInt32LE(8) === bytes.length],
-    ['3mf', '3mf', bytes => bytes.readUInt32LE(0) === 0x04034b50],
-    ['svg', 'svg', bytes => /<svg[ >]/.test(bytes.toString('utf8'))],
+    ['obj', 'zip', (bytes, file) => inspectObj(file).nonEmpty],
+    ['gltf', 'gltf', bytes => {
+      const parsed = inspectGltf(bytes, 'glTF');
+      return parsed.primitives > 0 && parsed.indexed && parsed.positions && parsed.buffers > 0;
+    }],
+    ['glb', 'glb', bytes => {
+      const parsed = inspectGlb(bytes);
+      return parsed.primitives > 0 && parsed.indexed && parsed.positions && parsed.binChunkBytes > 0;
+    }],
+    ['3mf', '3mf', (bytes, file) => {
+      const parsed = inspect3mf(file);
+      return parsed.nonEmpty && parsed.hasMesh;
+    }],
+    ['svg', 'svg', bytes => inspectSvg(bytes).nonEmpty],
     ['step-assembly', 'step', bytes => bytes.toString('ascii', 0, 20).startsWith('ISO-10303-21;')],
   ]) {
     await checkCase(format, async evidence => {
-      evidence.panel = await openExport(format);
+      const scope = format === 'step-assembly' ? 'all' : 'selection';
+      evidence.scope = scope;
+      evidence.panel = await openExport(format, scope);
       assert.ok(evidence.panel.extensions.includes(extension));
       const name = 'Antriebswelle-' + format + '.' + extension;
       evidence.destination = await selectDestination(alternate, name);
       evidence.action = await requestClick('save', false, name, alternate);
       await finishExport();
+      const file = path.join(alternate, name);
       const saved = await savedBytes(path.join(path.basename(alternate), name));
-      assert.ok(validate(saved), 'Unexpected ' + format + ' file contents');
+      assert.ok(validate(saved, file), 'Unexpected ' + format + ' file contents');
+      if (format === 'obj') evidence.parsed = inspectObj(file);
+      if (format === 'gltf') evidence.parsed = inspectGltf(saved, 'glTF');
+      if (format === 'glb') evidence.parsed = inspectGlb(saved);
+      if (format === '3mf') evidence.parsed = inspect3mf(file);
+      if (format === 'svg') evidence.parsed = inspectSvg(saved);
+      if (format === 'step-assembly') {
+        evidence.parsed = {
+          bytes: saved.length,
+          products: (saved.toString('utf8').match(/PRODUCT\s*\(/g) ?? []).length,
+        };
+        assert.ok(evidence.parsed.products >= 10, 'STEP assembly lacks product structure');
+      }
       evidence.bytes = saved.length;
       evidence.sha256 = sha256(saved);
     });
   }
+  await checkCase('stepAssemblyFreeCAD', async evidence => {
+    const file = path.join(alternate, 'Antriebswelle-step-assembly.step');
+    const sourceBounds = await evaluate(`(() => window.__cadTest.getModel().nodes
+      .filter(node => node.kind === 'cad' && node.solid && !node.hidden && !node.suppressed)
+      .map(node => node.stats.bounds))()`);
+    await writeFile(path.join(resultDir, 'assembly-source.json'), JSON.stringify(sourceBounds));
+    const worker = path.join(resultDir, 'freecad-read-assembly.py');
+    await writeFile(worker, `from pathlib import Path
+import json, math
+import FreeCAD
+import Part
+
+root = Path(__file__).parent
+file = root / 'Zielordner mit Leerzeichen' / 'Antriebswelle-step-assembly.step'
+source = json.loads((root / 'assembly-source.json').read_text())
+shape = Part.read(str(file))
+boxes = []
+for solid in shape.Solids:
+    box = solid.BoundBox
+    boxes.append([[box.XMin, box.YMin, box.ZMin], [box.XMax, box.YMax, box.ZMax]])
+def rounded(value):
+    return tuple(round(coordinate, 1) for face in value for coordinate in face)
+source_keys = {rounded(value) for value in source}
+matched = sum(1 for value in boxes if rounded(value) in source_keys)
+objects = []
+try:
+    import Import
+    document = FreeCAD.newDocument()
+    Import.insert(str(file), document.Name)
+    for obj in document.Objects:
+        if hasattr(obj, 'Shape') and obj.Shape and not obj.Shape.isNull():
+            objects.append({'name': obj.Name, 'label': obj.Label, 'type': obj.TypeId,
+                            'base': list(obj.Placement.Base), 'solids': len(obj.Shape.Solids)})
+except Exception as error:
+    objects = [{'error': str(error)}]
+proof = dict(version='.'.join(FreeCAD.Version()[:3]), valid=shape.isValid(),
+             solids=len(shape.Solids), closed=all(solid.isClosed() for solid in shape.Solids),
+             volumeMm3=shape.Volume, sourceParts=len(source), matchedParts=matched,
+             distinctBoxes=len(set(rounded(value) for value in boxes)), objects=objects)
+(root / 'freecad-assembly-result.json').write_text(json.dumps(proof, indent=2))
+assert proof['valid'] and proof['closed'], proof
+assert proof['solids'] == len(source) == 10, proof
+assert proof['matchedParts'] == 10, proof
+assert proof['distinctBoxes'] >= 8, proof
+`);
+    await runFreeCAD({ runtime: { root }, exe: path.join(root, 'FreeCAD.app/Contents/Resources/bin/freecadcmd'),
+      job: resultDir, worker, timeout: 120000 });
+    evidence.freecad = JSON.parse(await readFile(path.join(resultDir, 'freecad-assembly-result.json'), 'utf8'));
+    assert.equal(evidence.freecad.solids, 10);
+    assert.equal(evidence.freecad.matchedParts, 10);
+  });
+
   await checkCase('saveProjectAs', async evidence => {
     await evaluate(`(() => {
       globalThis.__formnaroProjectSave = window.__cadTest.actions['save-as']()

@@ -90,10 +90,10 @@ const installRendererDiagnostics = () =>
 const diagEvents = () => app.page.evaluate('window.__formnaroDiag?.events ?? []', 20000);
 const clickExport = async (format) => {
   const before = await app.page.evaluate(`(() => {
-    const format = document.getElementById('export-format');
-    const state = { model: window.__cadTest.serialize(), undo: window.__cadTest.undoDepth(),
+    const state = { modelLength: window.__cadTest.serialize().length, undo: window.__cadTest.undoDepth(),
       selection: window.__cadTest.selection().map(value => value.rootId) };
     window.__cadTest.actions.export();
+    const format = document.getElementById('export-format');
     format.value = ${JSON.stringify(format)};
     if (!format.value) throw Error('Export format missing');
     format.dispatchEvent(new Event('change', { bubbles: true }));
@@ -119,16 +119,19 @@ const domState = () =>
 const controllerState = () => app.page.evaluate('window.__cadTest.controller.state()', 20000);
 
 const firstMissingSignal = (evidence) => {
-  const names = evidence.events.map((event) => event.name);
-  if (!names.includes('controller-enter')) return 'export click never reached controller.exportModel';
-  if (!names.includes('controller-result') && !names.includes('controller-error'))
+  const events = evidence.events ?? [];
+  const start = events.map((event) => event.name).lastIndexOf('controller-enter');
+  if (start < 0) return 'export click never reached controller.exportModel';
+  const current = events.slice(start);
+  if (!current.some((event) => ['controller-result', 'controller-error'].includes(event.name)))
     return 'controller.exportModel / CAD worker never produced a reply';
-  if (names.includes('controller-result') && !evidence.main.some((event) => event.event === 'showSaveDialog-enter'))
+  if (current.some((event) => event.name === 'controller-error'))
+    return 'controller.exportModel rejected: ' + (current.find((event) => event.name === 'controller-error').message ?? 'unknown');
+  if (!evidence.main.some((event) => event.event === 'showSaveDialog-enter'))
     return 'worker result existed but preload saveFile never reached electron dialog.showSaveDialog';
-  if (evidence.main.some((event) => event.event === 'showSaveDialog-enter') && !evidence.panel)
+  if (!evidence.panel)
     return 'dialog.showSaveDialog was entered but no NSSavePanel became visible to the process';
-  if (evidence.panel) return 'panel opened but the native save click/publication did not finish';
-  return 'unknown';
+  return 'panel opened but the native save click/publication did not finish';
 };
 
 async function prepareGearbox() {
