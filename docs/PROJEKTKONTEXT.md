@@ -6624,7 +6624,6 @@ Ein vereinfachter Baugruppenrahmen wird als solcher angezeigt und kann
 keinen nativen Flächen- oder Kantenbezug liefern. Projektöffnung und Revision
 binden einen Kandidaten an die aktuelle Sitzung. Die reguläre Vorschau und
 explizite Übernahme bleiben erforderlich.
-
 ## Sitzungswiederherstellung und STEP-Auswahl (Linux Build 12)
 
 Ein kleiner portabler Sitzungszustand unterscheidet einen sauberen Programmabschluss
