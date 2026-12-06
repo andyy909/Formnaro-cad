@@ -34,6 +34,9 @@ final class SavePanelTests: XCTestCase {
             ]
             let names = try XCTUnwrap(labels[command.action])
             var result: [String: String] = [:]
+            if let directory = command.directory {
+                navigate(to: directory, app: app)
+            }
             if command.action == "save", let name = command.name {
                 enterName(name, app: app)
             }
@@ -64,13 +67,28 @@ final class SavePanelTests: XCTestCase {
     /// keep the save/cancel lookup inside the sheet.  The overwrite
     /// confirmation is a separate sheet/alert on top and is looked up in the
     /// application scope.
+    /// The AppKit driver can set directoryURL, but the visible save panel can
+    /// keep the previous folder (for example ~/Documents).  Use the standard
+    /// macOS "Go to Folder" shortcut so the visible panel and the returned URL
+    /// both point at the requested destination.
+    @MainActor
+    private func navigate(to directory: String, app: XCUIApplication) {
+        app.typeKey("g", modifierFlags: [.command, .shift])
+        Thread.sleep(forTimeInterval: 1.5)
+        app.typeText(directory)
+        Thread.sleep(forTimeInterval: 0.5)
+        app.typeKey(XCUIKeyboardKey.return, modifierFlags: [])
+        Thread.sleep(forTimeInterval: 1.5)
+    }
+
     /// Commit the filename through the panel's field editor.  Setting
     /// nameFieldStringValue through AppKit updates the model, but the visible
     /// field editor can still contain the previous suggestion; clicking OK
     /// would then save that stale name.
     @MainActor
     private func enterName(_ name: String, app: XCUIApplication) {
-        let sheet = app.sheets.matching(identifier: "save-panel").firstMatch
+        let identified = app.sheets.matching(identifier: "save-panel").firstMatch
+        let sheet = identified.exists ? identified : app.sheets.firstMatch
         let field = sheet.textFields["saveAsEdit"].exists
             ? sheet.textFields["saveAsEdit"]
             : sheet.textFields.firstMatch
@@ -88,7 +106,8 @@ final class SavePanelTests: XCTestCase {
             }
             return firstExisting(scope: app, labels: labels, timeout: 15)
         }
-        let sheet = app.sheets.matching(identifier: "save-panel").firstMatch
+        let identified = app.sheets.matching(identifier: "save-panel").firstMatch
+        let sheet = identified.exists ? identified : app.sheets.firstMatch
         if let button = firstExisting(scope: sheet, labels: labels, timeout: 45) {
             return button
         }
@@ -122,4 +141,5 @@ private struct Command: Decodable {
     let action: String
     let screenshot: Bool
     let name: String?
+    let directory: String?
 }
