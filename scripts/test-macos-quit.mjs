@@ -84,12 +84,18 @@ try {
   }, 15000, 'the main-process inspector');
   inspector = connect(inspectorUrl);
   await waitFor(() => inspector.readyState === WebSocket.OPEN, 10000, 'the main-process connection');
-  await waitFor(async () => {
-    const result = await call('Runtime.evaluate', {
-      expression: 'window.__cadReady === true', returnByValue: true,
-    }, socket);
-    return result.result.value === true;
-  }, 180000, 'the CAD start screen');
+  // The hosted Intel runner has no WebGL2 context. Regular quit must still be
+  // checked independently of the CAD viewport becoming ready.
+  await delay(3000);
+  const startState = await call('Runtime.evaluate', {
+    expression: `(() => {
+      const canvas = document.createElement('canvas');
+      const gl = canvas.getContext('webgl2');
+      return {title: document.title, cadReady: window.__cadReady === true,
+        cadError: window.__cadError ?? null, webgl2: !!gl};
+    })()`, returnByValue: true,
+  }, socket);
+  report.checks.start = startState.result.value;
   report.checks.ready = true;
   report.checks.startedAt = new Date().toISOString();
   const started = Date.now();
