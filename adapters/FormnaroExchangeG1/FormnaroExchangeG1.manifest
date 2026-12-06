@@ -1,11 +1,12 @@
 {
   "autodeskProduct": "Fusion",
-  "type": "script",
+  "type": "addin",
   "author": "Formnaro",
   "description": {
-    "": "Öffnet ein CAD-Austauschpaket und erzeugt seine Komponenten."
+    "": "Importbutton unter Einfügen: öffnet ein CAD-Austauschpaket und erzeugt seine Komponenten."
   },
-  "version": "0.1.0",
+  "version": "0.2.0",
   "supportedOS": "windows",
-  "editEnabled": true
+  "editEnabled": true,
+  "runOnStartup": true
 }

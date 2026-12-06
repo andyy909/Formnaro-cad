@@ -7,9 +7,10 @@ und ihre Grenzen gehören weiterhin zu ``fusion_joints``; FU10 liest sie nur.
 Einheiten
 ---------
 Der validierte Plan liefert ``leadMmPerTurn`` in Millimetern pro Umdrehung.
-Fusion erwartet bei ``ValueInput.createByReal`` Längen in Zentimetern und
-Winkel in Radiant. 3 mm pro 360° werden deshalb als 2π rad zu 0,3 cm
-abgebildet. Die Rückgabe bleibt ein natives MotionLink-Objekt; sein
+Die Kopplungswerte werden mit ausdrücklichen Einheiten übergeben
+(``ValueInput.createByString("360 deg")`` und ``"3 mm"``): Fusion 2707 hat
+einheitenlose ``createByReal``-Werte nicht als 2π rad übernommen. Intern liest
+Fusion sie als 2π rad zu 0,3 cm zurück. Die Rückgabe bleibt ein natives MotionLink-Objekt; sein
 ``valueOne`` ist ein Winkelparameter in rad, ``valueTwo`` ein Längenparameter
 in cm.
 
@@ -290,9 +291,9 @@ def _create_link(root, drive, rotary, linear, core, fusion):
     try:
         link_input.motionOne = motion_types.RevoluteJointRotateMotionType
         link_input.motionTwo = motion_types.SliderJointSlideMotionType
-        link_input.valueOne = core.ValueInput.createByReal(TURN_RAD)
-        link_input.valueTwo = core.ValueInput.createByReal(
-            drive["leadMmPerTurn"] / MM_PER_CM
+        link_input.valueOne = core.ValueInput.createByString("360 deg")
+        link_input.valueTwo = core.ValueInput.createByString(
+            f"{drive['leadMmPerTurn']:.12g} mm"
         )
         link_input.isReversed = drive["direction"] < 0
     except (AttributeError, TypeError) as error:

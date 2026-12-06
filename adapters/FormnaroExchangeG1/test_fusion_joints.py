@@ -1,9 +1,10 @@
 """Mockprüfungen für die native Gelenkrekonstruktion (FU09).
 
 Der Mock bildet die in ``fusion_joints`` verwendete Fusion-Oberfläche nach:
-As-Built-Gelenke mit zwei Vorkommen, Konstruktionspunkt/-achse im
-Wurzelbaustein, benutzerdefinierte Dreh-/Schubachse, native Grenzen mit
-Rücklesung und die Fixierung über ``occurrence.isGrounded``. Damit werden
+As-Built-Gelenke mit zwei Vorkommen, parametrische Skizzenlinie im
+Wurzelbaustein als Kurvenanker mit Z-Richtung, native Grenzen mit Rücklesung,
+die Fixierung über ``occurrence.isGrounded`` und das Lösen von
+``isGroundToParent`` an Gelenkendpunkten. Damit werden
 Mapping, Reihenfolge der Fixierung, Frameübersetzung, Achsausrichtung,
 Grenzwerte und Fehler ohne laufendes Fusion geprüft. Der echte Nachweis
 bleibt FU14.
@@ -98,89 +99,85 @@ class FakePoint:
     def coordinates(self):
         return self.x, self.y, self.z
 
+    def distanceTo(self, other):
+        return math.dist(self.coordinates(), other.coordinates())
+
 
 class FakeUnitVector(FakePoint):
     pass
 
 
-class FakeLine:
-    def __init__(self, origin, direction):
-        self.origin = origin
-        self.direction = direction
-
-
 class FakeGeometry:
+    def __init__(self, curve, key_point):
+        self.curve = curve
+        self.keyPoint = key_point
+        self.point = curve.start
+
+
+class FakeSketchPoint:
     def __init__(self, point):
-        self.point = point
+        self.worldGeometry = point
 
 
-class FakeConstructionPointInput:
-    def __init__(self):
-        self.point = None
-
-    def setByPoint(self, point):
-        self.point = point
-
-
-class FakeConstructionAxisInput:
-    def __init__(self):
-        self.line = None
-
-    def setByLine(self, line):
-        self.line = line
+class FakeSketchLine:
+    def __init__(self, start, end):
+        self.start = start
+        self.end = end
+        self.startSketchPoint = FakeSketchPoint(start)
+        self.isConstruction = False
+        self.isFixed = False
+        self.origin = start.coordinates()
+        self.direction = unit(tuple(
+            b - a for a, b in zip(start.coordinates(), end.coordinates())
+        ))
 
 
-class FakeConstructionPoint:
-    def __init__(self, point):
-        self.point = point
-        self.isLightBulbOn = True
+class FakeSketchLines:
+    def __init__(self, sketch):
+        self.sketch = sketch
 
-    def coordinates(self):
-        return self.point.coordinates()
+    def addByTwoPoints(self, start, end):
+        if self.sketch.options.get("fail_line"):
+            return None
+        line = FakeSketchLine(start, end)
+        if self.sketch.options.get("shift_line"):
+            line.startSketchPoint = FakeSketchPoint(
+                FakePoint(start.x + 1.0, start.y, start.z)
+            )
+        self.sketch.lines.append(line)
+        self.sketch.calls.append(("line",) + line.origin + line.direction)
+        return line
 
 
-class FakeConstructionAxis:
-    def __init__(self, line):
-        self.line = line
-        self.origin = line.origin.coordinates()
-        self.direction = line.direction.coordinates()
-        self.isLightBulbOn = True
-
-
-class FakeConstructionPoints:
-    def __init__(self, calls, options):
+class FakeSketch:
+    def __init__(self, calls, options, plane):
         self.calls = calls
         self.options = options
-        self.points = []
+        self.plane = plane
+        self.name = ""
+        self.isLightBulbOn = True
+        self.lines = []
+        self.sketchCurves = SimpleNamespace(sketchLines=FakeSketchLines(self))
 
-    def createInput(self):
-        return FakeConstructionPointInput()
-
-    def add(self, item):
-        if self.options.get("fail_point"):
-            return None
-        point = FakeConstructionPoint(item.point)
-        self.points.append(point)
-        self.calls.append(("point",) + point.point.coordinates())
+    def modelToSketchSpace(self, point):
         return point
 
 
-class FakeConstructionAxes:
+class FakeSketches:
     def __init__(self, calls, options):
         self.calls = calls
         self.options = options
-        self.axes = []
+        self.items = []
 
-    def createInput(self):
-        return FakeConstructionAxisInput()
-
-    def add(self, item):
-        if self.options.get("fail_axis"):
+    def add(self, plane):
+        if self.options.get("fail_sketch"):
             return None
-        axis = FakeConstructionAxis(item.line)
-        self.axes.append(axis)
-        self.calls.append(("axis",) + axis.origin + axis.direction)
-        return axis
+        sketch = FakeSketch(self.calls, self.options, plane)
+        self.items.append(sketch)
+        return sketch
+
+    def lines(self):
+        return [line for sketch in self.items for line in sketch.lines]
 
 
 class FakeLimits:
@@ -245,25 +242,37 @@ class FakeRigidMotion:
 class FakeRevoluteMotion:
     kind = "revolute"
 
-    def __init__(self, limits, direction, entity, options):
+    def __init__(self, limits, direction, entity, options, geometry):
         self.rotationLimits = limits
         self.direction = direction
         self.entity = entity
-        self.rotationAxisVector = FakeUnitVector(*_motion_axis(entity, options))
+        self.rotationAxisVector = FakeUnitVector(
+            *_motion_axis(geometry, direction, entity, options)
+        )
 
 
 class FakeSliderMotion:
     kind = "slider"
 
-    def __init__(self, limits, direction, entity, options):
+    def __init__(self, limits, direction, entity, options, geometry):
         self.slideLimits = limits
         self.direction = direction
         self.entity = entity
-        self.slideDirectionVector = FakeUnitVector(*_motion_axis(entity, options))
+        self.slideDirectionVector = FakeUnitVector(
+            *_motion_axis(geometry, direction, entity, options)
+        )
 
 
-def _motion_axis(entity, options):
-    direction = entity.direction if entity is not None else (0.0, 0.0, 1.0)
+def _motion_axis(geometry, direction, entity, options):
+    if entity is not None:
+        direction = entity.direction
+    elif direction == "z" and geometry is not None:
+        direction = geometry.curve.direction
+    else:
+        # Fusion legt X/Y senkrecht zur Linie; der Mock liefert eine Senkrechte.
+        line = geometry.curve.direction if geometry is not None else (0.0, 0.0, 1.0)
+        helper = (1.0, 0.0, 0.0) if abs(line[0]) < 0.9 else (0.0, 1.0, 0.0)
+        direction = unit(cross(line, helper))
     if options.get("flip_axis"):
         direction = tuple(-value for value in direction)
     return direction
@@ -285,7 +294,7 @@ class FakeJointInput:
         if self.options.get("reject_revolute"):
             return False
         self.motion = FakeRevoluteMotion(
-            FakeLimits(self.options), direction, entity, self.options,
+            FakeLimits(self.options), direction, entity, self.options, self.geometry,
         )
         return True
 
@@ -293,7 +302,7 @@ class FakeJointInput:
         if self.options.get("reject_slider"):
             return False
         self.motion = FakeSliderMotion(
-            FakeLimits(self.options), direction, entity, self.options,
+            FakeLimits(self.options), direction, entity, self.options, self.geometry,
         )
         return True
 
@@ -361,12 +370,24 @@ class FakeComponent:
 
 
 class FakeOccurrence:
-    def __init__(self, calls, name, cells=None):
+    def __init__(self, calls, name, cells=None, ground_to_parent=False):
         self.calls = calls
         self.name = name
         self.transform = FakeMatrix(cells)
         self.component = FakeComponent(name)
         self._grounded = False
+        self._ground_to_parent = ground_to_parent
+        self.stuck_to_parent = False
+
+    @property
+    def isGroundToParent(self):
+        return self._ground_to_parent
+
+    @isGroundToParent.setter
+    def isGroundToParent(self, value):
+        self.calls.append(("ground-to-parent", self.name, bool(value)))
+        if not self.stuck_to_parent:
+            self._ground_to_parent = bool(value)
 
     @property
     def isGrounded(self):
@@ -382,8 +403,8 @@ class FakeRoot:
     def __init__(self, calls, options):
         self.calls = calls
         self.options = options
-        self.constructionPoints = FakeConstructionPoints(calls, options)
-        self.constructionAxes = FakeConstructionAxes(calls, options)
+        self.xYConstructionPlane = "xy-plane"
+        self.sketches = FakeSketches(calls, options)
         self.asBuiltJoints = FakeAsBuiltJoints(calls, options)
 
 
@@ -392,12 +413,10 @@ class FakeApi:
         self.core = SimpleNamespace(
             Point3D=SimpleNamespace(create=lambda x, y, z: FakePoint(x, y, z)),
             UnitVector3D=SimpleNamespace(create=lambda x, y, z: FakeUnitVector(x, y, z)),
-            InfiniteLine3D=SimpleNamespace(
-                create=lambda origin, direction: FakeLine(origin, direction),
-            ),
         )
         self.fusion = SimpleNamespace(
-            JointGeometry=SimpleNamespace(createByPoint=FakeGeometry),
+            JointGeometry=SimpleNamespace(createByCurve=FakeGeometry),
+            JointKeyPointTypes=SimpleNamespace(StartKeyPoint="start"),
             JointDirections=SimpleNamespace(
                 XAxisJointDirection="x",
                 YAxisJointDirection="y",
@@ -479,12 +498,18 @@ class JointTests(unittest.TestCase):
         self.assertIsNone(inputs[0].geometry)
         self.assertIsNotNone(inputs[1].geometry)
         self.assertIsNotNone(inputs[2].geometry)
-        self.assertEqual(inputs[1].motion.direction, "custom")
-        self.assertIs(inputs[1].motion.entity, self.root.constructionAxes.axes[0])
-        self.assertEqual(inputs[2].motion.direction, "custom")
-        self.assertIs(inputs[2].motion.entity, self.root.constructionAxes.axes[1])
-        self.assertEqual(len(self.root.constructionPoints.points), 2)
-        self.assertEqual(len(self.root.constructionAxes.axes), 2)
+        lines = self.root.sketches.lines()
+        self.assertEqual(len(lines), 2)
+        for joint, line in ((inputs[1], lines[0]), (inputs[2], lines[1])):
+            self.assertEqual(joint.motion.direction, "z")
+            self.assertIsNone(joint.motion.entity)
+            self.assertIs(joint.geometry.curve, line)
+            self.assertEqual(joint.geometry.keyPoint, "start")
+            self.assertTrue(line.isConstruction)
+            self.assertTrue(line.isFixed)
+        for sketch in self.root.sketches.items:
+            self.assertEqual(sketch.plane, "xy-plane")
+            self.assertFalse(sketch.isLightBulbOn)
 
     def test_fixed_base_is_grounded_once_before_first_joint(self):
         joints = [
@@ -539,7 +564,7 @@ class JointTests(unittest.TestCase):
         expected_origin_cm = tuple(value / 10.0 for value in expected_origin_mm)
         expected_axis = apply3(rotation, (1.0, 0.0, 0.0))
 
-        axis = self.root.constructionAxes.axes[0]
+        axis = self.root.sketches.lines()[0]
         for actual, expected in zip(axis.origin, expected_origin_cm):
             self.assertAlmostEqual(actual, expected, places=9)
         for actual, expected in zip(axis.direction, expected_axis):
@@ -704,7 +729,7 @@ class JointTests(unittest.TestCase):
         self.assertEqual(self.calls, [])
 
     def test_native_creation_failures_name_the_joint(self):
-        for option in ("fail_point", "fail_axis", "fail_input", "fail_joint"):
+        for option in ("fail_sketch", "fail_line", "shift_line", "fail_input", "fail_joint"):
             with self.subTest(option=option):
                 self.options.clear()
                 self.options[option] = True
@@ -714,6 +739,38 @@ class JointTests(unittest.TestCase):
                                      limits={"min": None, "max": None})]
                 with self.assertRaisesRegex(JointError, "rot-1"):
                     build_joints(self.root, self.occurrences, joints)
+
+    def test_ground_to_parent_is_released_on_every_joint_endpoint(self):
+        # Fusion heftet das erste Vorkommen einer neuen Komponente an den Elternteil.
+        # Ein solcher Gelenkendpunkt blockierte im Schraubstock die Spindel (FU14).
+        self.occurrences["leaf-a"] = FakeOccurrence(self.calls, "leaf-a", ground_to_parent=True)
+        self.occurrences["group-1"] = FakeOccurrence(self.calls, "group-1", ground_to_parent=True)
+        self.occurrences["other"] = FakeOccurrence(self.calls, "other", ground_to_parent=True)
+        joints = [
+            self.joint("fix-1", "fixed", "base", "group-1"),
+            self.joint("rot-1", "revolute", "base", "leaf-a",
+                       limits={"min": None, "max": None}),
+        ]
+        result = build_joints(self.root, self.occurrences, joints, "base")
+
+        self.assertFalse(self.occurrences["leaf-a"].isGroundToParent)
+        self.assertFalse(self.occurrences["group-1"].isGroundToParent)
+        self.assertTrue(self.occurrences["other"].isGroundToParent)
+        self.assertEqual(result.released_ground_to_parent, ["group-1", "leaf-a"])
+        released = [i for i, call in enumerate(self.calls) if call[0] == "ground-to-parent"]
+        first_joint = next(i for i, call in enumerate(self.calls) if call[0] == "joint")
+        self.assertLess(max(released), first_joint)
+        self.assertNotIn(("ground-to-parent", "base", False), self.calls)
+
+    def test_ground_to_parent_that_stays_set_is_rejected(self):
+        stuck = FakeOccurrence(self.calls, "leaf-a", ground_to_parent=True)
+        stuck.stuck_to_parent = True
+        self.occurrences["leaf-a"] = stuck
+        joints = [self.joint("rot-1", "revolute", "base", "leaf-a",
+                             limits={"min": None, "max": None})]
+        with self.assertRaisesRegex(JointError, "leaf-a.*Elternteil"):
+            build_joints(self.root, self.occurrences, joints)
+        self.assertEqual(self.joint_calls(), [])
 
     def test_rejected_joint_kind_is_reported_with_id(self):
         self.options["reject_revolute"] = True

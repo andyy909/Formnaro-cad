@@ -5,7 +5,7 @@ import unittest
 from unittest.mock import patch
 
 import fusion_joints
-from FormnaroExchangeG1 import ATTR_GROUP, import_selected
+from FormnaroExchangeG1 import ATTR_GROUP, import_package, import_selected
 from fusion_geometry import checked_world, local_transform, multiply
 
 IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
@@ -246,6 +246,18 @@ class FusionTests(unittest.TestCase):
                          [[1, 0, 0, 0.3], [0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]])
         self.assertNotIn("Tief", instances)
         self.assertIs(instances["spare"], self.root.occurrences[1])
+
+    def test_import_package_runs_without_file_dialog(self):
+        package = self.package(
+            [leaf("a", "einzeln", IDENTITY)],
+            [{"id": "a", "stepFile": "definition-1.step"}],
+        )
+        self.app.userInterface.createFileDialog = self.fail
+        result = import_package(self.app, self.core, "Direkt.fnexchange", self.reader(package))
+        self.assertEqual(self.read_calls, [("Direkt.fnexchange", self.workspace)])
+        self.assertEqual(self.created, ["design"])
+        self.assertEqual(list(result.instances), ["einzeln"])
+        self.assertFalse(Path(self.workspace).exists())
 
     def test_cancel_does_not_read_create_document_or_workspace(self):
         self.dialog.showOpen = lambda: "cancel"
