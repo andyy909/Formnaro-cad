@@ -102,10 +102,11 @@ jobs:
 
       - name: Verify the Intel converter lock without changing it
         run: |
-          python3 -m pip install --user uv
+          python3 -m pip install uv
+          command -v uv
           mkdir -p "work/macos-build/$FORMNARO_MACOS_REVISION"
           python3 scripts/verify-converter-lock.py \
-            --uv "$HOME/.local/bin/uv" \
+            --uv uv \
             --report "work/macos-build/$FORMNARO_MACOS_REVISION/lock-verification.json"
 
       - name: Check the platform-independent core suites
@@ -155,7 +156,7 @@ jobs:
           cp -a examples runtime-v010-macos/
           test -x runtime-v010-macos/Formnaro-Konverter
           expected_macho=arm64
-          [ "$FORMNARO_MACOS_ARCH" = x64 ] && expected_macho=x86_64
+          if [ "$FORMNARO_MACOS_ARCH" = x64 ]; then expected_macho=x86_64; fi
           node ../scripts/macos-macho-architectures.mjs runtime-v010-macos "$expected_macho"
           # The runner disk is small: keep only the assembled runtime.
           rm -rf runtime-v010-macos-build ../work/converter-macos .venv-macos

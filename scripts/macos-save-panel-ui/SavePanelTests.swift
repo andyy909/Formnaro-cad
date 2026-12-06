@@ -10,7 +10,7 @@ final class SavePanelTests: XCTestCase {
         // directory is.  Node receives this path in the "ready" event and
         // writes the numbered command files into it.
         let root = URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true)
-            .appendingPathComponent("formnaro-save-panel", isDirectory: true)
+            .appendingPathComponent("formnaro-save-panel-\(ProcessInfo.processInfo.processIdentifier)", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         logResponse(["state": "ready", "directory": root.path])
 
@@ -29,6 +29,7 @@ final class SavePanelTests: XCTestCase {
 
             let labels: [String: [String]] = [
                 "save": ["Save", "Sichern", "Speichern"],
+                "open": ["Open", "Öffnen"],
                 "keep": ["Cancel", "Abbrechen"],
                 "replace": ["Replace", "Ersetzen"]
             ]
@@ -69,7 +70,9 @@ final class SavePanelTests: XCTestCase {
                 requestNumber += 1
                 continue
             }
-            if let directory = command.directory {
+            if command.action == "open", let target = command.path {
+                navigate(to: target, app: app)
+            } else if let directory = command.directory {
                 navigate(to: directory, app: app)
             }
             if command.action == "save", let name = command.name {
@@ -178,4 +181,5 @@ private struct Command: Decodable {
     let screenshot: Bool
     let name: String?
     let directory: String?
+    let path: String?
 }
