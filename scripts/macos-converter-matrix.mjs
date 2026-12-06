@@ -79,7 +79,7 @@ proof = {
     'valid': bool(shape.isValid()),
     'solids': len(solids),
     'closed': all(solid.isClosed() for solid in solids),
-    'shellsClosed': all(shell.Closed() and shell.isValid() for shell in shape.Shells),
+    'shellsClosed': all(shell.isClosed() and shell.isValid() for shell in shape.Shells),
     'volumeMm3': float(shape.Volume),
     'faces': len(shape.Faces()),
     'edges': len(shape.Edges),
