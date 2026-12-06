@@ -30,7 +30,7 @@ async function waitFor(probe, timeout, description) {
   throw Error('Timed out waiting for ' + description);
 }
 
-let child, renderer, main;
+let child, renderer, main, pageUrl;
 const pending = new Map(), exceptions = [];
 let sequence = 0;
 function call(method, params = {}, timeout = 30000, client = renderer) {
@@ -94,6 +94,7 @@ async function start() {
       return (await response.json()).find(target => target.type === 'page' && target.url.startsWith('file:'));
     } catch { return undefined; }
   }, 120000, 'the packaged Formnaro window');
+  pageUrl = page.url;
   renderer = await connect(page.webSocketDebuggerUrl, 'the renderer test connection');
   const inspector = await waitFor(async () => {
     const text = await readFile(logFile, 'utf8');
@@ -138,6 +139,10 @@ try {
   const build = JSON.parse(await readFile(path.join(bundleDir, 'BUILD-MACOS.json'), 'utf8'));
   checks.package = { version: build.version, revision: build.revision, architecture: build.arch };
   const logFile = await start();
+  const testPage = new URL(pageUrl);
+  testPage.searchParams.set('test', '1');
+  await call('Page.navigate', { url: testPage.href }, 30000, renderer);
+  await waitFor(() => evaluate('window.__cadReady === true && !!window.__cadTest', 120000), 240000, 'the CAD test interface');
   const before = await evaluate(`(async () => {
     const api = window.__cadTest;
     await api.execute({ kind: 'batch', commands: [{ op: 'create', type: 'box', size: [7, 8, 9], pos: [1, 2, 3], as: 'recovery-box' }] });
