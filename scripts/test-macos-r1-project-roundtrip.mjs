@@ -62,7 +62,7 @@ const waitForOpenPanel = async (timeout = 60000) => {
 const summarize = () =>
   app.page.evaluate(`(() => {
     const app = window.__cadTest, model = app.getModel();
-    const nodes = model.nodes.map(node => ({
+    const nodes = (model.nodes ?? []).map(node => ({
       id: node.id, name: node.name, kind: node.kind,
       stats: node.stats ? { volume: node.stats.volume, solids: node.stats.solids,
         bounds: node.stats.bounds } : null,
@@ -70,10 +70,10 @@ const summarize = () =>
       geometryRef: node.brep?.format === 'Formnaro-GeometryRef',
       hidden: !!node.hidden, suppressed: !!node.suppressed,
     }));
-    return { name: model.name, revision: app.controller.revision(), parts: nodes.length, nodes,
-      joints: model.joints.joints.map(joint => ({ id: joint.id, value: joint.value,
+    return { name: model.name ?? null, revision: app.controller.revision(), parts: nodes.length, nodes,
+      joints: (model.joints?.joints ?? []).map(joint => ({ id: joint.id, value: joint.value,
         parentId: joint.parentId, childId: joint.childId })),
-      gears: model.joints.gears,
+      gears: model.joints?.gears ?? [],
       pack: app.packFiles.state(model), active: app.activeProjectFile() };
   })()`, 60000);
 
@@ -431,6 +431,7 @@ try {
         'window.__cadTest.packFiles.state(window.__cadTest.getModel())',
         20000,
       );
+      checks.afterOpen = await summarize();
       checks.comparison = compare(checks.before, checks.afterOpen, { requireBlocks: true });
       assert.ok(checks.afterOpenStep.bytes > 1000, 'STEP probe after package load is empty');
       assert.ok(checks.afterOpenPack.residentGeometryBlocks > 0, 'No geometry block was read');
