@@ -230,3 +230,6 @@ footer .sp { margin-right: auto; color: var(--graphit); font-weight: 700 }
   .download-card .platform-label,
   .download-card .platform-version { padding-inline: .62rem }
 }
+
+/* Nested download sections do not inherit page-section spacing. */
+.hero-downloads, .hero-downloads > section { padding-block: 0 }
