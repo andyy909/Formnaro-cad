@@ -228,7 +228,7 @@
   {"file":"tests/cad-exchange-glb-translation-clip.test.mjs","referencedBy":[],"kind":"node","status":"pass","seconds":0.23},
   {"file":"tests/cad-exchange-package.test.mjs","referencedBy":["test:exchange"],"kind":"node","status":"pass","seconds":2.674},
   {"file":"tests/cad-exchange-plate-reference.test.mjs","referencedBy":[],"kind":"node","status":"pass","seconds":0.745},
-  {"file":"tests/cad-exchange-project-export.test.mjs","referencedBy":[],"kind":"node"},
+  {"file":"tests/cad-exchange-project-export.test.mjs","referencedBy":[],"kind":"node","status":"pass","seconds":41.293},
   {"file":"tests/cad-exchange-step-export-definitions.test.mjs","referencedBy":[],"kind":"node","status":"pass","seconds":2.419},
   {"file":"tests/cad-exchange-step-export-tree.test.mjs","referencedBy":[],"kind":"node","status":"pass","seconds":2.835},
   {"file":"tests/cad-exchange-step-occurrences.test.mjs","referencedBy":[],"kind":"node","status":"pass","seconds":2.427},
