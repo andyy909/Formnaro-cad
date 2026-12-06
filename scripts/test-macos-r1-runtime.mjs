@@ -588,7 +588,7 @@ import Part
 
 root = Path(__file__).parent
 file = root / 'Zielordner mit Leerzeichen' / 'Antriebswelle-step-assembly.step'
-source = json.loads((root / 'assembly-source.json').read_text())
+source = [[entry['min'], entry['max']] for entry in json.loads((root / 'assembly-source.json').read_text())]
 stage = 'start'
 try:
     stage = 'import-assembly'

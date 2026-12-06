@@ -5,3 +5,4 @@ sha256=b443842a37e72303bfc1ea744adabd9b4a15eacbc17f60d85472af32767baed0
 retry=accept-r3
 retry=freecad-assembly-import
 retry=freecad-log
+retry=assembly-source-bounds
