@@ -54,7 +54,9 @@ jobs:
           ui_dir="$PWD/work/macos-r1-driver/ui"
           mkdir -p "$ui_dir"
           cp scripts/macos-save-panel-ui/SavePanelTests.swift "$ui_dir/"
-          ruby scripts/macos-save-panel-ui/create-project.rb "$ui_dir" "$ui_dir/control"
+          control_dir="$(mktemp -d /private/tmp/formnaro-save-panel.XXXXXX)"
+          printf 'FORMNARO_SAVE_PANEL_CONTROL=%s\n' "$control_dir" >> "$GITHUB_ENV"
+          ruby scripts/macos-save-panel-ui/create-project.rb "$ui_dir" "$control_dir"
 
       - name: Start Formnaro, test native saving and verify the shaft in FreeCAD
         run: |
@@ -62,7 +64,8 @@ jobs:
             work/macos-r1-unpacked/Formnaro-v0.157.1-r1-macOS-arm64 \
             work/macos-r1-runtime-result \
             work/macos-r1-driver/save-panel.node \
-            work/macos-r1-driver/ui/SavePanel.xcodeproj
+            work/macos-r1-driver/ui/SavePanel.xcodeproj \
+            "$FORMNARO_SAVE_PANEL_CONTROL"
 
       - name: Export native screenshot evidence
         if: always()

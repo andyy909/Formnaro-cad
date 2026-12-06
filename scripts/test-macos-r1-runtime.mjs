@@ -6,8 +6,8 @@ import { setTimeout as delay } from 'node:timers/promises';
 import path from 'node:path';
 import { run as runFreeCAD } from '../backend/freecad-macos.cjs';
 
-const [bundleDir, resultDir, driverPath, xcuiProject] = process.argv.slice(2).map(p => path.resolve(p));
-assert(bundleDir && resultDir && driverPath && xcuiProject, 'Pass the extracted package directory and evidence directory and AppKit driver.');
+const [bundleDir, resultDir, driverPath, xcuiProject, uiDir] = process.argv.slice(2).map(p => path.resolve(p));
+assert(bundleDir && resultDir && driverPath && xcuiProject && uiDir, 'Pass the extracted package directory and evidence directory and AppKit driver.');
 assert.equal(process.platform, 'darwin');
 assert.equal(process.arch, 'arm64');
 await mkdir(resultDir, { recursive: true });
@@ -162,7 +162,6 @@ try {
   })()`);
   assert.match(shaft.name, /Antriebswelle/);
 
-  const uiDir = path.join(path.dirname(xcuiProject), 'control');
   const request = path.join(uiDir, 'request.json'), response = path.join(uiDir, 'response.json');
   await mkdir(uiDir, { recursive: true });
   await writeFile(path.join(uiDir, 'app.txt'), path.join(bundleDir, 'Formnaro.app'));
