@@ -1,9 +1,10 @@
+const { jsLiteral } = require('./js-literal.cjs');
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 
 // Run only in an isolated verification window. UI imports/edits and original
 // project/export IPCs are exercised with deterministic file dialogs.
 async function verifyMixedProject(win,{directory,files}={}){
- const checks=[],js=code=>win.webContents.executeJavaScript(code),proof=async(name,code)=>{await js(`(async()=>{window.__mixedPhase=${JSON.stringify(name)};const a=window.__cadTest;const check=(ok,message)=>{if(!ok)throw Error(message);};${code}})()`);checks.push(name);};
+ const checks=[],js=code=>win.webContents.executeJavaScript(code),proof=async(name,code)=>{await js(`(async()=>{window.__mixedPhase=${jsLiteral(name)};const a=window.__cadTest;const check=(ok,message)=>{if(!ok)throw Error(message);};${code}})()`);checks.push(name);};
  fs.mkdirSync(directory,{recursive:true});
  await proof('mixed-real-ui-imports-open-and-closed-triangles',`
   await a.resetProject();await a.addShape('box');await a.settled();
@@ -44,7 +45,7 @@ async function verifyMixedProject(win,{directory,files}={}){
   const p=window.__mixed,saved=p.saved,camera=a.workspace().view;await a.resetProject();const opened=a.openProject();await new Promise(r=>setTimeout(r,30));document.getElementById('project-change-discard')?.click();await opened;await a.settled();check(a.serialize()===saved,'file reopen lost data');check(JSON.stringify(a.getModel().nodes[0])===JSON.stringify(p.native),'reopen lost BRep');check(a.workspace().view.position.every((v,k)=>Math.abs(v-camera.position[k])<1e-6),'reopen view');
  `);
  for(const format of ['3mf','glb','gltf','obj','stl','step']){
-  const result=await js(`window.__cadTest.exportModel(${JSON.stringify(format)})`);const file=path.join(directory,'exports','Gemeinsames Prüfprojekt.'+result.extension);assert.ok(fs.statSync(file).size>30,format+' physical file');checks.push('mixed-normal-export-ipc-'+format);
+  const result=await js(`window.__cadTest.exportModel(${jsLiteral(format)})`);const file=path.join(directory,'exports','Gemeinsames Prüfprojekt.'+result.extension);assert.ok(fs.statSync(file).size>30,format+' physical file');checks.push('mixed-normal-export-ipc-'+format);
  }
  await proof('mixed-autosave-keeps-prior-cad-namespace',`
   const p=window.__mixed;await p.wait(()=>!!a.storage.getItem('offlinecad-autosave-v8'));const saved=JSON.parse(a.storage.getItem('offlinecad-autosave-v8'));check(saved.version===8&&JSON.stringify(saved.nodes)===JSON.stringify(JSON.parse(a.serialize()).nodes),'mixed autosave geometry missing');check(a.storage.getItem('offlinecad-autosave-v7')===p.nativeRecovery,'old CAD autosave overwritten');
@@ -54,7 +55,7 @@ async function verifyMixedProject(win,{directory,files}={}){
  const legacy={format:'OfflineCAD',version:1,name:'Altes Netzprojekt',bed:[200,200],planeZ:4,ruler:null,nodes:[{id:'legacy-box',type:'box',name:'Erhaltene Netzquelle',color:'#418db6',size:[20,10,8],pos:[30,-12,7],rot:[0,0,30],mirror:[1,1,1],solid:true,hidden:false,locked:true,segments:32,notes:'Originalparameter'}]};
  const oldFile=path.join(directory,'Altes-Netzprojekt.ocad'),oldBytes=JSON.stringify(legacy),compressed=require('node:zlib').gzipSync(Buffer.from(oldBytes));fs.writeFileSync(oldFile,compressed);files.save=oldFile;
  await proof('mixed-legacy-open-uses-mesh-worker-and-keeps-original-recipes',`
-  const pending=a.openProject();await new Promise(r=>setTimeout(r,30));document.getElementById('project-change-discard')?.click();await pending;await a.settled();const model=a.getModel();check(model.version===8&&model.nodes[0].kind==='mesh','legacy import');check(model.nodes[0].locked&&model.nodes[0].meshSource.node.notes==='Originalparameter','legacy metadata/source');check(model.migrationSource.data===${JSON.stringify(oldBytes)},'original legacy project lost');check(a.activeProjectFile()===null,'legacy file is writable as original');
+  const pending=a.openProject();await new Promise(r=>setTimeout(r,30));document.getElementById('project-change-discard')?.click();await pending;await a.settled();const model=a.getModel();check(model.version===8&&model.nodes[0].kind==='mesh','legacy import');check(model.nodes[0].locked&&model.nodes[0].meshSource.node.notes==='Originalparameter','legacy metadata/source');check(model.migrationSource.data===${jsLiteral(oldBytes)},'original legacy project lost');check(a.activeProjectFile()===null,'legacy file is writable as original');
  `);
  files.save=path.join(directory,'Netzprojekt-Gemeinsam.ocad');await proof('mixed-migration-saves-new-file-via-normal-ipc',`const saved=await a.save();check(saved.saved,'migration save');`);
  assert.deepEqual(fs.readFileSync(oldFile),compressed);assert.equal(JSON.parse(fs.readFileSync(files.save,'utf8')).version,8);checks.push('mixed-gzip-old-project-file-byte-identical-after-new-save');

@@ -1,9 +1,10 @@
+const { jsLiteral } = require('./js-literal.cjs');
 const fs=require('node:fs'),path=require('node:path');
 exports.verifySpeech=async function(win,{directory}){
  const checks=[],run=code=>win.webContents.executeJavaScript(code),pause=ms=>new Promise(r=>setTimeout(r,ms));
  const check=(ok,label)=>{if(!ok)throw Error(label);checks.push(label);};
  async function until(expr,timeout=120000){const start=Date.now();while(!await run(expr)){if(Date.now()-start>timeout)throw Error('Timeout: '+expr);await pause(100);}}
- const click=selector=>run(`document.querySelector(${JSON.stringify(selector)}).click()`);
+ const click=selector=>run(`document.querySelector(${jsLiteral(selector)}).click()`);
  const shot=async name=>{await run('window.__cadTest.view.renderReady()');await pause(200);fs.writeFileSync(path.join(directory,name+'.png'),(await win.webContents.capturePage()).toPNG());};
  try{
   await run('window.__cadTest.aiUI.chat.open()');await until("!document.getElementById('ai-chat-mic').disabled");
@@ -34,8 +35,8 @@ exports.verifySpeech=async function(win,{directory}){
   win.setSize(1000,680);await pause(300);
   for(const id of ['ai-chat-mic','ai-chat-speech-language','ai-chat-send']){
    if(id==='ai-chat-send')await click('#ai-chat-options-dialog [data-close-options]');
-   await run(`document.getElementById(${JSON.stringify(id)}).scrollIntoView({block:'nearest'})`);await pause(100);
-   check(await run(`(()=>{const e=document.getElementById(${JSON.stringify(id)}),r=e.getBoundingClientRect();return r.width>0&&r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight&&e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));})()`),'Minimum window: '+id+' is reachable through the chat scroll area');
+   await run(`document.getElementById(${jsLiteral(id)}).scrollIntoView({block:'nearest'})`);await pause(100);
+   check(await run(`(()=>{const e=document.getElementById(${jsLiteral(id)}),r=e.getBoundingClientRect();return r.width>0&&r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight&&e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));})()`),'Minimum window: '+id+' is reachable through the chat scroll area');
   }
   await shot('compact');
   return {ok:true,checks,fixture:'Synthetic German Windows Hedda speech; Chromium fake audio device. No physical microphone or cloud recognizer.',cloudRequests:0};

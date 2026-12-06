@@ -1,9 +1,10 @@
+const { jsLiteral } = require('./js-literal.cjs');
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),{promisify}=require('node:util'),{execFile}=require('node:child_process');
 exports.verifyWindowsDictation=async(win,{directory})=>{
  const {app,ipcMain}=require('electron'),run=code=>win.webContents.executeJavaScript(code),pause=ms=>new Promise(r=>setTimeout(r,ms)),checks=[];
  const check=(ok,label)=>{assert(ok,label);checks.push(label);};
  const shot=async name=>{await run('window.__cadTest.view.renderReady()');await pause(250);fs.writeFileSync(path.join(directory,name+'.png'),(await win.webContents.capturePage()).toPNG());};
- async function click(id){const point=await run(`(()=>{const e=document.getElementById(${JSON.stringify(id)});e.scrollIntoView({block:'nearest'});const r=e.getBoundingClientRect(),x=Math.round(r.x+r.width/2),y=Math.round(r.y+r.height/2);if(e.disabled||!e.contains(document.elementFromPoint(x,y)))throw Error('Covered '+e.id);return {x,y};})()`);for(const type of ['mouseMove','mouseDown','mouseUp'])win.webContents.sendInputEvent({type,...point,button:'left',clickCount:1});await pause(120);}
+ async function click(id){const point=await run(`(()=>{const e=document.getElementById(${jsLiteral(id)});e.scrollIntoView({block:'nearest'});const r=e.getBoundingClientRect(),x=Math.round(r.x+r.width/2),y=Math.round(r.y+r.height/2);if(e.disabled||!e.contains(document.elementFromPoint(x,y)))throw Error('Covered '+e.id);return {x,y};})()`);for(const type of ['mouseMove','mouseDown','mouseUp'])win.webContents.sendInputEvent({type,...point,button:'left',clickCount:1});await pause(120);}
  let calls=0,fail=false;
  await promisify(execFile)(path.join(app.getAppPath(),'backend/windows-dictation.exe'),['--self-test'],{windowsHide:true,cwd:path.dirname(process.execPath),timeout:3000});
  check(true,'Actual helper executes from the delivered app/ASAR and validates its native x64 INPUT layout');
@@ -30,7 +31,7 @@ exports.verifyWindowsDictation=async(win,{directory})=>{
  const speechAfter=await run('window.offlinecadDesktop.getOnlineSpeechStatus()');
  check(JSON.stringify(speechAfter)===JSON.stringify(speechBefore)&&await run("!!document.getElementById('ai-chat-mic')"),'Windows dictation preserves the separate Deepgram recorder and configuration');
  for(const theme of ['light','dark']){
-  await run(`window.__cadTest.ui.settings.open();document.getElementById('settings-theme').value=${JSON.stringify(theme)};document.getElementById('settings-theme').dispatchEvent(new Event('change'));document.getElementById('modal').close();void 0`);
+  await run(`window.__cadTest.ui.settings.open();document.getElementById('settings-theme').value=${jsLiteral(theme)};document.getElementById('settings-theme').dispatchEvent(new Event('change'));document.getElementById('modal').close();void 0`);
   win.setSize(theme==='dark'?1000:1400,theme==='dark'?680:900);await pause(300);
   await run("document.getElementById('ai-chat-windows-dictation').scrollIntoView({block:'nearest'});void 0");
   check(await run("(()=>{const e=document.getElementById('ai-chat-windows-dictation'),r=e.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight&&e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));})()"),theme+' window keeps Windows dictation reachable');

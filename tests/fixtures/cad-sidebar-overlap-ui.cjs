@@ -1,3 +1,4 @@
+const { jsLiteral } = require('../../backend/js-literal.cjs');
 const Module=require('node:module'),fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),load=Module._load;
 const root=path.resolve(__dirname,'../..');
 Module._load=function(request,parent,isMain){
@@ -7,7 +8,7 @@ Module._load=function(request,parent,isMain){
   for(const mode of ['solid','fusion','normal','solid','normal','solid']){
    await js(`document.querySelector('[data-workbench-mode=${mode}]').click()`);
    await js('new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))');
-   const value=await js(`(()=>{const list=document.getElementById('object-list'),section=list.closest('.sidebar-object-section'),footer=section.querySelector('.sidebar-bottom'),tip=document.querySelector('.solid-tip');const rect=n=>{const r=n.getBoundingClientRect();return {top:r.top,bottom:r.bottom,height:r.height}};return {mode:${JSON.stringify(mode)},list:rect(list),section:rect(section),footer:rect(footer),tip:tip?rect(tip):null,sectionStyle:section.getAttribute('style'),sectionCss:{display:getComputedStyle(section).display,flex:getComputedStyle(section).flex,height:getComputedStyle(section).height},listOverflow:getComputedStyle(list).overflow,children:list.children.length}})()`);
+   const value=await js(`(()=>{const list=document.getElementById('object-list'),section=list.closest('.sidebar-object-section'),footer=section.querySelector('.sidebar-bottom'),tip=document.querySelector('.solid-tip');const rect=n=>{const r=n.getBoundingClientRect();return {top:r.top,bottom:r.bottom,height:r.height}};return {mode:${jsLiteral(mode)},list:rect(list),section:rect(section),footer:rect(footer),tip:tip?rect(tip):null,sectionStyle:section.getAttribute('style'),sectionCss:{display:getComputedStyle(section).display,flex:getComputedStyle(section).flex,height:getComputedStyle(section).height},listOverflow:getComputedStyle(list).overflow,children:list.children.length}})()`);
    value.lastRowBottom=await js('document.getElementById("object-list").lastElementChild.getBoundingClientRect().bottom');
    observations.push(value);
    fs.writeFileSync(path.join(dir,'observations.json'),JSON.stringify(observations,null,2));

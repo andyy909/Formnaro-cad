@@ -1,3 +1,4 @@
+const { jsLiteral } = require('./js-literal.cjs');
 const {spawn}=require('node:child_process'),path=require('node:path'),fs=require('node:fs');
 const {performance}=require('node:perf_hooks');
 
@@ -76,24 +77,24 @@ function installDiagnosticChild(win){
  process.on('message',async m=>{if(m?.type==='practice-observation-reply'){const p=stepReplies.get(m.observationId);if(p&&p.callId===m.callId){stepReplies.delete(m.observationId);clearTimeout(p.timer);m.error?p.reject(Error(m.error)):p.resolve(true);}return;}if(!m||!Number.isSafeInteger(m.id))return;try{
   if(m.method==='close'){process.send?.({id:m.id,value:true});win.close();return;}
   await ready;let value;
-  if(m.method==='cancel'){await js(`window.__cadTest.externalAutomation.cancel(${JSON.stringify(activeRPC)});window.__cadTest.cancel();window.offlinecadDesktop.cancelPractice()`);value=true;}
+  if(m.method==='cancel'){await js(`window.__cadTest.externalAutomation.cancel(${jsLiteral(activeRPC)});window.__cadTest.cancel();window.offlinecadDesktop.cancelPractice()`);value=true;}
   else if(m.method==='setup'){
    const fixture=require('./ai-test-lab-cases.cjs').taskInstance(m.args.caseId,m.args.dataset??'development');
-   value=await js(`(async()=>{const t=window.__cadTest,a=t.access;await t.resetProject();await t.settled();if(${JSON.stringify(!!m.args.project)}){await t.controller.open(${JSON.stringify(m.args.project??null)});await t.refresh();}else{const p=await a.preview({revision:a.scene().revision,label:'Diagnose-Ausgangsmodell',commands:${JSON.stringify(fixture.fixture)}});await a.apply({previewId:p.previewId,revision:p.revision});}await t.settled();const s=a.scene();t.select(s.objects.filter(o=>!o.target.path.length&&o.name!=='Unbeteiligtes Teil'&&(!${JSON.stringify(fixture.selectName??null)}||o.name===${JSON.stringify(fixture.selectName??null)})).map(o=>o.target));a.fitView?.();return {scene:await a.dispatch('scene',{}),project:a.project(),context:await a.dispatch('context',{profile:'compact'}),validationContext:await a.dispatch('context',{profile:'full'})};})()`);
+   value=await js(`(async()=>{const t=window.__cadTest,a=t.access;await t.resetProject();await t.settled();if(${jsLiteral(!!m.args.project)}){await t.controller.open(${jsLiteral(m.args.project??null)});await t.refresh();}else{const p=await a.preview({revision:a.scene().revision,label:'Diagnose-Ausgangsmodell',commands:${jsLiteral(fixture.fixture)}});await a.apply({previewId:p.previewId,revision:p.revision});}await t.settled();const s=a.scene();t.select(s.objects.filter(o=>!o.target.path.length&&o.name!=='Unbeteiligtes Teil'&&(!${jsLiteral(fixture.selectName??null)}||o.name===${jsLiteral(fixture.selectName??null)})).map(o=>o.target));a.fitView?.();return {scene:await a.dispatch('scene',{}),project:a.project(),context:await a.dispatch('context',{profile:'compact'}),validationContext:await a.dispatch('context',{profile:'full'})};})()`);
    protectedNodes=value.project.nodes.filter(n=>!value.scene.selectionTargets.some(t=>t.rootId===n.id));
-  }else if(m.method==='providerScene')value=await js(`window.__cadTest.access.dispatch('scene',${JSON.stringify(m.args.scope==='selection'?{targets:m.args.targets}:{})})`);
-  else if(m.method==='frame')value=await js(`(()=>{const t=window.__cadTest;t.view.fit(${m.args.scope==='selection'?JSON.stringify(m.args.targets):'undefined'});return true;})()`);
-  else if(m.method==='practice'){practiceCallId=m.id;try{value=await js(`(async()=>{const d=window.offlinecadDesktop,result=await d.startPractice(${JSON.stringify(m.args)});let project;if(result.resultRef){project=await d.practiceProjectResult({id:result.resultRef,action:'read'});await d.practiceProjectResult({id:result.resultRef,action:'discard'});}return {result,project};})()`);}finally{practiceCallId=null;}}
-  else if(m.method==='loadResult')value=await js(`(async()=>{await window.__cadTest.controller.open(${JSON.stringify(m.args.project)});await window.__cadTest.refresh();await window.__cadTest.settled();return true;})()`);
-  else if(m.method==='protect')value=await js(`(()=>{const a=window.__cadTest.access,after=a.getPreview(${JSON.stringify(m.args.previewId)});return {passed:${JSON.stringify(protectedNodes)}.every(before=>JSON.stringify(before)===JSON.stringify(after?.nodes.find(n=>n.id===before.id)))};})()`);
-  else if(m.method==='capture'){const image=await js(`window.__cadTest.access.dispatch('screenshot',${JSON.stringify(m.args??{})})`);value='data:'+image.mimeType+';base64,'+image.dataBase64;}
+  }else if(m.method==='providerScene')value=await js(`window.__cadTest.access.dispatch('scene',${jsLiteral(m.args.scope==='selection'?{targets:m.args.targets}:{})})`);
+  else if(m.method==='frame')value=await js(`(()=>{const t=window.__cadTest;t.view.fit(${m.args.scope==='selection'?jsLiteral(m.args.targets):'undefined'});return true;})()`);
+  else if(m.method==='practice'){practiceCallId=m.id;try{value=await js(`(async()=>{const d=window.offlinecadDesktop,result=await d.startPractice(${jsLiteral(m.args)});let project;if(result.resultRef){project=await d.practiceProjectResult({id:result.resultRef,action:'read'});await d.practiceProjectResult({id:result.resultRef,action:'discard'});}return {result,project};})()`);}finally{practiceCallId=null;}}
+  else if(m.method==='loadResult')value=await js(`(async()=>{await window.__cadTest.controller.open(${jsLiteral(m.args.project)});await window.__cadTest.refresh();await window.__cadTest.settled();return true;})()`);
+  else if(m.method==='protect')value=await js(`(()=>{const a=window.__cadTest.access,after=a.getPreview(${jsLiteral(m.args.previewId)});return {passed:${jsLiteral(protectedNodes)}.every(before=>JSON.stringify(before)===JSON.stringify(after?.nodes.find(n=>n.id===before.id)))};})()`);
+  else if(m.method==='capture'){const image=await js(`window.__cadTest.access.dispatch('screenshot',${jsLiteral(m.args??{})})`);value='data:'+image.mimeType+';base64,'+image.dataBase64;}
   else if(m.method==='undo')value=await js('(async()=>{const t=window.__cadTest;await t.controller.undo();await t.refresh();await t.settled();return true;})()');
   else if(m.method==='snapshot')value=await js('(async()=>{const t=window.__cadTest;await t.settled();return {scene:await t.access.dispatch("scene",{}),project:t.access.project()};})()');
   else if(m.method==='rpc'){
    if(!['context','scene','project','command_info','preview','apply','discard','analysis','screenshot','ui'].includes(m.args.method))throw Error('Werkzeug im Test nicht freigegeben.');
    if(m.args.method==='ui'&&!['state','help','guide'].includes(m.args.args?.action))throw Error('Im API-Test nur lesende UI-Auskunft verwenden; Modellierung über preview.');
    activeRPC=m.id;
-   try{value=await js(`window.__cadTest.externalAutomation.run(${JSON.stringify(m.args.method)},${JSON.stringify(m.args.args??{})},${m.id})`);}finally{if(activeRPC===m.id)activeRPC=null;}
+   try{value=await js(`window.__cadTest.externalAutomation.run(${jsLiteral(m.args.method)},${jsLiteral(m.args.args??{})},${m.id})`);}finally{if(activeRPC===m.id)activeRPC=null;}
   }else throw Error('Unbekannte Testaktion.');
   process.send?.({id:m.id,value});
  }catch(e){process.send?.({id:m.id,error:e.message,code:e.code});}});

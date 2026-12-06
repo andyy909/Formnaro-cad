@@ -1,3 +1,4 @@
+const { jsLiteral } = require('./js-literal.cjs');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -58,14 +59,14 @@ exports.verifyProfileExchange = async function verifyProfileExchange(win, { dire
   const drop = (name, data) =>
     js(`
     const files = new DataTransfer();
-    files.items.add(new File([${JSON.stringify(data)}],${JSON.stringify(name)}));
+    files.items.add(new File([${jsLiteral(data)}],${jsLiteral(name)}));
     $('viewport').dispatchEvent(new DragEvent('drop',{dataTransfer:files,bubbles:true,cancelable:true}));
   `);
 
   await js(`
     await a.resetProject();
     a.workbenchUI.setMode('normal');
-    const sketch=${JSON.stringify(plateSketch())};
+    const sketch=${jsLiteral(plateSketch())};
     const result=await a.execute({kind:'batch',commands:[{op:'sketch',name:'Montageplatte',sketch,as:'platte'}]});
     window.__plateId=result.aliases.platte;
     await a.settled();
@@ -155,7 +156,7 @@ exports.verifyProfileExchange = async function verifyProfileExchange(win, { dire
 
   await js(`
     const selection = new DataTransfer();
-    selection.items.add(new File([${JSON.stringify(dxfFixture)}], 'Fremdes DXF.dxf'));
+    selection.items.add(new File([${jsLiteral(dxfFixture)}], 'Fremdes DXF.dxf'));
     check($('import-file').accept.split(',').includes('.dxf'),'Dateiauswahl akzeptiert kein DXF');
     $('import-file').files = selection.files;
     $('import-file').dispatchEvent(new Event('change',{bubbles:true}));

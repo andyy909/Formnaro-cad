@@ -1,3 +1,4 @@
+const { jsLiteral } = require('./js-literal.cjs');
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 async function verifyConverterWorkspace(win,app,{directory,converter,fixtures,files}){
  const meshHelpFixture=process.env.FORMNARO_VERIFY_MESH_HELP_STL;
@@ -41,7 +42,7 @@ async function verifyConverterWorkspace(win,app,{directory,converter,fixtures,fi
  for(const format of ['3mf','stl']){await js(`(async()=>{const a=window.__cadTest,s=a.serialize(),u=a.undoDepth();await a.exportModel('${format}');if(s!==a.serialize()||u!==a.undoDepth())throw Error('Export changed project');})()`);assert(fs.statSync(path.join(directory,'exports',physical.name+'.'+format)).size>100);checks.push('Physical common '+format+' export preserves the confirmed converted project');}
  const waitFor=async code=>{const start=Date.now();while(!await js(code)){if(Date.now()-start>240000)throw Error('Modal replacement: '+code);await new Promise(r=>setTimeout(r,60));}};
  const bytes=fs.readFileSync(path.join(fixtures,'platte-mit-zwei-senkungen.stl')).toString('base64');
- await js(`(()=>{const d=new DataTransfer();d.items.add(new File([Uint8Array.from(atob(${JSON.stringify(bytes)}),c=>c.charCodeAt(0))],'Neue Übernahme.stl'));const e=window.__cadTest.functionsUI.file;e.files=d.files;e.dispatchEvent(new Event('change'));})()`);
+ await js(`(()=>{const d=new DataTransfer();d.items.add(new File([Uint8Array.from(atob(${jsLiteral(bytes)}),c=>c.charCodeAt(0))],'Neue Übernahme.stl'));const e=window.__cadTest.functionsUI.file;e.files=d.files;e.dispatchEvent(new Event('change'));})()`);
  await waitFor('window.__cadTest.functionsUI.state()?.regions>0&&!window.__cadTest.functionsUI.state()?.busy');await js('document.getElementById("converter-run").click()');await waitFor('window.__cadTest.functionsUI.state()?.hasResult&&!window.__cadTest.functionsUI.state()?.busy');
  await js('window.__modalReplacementBefore=window.__cadTest.serialize();window.__modalReplacementUndo=window.__cadTest.undoDepth();document.getElementById("converter-import").click()');await waitFor('window.__cadTest.functionsUI.state()?.projectPreview&&!window.__cadTest.functionsUI.state()?.busy');
  await js(`document.querySelector('[data-action="help"]').click()`);await waitFor('window.__cadTest.functionsUI.state()?.disposed');
