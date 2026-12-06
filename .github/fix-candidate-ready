@@ -8,3 +8,4 @@ retry=freecad-log
 retry=assembly-source-bounds
 retry=assembly-volume-placement
 retry=run-freecad-restored
+retry=placement-threshold

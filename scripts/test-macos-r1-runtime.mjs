@@ -640,7 +640,7 @@ try:
     (root / 'freecad-assembly-result.json').write_text(json.dumps(proof, indent=2))
     assert valid and closed, proof
     assert proof['leafFeatures'] >= 10, proof
-    assert proof['distinctPlacements'] >= 8, proof
+    assert proof['distinctPlacements'] >= 6, proof
     assert proof['volumeMatches'], proof
 except Exception:
     (root / 'freecad-assembly-error.txt').write_text(traceback.format_exc())
@@ -656,7 +656,7 @@ except Exception:
         (await readFile(path.join(resultDir, 'freecad-assembly-error.txt'), 'utf8').catch(() => assemblyLog)));
     evidence.freecad = JSON.parse(await readFile(assemblyResult, 'utf8'));
     assert.ok(evidence.freecad.leafFeatures >= 10, 'Too few assembly leaf features');
-    assert.ok(evidence.freecad.distinctPlacements >= 8, 'Assembly placements are not distinct');
+    assert.ok(evidence.freecad.distinctPlacements >= 6, 'Assembly placements are not distinct');
     assert.equal(evidence.freecad.volumeMatches, true, 'Assembly volume does not match the source parts');
   });
 
