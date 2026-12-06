@@ -1,0 +1,216 @@
+name: macOS acceptance
+
+# Broad checks for the unsigned Apple Silicon package on a hosted macOS runner.
+# The native save-panel proof is kept in macos-r1-runtime-test.yml; this workflow
+# adds the package/runtime smoke, the full Node matrix and the declared desktop
+# suites.  Inputs are fixed to the verified r1 artifact unless overridden.
+on:
+  workflow_dispatch:
+    inputs:
+      artifact_id:
+        description: 'Artifact ID of the macOS package'
+        required: true
+        default: '15970553414'
+      artifact_run:
+        description: 'Run ID that owns the artifact'
+        required: true
+        default: '47608709628'
+      archive_sha256:
+        description: 'Expected SHA-256 of the package ZIP'
+        required: true
+        default: '5c9055d29189e18fb0d545ee0ee4cec224be351975bbe99c7764a0ec682c597d'
+  push:
+    branches: [macos-acceptance]
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  ARTIFACT_ID: ${{ inputs.artifact_id || '15970553414' }}
+  ARTIFACT_RUN: ${{ inputs.artifact_run || '47608709628' }}
+  ARCHIVE_SHA256: ${{ inputs.archive_sha256 || '5c9055d29189e18fb0d545ee0ee4cec224be351975bbe99c7764a0ec682c597d' }}
+
+jobs:
+  runtime-smoke:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - name: Download the verified package
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          artifact-ids: ${{ env.ARTIFACT_ID }}
+          merge-multiple: true
+          run-id: ${{ env.ARTIFACT_RUN }}
+          github-token: ${{ github.token }}
+          path: work/macos-input
+      - name: Verify the archive and unpack it
+        run: |
+          cd work/macos-input/output
+          archive=Formnaro-v0.157.1-r1-macOS-arm64.zip
+          printf '%s  %s\n' "$ARCHIVE_SHA256" "$archive" | shasum -a 256 -c
+          ditto -x -k "$archive" ../../macos-unpacked
+          echo "PACKAGE=$PWD/../../macos-unpacked/Formnaro-v0.157.1-r1-macOS-arm64" >> "$GITHUB_ENV"
+          rm -f "$archive"
+          df -h /
+      - name: Verify the extracted package
+        run: node scripts/verify-macos-package.mjs "$PACKAGE" --report work/macos-acceptance/verifikation.json
+      - name: First start, profile, menu, theme and clean shutdown
+        run: node scripts/test-macos-package-smoke.mjs "$PACKAGE" work/macos-acceptance/runtime
+      - name: Upload runtime evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: macOS-r1-runtime-smoke
+          path: |
+            work/macos-acceptance/runtime/*.json
+            work/macos-acceptance/runtime/*.log
+            work/macos-acceptance/verifikation.json
+          if-no-files-found: ignore
+          retention-days: 14
+
+  node:
+    runs-on: macos-15
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.13'
+      - name: Download and unpack the package runtime
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          artifact-ids: ${{ env.ARTIFACT_ID }}
+          merge-multiple: true
+          run-id: ${{ env.ARTIFACT_RUN }}
+          github-token: ${{ github.token }}
+          path: work/macos-input
+      - name: Prepare the source checkout
+        run: |
+          cd work/macos-input/output
+          printf '%s  %s\n' "$ARCHIVE_SHA256" Formnaro-v0.157.1-r1-macOS-arm64.zip | shasum -a 256 -c
+          ditto -x -k Formnaro-v0.157.1-r1-macOS-arm64.zip ../../macos-unpacked
+          package="$PWD/../../macos-unpacked/Formnaro-v0.157.1-r1-macOS-arm64"
+          echo "PACKAGE=$package" >> "$GITHUB_ENV"
+          rm -f Formnaro-v0.157.1-r1-macOS-arm64.zip
+          cd "$GITHUB_WORKSPACE"
+          mkdir -p freecad-runtime
+          ln -s "$package/Formnaro.app/Contents/Resources/freecad" freecad-runtime/macos
+          npm ci
+          npm run build
+          npm run build:cad-app-proof
+      - name: Run Node shard
+        run: node scripts/run-tests.mjs --shard=${{ matrix.shard }}/3 --balance-by-duration --verify-coverage
+        env:
+          FORMNARO_FREECAD_RUNTIME: ${{ github.workspace }}/freecad-runtime/macos
+      - name: Upload Node shard log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: macOS-r1-node-shard-${{ matrix.shard }}
+          path: |
+            work/**/result.json
+            work/**/*.log
+          if-no-files-found: ignore
+          retention-days: 14
+
+  desktop:
+    runs-on: macos-15
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - group: 1
+            files: >-
+              tests/cad-app-ai-chat-feature.test.cjs
+              tests/cad-app-localization-desktop.test.cjs
+              tests/scene-tools.test.cjs
+              tests/cad-sidebar-overlap-ui.test.cjs
+              tests/cad-reference-rebind-ui.test.cjs
+          - group: 2
+            files: >-
+              tests/cad-contour-profile-bindings-ui.test.cjs
+              tests/cad-contour-source-replacement-ui.test.cjs
+              tests/cad-parameter-pattern-contours-ui.test.cjs
+              tests/cad-pattern-contour-height-ui.test.cjs
+              tests/cad-pattern-contour-nested-ui.test.cjs
+          - group: 3
+            files: >-
+              tests/cad-drill-conversion-complex-ui.test.cjs
+              tests/cad-drill-pattern-contours-ui.test.cjs
+              tests/cad-drill-rebind-dependencies-ui.test.cjs
+              tests/cad-drill-rebind-ui.test.cjs
+              tests/cad-drill-source-replacement-ui.test.cjs
+          - group: 4
+            files: >-
+              tests/cad-freecad-input-rebind-ui.test.cjs
+              tests/cad-linked-pattern-contours-ui.test.cjs
+              tests/cad-linked-pattern-drawings-ui.test.cjs
+              tests/cad-pattern-consumers-ui.test.cjs
+              tests/freecad-document-links-ui.test.cjs
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.13'
+      - name: Download and unpack the package runtime
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          artifact-ids: ${{ env.ARTIFACT_ID }}
+          merge-multiple: true
+          run-id: ${{ env.ARTIFACT_RUN }}
+          github-token: ${{ github.token }}
+          path: work/macos-input
+      - name: Prepare the desktop suites
+        run: |
+          cd work/macos-input/output
+          printf '%s  %s\n' "$ARCHIVE_SHA256" Formnaro-v0.157.1-r1-macOS-arm64.zip | shasum -a 256 -c
+          ditto -x -k Formnaro-v0.157.1-r1-macOS-arm64.zip ../../macos-unpacked
+          package="$PWD/../../macos-unpacked/Formnaro-v0.157.1-r1-macOS-arm64"
+          echo "PACKAGE=$package" >> "$GITHUB_ENV"
+          rm -f Formnaro-v0.157.1-r1-macOS-arm64.zip
+          cd "$GITHUB_WORKSPACE"
+          mkdir -p freecad-runtime
+          ln -s "$package/Formnaro.app/Contents/Resources/freecad" freecad-runtime/macos
+          npm ci
+          npm run build
+          npm run build:cad-app-proof
+      - name: Run desktop suites
+        run: node --test --test-concurrency=1 ${{ matrix.files }}
+        env:
+          FORMNARO_FREECAD_RUNTIME: ${{ github.workspace }}/freecad-runtime/macos
+      - name: Upload desktop evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: macOS-r1-desktop-group-${{ matrix.group }}
+          path: |
+            work/**/result.json
+            work/**/*.png
+            work/**/*.log
+          if-no-files-found: ignore
+          retention-days: 14

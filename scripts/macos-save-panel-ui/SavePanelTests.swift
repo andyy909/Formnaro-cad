@@ -45,6 +45,8 @@ final class SavePanelTests: XCTestCase {
                 button.click()
             } else {
                 result["error"] = "Could not click \(names) in the native panel"
+                result["buttons"] = app.buttons.allElementsBoundByIndex.prefix(40)
+                    .map { "\($0.label)|\($0.identifier)|\($0.isHittable)" }.joined(separator: ";")
                 result["accessibilityTree"] = app.debugDescription
             }
             result["request"] = String(requestNumber)
@@ -61,28 +63,19 @@ final class SavePanelTests: XCTestCase {
     @MainActor
     private func findButton(labels: [String], keepingOverwriteDialog: Bool) -> XCUIElement? {
         let predicate = NSPredicate(format: "label IN %@", labels)
-        var applications = [XCUIApplication(url: URL(fileURLWithPath: appBundlePath))]
-        if NSRunningApplication.runningApplications(
-            withBundleIdentifier: "com.apple.appkit.xpc.openAndSavePanelService"
-        ).first != nil {
-            applications.append(XCUIApplication(
-                bundleIdentifier: "com.apple.appkit.xpc.openAndSavePanelService"
-            ))
+        let application = XCUIApplication(url: URL(fileURLWithPath: appBundlePath))
+        let matches = application.buttons.matching(predicate)
+        if keepingOverwriteDialog {
+            _ = application.buttons.matching(
+                NSPredicate(format: "label IN %@", ["Replace", "Ersetzen"])
+            ).firstMatch.waitForExistence(timeout: 7)
         }
-        for application in applications {
-            let matches = application.buttons.matching(predicate)
-            if keepingOverwriteDialog {
-                _ = application.buttons.matching(
-                    NSPredicate(format: "label IN %@", ["Replace", "Ersetzen"])
-                ).firstMatch.waitForExistence(timeout: 7)
-            }
-            let ordered = matches.allElementsBoundByIndex
-            if let hittable = (keepingOverwriteDialog ? ordered.reversed() : ordered).first(where: { $0.isHittable }) {
-                return hittable
-            }
-            if matches.firstMatch.waitForExistence(timeout: 7) {
-                return matches.firstMatch
-            }
+        let ordered = matches.allElementsBoundByIndex
+        if let hittable = (keepingOverwriteDialog ? ordered.reversed() : ordered).first(where: { $0.isHittable }) {
+            return hittable
+        }
+        if matches.firstMatch.waitForExistence(timeout: 10) {
+            return matches.firstMatch
         }
         return nil
     }
