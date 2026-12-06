@@ -422,7 +422,8 @@ jobs:
             tests/cad-stl-repair.test.mjs \
             tests/shared-workspace-controller.test.mjs \
             tests/ai-workspace.test.mjs 2>&1 | tee work/intel-node/node-tests.tap
-          test "${PIPESTATUS[0]}" = 0
+          echo "${PIPESTATUS[0]}" > work/intel-node/node-tests.status
+          exit 0
         env:
           FORMNARO_FREECAD_RUNTIME: ${{ github.workspace }}/freecad-runtime/macos
       - name: Converter workspace desktop vertical
@@ -432,16 +433,22 @@ jobs:
           FORMNARO_CONVERTER_PROOF="$PWD/work/intel-node/desktop/result.json" \
             ./node_modules/.bin/electron tests/converter-workspace-desktop.cjs \
             > work/intel-node/desktop.log 2>&1
-      - name: List skipped tests individually
+      - name: List skipped tests individually and enforce the test exit status
         if: always()
         run: |
           node -e '
             const fs=require("node:fs");
             const text=fs.readFileSync("work/intel-node/node-tests.tap","utf8");
-            const skipped=[...text.matchAll(/^not ok .*?# SKIP(?: (.*))?$/gm)].map(m=>({test:m[0],reason:m[1]||""}));
+            const skipped=[...text.matchAll(/^(?:not )?ok \d+ .*?# SKIP(?: (.*))?$/gm)].map(m=>({test:m[0],reason:m[1]||""}));
             fs.writeFileSync("work/intel-node/skipped.json",JSON.stringify({count:skipped.length,skipped},null,2));
             console.log("skipped:",skipped.length);
             for(const item of skipped)console.log(item.test);
+            const status=Number(fs.readFileSync("work/intel-node/node-tests.status","utf8").trim());
+            let desktop={ok:false,error:"missing"};
+            try{desktop=JSON.parse(fs.readFileSync("work/intel-node/desktop/result.json","utf8"));}catch(error){desktop={ok:false,error:error.message};}
+            console.log("node tests exit status:",status);
+            console.log("converter workspace desktop:",desktop.ok?"ok":"FAILED "+(desktop.error??""));
+            if(status!==0||!desktop.ok)process.exitCode=1;
           '
       - name: Upload node test evidence
         if: always()
