@@ -17,11 +17,7 @@ await mkdir(resultDir, { recursive: true });
 const appBundle = path.join(bundleDir, 'Formnaro.app');
 const executable = path.join(appBundle, 'Contents', 'MacOS', 'Formnaro');
 const resources = path.join(appBundle, 'Contents', 'Resources');
-const home = path.join(resultDir, 'home');
-const temporary = path.join(resultDir, 'tmp');
-await mkdir(home, { recursive: true });
-await mkdir(temporary, { recursive: true });
-const profile = path.join(home, 'Library', 'Application Support', 'offlinecad');
+const profile = path.join(process.env.HOME, 'Library', 'Application Support', 'offlinecad');
 // Electron rejects setPath('userData', ...) when the target does not exist yet.
 await mkdir(profile, { recursive: true });
 const report = { ok: false, checks: {} };
@@ -85,7 +81,7 @@ async function start() {
       '--inspect=127.0.0.1:0',
     ], {
       cwd: bundleDir,
-      env: { ...process.env, HOME: home, TMPDIR: temporary },
+      env: { ...process.env },
       stdio: ['ignore', handle.fd, handle.fd],
       detached: true,
     });
