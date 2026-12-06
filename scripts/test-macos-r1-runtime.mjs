@@ -164,6 +164,10 @@ try {
 
   const native = async (...args) => JSON.parse(await evaluate(
     `globalThis.__formnaroSavePanelTest(...${JSON.stringify(args)})`, 20000, mainSocket));
+  const waitForPanel = () => waitFor(async () => {
+    const panel = await native('inspect');
+    return panel?.visible && panel;
+  }, 35000, 'the real macOS save panel');
   const openExport = async (format = 'step') => {
     await evaluate(`(() => {
       const app = window.__cadTest;
@@ -176,10 +180,7 @@ try {
       document.getElementById('export-scope').value = 'selection';
       document.getElementById('export-confirm').click();
     })()`);
-    return waitFor(async () => {
-      const panel = await native('inspect');
-      return panel?.visible && panel;
-    }, 35000, 'the real macOS save panel');
+    return waitForPanel();
   };
   const finishExport = async () => {
     await waitFor(() => evaluate("!document.getElementById('modal').open"), 20000, 'the export to finish');
@@ -219,6 +220,12 @@ try {
     await saveReport();
   };
   const sha256 = value => createHash('sha256').update(value).digest('hex');
+  // A new export can have a different timestamp in its STEP header.
+  const stepGeometry = bytes => {
+    const dataStart = bytes.indexOf(Buffer.from('\nDATA;'));
+    assert.ok(dataStart > 0, 'STEP payload has no DATA section');
+    return bytes.subarray(dataStart);
+  };
   const dialog = checks.nativeSave = {};
   const initialEntries = (await dirEntries(resultDir)).sort();
   dialog.cancel = { panel: await openExport() };
@@ -231,7 +238,9 @@ try {
   const start = Date.now();
   dialog.firstSave = { panel: await openExport() };
   assert.match(dialog.firstSave.panel.title, /Save file|Datei speichern/);
-  assert.match(dialog.firstSave.panel.name, new RegExp('^' + shaft.projectName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?:\\.step)?$', 'i'));
+  const expectedStem = shaft.projectName.replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').normalize('NFC');
+  assert.equal(dialog.firstSave.panel.name.normalize('NFC').replace(/\.step$/i, ''), expectedStem);
+  assert.ok(dialog.firstSave.panel.extensions.includes('step'));
   dialog.firstSave.destination = await selectDestination(resultDir, stepFile);
   dialog.firstSave.action = await native('save');
   await saveReport();
@@ -296,7 +305,7 @@ assert proof['volumeMatches'] and proof['boundsMatch'], proof
     evidence.action = await native('save');
     await finishExport();
     const saved = await savedBytes(path.join(path.basename(alternate), name + '.step'));
-    assert.deepEqual(saved, output);
+    assert.deepEqual(stepGeometry(saved), stepGeometry(output));
     evidence.sha256 = sha256(saved);
   });
 
@@ -319,20 +328,27 @@ assert proof['volumeMatches'] and proof['boundsMatch'], proof
         await native('cancel');
       }
       await finishExport();
-      assert.deepEqual(await readFile(collision), operation === 'keep' ? Buffer.from(original) : output);
+      const saved = await readFile(collision);
+      if (operation === 'keep') assert.equal(saved.toString('utf8'), original);
+      else assert.deepEqual(stepGeometry(saved), stepGeometry(output));
     });
   }
 
   for (const [format, extension, validate] of [
-    ['stl', 'stl', bytes => bytes.length > 84 && 84 + 50 * bytes.readUInt32LE(80) === bytes.length],
+    ['stl', 'stl', bytes => /^solid /i.test(bytes.toString('ascii', 0, 80)) &&
+      /endsolid /i.test(bytes.subarray(-120).toString('ascii'))],
+    ['obj', 'zip', bytes => bytes.readUInt32LE(0) === 0x04034b50 &&
+      bytes.includes(Buffer.from('.obj')) && bytes.includes(Buffer.from('.mtl'))],
+    ['gltf', 'gltf', bytes => JSON.parse(bytes.toString('utf8')).asset.version === '2.0'],
     ['glb', 'glb', bytes => bytes.toString('ascii', 0, 4) === 'glTF' && bytes.readUInt32LE(8) === bytes.length],
     ['3mf', '3mf', bytes => bytes.readUInt32LE(0) === 0x04034b50],
     ['svg', 'svg', bytes => /<svg[ >]/.test(bytes.toString('utf8'))],
+    ['step-assembly', 'step', bytes => bytes.toString('ascii', 0, 20).startsWith('ISO-10303-21;')],
   ]) {
     await checkCase(format, async evidence => {
       evidence.panel = await openExport(format);
-      assert.match(evidence.panel.name, new RegExp(extension + '$', 'i'));
-      const name = 'Antriebswelle.' + extension;
+      assert.ok(evidence.panel.extensions.includes(extension));
+      const name = 'Antriebswelle-' + format + '.' + extension;
       evidence.destination = await selectDestination(alternate, name);
       evidence.action = await native('save');
       await finishExport();
@@ -342,6 +358,35 @@ assert proof['volumeMatches'] and proof['boundsMatch'], proof
       evidence.sha256 = sha256(saved);
     });
   }
+  await checkCase('saveProjectAs', async evidence => {
+    await evaluate(`(() => {
+      globalThis.__formnaroProjectSave = window.__cadTest.actions['save-as']()
+        .then(value => ({saved: value?.saved}), error => ({error: error.message}));
+    })()`);
+    evidence.panel = await waitForPanel();
+    assert.match(evidence.panel.title, /Save project|Projekt speichern/);
+    const projectFile = 'Schräggetriebe – Kopie.ocad';
+    evidence.destination = await selectDestination(alternate, projectFile);
+    evidence.action = await native('save');
+    const result = await evaluate('globalThis.__formnaroProjectSave');
+    assert.equal(result.saved, true, result.error);
+    const saved = await savedBytes(path.join(path.basename(alternate), projectFile));
+    assert.ok(saved.length > 0);
+    evidence.roundTrip = await evaluate(`(async () => {
+      const app = window.__cadTest;
+      const before = app.getModel();
+      const bytes = Uint8Array.from(atob(${JSON.stringify(saved.toString('base64'))}), c => c.charCodeAt(0));
+      await app.openFile(new File([bytes], ${JSON.stringify(projectFile)}));
+      await app.settled();
+      const after = app.getModel();
+      const summarize = model => ({ parts: model.nodes.map(n => [n.id, n.name]),
+        joints: model.joints.joints.map(j => [j.id, j.value]), couplings: model.joints.gears });
+      return { equal: JSON.stringify(summarize(before)) === JSON.stringify(summarize(after)), parts: after.nodes.length };
+    })()`, 120000);
+    assert.deepEqual(evidence.roundTrip, {equal: true, parts: 10});
+    evidence.bytes = saved.length;
+  });
+
   assert.ok(!(await dirEntries(resultDir)).some(name => path.basename(name).startsWith('.formnaro-')),
     'An incomplete export left temporary files behind.');
   assert.deepEqual(await readFile(path.join(resultDir, stepFile)), output, 'Later exports changed the validated STEP');
