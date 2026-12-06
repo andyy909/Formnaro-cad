@@ -7,6 +7,7 @@
 <p align="center">
   <a href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.0-r2/Formnaro-v0.157.0-r2-Windows.zip"><img src="https://img.shields.io/badge/F%C3%BCr_Windows_laden-0.157.0--r2-C8892B?style=for-the-badge&logo=windows&logoColor=white&labelColor=1D2329" alt="Formnaro 0.157.0-r2 für Windows laden"></a>
   <a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.1-r12"><img src="https://img.shields.io/badge/Linux--Vorabversion-Build_12-3B6C5B?style=for-the-badge&logo=linux&logoColor=white&labelColor=1D2329" alt="Formnaro Linux Build 12 – Vorabversion"></a>
+  <a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.1-macos-r3"><img src="https://img.shields.io/badge/macOS--Vorabversion-0.157.1--r3-505C78?style=for-the-badge&logo=apple&logoColor=white&labelColor=1D2329" alt="Formnaro macOS-Vorabversion für Apple Silicon"></a>
   <a href="https://github.com/andyy909/Formnaro-Android/releases/download/v0.6.0-r2/Formnaro-CAD-0.6.0-r2.apk"><img src="https://img.shields.io/badge/Android--Tablet-0.6.0--r2-2F5D8C?style=for-the-badge&logo=android&logoColor=white&labelColor=1D2329" alt="Formnaro CAD 0.6.0-r2 für Android laden"></a>
 </p>
 

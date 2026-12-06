@@ -7,6 +7,7 @@
 <p align="center">
   <a href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.0-r2/Formnaro-v0.157.0-r2-Windows.zip"><img src="https://img.shields.io/badge/Download_for_Windows-0.157.0--r2-C8892B?style=for-the-badge&logo=windows&logoColor=white&labelColor=1D2329" alt="Download Formnaro 0.157.0-r2 for Windows"></a>
   <a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.1-r12"><img src="https://img.shields.io/badge/Linux_pre--release-Build_12-3B6C5B?style=for-the-badge&logo=linux&logoColor=white&labelColor=1D2329" alt="Formnaro Linux Build 12 pre-release"></a>
+  <a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.1-macos-r3"><img src="https://img.shields.io/badge/macOS_pre--release-0.157.1--r3-505C78?style=for-the-badge&logo=apple&logoColor=white&labelColor=1D2329" alt="Formnaro macOS pre-release for Apple Silicon"></a>
   <a href="https://github.com/andyy909/Formnaro-Android/releases/download/v0.6.0-r2/Formnaro-CAD-0.6.0-r2.apk"><img src="https://img.shields.io/badge/Android_tablet-0.6.0--r2-2F5D8C?style=for-the-badge&logo=android&logoColor=white&labelColor=1D2329" alt="Download Formnaro CAD 0.6.0-r2 for Android"></a>
 </p>
 
