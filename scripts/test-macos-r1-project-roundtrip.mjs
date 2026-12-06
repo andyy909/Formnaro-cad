@@ -188,7 +188,7 @@ async function setJoint(value) {
 }
 
 async function saveProjectOcad() {
-  const file = path.join(destinationDir, 'Schraeggetriebe-Aenderung.ocad');
+  const file = path.join(destinationDir, 'Formnaro-R1-Roundtrip.ocad');
   await app.page.evaluate(`(() => {
     globalThis.__formnaroSaveProject = window.__cadTest.actions['save-as']()
       .then(value => ({ saved: value?.saved === true, file: value?.file ?? null, error: null }),
@@ -216,7 +216,7 @@ async function saveProjectOcad() {
 }
 
 async function saveProjectFnpack() {
-  const file = path.join(destinationDir, 'Schraeggetriebe-Paket.fnpack');
+  const file = path.join(destinationDir, 'Formnaro-R1-Roundtrip.fnpack');
   await app.page.evaluate("window.__cadTest.actions.projects(); true");
   await waitFor(
     () => app.page.evaluate("!!document.getElementById('projects-save-pack')"),
