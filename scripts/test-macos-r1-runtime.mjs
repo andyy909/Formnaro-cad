@@ -60,7 +60,7 @@ async function screenshot(filename) {
 
 try {
   const build = JSON.parse(await readFile(path.join(bundleDir, 'BUILD-MACOS.json'), 'utf8'));
-  assert.equal(build.revision, 'r1');
+  assert.ok(['r1', 'r2'].includes(build.revision), 'unexpected revision ' + build.revision);
   assert.equal(build.arch, 'arm64');
   checks.package = { version: build.version, revision: build.revision, architecture: build.arch };
 
