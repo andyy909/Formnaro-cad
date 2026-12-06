@@ -33,8 +33,11 @@ if (!Array.isArray(combinations) || combinations.length === 0
   || combinations.some(entry => typeof entry?.name !== 'string' || !Array.isArray(entry.args))) {
   throw Error('FORMNARO_WEBGL_COMBINATIONS must be a non-empty array of {name, args}');
 }
+// Rosetta needs a much longer cold start for the translated Electron bundle.
+const pageTimeout = Number(process.env.FORMNARO_PROBE_PAGE_TIMEOUT_MS || 30000);
 const meta = {
   node: process.version,
+  pageTimeout,
   arch: process.arch,
   platform: process.platform,
   combinations: combinations.map(entry => entry.name),
@@ -65,7 +68,7 @@ for (const combination of combinations) {
         const response = await fetch('http://127.0.0.1:' + port + '/json/list', {signal: AbortSignal.timeout(2000)});
         return (await response.json()).find(target => target.type === 'page' && target.url.startsWith('file:'));
       } catch { return undefined; }
-    }, 30000, 'page');
+    }, pageTimeout, 'page');
     const socket = new WebSocket(page.webSocketDebuggerUrl);
     await waitFor(() => socket.readyState === WebSocket.OPEN, 5000, 'socket');
     let id = 0;

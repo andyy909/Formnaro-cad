@@ -140,20 +140,32 @@ jobs:
           echo "--- xattr"; xattr -l "$app" || true
           mkdir -p work/rosetta-diag
           exe="$app/Contents/MacOS/Formnaro"
+          start=$(date +%s)
           arch -x86_64 "$exe" --enable-logging=stderr --v=1 > work/rosetta-run.log 2>&1 &
           pid=$!
-          sleep 20
-          if kill -0 "$pid" 2>/dev/null; then
-            echo "still running after 20 s"
-            kill -9 "$pid" 2>/dev/null || true
-          else
-            wait "$pid"; echo "exited early with $?"
-          fi
+          sleep 90
+          state="$(ps -o stat= -p "$pid" 2>/dev/null | tr -d ' ')"
+          echo "state after 90 s: '$state' (elapsed $(( $(date +%s) - start )) s)"
+          case "$state" in
+            Z*)
+              wait "$pid" 2>/dev/null || true
+              echo "process exited and is a zombie"
+              ;;
+            '')
+              echo "process already gone"
+              ;;
+            *)
+              ps -o pid,pcpu,etime,stat,command -p "$pid" || true
+              sample "$pid" 3 -file work/rosetta-diag/sample.txt 2>/dev/null || true
+              kill -9 "$pid" 2>/dev/null || true
+              ;;
+          esac
           echo "--- app output"; head -60 work/rosetta-run.log
           echo "--- crash reports"; ls -1t ~/Library/Logs/DiagnosticReports 2>/dev/null | head -5 || true
           cp ~/Library/Logs/DiagnosticReports/*Formnaro* work/rosetta-diag/ 2>/dev/null || true
       - name: Probe WebGL through Rosetta
         env:
+          FORMNARO_PROBE_PAGE_TIMEOUT_MS: '180000'
           FORMNARO_WEBGL_COMBINATIONS: |
             [
               {"name": "default", "args": []},
