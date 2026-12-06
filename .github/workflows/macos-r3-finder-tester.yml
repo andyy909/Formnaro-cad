@@ -31,7 +31,7 @@ jobs:
           app="$PWD/work/r3-unpacked/${archive%.zip}"
           mkdir -p work/r3-tester-result work/r3-tester-scratch
           bash -n qa/macos-r3/Formnaro-Test-starten.command
-          ELECTRON_RUN_AS_NODE=1 "$app/Formnaro.app/Contents/MacOS/Formnaro" qa/macos-r3/Support/test.mjs \
+          ELECTRON_RUN_AS_NODE=1 ELECTRON_NO_ASAR=1 "$app/Formnaro.app/Contents/MacOS/Formnaro" qa/macos-r3/Support/test.mjs \
             "$app" "$PWD/work/r3-tester-result" "$PWD/work/r3-tester-scratch" auto
           node -e 'const r=require("./work/r3-tester-result/Ergebnisse.json"); console.log(r.overview); for(const v of r.rows)console.log(v.status,v.name,v.status==="Bestanden"?"":v.detail); if(!r.rows.some(v=>v.name.startsWith("App-Start")&&v.status==="Bestanden")) process.exitCode=1;'
       - if: always()

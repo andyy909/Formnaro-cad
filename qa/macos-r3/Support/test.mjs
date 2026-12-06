@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdir, readFile, readdir, stat, writeFile } from 'node:fs/promises';
+import { mkdir, open, readFile, readdir, realpath, stat, writeFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import { availableParallelism, totalmem } from 'node:os';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -14,6 +15,7 @@ const resources = path.join(appBundle, 'Contents', 'Resources');
 const started = new Date();
 const rows = [];
 const sessions = new Set();
+const fileStat = process.versions.electron ? createRequire(import.meta.url)('original-fs').promises.stat : stat;
 const STEP_HEADER = /^ISO-10303-21;/;
 let canceled = false;
 let app, gearbox, shaft;
@@ -31,7 +33,7 @@ const clean = value => String(value)
   .replace(/ws:\/\/127\.0\.0\.1:[^\s'"]+/g, '[lokaler Testanschluss]');
 
 function command(program, args, timeout = 10000) {
-  return execFileSync(program, args, { env: plainEnv, timeout, encoding: 'utf8' }).trim();
+  return execFileSync(program, args, { env: plainEnv, timeout, encoding: 'utf8', stdio: ['ignore','pipe','pipe'], maxBuffer: 8*1024*1024 }).trim();
 }
 function optional(program, args) {
   try { return command(program, args); } catch { return 'unbekannt'; }
@@ -140,15 +142,15 @@ const electron = "process.getBuiltinModule('module').createRequire(process.execP
 async function start(profile) {
   await mkdir(path.join(profile, 'profile'), {recursive:true});
   const file = path.join(scratch, 'formnaro-' + (++index) + '.log');
-  const log = (await import('node:fs')).openSync(file, 'w');
+  const log = await open(file, 'w');
   let child;
   try {
     child = spawn(executable, ['--formnaro-diagnostics','--remote-debugging-address=127.0.0.1',
       '--remote-debugging-port=0','--inspect=127.0.0.1:0'], {
       env:{...plainEnv, FORMNARO_DIAGNOSTIC_HOME:profile}, cwd:bundle,
-      stdio:['ignore',log,log], detached:true,
+      stdio:['ignore',log.fd,log.fd], detached:true,
     });
-  } finally { (await import('node:fs')).closeSync(log); }
+  } finally { await log.close(); }
   const session = {child, profile};
   sessions.add(session);
   let spawnError;
@@ -171,8 +173,8 @@ async function start(profile) {
     session.main = await connect(target.main);
     session.page = await connect(target.page.webSocketDebuggerUrl);
     const actualProfile = await session.main.eval(electron + ".app.getPath('userData')");
-    assert.equal(await (await import('node:fs/promises')).realpath(actualProfile),
-      await (await import('node:fs/promises')).realpath(path.join(profile,'profile')), 'Testprofil konnte nicht isoliert werden');
+    assert.equal(await realpath(actualProfile),
+      await realpath(path.join(profile,'profile')), 'Testprofil konnte nicht isoliert werden');
     await session.page.send('Runtime.enable');
     await until(() => session.page.eval('window.__cadReady === true'), 120000, 'CAD-Startbildschirm');
     const pageUrl = new URL(target.page.url);
@@ -385,9 +387,9 @@ async function checkTheme(session) {
     select.value='light'; select.dispatchEvent(new Event('change',{bubbles:true}));
     return true;`);
   assert.equal(set,true);
-  await until(() => pageEval(session, "return a.getSettings().theme === 'light';"),10000,'helles Theme');
+  await until(() => pageEval(session, "return document.documentElement.dataset.theme === 'light';"),10000,'helles Theme');
   await session.page.send('Page.reload');
-  await until(() => pageEval(session, "return a?.getSettings()?.theme === 'light';"),25000,'gespeichertes Theme');
+  await until(() => pageEval(session, "return document.documentElement.dataset.theme === 'light';"),25000,'gespeichertes Theme');
   return 'Hell wurde nach dem Neuladen wiederhergestellt.';
 }
 
@@ -397,7 +399,7 @@ const manual = [
   ['Trackpad und Maus', 'Drehe das Testmodell, verschiebe die Ansicht und zoome hinein und wieder hinaus. Wenn vorhanden, probiere kurz Trackpad und Maus.'],
   ['Mehrere Displays', 'Wenn du einen zweiten Monitor hast, ziehe das Testfenster auf ihn und zurück. Stimmen Anzeige, Maßstab und Mausposition?'],
   ['Ruhezustand und Aufwachen', 'Wähle im Apple-Menü „Ruhezustand“, warte kurz und wecke den Mac wieder auf. Prüfe, ob das Testmodell noch sichtbar ist und sich bewegen lässt.'],
-  ['Mac-Menü und Tastatur', 'Prüfe, ob das Formnaro-Menü sichtbar ist. Probiere Cmd+Z am Testmodell sowie bei Bedarf Cmd+Q am Ende. Gib persönliche Tastatur- oder Menüprobleme im Kommentar an.'],
+  ['Mac-Menü und Tastatur', 'Prüfe, ob das Formnaro-Menü sichtbar ist. Probiere Cmd+Z am Testmodell. Lass die App für die restlichen Aufgaben geöffnet. Gib persönliche Tastatur- oder Menüprobleme im Kommentar an.'],
   ['Externer Datenträger', 'Falls du einen USB-Stick oder eine externe SSD hast, exportiere eine Kopie des Testmodells dorthin. Öffne den Ordner im Finder und kontrolliere, ob die Datei vorhanden ist. Nutze einen neuen Dateinamen.'],
   ['Mikrofon und Datenschutz', 'Falls du die Spracheingabe testen möchtest, probiere sie kurz in der App. Prüfe, ob macOS verständlich nach der Mikrofonfreigabe fragt. Sprich keine vertraulichen Inhalte. Kein Mikrofon oder keine Freigabe gewünscht? Überspringen.'],
 ];
@@ -475,8 +477,8 @@ async function guidedDialogs(session) {
       const file=path.join(dir,filename);
       assert.equal(response.canceled,false,'Der Dialog wurde abgebrochen.');
       if (mode==='open') {
-        assert.equal(await (await import('node:fs/promises')).realpath(response.filePaths[0]),
-          await (await import('node:fs/promises')).realpath(file),'Eine andere Datei wurde gewählt.');
+        assert.equal(await realpath(response.filePaths[0]),
+          await realpath(file),'Eine andere Datei wurde gewählt.');
         await until(()=>pageEval(session,`return a.activeProjectFile()?.name === ${args(filename)};`),90000,'Laden des Projekts');
         const reopened = await pageEval(session,snapshot);
         assert.equal(reopened.parts.length,1);
@@ -526,7 +528,7 @@ try {
     const build=JSON.parse(await readFile(path.join(bundle,'BUILD-MACOS.json'),'utf8'));
     assert.equal(build.version,'0.157.1'); assert.equal(build.revision,'r3'); assert.equal(build.arch,'arm64');
     for (const f of ['app.asar','freecad/FreeCAD.app/Contents/Resources/bin/freecadcmd','converter/Formnaro-Konverter']) {
-      assert.ok((await stat(path.join(resources,f))).isFile(), f+' fehlt.');
+      assert.ok((await fileStat(path.join(resources,f))).isFile(), f+' fehlt.');
     }
     const examples=(await readdir(path.join(resources,'examples'))).filter(f=>f.endsWith('.ocad'));
     assert.ok(examples.length >= 3);
@@ -539,7 +541,7 @@ try {
     const graphics=await pageEval(app,`const canvas=document.querySelector('#viewport canvas')??document.querySelector('canvas');
       const gl=canvas?.getContext('webgl2'); const info=gl?.getExtension('WEBGL_debug_renderer_info');
       return {webgl2:!!gl,renderer:info?gl.getParameter(info.UNMASKED_RENDERER_WEBGL):null,
-        pixelRatio:devicePixelRatio,theme:a.getSettings().theme,title:document.title};`);
+        pixelRatio:devicePixelRatio,theme:document.documentElement.dataset.theme,title:document.title};`);
     assert.equal(graphics.webgl2,true,'WebGL2 fehlt.');
     assert.equal(graphics.theme,'dark','Der Erststart war nicht dunkel.');
     const menu=await app.main.eval(electron+".Menu.getApplicationMenu()?.items.map(m=>m.role || m.label)");
@@ -666,6 +668,23 @@ try {
       } finally { await stop(session); }
     });
   }
+  await check('STL importieren und den mitgelieferten Konverter ausführen', async()=>{
+    let session;
+    try {
+      session=await start(path.join(scratch,'stl-import'));
+      const name='gehaeuse-mit-randfase.stl';
+      const source=await readFile(path.join(resources,'converter','examples',name));
+      return await pageEval(session,`const bytes=Uint8Array.from(atob(${args(source.toString('base64'))}),c=>c.charCodeAt(0));
+        await a.importFile(new File([bytes],${args(name)}),{asMesh:true,autoMeshRepair:false});
+        await a.settled();
+        if(!a.getModel().nodes.some(node=>node.kind==='mesh')) throw Error('STL erzeugte kein Netzteil.');
+        if(!window.offlinecadDesktop.analyseStl) throw Error('Der mitgelieferte STL-Konverter ist nicht erreichbar.');
+        const {analysis}=await window.offlinecadDesktop.analyseStl({id:'stl-standardtest',name:${args(name)},bytes});
+        if(!analysis?.faces?.length||!analysis?.vertices?.length) throw Error('Der Konverter lieferte keine Netzanalyse.');
+        return {netzImportiert:true,analysierteDreiecke:analysis.faces.length,netzpunkte:analysis.vertices.length};`,90000);
+    } finally { await stop(session); }
+  });
+
   await check('Projekt speichern und neu öffnen · .ocad',()=>projectRoundTrip('ocad'),'Automatisch über Projektfunktionen');
   await check('Projekt speichern und neu öffnen · .fnpack',()=>projectRoundTrip('fnpack'),'Automatisch über Projektfunktionen');
   await check('Autosave und Wiederherstellung nach simuliertem Absturz',recovery);

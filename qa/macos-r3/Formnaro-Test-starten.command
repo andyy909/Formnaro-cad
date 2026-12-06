@@ -97,7 +97,7 @@ bin="$app/Contents/MacOS/Formnaro"
 [ -x "$bin" ] || fail "Formnaro.app ist im geprüften Paket nicht ausführbar."
 
 echo "Die Funktionsprüfung startet. Das Testfenster öffnet und schließt sich mehrfach."
-env ELECTRON_RUN_AS_NODE=1 "$bin" "$kit/Support/test.mjs" "$bundle" "$report_dir" "$scratch" "$mode" > "$scratch/steuerung.log" 2>&1 &
+env ELECTRON_RUN_AS_NODE=1 ELECTRON_NO_ASAR=1 "$bin" "$kit/Support/test.mjs" "$bundle" "$report_dir" "$scratch" "$mode" > "$scratch/steuerung.log" 2>&1 &
 runner_pid=$!
 # Display progress while keeping the report ZIP free of raw machine logs.
 tail -n +1 -F "$scratch/steuerung.log" 2>/dev/null &
