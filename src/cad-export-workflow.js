@@ -1,5 +1,6 @@
 import { easyExportIds } from './cad-easy-domain.js';
 import { exportCadProjectSvg } from './cad-svg-export.js';
+import { cadExchangeSkippedConnectionsText } from './cad-exchange-project-motion.js';
 
 export function createCadExportWorkflow({
   project,
@@ -25,6 +26,8 @@ export function createCadExportWorkflow({
   ) {
     const stepAssembly = format === 'step-assembly';
     if (stepAssembly) format = 'step';
+    if (format === 'fnexchange' && activeEasyKind() === 'mesh')
+      throw Error('Das Formnaro-Austauschpaket benötigt CAD-Körper. Zum CAD-Bereich wechseln.');
     ids = easyExportIds(project(), activeEasyKind(), ids, format);
     const domainRevision = getEasyDomainRevision(),
       originalCurrent = current;
@@ -50,7 +53,7 @@ export function createCadExportWorkflow({
     prepareDialog();
     modal(
       'Modell exportieren',
-      '<p>Exportiert werden dauerhaft sichtbare Teile. STL und OBJ enthalten CAD-Körper und Netzteile. 3MF, GLB und glTF enthalten zusätzlich Ansichtsvorlagen. STEP enthält native CAD-Körper. Lose Lochteile werden ausgelassen. Die Auswahlisolation begrenzt nur die Ansicht.</p><label class="dialog-label">Format<select id="export-format"><option value="stl">STL · 3D-Druck</option><option value="step">STEP · CAD-Körper</option><option value="step-assembly">STEP · Baugruppenbaum</option><option value="obj">OBJ + MTL</option><option value="3mf">3MF · Farben</option><option value="glb">GLB · Darstellung in einer Datei</option><option value="gltf">glTF · Darstellung</option><option value="svg">SVG · CAD- und Netzprojektion</option><option value="profile-svg">SVG · Schnittkontur 1:1</option><option value="profile-dxf">DXF · Schnittkontur 1:1</option><option value="profile-dxf-polylines">DXF · Geschlossene Polylinien 1:1</option></select></label><label class="dialog-label" id="export-profile-source-label" hidden>Konturquelle<select id="export-profile-source"><option value="face">Ebene CAD-Fläche anklicken</option><option value="sketch">Ausgewählte Skizze</option></select></label><label class="dialog-label">Umfang<select id="export-scope"><option value="all">Sichtbare Teile</option><option value="selection">Ausgewählte Teile</option></select></label><label class="dialog-label">Export-Abweichung (mm)<input id="export-deflection" type="number" min="0.0000001" step="0.001"></label><label class="dialog-label">Export-Winkel (Grad)<input id="export-angle" type="number" min="0.01" max="90"></label><p id="export-status" role="status"></p><div class="modal-actions"><button id="export-confirm" class="primary">Exportieren</button></div>',
+      '<p>Exportiert werden dauerhaft sichtbare Teile. STL und OBJ enthalten CAD-Körper und Netzteile. 3MF, GLB und glTF enthalten zusätzlich Ansichtsvorlagen. STEP enthält native CAD-Körper. Das Formnaro-Austauschpaket enthält STEP-Geometrie mit Manifest für Fusion. Lose Lochteile werden ausgelassen. Die Auswahlisolation begrenzt nur die Ansicht.</p><label class="dialog-label">Format<select id="export-format"><option value="stl">STL · 3D-Druck</option><option value="step">STEP · CAD-Körper</option><option value="step-assembly">STEP · Baugruppenbaum</option><option value="fnexchange">fnexchange · Formnaro-Austauschpaket</option><option value="obj">OBJ + MTL</option><option value="3mf">3MF · Farben</option><option value="glb">GLB · Darstellung in einer Datei</option><option value="gltf">glTF · Darstellung</option><option value="svg">SVG · CAD- und Netzprojektion</option><option value="profile-svg">SVG · Schnittkontur 1:1</option><option value="profile-dxf">DXF · Schnittkontur 1:1</option><option value="profile-dxf-polylines">DXF · Geschlossene Polylinien 1:1</option></select></label><label class="dialog-label" id="export-profile-source-label" hidden>Konturquelle<select id="export-profile-source"><option value="face">Ebene CAD-Fläche anklicken</option><option value="sketch">Ausgewählte Skizze</option></select></label><label class="dialog-label">Umfang<select id="export-scope"><option value="all">Sichtbare Teile</option><option value="selection">Ausgewählte Teile</option></select></label><label class="dialog-label">Export-Abweichung (mm)<input id="export-deflection" type="number" min="0.0000001" step="0.001"></label><label class="dialog-label">Export-Winkel (Grad)<input id="export-angle" type="number" min="0.01" max="90"></label><p id="export-status" role="status"></p><div class="modal-actions"><button id="export-confirm" class="primary">Exportieren</button></div>',
     );
     $('export-format').value = workflowSettings.get().export.format;
     $('export-scope').value = workflowSettings.get().export.scope;
@@ -59,7 +62,10 @@ export function createCadExportWorkflow({
     if (activeEasyKind()) {
       const mesh = activeEasyKind() === 'mesh';
       if (mesh)
-        for (const option of $('export-format').querySelectorAll('[value^=step], [value^="profile-"]')) option.remove();
+        for (const option of $('export-format').querySelectorAll(
+          '[value^=step], [value=fnexchange], [value^="profile-"]',
+        ))
+          option.remove();
       if (!$('export-format').value) $('export-format').value = 'stl';
       $('export-scope').querySelector('[value=all]').textContent = mesh ? 'Sichtbare Netzteile' : 'Sichtbare CAD-Teile';
       $('modal-body').querySelector('p').textContent = mesh
@@ -106,7 +112,7 @@ export function createCadExportWorkflow({
             $('export-scope').value === 'selection'
               ? selected({ roots: true }).map((value) => value.node.id)
               : undefined;
-          await exportModel($('export-format').value, {
+          const result = await exportModel($('export-format').value, {
             ids,
             quality: {
               deflection: Number($('export-deflection').value),
@@ -114,7 +120,15 @@ export function createCadExportWorkflow({
             },
             current,
           });
-          if (current()) dialog.close();
+          if (!current()) return;
+          const skipped = result?.skippedConnections ?? result?.mapping?.skippedConnections ?? [];
+          if (skipped.length) {
+            // A successful partial download keeps the dialog open, so the user
+            // sees exactly which connections the package left out.
+            status.textContent = cadExchangeSkippedConnectionsText(skipped);
+            return;
+          }
+          dialog.close();
         } catch (error) {
           if (!current()) return;
           if (profileMode() || ['SVG_OPEN_MESH', 'SVG_INVALID_MESH'].includes(error.code)) {

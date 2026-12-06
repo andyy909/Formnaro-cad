@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import {createCadService} from '../src/cad-service.js';
 import {createCadProject,cadProjectSnapshot,parseCadProject,serializeCadProject} from '../src/cad-project.js';
@@ -36,7 +37,7 @@ async function fixture({step=false,nested=true}={}){
 }
 function storeFor(service,project){const store=createCadTransactions({initial:cadProjectSnapshot(project),build:(p,c)=>service.rebuild(p,{baseline:c.baseline})});return {store,tools:createCadToolsNative({oc,service,transactions:store})};}
 
-test('nested original stock/cutter tree, authored metadata, colors and material survive preview/discard/one Undo and physical files',async()=>{
+test('nested original stock/cutter tree, authored metadata, colors and material survive preview/discard/one Undo and physical files',async t=>{
  const f=await fixture();try{
   const legacy=f.project.nodes[0],old=all(legacy),tool=old.find(node=>node.recipe?.type==='cylinder');tool.metadata={notes:'Do not discard this original tool',tags:['authored'],stepFaceColors:[{faceIndex:1,color:'#aa2244',opacity:.8}]};
   const faceKeys=cadNativeFaceKeys(oc,legacy.brep),bottom=resolveCadAnnotationNative(oc,legacy,{point:[-12,0,-2],normal:[0,0,-1]});assert.equal(bottom.status,'valid');
@@ -47,7 +48,19 @@ test('nested original stock/cutter tree, authored metadata, colors and material 
   const retained=all(proposal.project.nodes[0]),byId=new Map(retained.map(node=>[node.id,node]));for(const node of old.slice(1)){assert(byId.has(node.id));assert.equal(byId.get(node.id).name,node.name);assert.deepEqual(byId.get(node.id).recipe,node.recipe);assert.deepEqual(byId.get(node.id).metadata,node.metadata);}
   assert.deepEqual(proposal.project.nodes[0].annotations,before.nodes[0].annotations);const mappedColor=proposal.project.nodes[0].metadata.stepFaceColors?.find(c=>c.color==='#22aa44');assert(mappedColor);assert.equal(cadNativeFaceKeys(oc,proposal.project.nodes[0].brep)[mappedColor.faceIndex-1],faceKeys[bottom.faceIndex-1]);assert.equal(partSurfaceState(proposal.project.nodes[0]).current,true);
   store.discard(proposal.previewId);assert.deepEqual(store.snapshot(),before);const applied=await tools.previewConvertDrill({...options,id:'legacy',confirmed:true,revision});store.apply(applied);const after=store.snapshot();assert.equal(store.state().undo,1);store.undo();assert.deepEqual(store.snapshot(),before);store.redo();assert.deepEqual(store.snapshot(),after);
-  const directory=await fs.mkdtemp(path.resolve('work/complex-conversion-')),file=path.join(directory,'converted.ocad');await fs.writeFile(file,serializeCadProject(after));const reopened=parseCadProject(await fs.readFile(file,'utf8'));assert.deepEqual(reopened,after);sameShape(f.service,(await f.service.rebuild(reopened)).nodes[0],before.nodes[0]);
+  const tempRoot = path.resolve(os.tmpdir());
+  const prefix = 'formnaro-complex-conversion-';
+  const directory = await fs.mkdtemp(path.join(tempRoot, prefix));
+  t.after(async () => {
+   assert.equal(path.dirname(path.resolve(directory)), tempRoot);
+   assert.ok(path.basename(directory).startsWith(prefix));
+   await fs.rm(directory, { recursive: true, force: true });
+  });
+  const file = path.join(directory, 'converted.ocad');
+  await fs.writeFile(file, serializeCadProject(after));
+  const reopened = parseCadProject(await fs.readFile(file, 'utf8'));
+  assert.deepEqual(reopened, after);
+  sameShape(f.service, (await f.service.rebuild(reopened)).nodes[0], before.nodes[0]);
   const encoded=encodeFnpackProject(after),blocks=new Map();for(const block of encoded.blocks){const blockPath=path.join(directory,block.sha256);await fs.writeFile(blockPath,block.bytes);blocks.set(block.sha256,blockPath);}const hydrated=await createFnpackResolver({readBlock:async hash=>new Uint8Array(await fs.readFile(blocks.get(hash)))}).hydrate(encoded.project);assert.deepEqual(stripGeometryIdentity(hydrated),after);
   await fs.writeFile(path.join(directory,'converted.step'),f.service.exportStep(after));
  }finally{f.service.dispose();}

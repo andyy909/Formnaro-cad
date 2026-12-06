@@ -1,5 +1,12 @@
 # Technischer Projektkontext
 
+## Optionale Teilenummer
+
+Das Feld „Teilenummer“ im Werkzeug „Teile & Material“ gehört zum
+jeweiligen gewählten Körper. Gleichnamige Teile können verschiedene
+Nummern tragen. Nummern benötigen Projekt-/Bibliotheksformat 35. Ältere
+Dateien und die bisherigen Material-/Farbformate öffnen weiterhin.
+
 2026-11-22 Die beiden Windows-Ausgaben Mini Mesh und Mini CAD werden im
 aktiven Quellstand und in der Windows-CI nicht mehr geführt. `mini/` enthält
 den Web-Build und die Gradle-App für Android. Das Hauptprogramm behält seine

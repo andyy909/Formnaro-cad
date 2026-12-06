@@ -1,7 +1,7 @@
 import { validateCadSolid, writeCadBrep, readCadBrep } from './cad-native-kernel.js';
 import { planCadStepImportTree } from './cad-step-import-tree.js';
 
-const MAX_STEP_MIB = 64;
+const MAX_STEP_MIB = 128;
 export const MAX_STEP_BYTES = MAX_STEP_MIB * 1024 * 1024;
 
 const MAX_STEP_IMPORT_BYTES = 40 * 1024 * 1024,

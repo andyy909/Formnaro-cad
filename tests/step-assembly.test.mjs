@@ -36,7 +36,7 @@ test('STEP assembly imports a file larger than the former 30 MiB limit', () => {
 });
 
 test('Invalid input and excessive tree names fail atomically',()=>{
-  assert.throws(()=>importStepWorldTree(oc,new Uint8Array()),/64 MiB/);assert.throws(()=>importStepWorldTree(oc,new TextEncoder().encode('not step')),/STEP-Datei/);
+  assert.throws(()=>importStepWorldTree(oc,new Uint8Array()),/128 MiB/);assert.throws(()=>importStepWorldTree(oc,new TextEncoder().encode('not step')),/STEP-Datei/);
 });
 
 test('Nested rotated instance frame composes exactly with component translations',()=>{

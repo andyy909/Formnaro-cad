@@ -1,7 +1,7 @@
 {
   "id": "formnaro-practice-guided",
   "label": "Vormachen",
-  "version": "1.0.10",
+  "version": "1.0.11",
   "ladder": true,
   "knownDevelopmentTasks": true,
   "limits": {
@@ -100,7 +100,7 @@
     },
     {
       "path": "src/cad-service.js",
-      "sha256": "57ded97c6883471555afae699df351bec3afcefd010bd6ef32fdc6bfce82092a"
+      "sha256": "d3651247a6f2208169f77bcd277950c97e9b983540ecbdbce94bcd872c9e75fe"
     },
     {
       "path": "src/cad-drill-stock-native.js",
@@ -199,5 +199,5 @@
       "sha256": "c31d01cdb10c1dd8180886b289640eb4bcdda619e2d5ac128fb1f0cd59b2c20b"
     }
   ],
-  "revisionReason": "Merge the replay pins with fatal native kernel error rethrow in the group hole fallback; tasks, fixtures and oracles unchanged."
+  "revisionReason": "Rebind suites after merging main into the STEP exchange branch"
 }
