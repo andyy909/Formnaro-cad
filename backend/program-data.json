@@ -132,6 +132,10 @@
     "file": "autosicherung-auswahl.txt",
     "limit": 64
   },
+  "formnaro-session-state-v1": {
+    "file": "sitzungszustand.json",
+    "limit": 4096
+  },
   "formnaro-model-checks-v1": {
     "file": "modellpruefungen-ki.json",
     "limit": 16384

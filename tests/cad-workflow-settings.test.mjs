@@ -38,7 +38,7 @@ test('Settings bundle round trips only validated program, quality, workflow and 
 });
 
 test('Settings import applies validated values through existing setters without touching models or named layouts',async()=>{
-  const host=adapters(),model={nodes:[{id:'keep',kind:'mesh'}]},profiles=[{id:'keep-profile'}],bundle=createCadSettingsBundle({preferences:{...DEFAULTS,theme:'dark'},quality:{...copy(CAD_QUALITY_DEFAULTS),export:{deflection:.2,angleDegrees:12}},workflow:{...copy(WORKFLOW_SETTINGS_DEFAULTS),import:{unit:10,meshUse:'cad',svgHeight:4}},layout:{...defaultLayout(),librarySide:'right'}});
+  const host=adapters(),model={nodes:[{id:'keep',kind:'mesh'}]},profiles=[{id:'keep-profile'}],bundle=createCadSettingsBundle({preferences:{...DEFAULTS,theme:'light'},quality:{...copy(CAD_QUALITY_DEFAULTS),export:{deflection:.2,angleDegrees:12}},workflow:{...copy(WORKFLOW_SETTINGS_DEFAULTS),import:{unit:10,meshUse:'cad',svgHeight:4}},layout:{...defaultLayout(),librarySide:'right'}});
   const result=await applyCadSettingsBundle(host,bundle);assert.deepEqual(result,bundle);assert.deepEqual(host.state.preferences,bundle.preferences);assert.deepEqual(host.state.quality,bundle.quality);assert.deepEqual(host.workflowSettings.get(),bundle.workflow);assert.deepEqual(host.state.layout,bundle.layout);assert.deepEqual(host.calls,['quality','preferences','layout']);assert.deepEqual(model,{nodes:[{id:'keep',kind:'mesh'}]});assert.deepEqual(profiles,[{id:'keep-profile'}]);
 });
 
@@ -48,12 +48,12 @@ test('Imported malformed content and unavailable layout adapters are rejected be
 });
 
 test('Failed settings import restores all previous values even if a setter changed state before failing',async()=>{
-  const host=adapters(),before=copy(host.state),beforeWorkflow=host.workflowSettings.get(),bundle=createCadSettingsBundle({preferences:{...DEFAULTS,theme:'dark'},workflow:{...copy(WORKFLOW_SETTINGS_DEFAULTS),export:{format:'svg',scope:'selection'}},layout:{...defaultLayout(),librarySide:'right'}}),setLayout=host.setLayout;let first=true;
+  const host=adapters(),before=copy(host.state),beforeWorkflow=host.workflowSettings.get(),bundle=createCadSettingsBundle({preferences:{...DEFAULTS,theme:'light'},workflow:{...copy(WORKFLOW_SETTINGS_DEFAULTS),export:{format:'svg',scope:'selection'}},layout:{...defaultLayout(),librarySide:'right'}}),setLayout=host.setLayout;let first=true;
   host.setLayout=async value=>{await setLayout(value);if(first){first=false;throw Error('fixture layout write failed');}};await assert.rejects(applyCadSettingsBundle(host,bundle),/vorige Werte wiederhergestellt/);assert.deepEqual(host.state,before);assert.deepEqual(host.workflowSettings.get(),beforeWorkflow);
 });
 
 test('Failed rollback is reported explicitly instead of claiming the old settings were restored',async()=>{
-  const host=adapters(),setPreferences=host.setPreferences;host.setPreferences=value=>{if(value.theme==='dark')throw Error('fixture import failed');setPreferences(value);};let writes=0;host.setQuality=async()=>{if(++writes>1)throw Error('fixture rollback failed');};await assert.rejects(applyCadSettingsBundle(host,createCadSettingsBundle({preferences:{...DEFAULTS,theme:'dark'}})),/Vorige Werte bitte prüfen: Qualität/);
+  const host=adapters(),setPreferences=host.setPreferences;host.setPreferences=value=>{if(value.theme==='light')throw Error('fixture import failed');setPreferences(value);};let writes=0;host.setQuality=async()=>{if(++writes>1)throw Error('fixture rollback failed');};await assert.rejects(applyCadSettingsBundle(host,createCadSettingsBundle({preferences:{...DEFAULTS,theme:'light'}})),/Vorige Werte bitte prüfen: Qualität/);
 });
 
 

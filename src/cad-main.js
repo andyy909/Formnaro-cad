@@ -6,6 +6,7 @@ import { cadProfileSvg } from './cad-profile-svg.js';
 import { cadProfileDxf } from './cad-profile-dxf.js';
 import { createIsolation } from './app/isolation.js';
 import { createRecoveryActions } from './app/recovery.js';
+import { readSessionState, writeSessionState, shouldRestoreRecovery } from './cad-session-state.js';
 import { createUiHelpers } from './app/ui-helpers.js';
 import {bindCadAboutLinks, showCadAbout} from './cad-about.js';
 import aboutLinks from '../backend/about-links.json';
@@ -185,6 +186,13 @@ const storage=await startup.openStorage();
 configureModelCheckStorage(storage);
 if(!storage.getItem(MODEL_CHECK_CONFIG_KEY))saveModelCheckConfig(readModelCheckConfig());
 
+// Read the previous end state before this session marks itself running.
+// A reload and an unclean process end keep the current project; a normal
+// start after a clean end continues to offer the autosave on the start card.
+const navigationType=(()=>{try{return performance.getEntriesByType?.('navigation')?.[0]?.type??'navigate';}catch{return 'navigate';}})();
+const restoreRecoveryOnStart=shouldRestoreRecovery({navigationType,previousSession:readSessionState(storage)});
+writeSessionState(storage,{dirty:true});
+
 let preferredProjectFormat='ocad',startupEmptyRevision=null;
 const packFiles=createFnpackFiles(window.offlinecadDesktop);
 const recoveryEncoder=window.offlinecadDesktop?.changeRecoveryData?createCadRecoveryEncoder():null;
@@ -195,7 +203,7 @@ let tabletPartUI,tabletSketchUI,tabletFaceUI,partPropertiesUI,jointsUI,sketchUI,
 const fontLibrary=createCadFontLibrary(storage);
 
 let cornerSession=null,scaleApplyPending=false,nativeSceneScope=null,startupRecoveryFailed=false;
-let preferences={...loadPreferences(storage),theme:'system'},plugins=loadPlugins(storage),selection=[],nativeScene=null,ui,featureUI,referenceRebindUI,tools,inspectionUI,thicknessUI,layoutUI,aiUI,refreshTask=Promise.resolve(),refreshTicket=0,sourceTicket=0,sourceDisplayKey=null,lastDisplayed=null,preparedDisplay=null,savedRevision=null,activePreview=null,magnetSession=null,alignment=null,alignmentMarks,marksView,alignmentTask=Promise.resolve(),alignmentTicket=0,busy=false;
+let preferences=loadPreferences(storage),plugins=loadPlugins(storage),selection=[],nativeScene=null,ui,featureUI,referenceRebindUI,tools,inspectionUI,thicknessUI,layoutUI,aiUI,refreshTask=Promise.resolve(),refreshTicket=0,sourceTicket=0,sourceDisplayKey=null,lastDisplayed=null,preparedDisplay=null,savedRevision=null,activePreview=null,magnetSession=null,alignment=null,alignmentMarks,marksView,alignmentTask=Promise.resolve(),alignmentTicket=0,busy=false;
 
 const importBatchById=new Map();
 
@@ -307,6 +315,7 @@ const recoveryActions = createRecoveryActions({
     layoutUI.isActive() ||
     layoutUI.isSaving(),
   isMeshSelectionChecking: () => meshSelectionUI?.isChecking(),
+  markSessionClean: () => writeSessionState(storage, { dirty: false }),
   runtime: {
     get autosave() {
       return preferences.autosave;
@@ -589,7 +598,7 @@ function updateState(){const attachmentNode=selection.length===1&&!selection[0].
 const themeBinding=createThemeBinding({document,media:matchMedia('(prefers-color-scheme: dark)'),setViewTheme:dark=>view.setTheme(dark)});
 themeBinding.set(preferences.theme);
 window.addEventListener('unload',()=>themeBinding.dispose(),{once:true});
-function setPreferences(value,{persist=true}={}){const next=validatePreferences(value),languageChanged=preferences.language!==next.language;if(persist)storage.setItem('offlinecad-settings-v1',JSON.stringify({...next,theme: 'system'}));preferences=next;themeBinding.set(next.theme);$('snap').value=String(next.snap);if($('gear-snap'))$('gear-snap').checked=next.gearSnap;if($('gear-snap-angle'))$('gear-snap-angle').value=String(next.gearSnapAngle);view.setSelection(selection,nativeScene);ui?.refresh();localization.refresh();marksView?.visibilityChanged();if(languageChanged&&['solid','fusion'].includes(workbenchUI?.mode()))workbenchUI.sync();}
+function setPreferences(value,{persist=true}={}){const next=validatePreferences(value),languageChanged=preferences.language!==next.language;if(persist)storage.setItem('offlinecad-settings-v1',JSON.stringify(next));preferences=next;themeBinding.set(next.theme);$('snap').value=String(next.snap);if($('gear-snap'))$('gear-snap').checked=next.gearSnap;if($('gear-snap-angle'))$('gear-snap-angle').value=String(next.gearSnapAngle);view.setSelection(selection,nativeScene);ui?.refresh();localization.refresh();marksView?.visibilityChanged();if(languageChanged&&['solid','fusion'].includes(workbenchUI?.mode()))workbenchUI.sync();}
 
 async function setQuality(value){thicknessUI?.close();const previous=quality.get().display,next=quality.set(value);if(previous.deflection!==next.display.deflection||previous.angleDegrees!==next.display.angleDegrees){controller.setDisplayQuality(next.display);lastDisplayed=null;await scheduleRefresh();}return next;}
 
@@ -1371,6 +1380,16 @@ async function start(){
   startup.setStartupPhase('read-recovery');
   try{recovered=await recovery.load(value=>{startup.setStartupPhase('validate-project');return controller.verify(value);});}
   catch(error){startupRecoveryFailed=true;toast('CAD-Autosicherung konnte nicht gelesen werden: '+error.message);}
+ }
+ if(restoreRecoveryOnStart&&recovered&&((recovered.nodes?.length??0)>0||(recovered.drawings?.sheets?.length??0)>0)){
+  startup.setStartupPhase('restore-workspace');
+  try{
+   await openEncoded(JSON.stringify(recovered),null,{allowCatalog:recoveryFormat==='fnpack'});
+   recoveredProject=true;preferredProjectFormat=recoveryFormat;
+  }catch(error){
+   startupRecoveryFailed=true;
+   toast('CAD-Autosicherung konnte nicht wiederhergestellt werden: '+error.message);
+  }
  }
  await refreshTask;if(!nativeScene){startup.setStartupPhase('build-view');await scheduleRefresh();}
  cleanRevision=controller.revision();startupEmptyRevision=cleanRevision;cleanWorkspaceSignature=workspaceSignature();

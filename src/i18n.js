@@ -3,8 +3,7 @@
 const pairs = `
 Dateien|Files
 Rechtsklick|Right click
-Darstellung für diese Sitzung|Appearance for this session
-Wie Windows (Startstandard)|Follow Windows (startup default)
+Wie das System|Follow system appearance
 STL-Ansicht|STL display
 Nur die Ansicht ändert sich. Gespeicherte Modellfarben und Export bleiben erhalten.|Only the display changes. Saved model colors and exports stay the same.
 Anzeigequalität|Display quality

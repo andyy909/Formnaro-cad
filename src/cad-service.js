@@ -18,7 +18,7 @@ import {createCadCache} from './cad-worker-client.js';
 import {importCadStep,importCadStepAssembly,exportCadStep} from './cad-step-io.js';
 import {importStepProject} from './cad-step-project-import.js';
 import {exportCadStepProjectAssembly} from './cad-step-assembly-parts.js';
-import {cadColorPartsNative,cadUniformSourceStyle} from './cad-analysis-native.js';
+import {cadColorPartsNative,cadExportPartsNative,cadUniformSourceStyle} from './cad-analysis-native.js';
 import {encodeCadMeshes} from './cad-mesh-formats.js';
 import {compactCadMesh} from './cad-mesh-copy-data.js';
 import {cadSketchRecipe} from './cad-sketch.js';
@@ -392,7 +392,7 @@ export function createCadService({oc,maxEntries=128,maxBytes=64*1024*1024,finish
     if(stepAssembly)return exportCadStepProjectAssembly(oc,project,nodes);
     const parts=[];
     try{
-      for(const node of nodes)parts.push(...cadColorPartsNative(oc,node,{regionCache:colorRegionCache}));
+      for(const node of nodes)parts.push(...cadExportPartsNative(oc,node,{regionCache:colorRegionCache}));
       return exportCadStep(oc,parts);
     }finally{
       parts.forEach(part=>part.shape.delete());

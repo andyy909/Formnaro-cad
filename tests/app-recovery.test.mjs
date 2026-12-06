@@ -115,7 +115,7 @@ test('blocked package autosave closes only after current model and workspace wer
 
 function harness({ startRevision, initialRevision, protectedFile }) {
   let revision = initialRevision;
-  const writes = [];
+  const writes = [], cleanMarks = [];
   let intervalFn;
   const realSetInterval = globalThis.setInterval;
   const actions = {
@@ -142,6 +142,7 @@ function harness({ startRevision, initialRevision, protectedFile }) {
     isBusy: () => false,
     hasActiveTool: () => false,
     isMeshSelectionChecking: () => false,
+    markSessionClean: () => cleanMarks.push(revision),
     toast: (message) => assert.fail(message),
     safe: (fn) => fn(),
     errorReporter: { report: (error) => assert.fail(error.message) },
@@ -149,6 +150,7 @@ function harness({ startRevision, initialRevision, protectedFile }) {
   };
   return {
     writes,
+    cleanMarks,
     setRevision: (value) => (revision = value),
     create() {
       const recovery = createRecoveryActions(actions);
@@ -230,4 +232,13 @@ test('AS-3 C: undo to the opened project state after a written autosave is persi
   h.setRevision('opened');
   assert.equal(await recovery.flushOnClose(), true);
   assert.deepEqual(h.writes, ['two bodies', 'opened']);
+});
+
+test('a successful clean close marks the session clean so the next normal start does not auto-restore', async () => {
+  const h = harness({ startRevision: 'empty', initialRevision: 'opened' });
+  const recovery = h.create();
+  h.setRevision('two bodies');
+  assert.equal(await recovery.flushOnClose(), true);
+  assert.deepEqual(h.cleanMarks, ['two bodies']);
+  assert.deepEqual(h.writes, ['two bodies']);
 });

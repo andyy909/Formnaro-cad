@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createCadProject,serializeCadProject} from '../src/cad-project.js';
 import {createCadRecovery,CAD_AUTOSAVE_KEY,CAD_LEGACY_AUTOSAVE_KEY} from '../src/cad-recovery.js';
+import {readSessionState,writeSessionState,shouldRestoreRecovery,SESSION_STATE_KEY} from '../src/cad-session-state.js';
 import {createCadPersistence,CAD_LIBRARY_KEY,CAD_LEGACY_LIBRARY_KEY} from '../src/cad-persistence.js';
 const fixture=()=>{const values=new Map(),storage={getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v)},recovery=createCadRecovery(storage);return {values,storage,recovery};};
 test('Missing CAD7 autosave permits native-validated CAD5 recovery without changing old bytes',async()=>{
@@ -16,4 +17,19 @@ test('A previously verified recovery does not overwrite bytes corrupted later in
 test('Legacy library migration verifies every native entry and preserves invalid or stale stores',async()=>{
   const project=createCadProject({nodes:[{id:'body',kind:'cad',name:'Source',source:'native',solid:true,transform:[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1],recipe:{type:'box',size:[10,10,10]},brep:{format:'OpenCascade-BRep',data:'storage-test-only',triangulation:false},stats:{bounds:{min:[-5,-5,-5],max:[5,5,5]},volume:1000,solids:1}}]});
   for(const invalid of [false,true]){const f=fixture(),old=JSON.stringify({format:'FormnaroCADLibrary',version:5,items:[{id:'old',name:'Existing',project}]}),persistence=createCadPersistence({storage:f.storage,transactions:{snapshot:()=>project,preview:()=>{}},verify:async p=>{if(invalid)throw Error('invalid BRep');return p;},makeId:()=> 'new'});f.values.set(CAD_LEGACY_LIBRARY_KEY,old);if(invalid)await assert.rejects(persistence.saveTemplate({name:'New',ids:['body']}),/invalid BRep/);else{await persistence.saveTemplate({name:'New',ids:['body']});assert.equal(persistence.listTemplates().length,2);assert.equal(JSON.parse(f.values.get(CAD_LIBRARY_KEY)).version,7);}assert.equal(f.values.get(CAD_LEGACY_LIBRARY_KEY),old);if(invalid)assert.equal(f.values.has(CAD_LIBRARY_KEY),false);f.values.set(CAD_LIBRARY_KEY,'broken-new');assert.throws(()=>persistence.listTemplates());assert.throws(()=>persistence.saveTemplate({name:'New',ids:['body']}));assert.equal(f.values.get(CAD_LIBRARY_KEY),'broken-new');}
+});
+
+test('session marker keeps a crash recovery automatic but a clean end on the start card',()=>{
+  const values=new Map(),storage={getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v)};
+  assert.equal(readSessionState(storage),null);
+  assert.equal(writeSessionState(storage,{dirty:true}),true);
+  assert.deepEqual(readSessionState(storage),{dirty:true});
+  assert.equal(shouldRestoreRecovery({navigationType:'navigate',previousSession:readSessionState(storage)}),true);
+  assert.equal(writeSessionState(storage,{dirty:false}),true);
+  assert.equal(shouldRestoreRecovery({navigationType:'navigate',previousSession:readSessionState(storage)}),false);
+  assert.equal(shouldRestoreRecovery({navigationType:'reload',previousSession:readSessionState(storage)}),true);
+  values.set(SESSION_STATE_KEY,'broken');
+  assert.equal(readSessionState(storage),null);
+  assert.equal(shouldRestoreRecovery({navigationType:'navigate',previousSession:readSessionState(storage)}),false);
+  assert.equal(writeSessionState({setItem(){throw Error('read-only');}},{dirty:true}),false);
 });

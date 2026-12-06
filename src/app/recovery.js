@@ -14,6 +14,7 @@ export function createRecoveryActions({
   isBusy,
   hasActiveTool,
   isMeshSelectionChecking,
+  markSessionClean,
   runtime,
 }) {
   let recoveryWritten = null,
@@ -115,9 +116,15 @@ export function createRecoveryActions({
   }
 
   async function flushOnClose() {
-    if (!window.__cadReady || !runtime.autosave || protectsStartupRecovery()) return true;
+    if (!window.__cadReady || !runtime.autosave || protectsStartupRecovery()) {
+      markSessionClean?.();
+      return true;
+    }
     if (runtime.startupRecoveryFailed || recovery.blocked()) {
-      if (hasSavedCurrentProject()) return true;
+      if (hasSavedCurrentProject()) {
+        markSessionClean?.();
+        return true;
+      }
       toast('Die bisherige Autosicherung bleibt erhalten. Projekt bitte vor dem Schließen manuell speichern.');
       return false;
     }
@@ -137,10 +144,14 @@ export function createRecoveryActions({
         )
           continue;
         if (!saved) throw Error('Autosicherung ist gesperrt. Projekt vor dem Schließen speichern.');
+        markSessionClean?.();
         return true;
       }
     } catch (error) {
-      if (recovery.blocked() && hasSavedCurrentProject()) return true;
+      if (recovery.blocked() && hasSavedCurrentProject()) {
+        markSessionClean?.();
+        return true;
+      }
       toast(error.message);
       errorReporter.report(error);
       closeRecoveryPending = false;
@@ -160,12 +171,14 @@ export function createRecoveryActions({
       !runtime.startupRecoveryFailed &&
       !window.offlinecadDesktop?.changeRecoveryData
     )
-      void safe(() =>
-        recovery.write(
+      void safe(() => {
+        const saved = recovery.write(
           controller.state().busy || isMeshSelectionChecking() ? controller.serialize() : serializeWorkspace(),
           { version: project().version },
-        ),
-      );
+        );
+        if (saved) markSessionClean?.();
+        return saved;
+      });
   }
 
   function readStatus() {

@@ -1,7 +1,7 @@
 // If a future runtime disables Node mode, fail closed before opening any
 // normal application profile when the internal integrity child is launched.
 if(process.env.FORMNARO_INTEGRITY_CHILD==='1')process.exit(125);
-const { app, BrowserWindow, Menu, session, nativeTheme } = require('electron');
+const { app, BrowserWindow, Menu, session } = require('electron');
 // Opaque Python frames have their own renderer process. Keep those computation
 // processes at normal priority even when an external assistant covers the UI.
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
@@ -32,7 +32,7 @@ app.whenReady().then(async () => {
     callback({ cancel: /^https?:/i.test(details.url) });
   });
   const win = new BrowserWindow({ show:!verifyPath&&!diagnosticChild&&!backgroundPractice, width: 1500, height: 950, minWidth: 1000, minHeight: 680,
-    title: practiceChild?'Formnaro · Übungsmodus':'Formnaro', icon:path.join(__dirname,'dist','formnaro-icon.png'), backgroundColor: nativeTheme.shouldUseDarkColors ? '#1f2d3d' : '#edf1f5',
+    title: practiceChild?'Formnaro · Übungsmodus':'Formnaro', icon:path.join(__dirname,'dist','formnaro-icon.png'), backgroundColor: '#172330',
     // Native/Python previews also run while an external assistant covers this
     // window. Throttling those renderers can turn a valid batch into a timeout.
     // The viewport already uses an idle render scheduler rather than a busy loop.

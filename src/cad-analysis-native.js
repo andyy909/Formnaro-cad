@@ -84,6 +84,16 @@ export function cadUniformSourceStyle(node) {
 // Color priority follows source order. Each region is intersected with the
 // finished result, then removed from the unassigned remainder, so holes and
 // overlapping sources never produce double material in colored exports.
+// Production export keeps exact source geometry. When every solid source uses
+// the root style, a Boolean partition would only split the already-union body
+// into identical material regions. Returning the finished root body avoids
+// expensive Common/Difference operations on large gear solids while keeping
+// the same placed geometry, volume and appearance.
+export function cadExportPartsNative(oc, node, { regionCache } = {}) {
+  const uniform = node.solid && node.multicolor && node.children ? cadUniformSourceStyle(node) : null;
+  return uniform ? [{ shape: placed(oc, node), ...uniform }] : cadColorPartsNative(oc, node, { regionCache });
+}
+
 export function cadColorPartsNative(oc, node, { display = false, regionCache } = {}) {
   // Root translation does not change material regions. Share the native
   // partition with display and repeat exports, then place owned BRep copies.

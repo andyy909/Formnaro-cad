@@ -4,7 +4,8 @@ import OCModule from 'replicad-opencascadejs';
 import {createCadService} from '../src/cad-service.js';
 import {createCadProject} from '../src/cad-project.js';
 import {cadIdentity} from '../src/cad-affine.js';
-import {cadCollisionNative,cadColorRecordsNative} from '../src/cad-analysis-native.js';
+import {cadCollisionNative,cadColorRecordsNative,cadExportPartsNative} from '../src/cad-analysis-native.js';
+import {exportCadStep,importCadStep} from '../src/cad-step-io.js';
 import {brepHasNoTriangulation} from '../src/cad-native-kernel.js';
 import {CAD_QUALITY_DEFAULTS,cadDisplayPreset} from '../src/cad-quality.js';
 const oc=await OCModule({print:()=>{},printErr:()=>{}}),close=(a,b,error=1e-6)=>assert.ok(Math.abs(a-b)<error,`${a} versus ${b}`);
@@ -46,5 +47,18 @@ test('CAD color partition retains bore cavities and assigns overlapping material
     const group={id:'group',kind:'cad',source:'group',name:'Mehrfarbgruppe',solid:true,multicolor:true,transform:cadIdentity(),operation:'union',children:[a,b,hole],brep:a.brep,stats:a.stats},project=await service.rebuild(createCadProject({nodes:[group]})),records=cadColorRecordsNative(oc,project.nodes[0]);
     assert.deepEqual(records.map(part=>part.color),['#ff0000','#0000ff']);close(records[0].volume,1000-10*Math.PI);close(records[1].volume,500);close(records.reduce((sum,p)=>sum+p.volume,0),project.nodes[0].stats.volume);assert.ok(records.every(part=>brepHasNoTriangulation(part.brep)));
     const reversed=structuredClone(project);reversed.nodes[0].children=[b,a,hole];const rebuilt=await service.rebuild(reversed),changed=cadColorRecordsNative(oc,rebuilt.nodes[0]);assert.deepEqual(changed.map(p=>p.color),['#0000ff','#ff0000']);close(changed.reduce((sum,p)=>sum+p.volume,0),project.nodes[0].stats.volume);
+  }finally{service.dispose();}
+});
+
+test('STEP export of a uniform multicolor group keeps the finished body without a Boolean partition', async()=>{
+  const service=createCadService({oc});
+  try{
+    const a=service.nativeNode({type:'box',size:[10,10,10]},{id:'a',color:'#225588'}),b=service.nativeNode({type:'box',size:[4,4,20]},{id:'b',color:'#225588',transform:(()=>{const m=cadIdentity();m[12]=30;return m;})()});
+    const group={id:'group',kind:'cad',source:'group',name:'Gleichfarbige Gruppe',color:'#225588',solid:true,multicolor:true,transform:cadIdentity(),operation:'union',children:[a,b],brep:a.brep,stats:a.stats};
+    const project=await service.rebuild(createCadProject({nodes:[group]})),node=project.nodes[0],parts=cadExportPartsNative(oc,node);
+    assert.equal(parts.length,1);assert.equal(parts[0].name,'Gleichfarbige Gruppe');
+    const reopened=importCadStep(oc,exportCadStep(oc,parts));assert.equal(reopened.stats.solids,node.stats.solids);close(reopened.stats.volume,node.stats.volume);
+    const colored=structuredClone(project);colored.nodes[0].children[1].color='#aa2222';
+    const split=cadExportPartsNative(oc,colored.nodes[0]);assert.equal(split.length,2);split.forEach(part=>part.shape.delete());
   }finally{service.dispose();}
 });

@@ -2,7 +2,7 @@ export const CORNER_HANDLE_SIZE_RANGE = { min: 7, max: 20 };
 
 export const DEFAULTS = {
   language: 'de',
-  theme: 'system',
+  theme: 'dark',
   snap: 1,
   rotationSnap: 15,
   handleSize: 14,

@@ -33,11 +33,17 @@ for(const [file,label] of [['Formnaro','Formnaro-Programm'],['chrome-sandbox','E
 }
 const executable=path.join(runtime,'Formnaro');
 if(fs.existsSync(executable))check((fs.statSync(executable).mode&0o111)!==0,'Formnaro-Programm ausführbar');
+const buildFile=path.join(root,'BUILD-LINUX.json');
+let build=null;
+try{build=JSON.parse(fs.readFileSync(buildFile,'utf8'));}catch(error){failures.push('Build-Metadaten lesbar: '+error.message);}
+const buildLabel=/^r\d+$/.test(build?.revision??'')?'Linux Build '+Number(build.revision.slice(1)):null;
+const validBuild=typeof build?.version==='string'&&build.version.length>0&&buildLabel!==null&&build.buildLabel===buildLabel;
+check(validBuild,'Build-Metadaten enthalten eine konsistente Linux-Buildnummer');
 const guide=path.join(root,'LIES-MICH-LINUX.txt');
 check(fs.existsSync(guide),'Startanleitung vorhanden');
 if(fs.existsSync(guide)){
  const text=fs.readFileSync(guide,'utf8');
- check(/Formnaro 0\.157\.1 · Linux Build 10/.test(text),'Startanleitung nennt Formnaro 0.157.1 · Linux Build 10');
+ check(validBuild&&text.startsWith(`Formnaro ${build.version} · ${buildLabel} `),'Startanleitung entspricht den Build-Metadaten');
  check(/Formnaro starten\.sh/.test(text),'Startanleitung nennt Formnaro starten.sh');
  check(/FreeCAD-1\.1\.4/.test(text),'Startanleitung nennt FreeCAD 1.1.4');
  check(/STL-Konverter/.test(text),'Startanleitung nennt den STL-Konverter');

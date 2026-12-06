@@ -34,7 +34,7 @@ app.whenReady().then(async () => {
     const controls = [
       ['[data-settings-tab="files"]', 'Files', 'Dateien'],
       ['#settings-tab-context', 'Right click', 'Rechtsklick'],
-      ['#settings-theme option[value="system"]', 'Follow Windows (startup default)', 'Wie Windows (Startstandard)'],
+      ['#settings-theme option[value="system"]', 'Follow system appearance', 'Wie das System'],
       ['#settings-meshDisplayStyle option[value="blue"]', 'Technical · Blue', 'Technisch · Blau'],
       ['[data-action="sketch-on-part"]', 'Sketch on part face …', 'Skizze auf Teilfläche …'],
       ['[data-action="linked-contours"]', 'Linked contours …', 'Konturverknüpfungen …'],
