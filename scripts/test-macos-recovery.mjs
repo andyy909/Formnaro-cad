@@ -18,6 +18,8 @@ const temporary = path.join(resultDir, 'tmp');
 await mkdir(home, { recursive: true });
 await mkdir(temporary, { recursive: true });
 const profile = path.join(home, 'Library', 'Application Support', 'offlinecad');
+// Electron rejects setPath('userData', ...) when the target does not exist yet.
+await mkdir(profile, { recursive: true });
 const report = { ok: false, checks: {} };
 const checks = report.checks;
 const saveReport = () => writeFile(path.join(resultDir, 'result.json'), JSON.stringify(report, null, 2));
