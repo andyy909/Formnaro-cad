@@ -206,13 +206,15 @@ footer .sp { margin-right: auto; color: var(--graphit); font-weight: 700 }
 .platform-download:hover { background: color-mix(in srgb, var(--platform-color) 68%, #151b21) }
 
 /* Full-width download area under the intro: two cards per row on wider screens. */
-.hero .wrap { align-items: center; column-gap: clamp(1.4rem, 3.5vw, 3rem); row-gap: clamp(1.5rem, 3vw, 2.4rem) }
+.hero { padding-block: clamp(1.15rem, 2.6vw, 2rem) clamp(1rem, 2vw, 1.5rem) }
+.hero + .atlas { padding-block-start: clamp(1.45rem, 3.2vw, 2.4rem) }
+.hero .wrap { align-items: center; column-gap: clamp(1.4rem, 3.5vw, 3rem); row-gap: clamp(.85rem, 1.55vw, 1.25rem) }
 .hero-art { padding-top: 0 }
-.hero-downloads { grid-column: 1 / -1; display: grid; min-width: 0; gap: .9rem }
+.hero-downloads { grid-column: 1 / -1; display: grid; min-width: 0; gap: .65rem }
 .hero-downloads h2 { font-size: var(--step-2) }
-.hero-downloads h3 { font-size: var(--step-0); margin: .2rem 0 .7rem }
-.download-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .85rem }
-.download-card { min-width: 0; padding: .8rem; border: 1px solid var(--linie); border-radius: 12px; background: var(--plate); display: grid; align-content: start; gap: .6rem }
+.hero-downloads h3 { font-size: var(--step-0); margin: .15rem 0 .5rem }
+.download-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .7rem }
+.download-card { min-width: 0; padding: .65rem; border: 1px solid var(--linie); border-radius: 12px; background: var(--plate); display: grid; align-content: start; gap: .45rem }
 .download-card .platform-download { display: flex; width: 100%; justify-content: space-between; min-height: 48px }
 .download-card .dl-meta { margin: 0; line-height: 1.5 }
 .download-related { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .7rem 1rem }
@@ -220,7 +222,7 @@ footer .sp { margin-right: auto; color: var(--graphit); font-weight: 700 }
 
 @media (max-width: 600px) {
   .hero { padding-top: 1.25rem }
-  .hero .wrap { row-gap: 1.05rem }
+  .hero .wrap { row-gap: .85rem }
   .hero h1 { font-size: clamp(2rem, 9.5vw, 3.5rem) }
   .hero-text { gap: .7rem }
   .hero-art img { max-height: 135px; object-fit: contain; object-position: center }
