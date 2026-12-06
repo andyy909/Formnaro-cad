@@ -186,3 +186,16 @@ footer .sp { margin-right: auto; color: var(--graphit); font-weight: 700 }
   .logo img { width: 32px; height: 32px }
   .btn-dl.small { padding: .45rem .7rem }
 }
+
+/* Platform colors follow the release badges; only the version chip is tinted. */
+.platform-download { display: inline-flex; align-items: stretch; max-width: 100%; min-height: 44px; border: 1px solid var(--linie); border-radius: 6px; background: #1d242a; color: #fff; font-size: var(--step--1); font-weight: 700; text-decoration: none }
+.platform-download .platform-label,
+.platform-download .platform-version { display: flex; align-items: center; padding: .5rem .75rem }
+.platform-download .platform-label { min-width: 0; overflow-wrap: anywhere }
+.platform-download .platform-version { background: var(--platform-color); color: var(--platform-ink, #fff); border-radius: 0 5px 5px 0; white-space: nowrap; font-variant-numeric: tabular-nums }
+.platform-download:hover .platform-label { text-decoration: underline }
+.platform-download:focus-visible { outline: 2px solid currentColor; outline-color: var(--graphit); outline-offset: 3px }
+.platform-windows { --platform-color: #c98b2a; --platform-ink: #151a20; }
+.platform-android { --platform-color: #2c5681; }
+.platform-linux { --platform-color: #386958; }
+.platform-macos { --platform-color: #4d5974; }
