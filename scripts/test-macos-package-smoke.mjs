@@ -123,8 +123,12 @@ async function stop() {
 
 try {
   const build = JSON.parse(await readFile(path.join(bundleDir, 'BUILD-MACOS.json'), 'utf8'));
-  assert.equal(build.arch, process.arch, 'package architecture must match the runner');
-  checks.package = { version: build.version, revision: build.revision, architecture: build.arch, signed: build.signed };
+  // A Rosetta run executes an x64 package with an arm64 Node, so the expected
+  // package architecture is declared explicitly there.
+  const expectedPackageArch = process.env.FORMNARO_PACKAGE_ARCH || process.arch;
+  assert.equal(build.arch, expectedPackageArch, 'package architecture must match the expectation');
+  checks.package = { version: build.version, revision: build.revision, architecture: build.arch, signed: build.signed,
+    runnerArchitecture: process.arch, translated: process.arch !== build.arch };
   const logFile = await start();
   const startState = await evaluate(`(() => {
     const canvas = document.querySelector('#viewport canvas') ?? document.querySelector('canvas');

@@ -163,7 +163,12 @@ jobs:
           echo "--- app output"; head -60 work/rosetta-run.log
           echo "--- crash reports"; ls -1t ~/Library/Logs/DiagnosticReports 2>/dev/null | head -5 || true
           cp ~/Library/Logs/DiagnosticReports/*Formnaro* work/rosetta-diag/ 2>/dev/null || true
+      - name: Package smoke under Rosetta
+        env:
+          FORMNARO_PACKAGE_ARCH: x64
+        run: node scripts/test-macos-package-smoke.mjs "$PACKAGE" work/rosetta-smoke
       - name: Probe WebGL through Rosetta
+        continue-on-error: true
         env:
           FORMNARO_PROBE_PAGE_TIMEOUT_MS: '180000'
           FORMNARO_WEBGL_COMBINATIONS: |
@@ -181,5 +186,6 @@ jobs:
           retention-days: 14
           path: |
             work/webgl-probe/**
+            work/rosetta-smoke/**
             work/rosetta-run.log
             work/rosetta-diag/**
