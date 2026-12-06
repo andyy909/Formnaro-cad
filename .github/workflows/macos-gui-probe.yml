@@ -25,6 +25,8 @@ env:
 jobs:
   intel:
     name: WebGL probe on ${{ matrix.runner }}
+    # Commit message on the trigger file decides whether the matrix re-runs.
+    if: ${{ !contains(github.event.head_commit.message, '[rosetta-only]') }}
     strategy:
       fail-fast: false
       matrix:
@@ -130,6 +132,26 @@ jobs:
           echo "PACKAGE=$package" >> "$GITHUB_ENV"
           lipo -archs "$package/Formnaro.app/Contents/MacOS/Formnaro"
           file "$package/Formnaro.app/Contents/MacOS/Formnaro"
+      - name: Rosetta diagnostics
+        run: |
+          app="$PACKAGE/Formnaro.app"
+          echo "--- codesign"; codesign -dv --verbose=4 "$app" 2>&1 | head -25 || true
+          echo "--- verify"; codesign --verify --deep --strict --verbose=2 "$app" 2>&1 | tail -8 || true
+          echo "--- xattr"; xattr -l "$app" || true
+          mkdir -p work/rosetta-diag
+          exe="$app/Contents/MacOS/Formnaro"
+          arch -x86_64 "$exe" --enable-logging=stderr --v=1 > work/rosetta-run.log 2>&1 &
+          pid=$!
+          sleep 20
+          if kill -0 "$pid" 2>/dev/null; then
+            echo "still running after 20 s"
+            kill -9 "$pid" 2>/dev/null || true
+          else
+            wait "$pid"; echo "exited early with $?"
+          fi
+          echo "--- app output"; head -60 work/rosetta-run.log
+          echo "--- crash reports"; ls -1t ~/Library/Logs/DiagnosticReports 2>/dev/null | head -5 || true
+          cp ~/Library/Logs/DiagnosticReports/*Formnaro* work/rosetta-diag/ 2>/dev/null || true
       - name: Probe WebGL through Rosetta
         env:
           FORMNARO_WEBGL_COMBINATIONS: |
@@ -145,4 +167,7 @@ jobs:
           name: rosetta-probe
           if-no-files-found: error
           retention-days: 14
-          path: work/webgl-probe/**
+          path: |
+            work/webgl-probe/**
+            work/rosetta-run.log
+            work/rosetta-diag/**
