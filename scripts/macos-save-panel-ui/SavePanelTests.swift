@@ -75,6 +75,7 @@ final class SavePanelTests: XCTestCase {
     private func navigate(to directory: String, app: XCUIApplication) {
         app.typeKey("g", modifierFlags: [.command, .shift])
         Thread.sleep(forTimeInterval: 1.5)
+        app.typeKey("a", modifierFlags: .command)
         app.typeText(directory)
         Thread.sleep(forTimeInterval: 0.5)
         app.typeKey(XCUIKeyboardKey.return, modifierFlags: [])
