@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { open, mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { open, mkdir, readFile, readdir, rename, stat, writeFile } from 'node:fs/promises';
 import { setTimeout as delay } from 'node:timers/promises';
 import path from 'node:path';
 import { run as runFreeCAD } from '../backend/freecad-macos.cjs';
@@ -162,10 +162,9 @@ try {
   })()`);
   assert.match(shaft.name, /Antriebswelle/);
 
-  const request = path.join(uiDir, 'request.json'), response = path.join(uiDir, 'response.json');
   await mkdir(uiDir, { recursive: true });
-  await writeFile(path.join(uiDir, 'app.txt'), path.join(bundleDir, 'Formnaro.app'));
-  const uiLog = await open(path.join(resultDir, 'XCUITest.log'), 'w');
+  const uiLogPath = path.join(resultDir, 'XCUITest.log');
+  const uiLog = await open(uiLogPath, 'w');
   try {
     xcui = spawn('xcodebuild', ['test', '-project', xcuiProject, '-scheme', 'SavePanelTests',
       '-destination', 'platform=macOS,arch=arm64', '-parallel-testing-enabled', 'NO',
@@ -180,23 +179,38 @@ try {
     if (xcui.exitCode !== null || xcui.signalCode !== null)
       throw Error('XCUITest exited before finishing. See XCUITest.log.');
   };
-  await waitFor(async () => {
+  const uiEvents = async () => {
+    const text = await readFile(uiLogPath, 'utf8').catch(() => '');
+    return text.split('\n').flatMap(line => {
+      const payload = line.match(/FORMNARO_UI (\{.*\})$/)?.[1];
+      if (!payload) return [];
+      try { return [JSON.parse(payload)]; } catch { return []; }
+    });
+  };
+  const uiResponse = async matches => {
     uiRunning();
-    return stat(path.join(uiDir, 'ready')).catch(() => false);
-  }, 110000, 'XCUITest to initialize macOS UI automation');
+    return (await uiEvents()).find(matches);
+  };
+  const uiTail = async () => (await readFile(uiLogPath, 'utf8').catch(() => ''))
+    .split('\n').slice(-25).join('\n');
+  const ready = await waitFor(() => uiResponse(response => response.state === 'ready'),
+    110000, 'XCUITest to initialize macOS UI automation').catch(async error => {
+      throw Error(error.message + '\nXCUITest log tail:\n' + await uiTail());
+    });
+  const controlDir = ready.directory;
+  assert.ok(controlDir, 'XCUITest did not report a writable control directory');
+  let requestNumber = 0;
   const requestClick = async (action, screenshot = false) => {
+    const number = ++requestNumber;
+    const request = path.join(controlDir, 'request-' + number + '.json');
     const temporary = request + '.tmp';
     await writeFile(temporary, JSON.stringify({ action, screenshot }));
     await rename(temporary, request);
     if (action === 'quit') return;
-    const result = await waitFor(async () => {
-      uiRunning();
-      return readFile(response, 'utf8').catch(error => {
-        if (error.code !== 'ENOENT') throw error;
+    const proof = await waitFor(() => uiResponse(response => response.request === String(number)),
+      35000, 'XCUITest to click ' + action).catch(async error => {
+        throw Error(error.message + '\nXCUITest log tail:\n' + await uiTail());
       });
-    }, 35000, 'XCUITest to click ' + action);
-    await rm(response);
-    const proof = JSON.parse(result);
     if (proof.error) {
       await writeFile(path.join(resultDir, 'XCUITest-tree.txt'), proof.accessibilityTree);
       throw Error(proof.error);

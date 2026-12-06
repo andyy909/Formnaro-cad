@@ -1,8 +1,8 @@
 require 'xcodeproj'
 require 'json'
 root = File.expand_path(ARGV.fetch(0))
-config = File.expand_path(ARGV.fetch(1))
-File.write(File.join(root, 'Settings.swift'), "let controlDirectory = #{config.to_json}\n")
+app_path = File.expand_path(ARGV.fetch(1))
+File.write(File.join(root, 'Settings.swift'), "let appBundlePath = #{app_path.to_json}\n")
 project = Xcodeproj::Project.new(File.join(root, 'SavePanel.xcodeproj'))
 target = project.new_target(:ui_test_bundle, 'SavePanelTests', :osx, '15.0')
 target.add_file_references(%w[SavePanelTests.swift Settings.swift].map { |file| project.main_group.new_file(file) })
