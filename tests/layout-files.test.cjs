@@ -2,9 +2,15 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const {createLayoutStore,layoutDirectory,installLayouts}=require('../backend/layouts.cjs');
 const schema=import('../backend/layout-data.mjs');
 const temporary=()=>fs.mkdtemp(path.join(os.tmpdir(),'formnaro-layouts-'));
-test('portable directory follows the executable, independent of user profile and working directory',()=>{
-  const packaged={isPackaged:true,getPath:name=>{assert.equal(name,'exe');return path.join(os.tmpdir(),'Portable A','Formnaro.exe');}};
-  assert.equal(layoutDirectory(packaged),path.join(os.tmpdir(),'Portable A','Layouts'));
+test('packaged layouts use the macOS profile or the directory beside the executable',()=>{
+  const executableDirectory = path.join(os.tmpdir(), 'Portable A');
+  const profileDirectory = path.join(os.tmpdir(), 'Library', 'Application Support', 'offlinecad');
+  const macOS = process.platform === 'darwin';
+  const packaged = {isPackaged: true, getPath(name) {
+    assert.equal(name, macOS ? 'userData' : 'exe');
+    return macOS ? profileDirectory : path.join(executableDirectory, 'Formnaro.exe');
+  }};
+  assert.equal(layoutDirectory(packaged), path.join(macOS ? profileDirectory : executableDirectory, 'Layouts'));
   assert.equal(layoutDirectory(packaged,{verificationPath:path.join(os.tmpdir(),'Checks','report.json')}),path.join(os.tmpdir(),'Checks','portable-layouts'));
   assert.equal(layoutDirectory({isPackaged:false},{root:path.join(os.tmpdir(),'Dev')}),path.join(os.tmpdir(),'Dev','Layouts'));
 });

@@ -23,9 +23,17 @@ test('Generic atomic settings writer does not retry disk-full or non-Windows per
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'formnaro-atomic-settings-')),file=path.join(root,'ai-settings.json');fs.writeFileSync(file,'old settings');t.after(()=>{assert.equal(path.dirname(root),os.tmpdir());fs.rmSync(root,{recursive:true,force:true});});
  for(const [platform,code]of [['win32','ENOSPC'],['linux','EPERM']]){let calls=0;assert.throws(()=>writeAtomicSync(file,'new settings',{platform,wait:()=>assert.fail('No retry'),rename:()=>{calls++;throw Object.assign(Error(code),{code});}}),{code});assert.equal(calls,1);assert.equal(fs.readFileSync(file,'utf8'),'old settings');assert.deepEqual(fs.readdirSync(root),['ai-settings.json']);}
 });
-test('Portable data follows the EXE, with isolated development and verification locations',()=>{
-  const root=temp(),app={isPackaged:true,getPath:name=>name==='exe'?path.join(root,'Formnaro.exe'):path.join(root,'elsewhere')};
-  assert.equal(dataDirectory(app),path.join(root,'Daten'));assert.equal(dataDirectory(app,{root:path.join(root,'dev')}),path.join(root,'dev','Daten'));
+test('Packaged data uses the platform location, with isolated development and verification paths', t => {
+  const root = temp();
+  t.after(() => fs.rmSync(root, {recursive: true, force: true}));
+  const profileDirectory = path.join(root, 'Library', 'Application Support', 'offlinecad');
+  const macOS = process.platform === 'darwin';
+  const app = {isPackaged: true, getPath(name) {
+    assert.equal(name, macOS ? 'userData' : 'exe');
+    return macOS ? profileDirectory : path.join(root, 'Formnaro.exe');
+  }};
+  assert.equal(dataDirectory(app), path.join(macOS ? profileDirectory : root, 'Daten'));
+  assert.equal(dataDirectory(app, {root: path.join(root, 'dev')}), path.join(root, 'dev', 'Daten'));
   assert.equal(dataDirectory(app,{verificationPath:path.join(root,'checks','result.json')}),path.join(root,'checks','portable-data'));
 });
 test('Complete old data imports once, remains portable and wins against another PC profile',()=>{
