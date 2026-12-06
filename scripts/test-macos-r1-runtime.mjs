@@ -643,9 +643,9 @@ except Exception:
     (root / 'freecad-assembly-error.txt').write_text(traceback.format_exc())
     raise
 `);
-    const assemblyLog = await runFreeCAD({ runtime: { root },
+    const assemblyLog = (await runFreeCAD({ runtime: { root },
       exe: path.join(root, 'FreeCAD.app/Contents/Resources/bin/freecadcmd'),
-      job: resultDir, worker, timeout: 180000 });
+      job: resultDir, worker, timeout: 180000 })) ?? '';
     await writeFile(path.join(resultDir, 'freecad-assembly.log'), assemblyLog);
     const assemblyResult = path.join(resultDir, 'freecad-assembly-result.json');
     if (!(await stat(assemblyResult).catch(() => null)))
