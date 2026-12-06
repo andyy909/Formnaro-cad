@@ -61,7 +61,7 @@ sections into the geometry manifest.
 
 The writer applies the same v1 size contract as the reader, exported by
 `src/cad-exchange-package-limits.js`: at most 4 MiB stored UTF-8 manifest, the
-30 MiB STEP limit and 34 MiB + 64 KiB for the finished ZIP. An oversized
+128 MiB STEP limit and 132 MiB + 64 KiB for the finished ZIP. An oversized
 manifest, STEP payload or archive is rejected with a German message before the
 ZIP is returned, so the writer never produces a package that its own reader
 would refuse because of a different limit.
@@ -73,8 +73,8 @@ would refuse because of a different limit.
 memory and returns `{ manifest, tree, report }` only after the complete package
 check:
 
-- The archive is a `Uint8Array` of at most 34 MiB + 64 KiB. The payload budget
-  inside it is 34 MiB, formed by the 30 MiB STEP limit and the 4 MiB manifest
+- The archive is a `Uint8Array` of at most 132 MiB + 64 KiB. The payload budget
+  inside it is 132 MiB, formed by the 128 MiB STEP limit and the 4 MiB manifest
   limit. ZIP headers, names, data descriptors and the end record use the
   separate 64 KiB allowance, so framing never shrinks the payload budget.
   Writer and reader share these values through
@@ -107,7 +107,7 @@ check:
   `definitionName`, `worldTransform`, `brep` and `stats`. The transform uses the
   same column-major millimetre convention as other STEP imports.
 - Reading changes no project, writes no host file and executes no package data.
-  The native STEP limits still apply: 30 MiB, 500 solid occurrences, 1000 tree
+  The native STEP limits still apply: 128 MiB, 500 solid occurrences, 1000 tree
   entries and 12 levels. Nothing is returned partially.
 
 The reader is the preview entry point and returns the import report described
@@ -196,7 +196,7 @@ may show the product name in the object tree even when the occurrence name
 is present in the STEP file.
 Formnaro reads each package STEP back through the native reader before it
 creates the manifest. The payload follows the limits of that reader, including
-30 MiB, 500 solid occurrences, 1000 tree entries and 12 levels.
+128 MiB, 500 solid occurrences, 1000 tree entries and 12 levels.
 
 ## Sketches (optional)
 

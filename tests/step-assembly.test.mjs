@@ -27,7 +27,7 @@ test('Assembly import is independent CAD leaves and existing folders; persistenc
   }finally{service.dispose();}
 });
 test('Invalid input and excessive tree names fail atomically',()=>{
-  assert.throws(()=>importStepWorldTree(oc,new Uint8Array()),/30 MB/);assert.throws(()=>importStepWorldTree(oc,new TextEncoder().encode('not step')),/STEP-Datei/);
+  assert.throws(()=>importStepWorldTree(oc,new Uint8Array()),/128 MiB/);assert.throws(()=>importStepWorldTree(oc,new TextEncoder().encode('not step')),/STEP-Datei/);
 });
 
 test('Nested rotated instance frame composes exactly with component translations',()=>{

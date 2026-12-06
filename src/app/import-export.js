@@ -9,6 +9,7 @@ import { STLLoader } from 'three/addons/loaders/STLLoader.js';
 import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
 import { SVGLoader } from 'three/addons/loaders/SVGLoader.js';
 import { CAD_PROJECT_LIMITS } from '../cad-project.js';
+import { MAX_STEP_BYTES } from '../cad-step-io.js';
 import { readExchangeFile, exchangeImportSummary } from '../exchange-formats.js';
 import { cadMotionScene } from '../cad-motion-clips.js';
 import {
@@ -95,7 +96,10 @@ export function createImportExport({
       reconstruct = policy.reconstruct;
     }
     const rawStl = /\.stl$/i.test(file.name) && !reconstruct && !converted;
-    if (file.size > (rawStl ? MESH_IMPORT_LIMITS.bytes : CAD_PROJECT_LIMITS.bytes))
+    const stepFile = /\.(step|stp)$/i.test(file.name);
+    if (stepFile && file.size > MAX_STEP_BYTES)
+      throw Error(`STEP-Import: maximal ${MAX_STEP_BYTES / (1024 * 1024)} MiB.`);
+    if (!stepFile && file.size > (rawStl ? MESH_IMPORT_LIMITS.bytes : CAD_PROJECT_LIMITS.bytes))
       throw Error(rawStl ? 'STL-Import: maximal 256 MiB.' : 'Importdatei ist größer als 50 MB.');
     const importRevision = controller.revision(),
       checkImport = () => {

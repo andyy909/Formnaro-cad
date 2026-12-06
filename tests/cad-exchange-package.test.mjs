@@ -964,11 +964,11 @@ test('The package reader bounds the archive and the actually inflated entry size
   // Writer and reader share one contract module; the reader re-exports it.
   assert.deepEqual(READER_CAD_EXCHANGE_PACKAGE_LIMITS, CAD_EXCHANGE_PACKAGE_LIMITS);
   assert.equal(CAD_EXCHANGE_PACKAGE_LIMITS.manifestBytes, 4 * 1024 * 1024);
-  assert.equal(CAD_EXCHANGE_PACKAGE_LIMITS.stepBytes, 30 * 1024 * 1024);
+  assert.equal(CAD_EXCHANGE_PACKAGE_LIMITS.stepBytes, 128 * 1024 * 1024);
 
   await assert.rejects(
     importCadExchangePackage(null, new Uint8Array(CAD_EXCHANGE_PACKAGE_LIMITS.archiveBytes + 1)),
-    /Das CAD-Austauschpaket überschreitet 34 MB/,
+    /Das CAD-Austauschpaket überschreitet 132 MB/,
   );
 
   const oversizedManifest = syntheticArchive(
@@ -986,7 +986,7 @@ test('The package reader bounds the archive and the actually inflated entry size
   );
   await assert.rejects(
     importCadExchangePackage(null, oversizedGeometry),
-    /Die STEP-Geometrie im CAD-Austauschpaket überschreitet 30 MB/,
+    /Die STEP-Geometrie im CAD-Austauschpaket überschreitet 128 MB/,
   );
 });
 
@@ -1022,7 +1022,7 @@ test('The archive writer refuses oversized manifests and STEP payloads before wr
   const oversizedStep = new Uint8Array(CAD_EXCHANGE_PACKAGE_LIMITS.stepBytes + 1);
   await assert.rejects(
     createCadExchangeArchive(packageManifest(manifest(), oversizedStep), oversizedStep),
-    /Die STEP-Geometrie im CAD-Austauschpaket überschreitet 30 MB\. Das CAD-Austauschpaket wird nicht geschrieben\./,
+    /Die STEP-Geometrie im CAD-Austauschpaket überschreitet 128 MB\. Das CAD-Austauschpaket wird nicht geschrieben\./,
   );
 
   // The same contract leaves an ordinary F6 package writable.

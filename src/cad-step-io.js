@@ -10,7 +10,7 @@ const MAX_STEP_IMPORT_BYTES = 40 * 1024 * 1024,
 // local geometry plus a Formnaro column-major world transform.
 export function importCadStepAssembly(oc, bytes) {
   if (!(bytes instanceof Uint8Array) || !bytes.length || bytes.length > MAX_STEP_BYTES)
-    throw Error('STEP-Import benötigt eine Datei bis 30 MB.');
+    throw Error('STEP-Import benötigt eine Datei bis 128 MiB.');
   if (!/ISO-10303-21\s*;/i.test(new TextDecoder().decode(bytes.subarray(0, 256))))
     throw Error('Keine STEP-Datei im unterstützten Textformat.');
   const path = filePath();
@@ -112,7 +112,7 @@ function stepImportNode(node, definitions, hasNativeIdentity) {
 }
 
 let sequence = 0;
-export const MAX_STEP_BYTES = 30 * 1024 * 1024;
+export const MAX_STEP_BYTES = 128 * 1024 * 1024;
 function scope() {
   const values = [];
   return {
@@ -150,7 +150,7 @@ export function stepPartName(name) {
 // optional centering belong to the caller's full affine matrix, never a mesh.
 export function importCadStep(oc, bytes) {
   if (!(bytes instanceof Uint8Array) || !bytes.length || bytes.length > MAX_STEP_BYTES)
-    throw Error('STEP-Import benötigt eine Datei bis 30 MB.');
+    throw Error('STEP-Import benötigt eine Datei bis 128 MiB.');
   if (!/ISO-10303-21\s*;/i.test(new TextDecoder().decode(bytes.subarray(0, 256))))
     throw Error('Keine STEP-Datei im unterstützten Textformat.');
   const path = filePath(),
