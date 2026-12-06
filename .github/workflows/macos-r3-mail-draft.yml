@@ -17,4 +17,6 @@ jobs:
           set -euo pipefail
           bash -n qa/macos-r3/Formnaro-Test-starten.command
           osacompile -o "$RUNNER_TEMP/Mail-Entwurf.scpt" qa/macos-r3/Support/Mail-Entwurf.applescript
+          awk '/^on run argv$/{capture=1} /^OSA$/{exit} capture{print}' qa/macos-r3/Formnaro-Test-starten.command > "$RUNNER_TEMP/Test-Dialog.applescript"
+          osacompile -o "$RUNNER_TEMP/Test-Dialog.scpt" "$RUNNER_TEMP/Test-Dialog.applescript"
           ! grep -Eq '^[[:space:]]*send([[:space:]]|$)' qa/macos-r3/Support/Mail-Entwurf.applescript

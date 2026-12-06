@@ -16,6 +16,8 @@ on run argv
         set choices to {"Abbrechen", "Herunterladen"}
     else if buttonsText is "start" then
         set choices to {"Abbrechen", "Nur automatisch", "Komplett"}
+    else if buttonsText is "delivery" then
+        set choices to {"Anders schicken", "Per Mail schicken"}
     else
         set choices to {"OK"}
     end if
@@ -49,13 +51,16 @@ finish() {
     rm -rf "$scratch"
     return 1
   fi
-  /usr/bin/open -R "$final_zip" || true
   rm -rf "$scratch"
+}
+
+show_report_in_finder() {
+  /usr/bin/open -R "$final_zip" || true
 }
 
 open_report_email() {
   if ! /usr/bin/osascript "$kit/Support/Mail-Entwurf.applescript" "$final_zip" >/dev/null 2>&1; then
-    /usr/bin/open -R "$final_zip" || true
+    show_report_in_finder
     dialog "Apple Mail konnte keinen Entwurf mit Anhang vorbereiten. Die Bericht-ZIP ist im Finder ausgewählt. Hänge sie in deinem E-Mail-Programm an eine Nachricht an kontakt@formnaro.de an." ok >/dev/null 2>&1 || true
   fi
 }
@@ -65,7 +70,7 @@ interrupted() {
     wait "$runner_pid" 2>/dev/null || true
   fi
   printf '%s\n' 'Durch den Benutzer abgebrochen.' >> "$report_dir/Startprotokoll.txt"
-  finish
+  if finish; then show_report_in_finder; fi
   exit 130
 }
 trap interrupted INT TERM HUP
@@ -73,7 +78,7 @@ trap interrupted INT TERM HUP
 fail() {
   printf '%s\n' "$1" | tee -a "$report_dir/Startprotokoll.txt"
   dialog "$1 Ein Bericht wird im Finder angezeigt." ok >/dev/null 2>&1 || true
-  finish
+  if finish; then show_report_in_finder; fi
   exit 1
 }
 
@@ -81,7 +86,7 @@ fail() {
 if [ "$(/usr/sbin/sysctl -n hw.optional.arm64 2>/dev/null)" != 1 ]; then
   fail "Dieses Paket braucht einen Mac mit Apple-Chip."
 fi
-choice="$(dialog "Dieser Test prüft Formnaro r3 mit einem separaten Testprofil. Deine Projekte werden dabei nicht verwendet. Bei «Komplett» folgen kurze Aufgaben zu den Funktionen, die nur du am Mac beurteilen kannst. Am Ende wird der Bericht als ZIP gespeichert und ein E-Mail-Entwurf mit Anhang an kontakt@formnaro.de geöffnet." start)" || choice=Abbrechen
+choice="$(dialog "Dieser Test prüft Formnaro r3 mit einem separaten Testprofil. Deine Projekte werden dabei nicht verwendet. Bei «Komplett» folgen kurze Aufgaben zu den Funktionen, die nur du am Mac beurteilen kannst. Am Ende wird der Bericht als ZIP gespeichert. Dann wählst du, wie du ihn schicken möchtest." start)" || choice=Abbrechen
 [ "$choice" != Abbrechen ] || fail "Test vor dem Start abgebrochen."
 mode=auto
 [ "$choice" != Komplett ] || mode=guided
@@ -128,5 +133,12 @@ if ! finish; then
   exit 1
 fi
 if [ "$rc" -eq 0 ] && [ -f "$report_dir/Bericht.html" ] && [ -s "$final_zip" ]; then
-  open_report_email
+  delivery="$(dialog "Die Bericht-ZIP ist fertig. Möchtest du sie per Mail an kontakt@formnaro.de schicken oder anders übermitteln?" delivery)" || delivery="Anders schicken"
+  if [ "$delivery" = "Per Mail schicken" ]; then
+    open_report_email
+  else
+    show_report_in_finder
+  fi
+else
+  show_report_in_finder
 fi

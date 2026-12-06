@@ -7,11 +7,10 @@ FORMNARO r3 AUF DEM MAC TESTEN
    Dingen, die du selbst beobachten musst. Ohne Zubehör kannst du den
    jeweiligen Punkt überspringen.
 4. Zum Schluss wird die ZIP „Formnaro-Testbericht-…“ in Downloads gespeichert.
-   Apple Mail öffnet automatisch einen Entwurf an kontakt@formnaro.de
-   mit dieser ZIP im Anhang. Prüfe die Nachricht und klicke in Mail auf
-   „Senden“. Ist Apple Mail nicht eingerichtet oder erlaubst du die
-   Steuerung von Mail nicht, hänge die im Finder markierte ZIP in deinem
-   E-Mail-Programm selbst an.
+   „Per Mail schicken“ öffnet in Apple Mail einen Entwurf an
+   kontakt@formnaro.de mit der ZIP im Anhang. Klicke in Mail auf „Senden“.
+   „Anders schicken“ öffnet den Finder und markiert die Bericht-ZIP. Das
+   passiert auch, wenn Apple Mail keinen Entwurf vorbereiten kann.
 
 Du brauchst keine Entwicklerwerkzeuge und kein Konto. Wenn die offizielle
 Formnaro-r3-ZIP schon in Downloads liegt, verwendet der Test sie. Andernfalls
