@@ -5,6 +5,10 @@ name: macOS Intel acceptance
 # published r3 Apple Silicon package, imports every STEP with the matching
 # bundled FreeCAD, and compares geometry and reconstruction routes.
 on:
+  push:
+    branches: [macos-intel-r1]
+    paths:
+      - '.github/intel-acceptance-trigger'
   workflow_dispatch:
     inputs:
       package_run_id:
@@ -41,8 +45,10 @@ permissions:
 
 env:
   ARCH: x64
-  REVISION: ${{ inputs.revision }}
-  ARCHIVE_SHA256: ${{ inputs.archive_sha256 }}
+  PACKAGE_RUN_ID: ${{ inputs.package_run_id || '47679583933' }}
+  PACKAGE_ARTIFACT_ID: ${{ inputs.package_artifact_id || '16001375758' }}
+  REVISION: ${{ inputs.revision || 'r1' }}
+  ARCHIVE_SHA256: ${{ inputs.archive_sha256 || 'f44e719ffb1de0fa5d3477089169d8f02467075cdcc932231aeb15f779052a39' }}
   REFERENCE_URL: ${{ inputs.reference_url }}
   REFERENCE_SHA256: ${{ inputs.reference_sha256 }}
   FORMNARO_MACOS_OUTPUT_ROOT: '${{ github.workspace }}/output'
@@ -68,9 +74,9 @@ jobs:
       - name: Download and unpack the Intel package
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          artifact-ids: ${{ inputs.package_artifact_id }}
+          artifact-ids: ${{ env.PACKAGE_ARTIFACT_ID }}
           merge-multiple: true
-          run-id: ${{ inputs.package_run_id }}
+          run-id: ${{ env.PACKAGE_RUN_ID }}
           github-token: ${{ github.token }}
           path: work/package-input
       - name: Verify the Intel archive and unpack it
@@ -193,9 +199,9 @@ jobs:
       - name: Download and unpack the Intel package
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          artifact-ids: ${{ inputs.package_artifact_id }}
+          artifact-ids: ${{ env.PACKAGE_ARTIFACT_ID }}
           merge-multiple: true
-          run-id: ${{ inputs.package_run_id }}
+          run-id: ${{ env.PACKAGE_RUN_ID }}
           github-token: ${{ github.token }}
           path: work/package-input
       - name: Verify the Intel archive and unpack it
@@ -269,9 +275,9 @@ jobs:
       - name: Download and unpack the Intel package
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          artifact-ids: ${{ inputs.package_artifact_id }}
+          artifact-ids: ${{ env.PACKAGE_ARTIFACT_ID }}
           merge-multiple: true
-          run-id: ${{ inputs.package_run_id }}
+          run-id: ${{ env.PACKAGE_RUN_ID }}
           github-token: ${{ github.token }}
           path: work/package-input
       - name: Verify the Intel archive and unpack it
@@ -347,7 +353,7 @@ jobs:
       - name: Export native screenshots
         if: always()
         run: |
-          for bundle in work/intel-driver/ui/ui-result-*.xcresult; do
+          for bundle in work/intel-driver/ui/ui-result*.xcresult; do
             [ -d "$bundle" ] || continue
             name="$(basename "$bundle" .xcresult)"
             xcrun xcresulttool export attachments --path "$bundle" --output-path "work/intel-evidence/$name" || true
@@ -364,7 +370,7 @@ jobs:
             work/intel-ocad/**
             work/intel-fnpack/**
             work/intel-evidence/**
-            work/intel-driver/ui/ui-result-*.xcresult
+            work/intel-driver/ui/ui-result*.xcresult
 
   node-tests:
     name: Converter, repair, autopilot, symmetry and workspace tests
@@ -385,9 +391,9 @@ jobs:
       - name: Download and unpack the Intel package
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          artifact-ids: ${{ inputs.package_artifact_id }}
+          artifact-ids: ${{ env.PACKAGE_ARTIFACT_ID }}
           merge-multiple: true
-          run-id: ${{ inputs.package_run_id }}
+          run-id: ${{ env.PACKAGE_RUN_ID }}
           github-token: ${{ github.token }}
           path: work/package-input
       - name: Verify the Intel archive and unpack it
