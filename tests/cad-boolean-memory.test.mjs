@@ -140,7 +140,8 @@ test('Deleting a builder of a locked kernel runs no further native cleanup', asy
     poisonCadKernel(oc);
     builder.delete();
     assert.equal(cleared, 0);
-    assert.equal(builder.isDeleted(), true);
+    // Not even the destructor runs: on a damaged heap it traps and masks the original error.
+    assert.equal(builder.isDeleted(), false);
   } finally {
     Base.Clear = clear;
   }
