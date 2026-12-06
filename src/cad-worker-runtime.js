@@ -87,7 +87,7 @@ export function createCadWorkerRuntime({createKernel,postMessage,makeRecipe=nati
         case 'display':result=service.display(project,request.quality,{colored:!!request.colored,knownMeshes:request.knownMeshes,timings:displayTiming,...(request.ids!==undefined?{ids:request.ids}:{})});break;
         case 'exportMeshes':result=service.exportMeshes(project,request.quality);break;
         case 'exportStep':result=service.exportStep(project);break;
-        case 'exportModel':result=await service.exportModel(project,request.options);break;
+        case 'exportModel':result=await service.exportModel(project,request.options);if(result&&Array.isArray(result.mapping?.skippedConnections))result={...result,skippedConnections:result.mapping.skippedConnections};break;
         case 'query':{
           if(request.query?.kind==='stepDrillIntegrity'){result=await verifyStepDrillExports(service,project,request.query.options);break;}
           if(request.query?.kind==='partProperties'){const options=request.query.options;if(!options||Object.keys(options).some(k=>k!=='id'))throw Error('Ein Teil für die Masseprüfung wählen.');const node=service.productionNodes(project,{ids:[options.id]})[0];if(!node)throw Error('Ein sichtbares CAD-Materialteil wählen.');result=nativePartProperties(kernel,node);break;}

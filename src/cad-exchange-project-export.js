@@ -6,6 +6,7 @@ import { isGeometryRef } from './cad-geometry-ref.js';
 import { isRigidStepPlacement } from './cad-step-io.js';
 import { assertCadDrillSourcesReady } from './cad-drill-source-data.js';
 import { exportCadExchangePackage } from './cad-exchange-package.js';
+import { planCadExchangeProjectMotion } from './cad-exchange-project-motion.js';
 
 // A package manifest ID starts with an ASCII letter or digit and contains at
 // most 96 characters. Group IDs must stay unchanged because later motion data
@@ -377,11 +378,16 @@ export function resolveCadExchangeGroupAnchor(tree, mapping, groupId) {
 
 /** Write the real F6 exchange archive from a project. Returned parts are local
  * BReps with their project placement; shared definitions are used only when the
- * stored geometry and presentation prove equality. Caller-owned shapes live
- * until the archive bytes exist and are released in every case. */
+ * stored geometry and presentation prove equality. Projects with native joints
+ * add the v2 motion sections from the same confirmed mapping; omitted
+ * connections are reported outside the archive. Caller-owned shapes live until
+ * the archive bytes exist and are released in every case. */
 export async function exportCadExchangeProject(oc, project, { ids } = {}) {
   if (!oc) fail('OpenCascade-Modul fehlt.');
   const plan = planCadExchangeProject(project, { ids }),
+    referencePlan = ids === undefined ? undefined : () => planCadExchangeProject(project),
+    motion = planCadExchangeProjectMotion(plan.project, plan, { referencePlan }),
+    skippedConnections = motion?.skippedConnections ?? [],
     parts = [];
   try {
     for (const item of plan.leafItems) {
@@ -411,8 +417,23 @@ export async function exportCadExchangeProject(oc, project, { ids } = {}) {
         ...(rigid ? { placement: { matrix: [...node.transform] } } : {}),
       });
     }
-    const archive = await exportCadExchangePackage(oc, plan.catalog, parts, plan.assemblyTree);
-    return { archive, mapping: plan.mapping, catalog: plan.catalog, assemblyTree: plan.assemblyTree };
+    const sections = motion
+        ? {
+            version: motion.version,
+            groups: motion.groups,
+            joints: motion.joints,
+            screwDrives: motion.screwDrives,
+            ...(motion.fixedBaseId ? { fixedBaseId: motion.fixedBaseId } : {}),
+          }
+        : undefined,
+      archive = await exportCadExchangePackage(oc, plan.catalog, parts, plan.assemblyTree, sections);
+    return {
+      archive,
+      mapping: { ...plan.mapping, skippedConnections },
+      skippedConnections,
+      catalog: plan.catalog,
+      assemblyTree: plan.assemblyTree,
+    };
   } finally {
     for (const part of parts) part.shape?.delete?.();
   }
