@@ -133,6 +133,7 @@ jobs:
           lipo -archs "$package/Formnaro.app/Contents/MacOS/Formnaro"
           file "$package/Formnaro.app/Contents/MacOS/Formnaro"
       - name: Rosetta diagnostics
+        if: ${{ !contains(github.event.head_commit.message, '[smoke-only]') }}
         run: |
           app="$PACKAGE/Formnaro.app"
           echo "--- codesign"; codesign -dv --verbose=4 "$app" 2>&1 | head -25 || true
@@ -166,8 +167,10 @@ jobs:
       - name: Package smoke under Rosetta
         env:
           FORMNARO_PACKAGE_ARCH: x64
+          FORMNARO_LAUNCH_ARGS: ''
         run: node scripts/test-macos-package-smoke.mjs "$PACKAGE" work/rosetta-smoke
       - name: Probe WebGL through Rosetta
+        if: ${{ !contains(github.event.head_commit.message, '[smoke-only]') }}
         continue-on-error: true
         env:
           FORMNARO_PROBE_PAGE_TIMEOUT_MS: '180000'
@@ -182,7 +185,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: rosetta-probe
-          if-no-files-found: error
+          if-no-files-found: ignore
           retention-days: 14
           path: |
             work/webgl-probe/**
