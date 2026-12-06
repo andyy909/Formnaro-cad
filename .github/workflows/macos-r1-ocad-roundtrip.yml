@@ -1,6 +1,8 @@
 name: macOS r1 ocad roundtrip
 
 on:
+  push:
+    branches: [macos-ocad-roundtrip]
   workflow_dispatch:
 
 permissions:
