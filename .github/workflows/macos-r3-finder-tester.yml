@@ -1,0 +1,41 @@
+name: Verify the macOS r3 tester
+on:
+  push:
+    branches: [qa/macos-r3-finder-tester]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  smoke:
+    runs-on: macos-15
+    timeout-minutes: 27
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          artifact-ids: '15981620604'
+          merge-multiple: true
+          run-id: '47633566451'
+          github-token: ${{ github.token }}
+          path: work/r3-input
+      - name: Run the exact r3 package and its bundled Node runtime
+        run: |
+          set -euo pipefail
+          archive=Formnaro-v0.157.1-r3-macOS-arm64.zip
+          cd work/r3-input/output
+          printf '%s  %s\n' b443842a37e72303bfc1ea744adabd9b4a15eacbc17f60d85472af32767baed0 "$archive" | shasum -a 256 -c
+          ditto -x -k "$archive" ../../r3-unpacked
+          cd ../../..
+          app="$PWD/work/r3-unpacked/${archive%.zip}"
+          mkdir -p work/r3-tester-result work/r3-tester-scratch
+          bash -n qa/macos-r3/Formnaro-Test-starten.command
+          ELECTRON_RUN_AS_NODE=1 "$app/Formnaro.app/Contents/MacOS/Formnaro" qa/macos-r3/Support/test.mjs \
+            "$app" "$PWD/work/r3-tester-result" "$PWD/work/r3-tester-scratch" auto
+          node -e 'const r=require("./work/r3-tester-result/Ergebnisse.json"); console.log(r.overview); for(const v of r.rows)console.log(v.status,v.name,v.status==="Bestanden"?"":v.detail); if(!r.rows.some(v=>v.name.startsWith("App-Start")&&v.status==="Bestanden")) process.exitCode=1;'
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: macOS-r3-tester-report
+          path: work/r3-tester-result/

@@ -1,0 +1,29 @@
+FORMNARO r3 AUF DEM MAC TESTEN
+
+1. Diese kleine Test-ZIP entpacken.
+2. Im entstandenen Ordner „Formnaro-Test-starten.command“ doppelklicken.
+3. „Komplett“ wählen. Zuerst läuft die automatische Prüfung. Danach
+   erscheinen kurze Anweisungen zu Finder, Anzeige, Trackpad und anderen
+   Dingen, die du selbst beobachten musst. Ohne Zubehör kannst du den
+   jeweiligen Punkt überspringen.
+4. Zum Schluss öffnet sich der Finder mit einer ZIP-Datei namens
+   „Formnaro-Testbericht-…“. Schicke diese Datei zurück.
+
+Du brauchst keine Entwicklerwerkzeuge und kein Konto. Wenn die offizielle
+Formnaro-r3-ZIP schon in Downloads liegt, verwendet der Test sie. Andernfalls
+fragt er, ob er sie von GitHub laden darf (etwa 1,23 GB). Lass das
+Terminalfenster offen. Bitte schließe vor dem Test ggf. deine eigene
+Formnaro-Sitzung, nachdem du deine Arbeit darin gespeichert hast.
+
+Wenn macOS den Teststarter oder Formnaro beim allerersten Start blockiert,
+wende dich an die Person, die dir das Paket geschickt hat. Apples Anleitung
+zur Prüfung und Freigabe einer vertrauenswürdigen App findest du hier:
+https://support.apple.com/de-de/102445
+
+Offizielles Formnaro r3:
+https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.1-macos-r3
+
+Der Test verwendet Wegwerfmodelle und ein getrenntes Profil. Im Versand-ZIP
+stehen Ergebnisse, Testzeiten, macOS-Version, Chip, RAM sowie technische
+Details der Testmodelle. Es enthält keine Bildschirmfotos, privaten Projekte
+oder Kontodaten. Deine freiwilligen Kommentare sind Teil des Berichts.
