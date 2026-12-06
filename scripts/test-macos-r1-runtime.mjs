@@ -229,6 +229,9 @@ try {
     return panel;
   };
   const openExport = async (format = 'step') => {
+    const stale = await native('inspect');
+    if (stale?.visible) await native('cancel');
+    await evaluate(`window.__cadTest.select([{rootId:${JSON.stringify(shaft.id)},path:[]}])`);
     await evaluate(`(() => {
       const app = window.__cadTest;
       globalThis.__formnaroExportBefore = { model: app.serialize(), undo: app.undoDepth() };
