@@ -39,7 +39,7 @@
     <div class="wrap">
       <div class="hero-text">
         <h1 id="title">3D-CAD für deine Werkstatt.</h1>
-        <p class="lead">Konstruiere Bauteile, repariere Netze und baue Baugruppen, die sich wirklich bewegen. Formnaro läuft lokal unter Windows, und zum Modellieren brauchst du kein Internet.</p>
+        <p class="lead">Konstruiere Bauteile, repariere Netze und baue Baugruppen, die sich wirklich bewegen. Formnaro läuft lokal. Zum Modellieren brauchst du kein Internet.</p>
         <div class="download-box">
           <a class="btn btn-dl" href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.0-r2/Formnaro-v0.157.0-r2-Windows.zip" data-download-event="download-windows">Formnaro 0.157.0-r2 für Windows laden</a>
           <p class="dl-meta">Windows x64, portables ZIP mit ca. 713 MB. Vollständig entpacken und „Formnaro starten“ öffnen.</p>
@@ -47,6 +47,13 @@
         <div class="download-box">
           <a class="btn ghost" href="https://github.com/andyy909/Formnaro-Android/releases/download/v0.6.0-r2/Formnaro-CAD-0.6.0-r2.apk" data-download-event="download-android">Formnaro CAD 0.6.0-r2 für Android laden</a>
           <p class="dl-meta">Für Tablets ab Android 10 mit Android System WebView (Chromium 113 oder neuer) und WebGL 2. APK ca. 19 MB. <a href="https://github.com/andyy909/Formnaro-Android/releases/tag/v0.6.0-r2">Versionshinweise</a></p>
+        </div>
+        <div class="download-box" id="desktop-test-builds" role="group" aria-labelledby="desktop-test-builds-label">
+          <p id="desktop-test-builds-label"><strong>Desktop-Testversionen</strong></p>
+          <a class="btn ghost" href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.1-r12">Linux-Testversion 0.157.1-r12</a>
+          <p class="dl-meta">Für Debian 13 (x86-64). Auf einem Dell und in einer Debian-13-VM geprüft.</p>
+          <a class="btn ghost" href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.1-macos-r3">macOS-Testversion 0.157.1-r3</a>
+          <p class="dl-meta">Nur für Apple Silicon (ARM64). In GitHub Actions geprüft; der Test auf einem echten Mac steht noch aus. Ohne Developer-ID-Signatur und Apple-Notarisierung.</p>
         </div>
         <div><a class="btn ghost" href="https://www.paypal.com/donate/?hosted_button_id=TPZ9RQ242TJES">Mit PayPal spenden</a></div>
         <ul class="facts">
@@ -211,7 +218,7 @@
     <div class="wrap">
       <h2 id="fakten-titel">Was du wissen solltest</h2>
       <dl class="spec">
-        <div><dt>System</dt><dd>Windows (x64), als portable ZIP</dd></div>
+        <div><dt>System</dt><dd>Windows (x64), als portable ZIP. <a href="#desktop-test-builds">Testversionen für Linux und macOS</a>.</dd></div>
         <div><dt>Installation</dt><dd>Keine. FreeCAD und Python sind enthalten.</dd></div>
         <div><dt>Internet</dt><dd>Zum Modellieren nicht nötig</dd></div>
         <div><dt>Dateiformate</dt><dd>STEP, STL, OBJ, 3MF, GLB/glTF</dd></div>
