@@ -646,7 +646,15 @@ except Exception:
     (root / 'freecad-assembly-error.txt').write_text(traceback.format_exc())
     raise
 `);
-    evidence.freecad = JSON.parse(await readFile(path.join(resultDir, 'freecad-assembly-result.json'), 'utf8'));
+    const assemblyLog = (await runFreeCAD({ runtime: { root },
+      exe: path.join(root, 'FreeCAD.app/Contents/Resources/bin/freecadcmd'),
+      job: resultDir, worker, timeout: 180000 })) ?? '';
+    await writeFile(path.join(resultDir, 'freecad-assembly.log'), assemblyLog);
+    const assemblyResult = path.join(resultDir, 'freecad-assembly-result.json');
+    if (!(await stat(assemblyResult).catch(() => null)))
+      throw Error('FreeCAD assembly worker wrote no result: ' +
+        (await readFile(path.join(resultDir, 'freecad-assembly-error.txt'), 'utf8').catch(() => assemblyLog)));
+    evidence.freecad = JSON.parse(await readFile(assemblyResult, 'utf8'));
     assert.ok(evidence.freecad.leafFeatures >= 10, 'Too few assembly leaf features');
     assert.ok(evidence.freecad.distinctPlacements >= 8, 'Assembly placements are not distinct');
     assert.equal(evidence.freecad.volumeMatches, true, 'Assembly volume does not match the source parts');
