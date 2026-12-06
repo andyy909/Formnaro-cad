@@ -596,8 +596,10 @@ for solid in shape.Solids:
     boxes.append([[box.XMin, box.YMin, box.ZMin], [box.XMax, box.YMax, box.ZMax]])
 def rounded(value):
     return tuple(round(coordinate, 1) for face in value for coordinate in face)
-source_keys = {rounded(value) for value in source}
-matched = sum(1 for value in boxes if rounded(value) in source_keys)
+def matches(value, reference):
+    return all(abs(a - b) <= 0.1 for face_a, face_b in zip(value, reference)
+               for a, b in zip(face_a, face_b))
+matched = sum(1 for value in boxes if any(matches(value, reference) for reference in source))
 objects = []
 try:
     import Import

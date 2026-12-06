@@ -1,7 +1,7 @@
 {
   "id": "formnaro-practice-advanced",
   "label": "Aufbaubenchmark",
-  "version": "2.0.28",
+  "version": "2.0.29",
   "knownDevelopmentTasks": true,
   "limits": {
     "seconds": 600,
@@ -127,7 +127,7 @@
     },
     {
       "path": "src/cad-service.js",
-      "sha256": "4ab64ba14736c90cfbe23349c17117e08f337f84f8e5e6ca1642de61fd292679"
+      "sha256": "3a20131347f1733d97a0b604ad7be20606f2b1e8ff43a60aaae35b461fae5e3e"
     },
     {
       "path": "src/cad-drill-stock-native.js",
@@ -206,5 +206,5 @@
     "negativeNative": 24,
     "providerRequests": 0
   },
-  "revisionReason": "Merge the replay pins with fatal native kernel error rethrow in the group hole fallback; tasks, fixtures and oracles unchanged."
+  "revisionReason": "Mesh export reuses the disjoint uniform source path so OBJ/glTF/3MF do not run material booleans"
 }
