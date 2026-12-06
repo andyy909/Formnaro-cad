@@ -6,6 +6,7 @@
 
 <p align="center">
   <a href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.0-r2/Formnaro-v0.157.0-r2-Windows.zip"><img src="https://img.shields.io/badge/Download_for_Windows-0.157.0--r2-C8892B?style=for-the-badge&logo=windows&logoColor=white&labelColor=1D2329" alt="Download Formnaro 0.157.0-r2 for Windows"></a>
+  <a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.1-r12"><img src="https://img.shields.io/badge/Linux_pre--release-Build_12-3B6C5B?style=for-the-badge&logo=linux&logoColor=white&labelColor=1D2329" alt="Formnaro Linux Build 12 pre-release"></a>
   <a href="https://github.com/andyy909/Formnaro-Android/releases/download/v0.6.0-r2/Formnaro-CAD-0.6.0-r2.apk"><img src="https://img.shields.io/badge/Android_tablet-0.6.0--r2-2F5D8C?style=for-the-badge&logo=android&logoColor=white&labelColor=1D2329" alt="Download Formnaro CAD 0.6.0-r2 for Android"></a>
 </p>
 
@@ -35,18 +36,21 @@
 
 ## Download
 
-Formnaro is a **portable app for Windows x64**. No installer, no account — FreeCAD and Python are bundled, and you don't need an internet connection to model.
+Formnaro is available as a portable app for **Windows x64** and as a **Linux x64 pre-release**. FreeCAD is included. Modelling works offline and requires no account.
 
 | Build | Highlights | Download |
 | --- | --- | --- |
 | **0.157.0-r2** · stable | STEP assemblies, faster CAD display and portable AI setup | **[Windows x64 ZIP](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.0-r2/Formnaro-v0.157.0-r2-Windows.zip)** · [Release notes](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.0-r2) · [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.0-r2/SHA256SUMS.txt) |
 | **0.148.0-r5** · nightly | Tablet pairing, direct part transfer with Android Pilot 35 r32, and the Orca 3MF seam fix | [Windows x64 ZIP](https://github.com/andyy909/Formnaro-cad/releases/download/v0.148.0-r5/Formnaro-v0.148.0-r5-Windows.zip) · [Release notes](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.148.0-r5) · [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v0.148.0-r5/SHA256SUMS.txt) |
+| **0.157.1 · Linux Build 12** · pre-release | Debian 13 (x86-64), improved project recovery and faster STEP export for the gearbox drive shaft | **[Linux x64 .tar.gz](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r12/Formnaro-v0.157.1-r12-Linux-x64.tar.gz)** · [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r12/Formnaro-v0.157.1-r12-Linux-x64.tar.gz.sha256) · [Debian 13 quick-start guide (German)](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r12/Formnaro-Linux-Build-12-Start-Debian-13.md) · [Release notes](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.1-r12) |
 | **Android 0.6.0-r2** · previous signing key | Sketch on the tablet, continue on the PC — Android 10 or later | [APK](https://github.com/andyy909/Formnaro-Android/releases/download/v0.6.0-r2/Formnaro-CAD-0.6.0-r2.apk) (≈ 19 MB) · [Release notes](https://github.com/andyy909/Formnaro-Android/releases/tag/v0.6.0-r2) |
 | **Android 0.6.0-r4** · new signing key | Shared agent chat with Formnaro for Windows; dark mode on fresh installs | [Release notes and download](https://github.com/andyy909/Formnaro-Android/releases/tag/v0.6.0-r4) |
 
 **Android updates:** 0.6.0-r2 remains the direct update path for installations using the previous signing key. 0.6.0-r4 is a newer release signed with a different key. For migration from r2 on Android 13 or later, the [release notes](https://github.com/andyy909/Formnaro-Android/releases/tag/v0.6.0-r4) specify a separate migration APK; the regular r4 APK is not that bridge.
 
-Extract the whole ZIP into a writable folder and open **Formnaro starten**. [All releases](https://github.com/andyy909/Formnaro-cad/releases) · [Releases and verification](docs/AKTUELLER-STAND.md) · [Packaging policy](docs/PORTABLE-PAKETE.md)
+Extract the whole Windows ZIP into a writable folder and open **Formnaro starten**. [All releases](https://github.com/andyy909/Formnaro-cad/releases) · [Releases and verification](docs/AKTUELLER-STAND.md) · [Packaging policy](docs/PORTABLE-PAKETE.md)
+
+**Linux test status:** tested on the Dell and in a Debian 13 VM. Testing on the Acer is still pending.
 
 <details>
 <summary><b>Source archives</b></summary>
@@ -136,8 +140,8 @@ An open gearbox concept, for example for a slow rotary table. Only the input sha
 
 | | |
 | --- | --- |
-| **Public releases** | Formnaro 0.157.0-r2 for Windows x64 · Android 0.6.0-r2 and 0.6.0-r4 (see update note above) |
-| **Installation** | None — portable ZIP, FreeCAD and Python included |
+| **Public releases** | Formnaro 0.157.0-r2 for Windows x64 · Linux Build 12 pre-release · Android 0.6.0-r2 and 0.6.0-r4 (see update note above) |
+| **Installation** | None. Portable ZIP for Windows or portable `.tar.gz` for Linux. |
 | **Internet** | Not needed for modelling; only for optional cloud AI |
 | **Price** | Free and open source (MIT), no account |
 | **Examples** | Three bundled examples on the welcome screen · [more example models](beispiele/README.md) |
@@ -147,6 +151,8 @@ An open gearbox concept, for example for a slow rotary table. Only the input sha
 1. Download the Windows ZIP and extract it completely into its own folder.
 2. Keep all subfolders together and open **Formnaro starten**.
 3. Pick an example on the welcome screen, or use **Open** to load a project. An autosave can be restored from the welcome screen.
+
+**Debian 13:** Follow the [quick-start guide (German)](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r12/Formnaro-Linux-Build-12-Start-Debian-13.md) to verify the checksum, extract the archive and run `Formnaro starten.sh`.
 
 The [user guide](docs/USER-GUIDE.md) covers project files, workspace modes and portable updates. Voice input options are described in the [speech guide](docs/SPRACHEINGABE.md).
 
