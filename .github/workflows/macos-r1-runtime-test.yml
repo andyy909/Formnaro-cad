@@ -48,13 +48,30 @@ jobs:
           xcrun clang -bundle -undefined dynamic_lookup -fobjc-arc -framework AppKit \
             -I "$node_include" scripts/test-macos-save-panel.m -o work/macos-r1-driver/save-panel.node
 
+      - name: Prepare the native UI test target
+        run: |
+          ruby -rxcodeproj -e '' || gem install --user-install xcodeproj --no-document
+          ui_dir="$PWD/work/macos-r1-driver/ui"
+          mkdir -p "$ui_dir"
+          cp scripts/macos-save-panel-ui/SavePanelTests.swift "$ui_dir/"
+          ruby scripts/macos-save-panel-ui/create-project.rb "$ui_dir" "$ui_dir/control"
+
       - name: Start Formnaro, test native saving and verify the shaft in FreeCAD
         run: |
           node scripts/test-macos-r1-runtime.mjs \
             work/macos-r1-unpacked/Formnaro-v0.157.1-r1-macOS-arm64 \
             work/macos-r1-runtime-result \
-            work/macos-r1-driver/save-panel.node
+            work/macos-r1-driver/save-panel.node \
+            work/macos-r1-driver/ui/SavePanel.xcodeproj
 
+      - name: Export native screenshot evidence
+        if: always()
+        run: |
+          if [ -d work/macos-r1-driver/ui/ui-result.xcresult ]; then
+            xcrun xcresulttool export attachments \
+              --path work/macos-r1-driver/ui/ui-result.xcresult \
+              --output-path work/macos-r1-runtime-result/native-screenshots || true
+          fi
       - name: Upload runtime evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -64,6 +81,9 @@ jobs:
             work/macos-r1-runtime-result/result.json
             work/macos-r1-runtime-result/freecad-result.json
             work/macos-r1-runtime-result/Formnaro-start.log
+            work/macos-r1-runtime-result/XCUITest.log
+            work/macos-r1-runtime-result/XCUITest-tree.txt
+            work/macos-r1-runtime-result/native-screenshots/*.png
             work/macos-r1-runtime-result/*.png
             work/macos-r1-runtime-result/Antriebswelle.step
           if-no-files-found: ignore

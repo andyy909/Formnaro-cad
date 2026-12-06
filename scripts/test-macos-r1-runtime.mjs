@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { open, mkdir, readFile, readdir, stat, writeFile } from 'node:fs/promises';
+import { open, mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { setTimeout as delay } from 'node:timers/promises';
 import path from 'node:path';
 import { run as runFreeCAD } from '../backend/freecad-macos.cjs';
 
-const [bundleDir, resultDir, driverPath] = process.argv.slice(2).map(p => path.resolve(p));
-assert(bundleDir && resultDir && driverPath, 'Pass the extracted package directory and evidence directory and AppKit driver.');
+const [bundleDir, resultDir, driverPath, xcuiProject] = process.argv.slice(2).map(p => path.resolve(p));
+assert(bundleDir && resultDir && driverPath && xcuiProject, 'Pass the extracted package directory and evidence directory and AppKit driver.');
 assert.equal(process.platform, 'darwin');
 assert.equal(process.arch, 'arm64');
 await mkdir(resultDir, { recursive: true });
@@ -30,7 +30,7 @@ async function waitFor(probe, timeout, description) {
   throw Error('Timed out waiting for ' + description);
 }
 
-let processHandle, socket, mainSocket, spawnError;
+let processHandle, socket, mainSocket, spawnError, xcui;
 const pending = new Map(), exceptions = [];
 let id = 0;
 function send(method, params = {}, timeout = 30000, client = socket) {
@@ -162,12 +162,59 @@ try {
   })()`);
   assert.match(shaft.name, /Antriebswelle/);
 
+  const uiDir = path.join(path.dirname(xcuiProject), 'control');
+  const request = path.join(uiDir, 'request.json'), response = path.join(uiDir, 'response.json');
+  await mkdir(uiDir, { recursive: true });
+  await writeFile(path.join(uiDir, 'app.txt'), path.join(bundleDir, 'Formnaro.app'));
+  const uiLog = await open(path.join(resultDir, 'XCUITest.log'), 'w');
+  try {
+    xcui = spawn('xcodebuild', ['test', '-project', xcuiProject, '-scheme', 'SavePanelTests',
+      '-destination', 'platform=macOS,arch=arm64', '-parallel-testing-enabled', 'NO',
+      '-derivedDataPath', path.join(path.dirname(xcuiProject), 'build'),
+      '-resultBundlePath', path.join(path.dirname(xcuiProject), 'ui-result.xcresult')],
+      { stdio: ['ignore', uiLog.fd, uiLog.fd] });
+  } finally { await uiLog.close(); }
+  let uiSpawnError;
+  xcui.once('error', error => { uiSpawnError = error; });
+  const uiRunning = () => {
+    if (uiSpawnError) throw uiSpawnError;
+    if (xcui.exitCode !== null || xcui.signalCode !== null)
+      throw Error('XCUITest exited before finishing. See XCUITest.log.');
+  };
+  await waitFor(async () => {
+    uiRunning();
+    return stat(path.join(uiDir, 'ready')).catch(() => false);
+  }, 110000, 'XCUITest to initialize macOS UI automation');
+  const requestClick = async (action, screenshot = false) => {
+    const temporary = request + '.tmp';
+    await writeFile(temporary, JSON.stringify({ action, screenshot }));
+    await rename(temporary, request);
+    if (action === 'quit') return;
+    const result = await waitFor(async () => {
+      uiRunning();
+      return readFile(response, 'utf8').catch(error => {
+        if (error.code !== 'ENOENT') throw error;
+      });
+    }, 35000, 'XCUITest to click ' + action);
+    await rm(response);
+    const proof = JSON.parse(result);
+    if (proof.error) {
+      await writeFile(path.join(resultDir, 'XCUITest-tree.txt'), proof.accessibilityTree);
+      throw Error(proof.error);
+    }
+    return proof;
+  };
   const native = async (...args) => JSON.parse(await evaluate(
     `globalThis.__formnaroSavePanelTest(...${JSON.stringify(args)})`, 20000, mainSocket));
-  const waitForPanel = () => waitFor(async () => {
-    const panel = await native('inspect');
-    return panel?.visible && panel;
-  }, 35000, 'the real macOS save panel');
+  let panelSerial = 0;
+  const waitForPanel = async () => {
+    const panel = await waitFor(async () => {
+      const current = await native('inspect');
+      return current?.visible && current.serial > panelSerial && current;
+    }, 35000, 'a new macOS save panel');
+    panelSerial = panel.serial;
+    return panel;
+  };
   const openExport = async (format = 'step') => {
     await evaluate(`(() => {
       const app = window.__cadTest;
@@ -242,7 +289,7 @@ try {
   assert.equal(dialog.firstSave.panel.name.normalize('NFC').replace(/\.step$/i, ''), expectedStem);
   assert.ok(dialog.firstSave.panel.extensions.includes('step'));
   dialog.firstSave.destination = await selectDestination(resultDir, stepFile);
-  dialog.firstSave.action = await native('save');
+  dialog.firstSave.action = await requestClick('save', true);
   await saveReport();
   await finishExport();
   const output = await savedBytes(stepFile);
@@ -302,7 +349,7 @@ assert proof['volumeMatches'] and proof['boundsMatch'], proof
     evidence.panel = await openExport();
     const name = 'Antriebswelle – Größe 1';
     evidence.destination = await selectDestination(alternate, name);
-    evidence.action = await native('save');
+    evidence.action = await requestClick('save');
     await finishExport();
     const saved = await savedBytes(path.join(path.basename(alternate), name + '.step'));
     assert.deepEqual(stepGeometry(saved), stepGeometry(output));
@@ -316,13 +363,8 @@ assert proof['volumeMatches'] and proof['boundsMatch'], proof
     await checkCase(label, async evidence => {
       evidence.panel = await openExport();
       evidence.destination = await selectDestination(alternate, path.basename(collision));
-      evidence.action = await native('save');
-      await waitFor(async () => {
-        const panel = await native('inspect');
-        return panel?.confirmation && panel;
-      }, 7000, 'native overwrite confirmation');
-      evidence.confirmation = await native(operation);
-      assert.equal(evidence.confirmation.pressed, true, 'Expected a native overwrite button');
+      evidence.action = await requestClick('save');
+      evidence.confirmation = await requestClick(operation);
       if (operation === 'keep') {
         assert.equal(await readFile(collision, 'utf8'), original);
         await native('cancel');
@@ -350,7 +392,7 @@ assert proof['volumeMatches'] and proof['boundsMatch'], proof
       assert.ok(evidence.panel.extensions.includes(extension));
       const name = 'Antriebswelle-' + format + '.' + extension;
       evidence.destination = await selectDestination(alternate, name);
-      evidence.action = await native('save');
+      evidence.action = await requestClick('save');
       await finishExport();
       const saved = await savedBytes(path.join(path.basename(alternate), name));
       assert.ok(validate(saved), 'Unexpected ' + format + ' file contents');
@@ -367,7 +409,7 @@ assert proof['volumeMatches'] and proof['boundsMatch'], proof
     assert.match(evidence.panel.title, /Save project|Projekt speichern/);
     const projectFile = 'Schräggetriebe – Kopie.ocad';
     evidence.destination = await selectDestination(alternate, projectFile);
-    evidence.action = await native('save');
+    evidence.action = await requestClick('save');
     const result = await evaluate('globalThis.__formnaroProjectSave');
     assert.equal(result.saved, true, result.error);
     const saved = await savedBytes(path.join(path.basename(alternate), projectFile));
@@ -392,11 +434,15 @@ assert proof['volumeMatches'] and proof['boundsMatch'], proof
   assert.deepEqual(await readFile(path.join(resultDir, stepFile)), output, 'Later exports changed the validated STEP');
   assert.equal(exceptions.length, 0, 'Unexpected renderer errors');
   assert.ok(Object.values(dialog).every(test => test.passed), 'One or more native save cases failed');
+  await requestClick('quit');
+  await waitFor(() => xcui.exitCode !== null || xcui.signalCode !== null, 30000, 'XCUITest to finish');
+  assert.equal(xcui.exitCode, 0, 'XCUITest did not finish cleanly');
   report.ok = true;
 } catch (error) {
   report.error = error.stack;
   process.exitCode = 1;
 } finally {
+  if (xcui?.exitCode === null && xcui.signalCode === null) xcui.kill();
   mainSocket?.close();
   socket?.close();
   if (processHandle?.pid && processHandle.exitCode === null && processHandle.signalCode === null) {

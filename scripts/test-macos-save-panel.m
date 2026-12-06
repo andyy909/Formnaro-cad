@@ -3,34 +3,13 @@
 #include <node_api.h>
 
 static __weak NSSavePanel *lastPanel;
+static NSUInteger serial;
 static NSSavePanel *(*originalSavePanel)(id, SEL);
 static NSSavePanel *observeSavePanel(id receiver, SEL selector) {
   NSSavePanel *panel = originalSavePanel(receiver, selector);
   lastPanel = panel;
+  serial++;
   return panel;
-}
-
-static NSButton *findButton(NSView *view, NSString *label, NSString *key) {
-  if ([view isKindOfClass:NSButton.class] && !view.hiddenOrHasHiddenAncestor) {
-    NSButton *button = (NSButton *)view;
-    if (button.enabled && ([button.title isEqualToString:label] ||
-                           (key && [button.keyEquivalent isEqualToString:key]))) return button;
-  }
-  for (NSView *child in view.subviews) {
-    NSButton *button = findButton(child, label, key);
-    if (button) return button;
-  }
-  return nil;
-}
-
-static void enterKey(NSWindow *window, NSString *characters, unsigned short keyCode) {
-  for (NSNumber *type in @[@(NSEventTypeKeyDown), @(NSEventTypeKeyUp)]) {
-    NSEvent *event = [NSEvent keyEventWithType:type.unsignedIntegerValue
-        location:NSZeroPoint modifierFlags:0 timestamp:NSProcessInfo.processInfo.systemUptime
-        windowNumber:window.windowNumber context:nil characters:characters
-        charactersIgnoringModifiers:characters isARepeat:NO keyCode:keyCode];
-    [NSApp postEvent:event atStart:NO];
-  }
 }
 
 static NSString *stringArgument(napi_env env, napi_value arg) {
@@ -54,29 +33,18 @@ static napi_value control(napi_env env, napi_callback_info info) {
       napi_get_null(env, &output);
       return output;
     }
-    NSWindow *confirmation = panel.attachedSheet;
-    NSMutableDictionary *status = [@{
+    NSDictionary *status = @{
       @"class": NSStringFromClass(panel.class), @"name": panel.nameFieldStringValue ?: @"",
       @"directory": panel.directoryURL.path ?: @"", @"title": panel.title ?: @"",
       @"prompt": panel.prompt ?: @"", @"visible": @(panel.visible || panel.sheetParent != nil),
       @"allowsOtherTypes": @(panel.allowsOtherFileTypes),
-      @"extensions": panel.allowedFileTypes ?: @[], @"confirmation": @(confirmation != nil)
-    } mutableCopy];
+      @"extensions": panel.allowedFileTypes ?: @[], @"serial": @(serial)
+    };
     if ([operation isEqualToString:@"set"] && argc == 3) {
       panel.directoryURL = [NSURL fileURLWithPath:stringArgument(env, args[1]) isDirectory:YES];
       panel.nameFieldStringValue = stringArgument(env, args[2]);
-    } else if ([operation isEqualToString:@"save"]) {
-      NSButton *button = findButton(panel.contentView, panel.prompt ?: @"Save", @"\r");
-      if (button) [button performClick:nil];
-      else enterKey(panel, @"\r", 36);
-      status[@"method"] = button ? @"AppKit Save button" : @"AppKit Return key";
     } else if ([operation isEqualToString:@"cancel"]) {
       [panel cancel:nil];
-    } else if ([operation isEqualToString:@"replace"] || [operation isEqualToString:@"keep"]) {
-      NSString *label = [operation isEqualToString:@"replace"] ? @"Replace" : @"Cancel";
-      NSButton *button = findButton(confirmation.contentView, label, nil);
-      status[@"pressed"] = @(button != nil);
-      if (button) [button performClick:nil];
     }
     NSData *json = [NSJSONSerialization dataWithJSONObject:status options:0 error:NULL];
     napi_create_string_utf8(env, json.bytes, json.length, &output);
