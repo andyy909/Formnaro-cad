@@ -41,11 +41,19 @@ jobs:
           ditto -x -k "$archive" ../../macos-r1-unpacked
           file ../../macos-r1-unpacked/Formnaro-v0.157.1-r1-macOS-arm64/Formnaro.app/Contents/MacOS/Formnaro
 
-      - name: Start Formnaro, open the gearbox and verify the shaft in FreeCAD
+      - name: Compile the AppKit test driver
+        run: |
+          mkdir -p work/macos-r1-driver
+          node_include="$(dirname "$(dirname "$(command -v node)")")/include/node"
+          xcrun clang -bundle -undefined dynamic_lookup -fobjc-arc -framework AppKit \
+            -I "$node_include" scripts/test-macos-save-panel.m -o work/macos-r1-driver/save-panel.node
+
+      - name: Start Formnaro, test native saving and verify the shaft in FreeCAD
         run: |
           node scripts/test-macos-r1-runtime.mjs \
             work/macos-r1-unpacked/Formnaro-v0.157.1-r1-macOS-arm64 \
-            work/macos-r1-runtime-result
+            work/macos-r1-runtime-result \
+            work/macos-r1-driver/save-panel.node
 
       - name: Upload runtime evidence
         if: always()

@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { open, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { open, mkdir, readFile, readdir, stat, writeFile } from 'node:fs/promises';
 import { setTimeout as delay } from 'node:timers/promises';
 import path from 'node:path';
 import { run as runFreeCAD } from '../backend/freecad-macos.cjs';
 
-const [bundleDir, resultDir] = process.argv.slice(2).map(p => path.resolve(p));
-assert(bundleDir && resultDir, 'Pass the extracted package directory and evidence directory.');
+const [bundleDir, resultDir, driverPath] = process.argv.slice(2).map(p => path.resolve(p));
+assert(bundleDir && resultDir && driverPath, 'Pass the extracted package directory and evidence directory and AppKit driver.');
 assert.equal(process.platform, 'darwin');
 assert.equal(process.arch, 'arm64');
 await mkdir(resultDir, { recursive: true });
@@ -30,10 +30,10 @@ async function waitFor(probe, timeout, description) {
   throw Error('Timed out waiting for ' + description);
 }
 
-let processHandle, socket, spawnError;
+let processHandle, socket, mainSocket, spawnError;
 const pending = new Map(), exceptions = [];
 let id = 0;
-function send(method, params = {}, timeout = 30000) {
+function send(method, params = {}, timeout = 30000, client = socket) {
   const request = ++id;
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
@@ -45,11 +45,11 @@ function send(method, params = {}, timeout = 30000) {
       if (data.error) reject(Error(JSON.stringify(data.error)));
       else resolve(data.result);
     });
-    socket.send(JSON.stringify({ id: request, method, params }));
+    client.send(JSON.stringify({ id: request, method, params }));
   });
 }
-async function evaluate(expression, timeout) {
-  const reply = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }, timeout);
+async function evaluate(expression, timeout, client = socket) {
+  const reply = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }, timeout, client);
   if (reply.exceptionDetails) throw Error(reply.exceptionDetails.exception?.description ?? reply.exceptionDetails.text);
   return reply.result.value;
 }
@@ -66,7 +66,7 @@ try {
 
   const handle = await open(log, 'w');
   try {
-    processHandle = spawn(executable, ['--remote-debugging-address=127.0.0.1', '--remote-debugging-port=0'], {
+    processHandle = spawn(executable, ['--remote-debugging-address=127.0.0.1', '--remote-debugging-port=0', '--inspect=127.0.0.1:0'], {
       cwd: bundleDir, stdio: ['ignore', handle.fd, handle.fd], detached: true,
     });
     processHandle.once('error', error => { spawnError = error; });
@@ -85,7 +85,7 @@ try {
   }, 90000, 'the packaged Formnaro window');
   socket = new WebSocket(target.webSocketDebuggerUrl);
   await waitFor(() => socket.readyState === WebSocket.OPEN, 10000, 'the local test connection');
-  socket.addEventListener('message', event => {
+  function onMessage(event) {
     const data = JSON.parse(event.data), receive = pending.get(data.id);
     if (receive) {
       pending.delete(data.id);
@@ -93,7 +93,16 @@ try {
     } else if (data.method === 'Runtime.exceptionThrown') {
       exceptions.push(data.params.exceptionDetails.exception?.description ?? data.params.exceptionDetails.text);
     }
-  });
+  }
+  socket.addEventListener('message', onMessage);
+  const inspector = await waitFor(async () =>
+    (await readFile(log, 'utf8')).match(/Debugger listening on (ws:\/\/127\.0\.0\.1:\d+\/[^\s]+)/)?.[1],
+  10000, 'the loopback main-process inspector');
+  mainSocket = new WebSocket(inspector);
+  await waitFor(() => mainSocket.readyState === WebSocket.OPEN, 10000, 'the AppKit test connection');
+  mainSocket.addEventListener('message', onMessage);
+  await evaluate(`globalThis.__formnaroSavePanelTest = process.getBuiltinModule('module')
+    .createRequire(process.execPath)(${JSON.stringify(driverPath)}); true`, 10000, mainSocket);
   await send('Runtime.enable');
   await waitFor(() => evaluate('window.__cadReady === true'), 150000, 'the CAD start screen');
   checks.start = await evaluate(`(() => {
@@ -144,26 +153,94 @@ try {
   await saveReport();
   await screenshot('02-Schraeggetriebe.png').catch(error => { checks.gearbox.screenshotError = error.message; });
 
-  const step = await evaluate(`(async () => {
+  const shaft = await evaluate(`(() => {
     const app = window.__cadTest;
     const model = app.getModel();
-    const shaft = model.nodes.find(node => node.id === model.joints.joints.find(j => j.id === 'gear-joint-0').childId);
-    const before = app.serialize(), undo = app.undoDepth(), started = performance.now();
-    const result = await app.controller.exportModel({format: 'step', ids: [shaft.id]});
-    const elapsedMs = performance.now() - started;
-    let binary = '';
-    for (let i = 0; i < result.data.length; i += 32768)
-      binary += String.fromCharCode(...result.data.subarray(i, i + 32768));
-    return { source: {name: shaft.name, id: shaft.id, stats: shaft.stats}, elapsedMs,
-      modelUnchanged: before === app.serialize() && undo === app.undoDepth(), data: btoa(binary) };
-  })()`, 150000);
-  assert.match(step.source.name, /Antriebswelle/);
-  assert.equal(step.modelUnchanged, true);
-  const output = Buffer.from(step.data, 'base64');
+    const node = model.nodes.find(node => node.id === model.joints.joints.find(j => j.id === 'gear-joint-0').childId);
+    app.select([{rootId: node.id, path: []}]);
+    return { name: node.name, id: node.id, stats: node.stats, projectName: model.name };
+  })()`);
+  assert.match(shaft.name, /Antriebswelle/);
+
+  const native = async (...args) => JSON.parse(await evaluate(
+    `globalThis.__formnaroSavePanelTest(...${JSON.stringify(args)})`, 20000, mainSocket));
+  const openExport = async (format = 'step') => {
+    await evaluate(`(() => {
+      const app = window.__cadTest;
+      globalThis.__formnaroExportBefore = { model: app.serialize(), undo: app.undoDepth() };
+      app.actions.export();
+      const format = document.getElementById('export-format');
+      format.value = ${JSON.stringify(format)};
+      if (!format.value) throw Error('Export format missing');
+      format.dispatchEvent(new Event('change', { bubbles: true }));
+      document.getElementById('export-scope').value = 'selection';
+      document.getElementById('export-confirm').click();
+    })()`);
+    return waitFor(async () => {
+      const panel = await native('inspect');
+      return panel?.visible && panel;
+    }, 35000, 'the real macOS save panel');
+  };
+  const finishExport = async () => {
+    await waitFor(() => evaluate("!document.getElementById('modal').open"), 20000, 'the export to finish');
+    const unchanged = await evaluate(`(() => {
+      const app = window.__cadTest, before = globalThis.__formnaroExportBefore;
+      return before.model === app.serialize() && before.undo === app.undoDepth();
+    })()`);
+    assert.equal(unchanged, true, 'Saving altered the model or undo history');
+  };
+  const selectDestination = async (directory, name) => {
+    await native('set', directory, name);
+    return waitFor(async () => {
+      const panel = await native('inspect');
+      return panel?.name.normalize('NFC') === name.normalize('NFC') && panel.directory.normalize('NFC') === directory.normalize('NFC') && panel;
+    }, 5000, 'the native filename and destination');
+  };
+  const savedBytes = async filename => {
+    const file = path.join(resultDir, filename);
+    await waitFor(() => stat(file).catch(error => {
+      if (error.code !== 'ENOENT') throw error;
+      return false;
+    }), 20000, 'the file saved by Formnaro');
+    return readFile(file);
+  };
+  const dirEntries = async directory => (await readdir(directory, { recursive: true }))
+    .filter(name => name !== 'result.json');
+  const checkCase = async (label, run) => {
+    const evidence = dialog[label] = {};
+    try {
+      await run(evidence);
+      evidence.passed = true;
+    } catch (error) {
+      evidence.error = error.message;
+      await native('cancel');
+      await evaluate("document.getElementById('modal')?.close()");
+    }
+    await saveReport();
+  };
+  const sha256 = value => createHash('sha256').update(value).digest('hex');
+  const dialog = checks.nativeSave = {};
+  const initialEntries = (await dirEntries(resultDir)).sort();
+  dialog.cancel = { panel: await openExport() };
+  await saveReport();
+  await native('cancel');
+  await finishExport();
+  assert.deepEqual((await dirEntries(resultDir)).sort(), initialEntries);
+  dialog.cancel.passed = true;
+
+  const start = Date.now();
+  dialog.firstSave = { panel: await openExport() };
+  assert.match(dialog.firstSave.panel.title, /Save file|Datei speichern/);
+  assert.match(dialog.firstSave.panel.name, new RegExp('^' + shaft.projectName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?:\\.step)?$', 'i'));
+  dialog.firstSave.destination = await selectDestination(resultDir, stepFile);
+  dialog.firstSave.action = await native('save');
+  await saveReport();
+  await finishExport();
+  const output = await savedBytes(stepFile);
   assert.ok(output.toString('ascii', 0, 20).startsWith('ISO-10303-21;'));
-  await writeFile(path.join(resultDir, stepFile), output);
-  delete step.data;
-  checks.step = { ...step, bytes: output.length, sha256: createHash('sha256').update(output).digest('hex') };
+  dialog.firstSave.passed = true;
+  checks.step = { source: shaft, elapsedMs: Date.now() - start, modelUnchanged: true,
+    bytes: output.length, sha256: sha256(output) };
   await saveReport();
 
   const root = path.join(resources, 'freecad');
@@ -197,11 +274,85 @@ assert proof['volumeMatches'] and proof['boundsMatch'], proof
   assert.equal(checks.freecad.solids, 2);
   assert.equal(checks.freecad.volumeMatches, true);
   assert.equal(checks.freecad.boundsMatch, true);
+  await saveReport();
+
+  const alternate = path.join(resultDir, 'Zielordner mit Leerzeichen');
+  await mkdir(alternate);
+  await writeFile(path.join(resultDir, 'Antriebswelle2.step'), 'collision sentinel');
+  await checkCase('numberedSuggestionAndCancel', async evidence => {
+    evidence.panel = await openExport();
+    assert.match(evidence.panel.name, /^Antriebswelle3(?:\.step)?$/i);
+    assert.equal(evidence.panel.directory, resultDir);
+    await native('cancel');
+    await finishExport();
+    assert.equal(await readFile(path.join(resultDir, 'Antriebswelle2.step'), 'utf8'), 'collision sentinel');
+    assert.ok(!(await readdir(resultDir)).includes('Antriebswelle3.step'));
+  });
+
+  await checkCase('unicodeAndAutomaticExtension', async evidence => {
+    evidence.panel = await openExport();
+    const name = 'Antriebswelle – Größe 1';
+    evidence.destination = await selectDestination(alternate, name);
+    evidence.action = await native('save');
+    await finishExport();
+    const saved = await savedBytes(path.join(path.basename(alternate), name + '.step'));
+    assert.deepEqual(saved, output);
+    evidence.sha256 = sha256(saved);
+  });
+
+  const collision = path.join(alternate, 'Vorhanden.step');
+  const original = 'Original file that must survive a rejected replacement';
+  await writeFile(collision, original);
+  for (const [label, operation] of [['rejectOverwrite', 'keep'], ['confirmOverwrite', 'replace']]) {
+    await checkCase(label, async evidence => {
+      evidence.panel = await openExport();
+      evidence.destination = await selectDestination(alternate, path.basename(collision));
+      evidence.action = await native('save');
+      await waitFor(async () => {
+        const panel = await native('inspect');
+        return panel?.confirmation && panel;
+      }, 7000, 'native overwrite confirmation');
+      evidence.confirmation = await native(operation);
+      assert.equal(evidence.confirmation.pressed, true, 'Expected a native overwrite button');
+      if (operation === 'keep') {
+        assert.equal(await readFile(collision, 'utf8'), original);
+        await native('cancel');
+      }
+      await finishExport();
+      assert.deepEqual(await readFile(collision), operation === 'keep' ? Buffer.from(original) : output);
+    });
+  }
+
+  for (const [format, extension, validate] of [
+    ['stl', 'stl', bytes => bytes.length > 84 && 84 + 50 * bytes.readUInt32LE(80) === bytes.length],
+    ['glb', 'glb', bytes => bytes.toString('ascii', 0, 4) === 'glTF' && bytes.readUInt32LE(8) === bytes.length],
+    ['3mf', '3mf', bytes => bytes.readUInt32LE(0) === 0x04034b50],
+    ['svg', 'svg', bytes => /<svg[ >]/.test(bytes.toString('utf8'))],
+  ]) {
+    await checkCase(format, async evidence => {
+      evidence.panel = await openExport(format);
+      assert.match(evidence.panel.name, new RegExp(extension + '$', 'i'));
+      const name = 'Antriebswelle.' + extension;
+      evidence.destination = await selectDestination(alternate, name);
+      evidence.action = await native('save');
+      await finishExport();
+      const saved = await savedBytes(path.join(path.basename(alternate), name));
+      assert.ok(validate(saved), 'Unexpected ' + format + ' file contents');
+      evidence.bytes = saved.length;
+      evidence.sha256 = sha256(saved);
+    });
+  }
+  assert.ok(!(await dirEntries(resultDir)).some(name => path.basename(name).startsWith('.formnaro-')),
+    'An incomplete export left temporary files behind.');
+  assert.deepEqual(await readFile(path.join(resultDir, stepFile)), output, 'Later exports changed the validated STEP');
+  assert.equal(exceptions.length, 0, 'Unexpected renderer errors');
+  assert.ok(Object.values(dialog).every(test => test.passed), 'One or more native save cases failed');
   report.ok = true;
 } catch (error) {
   report.error = error.stack;
   process.exitCode = 1;
 } finally {
+  mainSocket?.close();
   socket?.close();
   if (processHandle?.pid && processHandle.exitCode === null && processHandle.signalCode === null) {
     try { process.kill(-processHandle.pid, 'SIGKILL'); } catch {}
