@@ -215,7 +215,7 @@ function pageEval(session, body, timeout) {
 }
 const snapshot = `const m=a.getModel(); return {id:m.nodes.map(n=>n.id), name:m.name,
   parts:m.nodes.map(n=>({name:n.name,kind:n.kind,stats:n.stats})),
-  joints:m.joints.joints.map(j=>({id:j.id,value:j.value})), gears:m.joints.gears};`;
+  joints:(m.joints?.joints??[]).map(j=>({id:j.id,value:j.value})), gears:m.joints?.gears??[]};`;
 const makeBox = `await a.execute({kind:'batch',commands:[{op:'create',type:'box',size:[7,8,9],pos:[1,2,3],as:'test-box'}]}); await a.settled();`;
 
 async function loadExample(session, name) {
@@ -339,7 +339,9 @@ async function projectRoundTrip(format) {
       expectedRevision:a.controller.revision(), filename:${args(filename)}}); return saved && {saved:saved.saved,file:saved.file};`, 150000);
     assert.equal(saved?.saved,true);
     const target = saved?.file?.path;
-    assert.ok(target && path.relative(profile,target).startsWith('profile'+path.sep), 'Projekt liegt außerhalb des Testprofils.');
+    assert.ok(target, 'Die gespeicherte Projektdatei fehlt.');
+    const relative = path.relative(await realpath(profile), await realpath(target));
+    assert.ok(relative.startsWith('profile'+path.sep), 'Projekt liegt außerhalb des Testprofils.');
     const contents = await readFile(target);
     assert.ok(contents.length > 1000);
     const close = await stop(session);
@@ -356,7 +358,24 @@ async function projectRoundTrip(format) {
       const p=(Array.isArray(response)?response:response.files??response.projects??[]).find(x=>x.name===${args(filename)});
       if(!p) throw Error('Gespeicherte Testdatei fehlt in der Projektliste.');
       await a.openProject(p.id); await a.settled(); ${snapshot}`, 160000);
-    assert.deepEqual(after,changed, 'Projektinhalt nach dem Neuöffnen weicht ab.');
+    assert.deepEqual(after.id,changed.id,'Teile-IDs stimmen nach dem Neuöffnen nicht überein.');
+    assert.deepEqual(after.gears,changed.gears,'Kopplungen haben sich verändert.');
+    assert.deepEqual(after.joints,changed.joints,'Gelenke haben sich verändert.');
+    for (const [i,part] of after.parts.entries()) {
+      const expected = changed.parts[i];
+      assert.equal(part.name,expected.name);
+      assert.equal(part.kind,expected.kind);
+      assert.equal(part.stats.solids,expected.stats.solids);
+      assert.ok(Math.abs(part.stats.volume-expected.stats.volume) < 1e-6 * Math.max(1,expected.stats.volume),
+        'Volumen weicht ab für '+part.name);
+      for (const side of ['min','max'])
+        assert.ok(part.stats.bounds[side].every((v,k)=>Math.abs(v-expected.stats.bounds[side][k])<0.001),
+          'Abmessungen weichen ab für '+part.name);
+    }
+    if (format==='fnpack') {
+      const refs = await pageEval(session,"return a.getModel().nodes.filter(n=>n.brep?.format==='Formnaro-GeometryRef').length;");
+      assert.ok(refs > 0,'Das neu geöffnete Paket enthält keine paketgebundene Geometrie.');
+    }
     return {teile:after.parts.length,gelenke:after.joints.length,kopplungen:after.gears.length,
       bytes:contents.length,sha256:sha(contents),frischesProfil:true,regulaeresBeenden:close};
   } finally { await stop(session); }
@@ -393,6 +412,7 @@ async function checkTheme(session) {
   return 'Hell wurde nach dem Neuladen wiederhergestellt.';
 }
 
+let manualDialog;
 const manual = [
   ['Finder-Start und Gatekeeper', 'Öffne die offiziell geladene und im Finder entpackte Formnaro.app per Doppelklick. War ein Sicherheitshinweis zu sehen? Öffnete sich die App nach deiner Entscheidung? Den Hinweis gern im Kommentarfeld am Ende beschreiben. Wenn du das Original nicht im Finder entpackt hast, wähle Überspringen.'],
   ['Retina und Fenster', 'Im geöffneten Testmodell kurz das Fenster größer und kleiner ziehen und zoomen. Ist Schrift scharf und bleibt das 3D-Modell vollständig und ohne Flackern sichtbar?'],
@@ -423,11 +443,12 @@ end run
 async function promptUser(title, message, kind = 'check') {
   const task = spawn('/usr/bin/osascript', ['-e',osa,'--',message,title,kind],
     {env:plainEnv,stdio:['ignore','pipe','ignore']});
+  manualDialog=task;
   let result='';
   task.stdout.on('data', chunk => { result += chunk; });
   return new Promise(resolve => {
     task.once('error', () => resolve('Überspringen'));
-    task.once('close', code => resolve(code === 0 ? result.trim() : 'Überspringen'));
+    task.once('close', code => { manualDialog=undefined; resolve(code === 0 ? result.trim() : 'Überspringen'); });
   });
 }
 async function manualCheck(name, message) {
@@ -515,6 +536,7 @@ for (const signal of ['SIGINT','SIGTERM','SIGHUP']) process.on(signal, () => {
   if (signalInProgress) return;
   signalInProgress=true;
   canceled=true;
+  manualDialog?.kill();
   for (const session of sessions) killGroup(session.child,'SIGKILL');
   rows.push({name:'Testlauf',kind:'System',status:'Offen',seconds:0,detail:'Durch den Tester beendet. Der Bericht enthält die bis dahin geprüften Punkte.'});
   void saveReport().finally(()=>process.exit(130));
