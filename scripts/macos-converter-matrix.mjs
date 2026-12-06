@@ -80,7 +80,7 @@ proof = {
     'solids': len(solids),
     'closed': all(solid.isClosed() for solid in solids),
     'volumeMm3': float(shape.Volume),
-    'faces': len(shape.Faces()),
+    'faces': len(shape.Faces),
     'edges': len(shape.Edges),
     'boundsMm': [[float(box.XMin), float(box.YMin), float(box.ZMin)],
                  [float(box.XMax), float(box.YMax), float(box.ZMax)]],
