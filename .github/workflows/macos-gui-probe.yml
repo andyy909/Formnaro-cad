@@ -5,6 +5,12 @@ name: macOS GUI probe (Intel backends and Rosetta)
 # Intel images, and the untouched Intel package translated by Rosetta on an
 # Apple Silicon runner. No product code is changed.
 on:
+  # workflow_dispatch would require the file on the default branch; a push on a
+  # trigger file keeps the probe on its scratch branch.
+  push:
+    branches: [macos-intel-gui-probe]
+    paths:
+      - '.github/gui-probe-trigger'
   workflow_dispatch:
 
 permissions:
