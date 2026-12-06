@@ -34,6 +34,20 @@ final class SavePanelTests: XCTestCase {
             ]
             let names = try XCTUnwrap(labels[command.action])
             var result: [String: String] = [:]
+            if command.action == "keep" || command.action == "replace" {
+                // The overwrite confirmation is a nested sheet.  Its Replace
+                // button is not exposed consistently on the hosted runner, so
+                // use the standard alert keys: Escape keeps the old file,
+                // Return accepts the default Replace action.
+                Thread.sleep(forTimeInterval: 2.0)
+                app.typeKey(command.action == "keep" ? XCUIKeyboardKey.escape : XCUIKeyboardKey.return,
+                            modifierFlags: [])
+                result["key"] = command.action
+                result["request"] = String(requestNumber)
+                logResponse(result)
+                requestNumber += 1
+                continue
+            }
             if let directory = command.directory {
                 navigate(to: directory, app: app)
             }

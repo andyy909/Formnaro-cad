@@ -66,10 +66,13 @@ jobs:
         continue-on-error: true
         run: node scripts/verify-macos-package.mjs "$PACKAGE" --report work/macos-acceptance/verifikation.json
       - name: First start, profile, menu, theme and clean shutdown
+        if: always()
         run: node scripts/test-macos-package-smoke.mjs "$PACKAGE" work/macos-acceptance/runtime
       - name: Confirmed autosave, crash restart and corrupt project
+        if: always()
         run: node scripts/test-macos-recovery.mjs "$PACKAGE" work/macos-acceptance/recovery
       - name: Native FreeCAD and Python tests against the bundled runtime
+        if: always()
         run: |
           mkdir -p freecad-runtime
           ln -s "$PACKAGE/Formnaro.app/Contents/Resources/freecad" freecad-runtime/macos

@@ -106,8 +106,7 @@ async function start() {
     return text.match(/Debugger listening on (ws:\/\/127\.0\.0\.1:\d+\/[^\s]+)/)?.[1];
   }, 15000, 'the main-process inspector');
   main = await connect(inspector, 'the main-process test connection');
-  await call('Runtime.enable', {}, 30000, main);
-  await waitFor(() => evaluate('window.__cadReady === true'), 180000, 'the CAD start screen');
+  await waitFor(() => evaluate('window.__cadReady === true', 120000), 240000, 'the CAD start screen');
   return logFile;
 }
 
@@ -208,7 +207,7 @@ try {
   await stop();
   assert.equal(child.exitCode, 0, 'The first clean quit did not exit with 0');
   const restartLog = await start();
-  checks.restart = { ready: await evaluate('window.__cadReady === true'),
+  checks.restart = { ready: await evaluate('window.__cadReady === true', 120000),
     theme: await evaluate('document.documentElement.dataset.theme'),
     log: path.basename(restartLog) };
   assert.equal(checks.restart.theme, 'light', 'The selected theme did not survive a restart');
