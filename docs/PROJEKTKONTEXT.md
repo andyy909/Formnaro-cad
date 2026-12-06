@@ -6624,3 +6624,21 @@ Ein vereinfachter Baugruppenrahmen wird als solcher angezeigt und kann
 keinen nativen Flächen- oder Kantenbezug liefern. Projektöffnung und Revision
 binden einen Kandidaten an die aktuelle Sitzung. Die reguläre Vorschau und
 explizite Übernahme bleiben erforderlich.
+
+## Sitzungswiederherstellung und STEP-Auswahl (Linux Build 12)
+
+Ein kleiner portabler Sitzungszustand unterscheidet einen sauberen Programmabschluss
+von einem Abbruch. Nach einem Neuladen oder einem unerwarteten Prozessende öffnet
+Formnaro die zuletzt vollständig geschriebene Autosicherung automatisch; nach einem
+sauberen Abschluss bleibt die Startkarte mit der ausdrücklichen Schaltfläche
+„Autosicherung wiederherstellen“. Der Marker wird erst nach einer erfolgreichen
+Abschluss-Sicherung als sauber gekennzeichnet. Ältere oder beschädigte
+Sicherungsdateien werden weiterhin nicht still überschrieben.
+
+Der STEP-Export von einfarbigen Mehrquellengruppen prüft zuerst, ob die
+Quellkörper volumenmäßig disjunkt sind. Dann werden die Quellen einzeln mit ihren
+Namen exportiert, ohne die teure Aufteilung über OCCT-Schnitt und -Differenz.
+Überlappen sich die Quellen, wird der fertig verschmolzene, platzierte Körper als
+ein exakter Teil exportiert; die inneren Quellennamen entfallen in diesem Fall.
+Geometrie, Volumen, Maßstab und Platzierung bleiben unverändert. Mehrfarbige
+Gruppen werden weiterhin getrennt exportiert.

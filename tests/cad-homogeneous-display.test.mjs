@@ -9,7 +9,7 @@ import { importCadStep } from '../src/cad-step-io.js';
 
 const oc = await loadCadKernel({ print: () => {}, printErr: () => {} });
 
-test('Uniform source colors mesh the finished local solid and preserve root styling and production regions', async () => {
+test('Uniform source colors mesh the finished local solid; overlapping uniform sources export the finished body', async () => {
   const service = createCadService({ oc });
   const style = { color: '#227799', opacity: 0.65 };
   const quality = { deflection: 0.02, angleDegrees: 8 };
@@ -42,10 +42,14 @@ test('Uniform source colors mesh the finished local solid and preserve root styl
 
     const step = service.exportStep(project);
     const stepText = new TextDecoder().decode(step);
-    assert.match(stepText, /Left block/);
-    assert.match(stepText, /Right block/);
+    // The two sources overlap, so the exact finished body is exported as one
+    // part instead of running material Booleans on every source.
+    assert.match(stepText, /Bored block/);
+    assert.doesNotMatch(stepText, /Left block|Right block/);
     const roundtrip = importCadStep(oc, step);
-    assert.equal(roundtrip.stats.solids, 2);
+    // The overlapping sources form one finished solid; the old source
+    // partition would have split it into two display regions.
+    assert.equal(roundtrip.stats.solids, 1);
     assert.ok(Math.abs(roundtrip.stats.volume - project.nodes[0].stats.volume) < 1e-6);
 
     const node = project.nodes[0];
@@ -96,7 +100,7 @@ test('Uniform source colors mesh the finished local solid and preserve root styl
   }
 });
 
-test('A plain boolean group with one material renders its finished solid even when the root fallback differs', async () => {
+test('A plain boolean group with one material exports one exact finished body when its sources overlap', async () => {
   const service = createCadService({ oc });
   const quality = { deflection: 0.02, angleDegrees: 8 };
   const color = '#526675';
@@ -132,8 +136,8 @@ test('A plain boolean group with one material renders its finished solid even wh
 
     const step = service.exportStep(project);
     const stepText = new TextDecoder().decode(step);
-    assert.match(stepText, /First source/);
-    assert.match(stepText, /Second source/);
+    assert.match(stepText, /Finished group/);
+    assert.doesNotMatch(stepText, /First source|Second source/);
     const roundtrip = importCadStep(oc, step);
     assert.ok(Math.abs(roundtrip.stats.volume - project.nodes[0].stats.volume) < 1e-6);
   } finally {

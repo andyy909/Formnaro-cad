@@ -50,14 +50,15 @@ test('CAD color partition retains bore cavities and assigns overlapping material
   }finally{service.dispose();}
 });
 
-test('STEP export of a uniform multicolor group keeps the finished body without a Boolean partition', async()=>{
+test('STEP export of a disjoint uniform multicolor group keeps the source parts without a Boolean partition', async()=>{
   const service=createCadService({oc});
   try{
-    const a=service.nativeNode({type:'box',size:[10,10,10]},{id:'a',color:'#225588'}),b=service.nativeNode({type:'box',size:[4,4,20]},{id:'b',color:'#225588',transform:(()=>{const m=cadIdentity();m[12]=30;return m;})()});
+    const a=service.nativeNode({type:'box',size:[10,10,10]},{id:'a',name:'Erster Koerper',color:'#225588'}),b=service.nativeNode({type:'box',size:[4,4,20]},{id:'b',name:'Zweiter Koerper',color:'#225588',transform:(()=>{const m=cadIdentity();m[12]=30;return m;})()});
     const group={id:'group',kind:'cad',source:'group',name:'Gleichfarbige Gruppe',color:'#225588',solid:true,multicolor:true,transform:cadIdentity(),operation:'union',children:[a,b],brep:a.brep,stats:a.stats};
     const project=await service.rebuild(createCadProject({nodes:[group]})),node=project.nodes[0],parts=cadExportPartsNative(oc,node);
-    assert.equal(parts.length,1);assert.equal(parts[0].name,'Gleichfarbige Gruppe');
-    const reopened=importCadStep(oc,exportCadStep(oc,parts));assert.equal(reopened.stats.solids,node.stats.solids);close(reopened.stats.volume,node.stats.volume);
+    assert.deepEqual(parts.map(part=>part.name),['Erster Koerper','Zweiter Koerper']);
+    const step=exportCadStep(oc,parts),text=new TextDecoder().decode(step);assert.match(text,/Erster Koerper/);assert.match(text,/Zweiter Koerper/);
+    const reopened=importCadStep(oc,step);assert.equal(reopened.stats.solids,node.stats.solids);close(reopened.stats.volume,node.stats.volume);
     const colored=structuredClone(project);colored.nodes[0].children[1].color='#aa2222';
     const split=cadExportPartsNative(oc,colored.nodes[0]);assert.equal(split.length,2);split.forEach(part=>part.shape.delete());
   }finally{service.dispose();}

@@ -90,8 +90,51 @@ export function cadUniformSourceStyle(node) {
 // expensive Common/Difference operations on large gear solids while keeping
 // the same placed geometry, volume and appearance.
 export function cadExportPartsNative(oc, node, { regionCache } = {}) {
-  const uniform = node.solid && node.multicolor && node.children ? cadUniformSourceStyle(node) : null;
-  return uniform ? [{ shape: placed(oc, node), ...uniform }] : cadColorPartsNative(oc, node, { regionCache });
+  const rootStyle = cadColorStyle(node),
+    uniform =
+      node.solid && node.multicolor && node.children && !hasCurrentPartSurfaceGroups(node)
+        ? cadUniformSourceStyle(node)
+        : null;
+  if (!uniform) return cadColorPartsNative(oc, node, { regionCache });
+  const sources = [...cadColorSources(node.children, rootStyle, node.transform)];
+  if (sources.length > 1) {
+    // A union of disjoint sources keeps every source solid. Validate the root
+    // and each source once and compare the native volumes; only then may the
+    // sources be written individually without the expensive material partition.
+    let root;
+    try {
+      root = placed(oc, node);
+      const rootVolume = validateCadSolid(oc, root).volume,
+        parts = [];
+      try {
+        let sum = 0;
+        for (const { source, matrix, style } of sources) {
+          const shape = placed(oc, source, matrix);
+          sum += validateCadSolid(oc, shape).volume;
+          parts.push({ shape, ...style });
+        }
+        if (Math.abs(sum - rootVolume) <= Math.max(1e-6, rootVolume * 1e-9)) return parts;
+        parts.forEach(({ shape }) => shape.delete());
+      } catch (error) {
+        parts.forEach(({ shape }) => shape.delete());
+        throw error;
+      }
+    } catch {
+      // Invalid or overlapping sources fall through to the finished body.
+    } finally {
+      root?.delete();
+    }
+  }
+  // Overlapping uniform sources cannot be separated without material
+  // Booleans. The finished body is the exact result and stays fast; only the
+  // inner source names are not split in this case.
+  return [
+    {
+      shape: placed(oc, node),
+      ...uniform,
+      ...(partFaceColors(node).length ? { faceColors: partFaceColors(node) } : {}),
+    },
+  ];
 }
 
 export function cadColorPartsNative(oc, node, { display = false, regionCache } = {}) {
