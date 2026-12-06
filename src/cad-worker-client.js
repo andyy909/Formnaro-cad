@@ -190,7 +190,8 @@ export function createCadWorkerClient({
           onError(error, { ...job.diagnostics, phase: data.phase });
         } catch {}
         job.reject(error);
-        if (error.code === 'CAD_KERNEL_FATAL') stop(error);
+        // A lost kernel must not receive the queued jobs of its worker.
+        if (error.code === 'CAD_KERNEL_FATAL' || data.kernelLost === true) stop(error);
       } else {
         try {
           const start = sample ? clock() : 0,

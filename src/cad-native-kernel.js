@@ -5,6 +5,7 @@ import { validateAffineMatrix } from './cad-project.js';
 import { cadCleanExportTriangles } from './cad-export-triangles.js';
 import { assertCadKernelUsable, cadKernelFailure } from './cad-kernel-fatal.js';
 import { CAD_MEMORY_POLICY } from './cad-native-memory.js';
+import { noteCadOperandFaces } from './cad-memory-guard.js';
 import { cadGeometryDigest } from './cad-geometry-digest.js';
 const EPS = 1e-10;
 const MAX_TOPOLOGY_ENTITIES = 200000;
@@ -256,6 +257,23 @@ export function validateCadSolid(oc, shape) {
   }
 }
 
+// Face count of the most detailed operand. Faceted bodies (STL conversions)
+// make boolean working sets large; a memory failure names this count.
+function cadOperandFaces(oc, shapes) {
+  let most = 0;
+  for (const shape of shapes) {
+    const explorer = new oc.TopExp_Explorer(shape, oc.TopAbs_ShapeEnum.TopAbs_FACE);
+    let faces = 0;
+    try {
+      for (; explorer.More(); explorer.Next()) faces++;
+    } finally {
+      explorer.delete();
+    }
+    most = Math.max(most, faces);
+  }
+  return most;
+}
+
 /** One Cut and one Common for all tools. Common supplies a native volume proof
  * even for overlapping cutters and generally affine operands; no summed hole
  * volumes or display meshes establish the result. Inputs stay non-destructive. */
@@ -265,6 +283,7 @@ export function cadCutMany(oc, left, tools, { allowEmpty = false } = {}) {
   if (tools.length === 1) return cadBoolean(oc, 'difference', left, tools[0], { allowEmpty });
   const leftVolume = validateCadSolid(oc, left).volume;
   for (const tool of tools) validateCadSolid(oc, tool);
+  noteCadOperandFaces(oc, cadOperandFaces(oc, [left, ...tools]));
   let argumentsList, toolsList, result, common;
   function build(type) {
     const builder = new oc[type]();
@@ -330,6 +349,7 @@ export function cadCutMany(oc, left, tools, { allowEmpty = false } = {}) {
 export function cadFuseMany(oc, shapes, { balanced = false } = {}) {
   assertCadKernelUsable(oc);
   if (!Array.isArray(shapes) || !shapes.length) throw Error('CAD-Vereinigung benötigt Körper.');
+  noteCadOperandFaces(oc, cadOperandFaces(oc, shapes));
   const entry = (shape) => ({
     shape,
     proof: { ...validateCadSolid(oc, shape), tolerance: maximumShapeTolerance(oc, shape) },
@@ -631,8 +651,9 @@ function recoverCadBoolean(oc, operation, left, right, leftProof, rightProof) {
       ? exactUnion(oc, left, right, leftProof, rightProof)
       : dualCadBoolean(oc, operation, left, right);
   } catch (error) {
-    // A trap leaves the native kernel unusable; no fuzzy retry is meaningful.
-    if (cadKernelFailure(oc, error).code === 'CAD_KERNEL_FATAL') throw error;
+    // Neither a lost kernel nor a full heap can run a fuzzy retry.
+    const failure = cadKernelFailure(oc, error);
+    if (failure.code === 'CAD_KERNEL_FATAL' || failure.code === 'CAD_MEMORY_BUDGET') throw failure;
     last = error;
   }
   // Fuzzy healing silently merges near-coincident coplanar faces. On a real
@@ -713,14 +734,17 @@ export function cadBoolean(oc, operation, left, right, { allowEmpty = false } = 
   const leftProof = validateCadSolid(oc, left),
     rightProof = validateCadSolid(oc, right),
     reservedBefore = oc?.wasmMemory?.buffer?.byteLength ?? 0;
+  noteCadOperandFaces(oc, cadOperandFaces(oc, [left, right]));
   if (operation === 'union' && exactUnions.get(oc)?.size && exactUnions.get(oc).has(exactUnionKey(oc, left, right))) {
     try {
       const result = exactUnion(oc, left, right, leftProof, rightProof);
       recoveredBooleans.add(result);
       return result;
     } catch (error) {
-      error.cadPhase ??= 'boolean-union';
-      throw cadKernelFailure(oc, error).code === 'CAD_KERNEL_FATAL' ? error : invalidUnionGeometry(error);
+      const failure = cadKernelFailure(oc, error);
+      failure.cadPhase ??= 'boolean-union';
+      if (failure.code === 'CAD_KERNEL_FATAL' || failure.code === 'CAD_MEMORY_BUDGET') throw failure;
+      throw invalidUnionGeometry(failure);
     }
   }
   let builder = new oc[type](),

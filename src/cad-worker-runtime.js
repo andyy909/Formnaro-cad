@@ -29,7 +29,8 @@ import {createCadAIReferencesNative} from './cad-ai-feature-references-native.js
 import {editCadAIFeaturesNative} from './cad-ai-feature-edits-native.js';
 import {validateCadFontLibrary} from './cad-fonts.js';
 import {cadFontInfo} from './cad-font-outline.js';
-import {isCadKernelFatal,isCadKernelPoisoned,poisonCadKernel} from './cad-kernel-fatal.js';
+import {assertCadKernelUsable,isCadKernelFatal,isCadKernelPoisoned,poisonCadKernel} from './cad-kernel-fatal.js';
+import {cadBooleanMemoryMessage,cadMemoryExhaustion} from './cad-memory-guard.js';
 import {setCadExactUnions} from './cad-native-kernel.js';
 
 // Transport-independent entry point; the browser and native test thread use
@@ -45,7 +46,10 @@ export function createCadWorkerRuntime({createKernel,postMessage,makeRecipe=nati
     // empty model is committed, never while an empty preview is unconfirmed.
     const recycle=(failed=false)=>failed&&importJob&&(kernel?.wasmMemory?.buffer?.byteLength??0)>=512*1024*1024;
     try{
-      await ready;if(closed||generation!==message.generation)return;setCadExactUnions(kernel,message.exactUnions??[]);cadNativeMemory(kernel).check('request-'+message.request?.job);if((kernel?.wasmMemory?.buffer?.byteLength??0)>=memoryPolicy.stopBytes)throw Object.assign(Error('CAD-Speicherbudget erreicht.'),{code:'CAD_MEMORY_BUDGET'});
+      await ready;
+      if(closed||generation!==message.generation)return;
+      assertCadKernelUsable(kernel);
+      setCadExactUnions(kernel,message.exactUnions??[]);cadNativeMemory(kernel).check('request-'+message.request?.job);if((kernel?.wasmMemory?.buffer?.byteLength??0)>=memoryPolicy.stopBytes)throw Object.assign(Error('CAD-Speicherbudget erreicht.'),{code:'CAD_MEMORY_BUDGET'});
       const started=message.measureTiming===true?performance.now():null;
       const request=message.request,readOnly=['display','query','exportMeshes','exportStep','exportModel'].includes(request.job),project=cadProjectSnapshot(request.project);
       // Read-only requests without a separate baseline have exactly one input.
@@ -145,10 +149,16 @@ export function createCadWorkerRuntime({createKernel,postMessage,makeRecipe=nati
     } catch (error) {
       const fatal = isCadKernelFatal(error) || isCadKernelPoisoned(kernel);
       if (fatal) poisonCadKernel(kernel);
-      const code = fatal ? 'CAD_KERNEL_FATAL' : error.code || 'CAD_ERROR';
-      const retire = recycle(true) || code === 'CAD_MEMORY_BUDGET' || (kernel?.wasmMemory?.buffer?.byteLength??0)>=memoryPolicy.retireBytes;
+      // A trap after a refused allocation (or at the 4 GiB runtime ceiling) is
+      // memory exhaustion, not an unexplained crash; the kernel is still lost.
+      const reserved = kernel?.wasmMemory?.buffer?.byteLength ?? 0;
+      const exhausted = fatal && (error?.cadMemoryExhausted === true || !!cadMemoryExhaustion(kernel) || reserved >= memoryPolicy.runtimeLimitBytes - 128 * 1024 ** 2);
+      const code = exhausted ? 'CAD_MEMORY_BUDGET' : fatal ? 'CAD_KERNEL_FATAL' : error.code || 'CAD_ERROR';
+      const retire = recycle(true) || code === 'CAD_MEMORY_BUDGET' || reserved>=memoryPolicy.retireBytes;
       const phase = error.cadPhase ?? message.request?.job;
-      const messageText = fatal
+      const messageText = exhausted || error?.cadBooleanMemory === true
+        ? cadBooleanMemoryMessage(error?.cadOperandFaces)
+        : fatal
         ? 'Die CAD-Berechnung musste beendet werden. Diesen Auftrag beenden und den Fehlerbericht prüfen.'
         : error.message || 'CAD-Workerauftrag fehlgeschlagen.';
       const finishFailure = typeof error.bodyId === 'string' && typeof error.stepId === 'string'
@@ -161,6 +171,7 @@ export function createCadWorkerRuntime({createKernel,postMessage,makeRecipe=nati
       reply(message, {
         type: 'error',
         recycleWorker: retire || !!error.retryExactUnion,
+        ...(fatal ? { kernelLost: true } : {}),
         ...(error.retryExactUnion && !fatal ? { retryExactUnion: error.retryExactUnion } : {}),
         ...(retire && !fatal && service ? { proofs: service.exportProofs() } : {}),
         code,

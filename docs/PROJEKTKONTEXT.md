@@ -32,9 +32,18 @@ Aufträge mit Host-Rückfragen werden nicht wiederholt. Je Auftrag sind vier
 Wiederholungen erlaubt.
 
 Ein WebAssembly-Trap oder embind-Fehler (`cad-kernel-fatal.js`) sperrt den Kern und
-ersetzt den Worker. Fehlgeschlagene Aufträge oberhalb der Ruhestandsschwelle
-ersetzen ihn ebenfalls. Bestätigtes Modell, Quellen, Sperren und Undo bleiben
-unverändert.
+ersetzt den Worker. Auf einem gesperrten Kern laufen keine nativen Destruktoren mehr,
+damit Aufräumcode den ursprünglichen Fehler nicht durch einen Folgetrap ersetzt.
+Fehlgeschlagene Aufträge oberhalb der Ruhestandsschwelle ersetzen ihn ebenfalls.
+Bestätigtes Modell, Quellen, Sperren und Undo bleiben unverändert.
+
+OCCT meldet eine gescheiterte Allokation nicht, sondern trappt auf dem beschädigten
+Heap. `cad-memory-guard.js` lässt boolesche `Build`-Aufrufe deshalb nur bis zum
+2-GB-Budget wachsen: Ein schon voller Heap wird vor `Build` abgewiesen (Kern bleibt
+nutzbar). Verweigertes Wachstum wird vermerkt; der folgende Trap wird als
+`CAD_MEMORY_BUDGET` mit Flächenzahl des größten Operanden und Abhilfe gemeldet.
+Die Fehlerantwort trägt `kernelLost`; der Worker-Client verwirft dann auch die
+wartenden Aufträge dieses Workers.
 
 Boolesche Builder geben ihren Arbeitsspeicher nur über `Clear()` frei. Der
 Kern-Loader ruft `Clear()` deshalb bei jedem `delete()` eines `BRepAlgoAPI_Algo`
