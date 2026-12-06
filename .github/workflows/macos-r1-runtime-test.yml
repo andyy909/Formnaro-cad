@@ -1,0 +1,62 @@
+name: macOS r1 package runtime test
+
+on:
+  push:
+    branches: [macos-r1-runtime-test]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  package-runtime:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .node-version
+
+      - name: Download the previously built package
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          artifact-ids: '15970553414'
+          merge-multiple: true
+          run-id: '47608709628'
+          github-token: ${{ github.token }}
+          path: work/macos-r1-input
+
+      - name: Verify the original archive and unpack it
+        run: |
+          uname -m
+          sw_vers
+          test "$(uname -m)" = arm64
+          cd work/macos-r1-input/output
+          archive=Formnaro-v0.157.1-r1-macOS-arm64.zip
+          printf '%s  %s\n' 5c9055d29189e18fb0d545ee0ee4cec224be351975bbe99c7764a0ec682c597d "$archive" | shasum -a 256 -c
+          ditto -x -k "$archive" ../../macos-r1-unpacked
+          file ../../macos-r1-unpacked/Formnaro-v0.157.1-r1-macOS-arm64/Formnaro.app/Contents/MacOS/Formnaro
+
+      - name: Start Formnaro, open the gearbox and verify the shaft in FreeCAD
+        run: |
+          node scripts/test-macos-r1-runtime.mjs \
+            work/macos-r1-unpacked/Formnaro-v0.157.1-r1-macOS-arm64 \
+            work/macos-r1-runtime-result
+
+      - name: Upload runtime evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: macOS-r1-runtime-evidence
+          path: |
+            work/macos-r1-runtime-result/result.json
+            work/macos-r1-runtime-result/freecad-result.json
+            work/macos-r1-runtime-result/Formnaro-start.log
+            work/macos-r1-runtime-result/*.png
+            work/macos-r1-runtime-result/Antriebswelle.step
+          if-no-files-found: ignore
+          retention-days: 14
