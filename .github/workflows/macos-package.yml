@@ -73,6 +73,12 @@ jobs:
         with:
           python-version: '3.13'
 
+      - name: Cache the official FreeCAD disk image
+        uses: actions/cache@v4
+        with:
+          path: work/freecad-runtime-macos/download
+          key: freecad-1.1.4-macos-${{ env.FORMNARO_MACOS_ARCH }}
+
       - name: Check runner identity and free disk
         run: |
           uname -m
