@@ -1,6 +1,8 @@
 name: macOS r1 fnpack roundtrip
 
 on:
+  push:
+    branches: [macos-fnpack-roundtrip]
   workflow_dispatch:
 
 permissions:
