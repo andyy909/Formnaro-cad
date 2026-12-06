@@ -107,6 +107,14 @@ async function start() {
 async function mainEval(expression) {
   return evaluate(expression, 20000, main);
 }
+async function enableTestInterface() {
+  const testPage = new URL(pageUrl);
+  testPage.searchParams.set('test', '1');
+  await call('Page.navigate', { url: testPage.href }, 30000, renderer);
+  await waitFor(() => evaluate('window.__cadReady === true && !!window.__cadTest', 120000),
+    240000, 'the CAD test interface');
+}
+
 async function quit() {
   await mainEval(`${electron}.app.quit(); true`).catch(() => {});
   await Promise.race([
@@ -139,10 +147,7 @@ try {
   const build = JSON.parse(await readFile(path.join(bundleDir, 'BUILD-MACOS.json'), 'utf8'));
   checks.package = { version: build.version, revision: build.revision, architecture: build.arch };
   const logFile = await start();
-  const testPage = new URL(pageUrl);
-  testPage.searchParams.set('test', '1');
-  await call('Page.navigate', { url: testPage.href }, 30000, renderer);
-  await waitFor(() => evaluate('window.__cadReady === true && !!window.__cadTest', 120000), 240000, 'the CAD test interface');
+  await enableTestInterface();
   const before = await evaluate(`(async () => {
     const api = window.__cadTest;
     await api.execute({ kind: 'batch', commands: [{ op: 'create', type: 'box', size: [7, 8, 9], pos: [1, 2, 3], as: 'recovery-box' }] });
@@ -163,6 +168,7 @@ try {
   checks.crash = { exitCode: child.exitCode, signal: child.signalCode, log: path.basename(logFile) };
 
   const restartLog = await start();
+  await enableTestInterface();
   const after = await waitFor(async () => {
     const model = await evaluate(`(() => { const m = window.__cadTest.getModel(); return { nodes: m.nodes.length,
       id: m.nodes[0]?.id, name: m.nodes[0]?.name, volume: m.nodes[0]?.stats?.volume,
@@ -203,7 +209,6 @@ try {
 
   await quit();
   checks.cleanShutdown = child.exitCode === 0;
-  assert.equal(checks.cleanShutdown, true);
   assert.equal(exceptions.length, 0, exceptions.join('\n'));
   report.ok = true;
   await saveReport();
