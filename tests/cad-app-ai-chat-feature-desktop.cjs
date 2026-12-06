@@ -1,3 +1,4 @@
+const { jsLiteral } = require('../backend/js-literal.cjs');
 const {app,BrowserWindow,session}=require('electron');
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),assert=require('node:assert/strict');
 const root=path.resolve(process.env.FORMNARO_FEATURE_OUTPUT||'work/cad-ai-chat/direct-feature');
@@ -39,7 +40,7 @@ app.whenReady().then(async()=>{
  }
  function mouse(p){for(const type of ['mouseMove','mouseDown','mouseUp'])win.webContents.sendInputEvent({type,x:Math.round(p.x),y:Math.round(p.y),button:'left',clickCount:1});}
  async function click(selector){
-  const p=await run(`(async()=>{const e=document.querySelector(${JSON.stringify(selector)});if(!e)throw Error('Missing control');e.scrollIntoView({block:'nearest'});await new Promise(requestAnimationFrame);const r=e.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};})()`);
+  const p=await run(`(async()=>{const e=document.querySelector(${jsLiteral(selector)});if(!e)throw Error('Missing control');e.scrollIntoView({block:'nearest'});await new Promise(requestAnimationFrame);const r=e.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};})()`);
   mouse(p);await sleep(70);
  }
  async function poseForBore(y){

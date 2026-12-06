@@ -1,3 +1,4 @@
+const { jsLiteral } = require('../backend/js-literal.cjs');
 const {app,BrowserWindow,session}=require('electron'),fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const root=path.resolve(__dirname,'..'),kind=process.argv[2]||'session',out=path.resolve(process.env.FORMNARO_WELCOME_OUTPUT||'../welcome-proof',kind);
 fs.mkdirSync(out,{recursive:true});const profile=fs.mkdtempSync(path.join(out,'profile-'));app.setPath('userData',profile);app.setPath('sessionData',profile);
@@ -10,7 +11,7 @@ app.whenReady().then(async()=>{
  win.webContents.on('console-message',d=>{if(d.level==='error')errors.push(d.message);});
  session.defaultSession.webRequest.onBeforeRequest((d,cb)=>{if(/^https?:/i.test(d.url))external.push(d.url);cb({cancel:/^https?:/i.test(d.url)});});
  async function until(code){const start=Date.now();while(Date.now()-start<180000){if(await run(code))return;await pause(100);}throw Error('Timeout '+code);}
- async function click(selector){const p=await run(`(()=>{const b=document.querySelector(${JSON.stringify(selector)});assertVisible=b&&b.getClientRects().length&&!b.disabled;if(!assertVisible)throw Error('Not clickable');const r=b.getBoundingClientRect();return{x:Math.round(r.x+r.width/2),y:Math.round(r.y+r.height/2)}})()`);for(const type of ['mouseMove','mouseDown','mouseUp'])win.webContents.sendInputEvent({type,...p,button:'left',clickCount:1});await pause(150);}
+ async function click(selector){const p=await run(`(()=>{const b=document.querySelector(${jsLiteral(selector)});assertVisible=b&&b.getClientRects().length&&!b.disabled;if(!assertVisible)throw Error('Not clickable');const r=b.getBoundingClientRect();return{x:Math.round(r.x+r.width/2),y:Math.round(r.y+r.height/2)}})()`);for(const type of ['mouseMove','mouseDown','mouseUp'])win.webContents.sendInputEvent({type,...p,button:'left',clickCount:1});await pause(150);}
  const timer=setTimeout(()=>app.exit(2),300000);let result;
  try{
   await win.loadFile(path.join(root,'dist/index.html'),{query:{test:'1'}});await until('!!window.__cadTest');await run('window.__cadTest.settled()');

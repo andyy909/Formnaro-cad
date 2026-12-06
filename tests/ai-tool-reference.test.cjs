@@ -69,11 +69,11 @@ test('copied standalone MCP and Python adapters return shared tool details and a
  const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),http=require('node:http'),crypto=require('node:crypto');
  const {ACPClient}=require('../backend/mistral-acp.cjs'),directory=fs.mkdtempSync(path.join(os.tmpdir(),'formnaro-tool-reference-')),connection=path.join(directory,'connection.json'),token=crypto.randomBytes(32).toString('hex'),calls=[];
  const png='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/Wf8AAAAASUVORK5CYII=';
- const server=http.createServer(async(req,res)=>{try{assert.equal(req.headers.authorization,'Bearer '+token);let body='';for await(const chunk of req)body+=chunk;const args=body?JSON.parse(body):undefined;calls.push({path:req.url,args});let value;
+ const server=http.createServer(async(req,res)=>{res.setHeader('Content-Type','application/json');try{assert.equal(req.headers.authorization,'Bearer '+token);let body='';for await(const chunk of req)body+=chunk;const args=body?JSON.parse(body):undefined;calls.push({path:req.url,args});let value;
   if(req.url==='/v1/context')value={requestSchema:{},exportSchema:{},agentUI:{available:true,requestSchema:{}},toolReference:{version:1}};
   else if(req.url==='/v1/ui'){assert.equal(args.action,'help');value={toolReference:await reference(args.query.startsWith('tool:')?{tool:args.query}:{query:args.query})};}
   else if(req.url==='/v1/screenshot')value={dataBase64:png};else throw Error('Unexpected mutation '+req.url);
-  res.setHeader('Content-Type','application/json');res.end(JSON.stringify(value));}catch(e){res.statusCode=400;res.end(JSON.stringify({error:e.message}));}});
+  res.end(JSON.stringify(value));}catch(e){res.statusCode=400;res.end(JSON.stringify({error:e.message}));}});
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));fs.writeFileSync(connection,JSON.stringify({url:'http://127.0.0.1:'+server.address().port,token}));fs.copyFileSync(path.join(__dirname,'../backend/mistral-mcp.cjs'),path.join(directory,'mcp.cjs'));
  t.after(async()=>{await new Promise(resolve=>server.close(resolve));assert(directory.startsWith(path.join(os.tmpdir(),'formnaro-tool-reference-')));fs.rmSync(directory,{recursive:true,force:true});});
  for(const [command,args]of [[process.execPath,[path.join(directory,'mcp.cjs'),connection]],['python',[path.join(__dirname,'../scripts/offlinecad_ai.py'),'--connection',connection,'--mcp']]]){

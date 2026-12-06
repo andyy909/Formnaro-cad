@@ -1,8 +1,9 @@
+const { jsLiteral } = require('../backend/js-literal.cjs');
 const test=require('node:test'),assert=require('node:assert/strict'),path=require('node:path'),os=require('node:os'),{spawn}=require('node:child_process'),{EventEmitter}=require('node:events');
 const {openDiagnosticFixture}=require('./fixtures/open-diagnostic-child.cjs');
 const backend=path.resolve(__dirname,'../backend/ai-diagnostic-child.cjs');
 for(const mode of ['closed','parent-stale-connected','vetoed'])test('diagnostic IPC remains until actual window close: '+mode,async t=>{
- let child;const script=`const {EventEmitter}=require('node:events');const win=new EventEmitter();let destroyed=false;win.webContents=new EventEmitter();win.webContents.executeJavaScript=async()=>true;win.isDestroyed=()=>destroyed;win.close=()=>{process.send?.({type:'close-request-seen',connected:process.connected});if(process.argv[1]!=='vetoed')setTimeout(()=>{destroyed=true;win.emit('closed');setTimeout(()=>process.exit(0),400);},40);};require(${JSON.stringify(backend)}).installDiagnosticChild(win);setInterval(()=>{},1000);win.webContents.emit('did-finish-load');setImmediate(()=>process.send({type:'fixture-ready'}));`;
+ let child;const script=`const {EventEmitter}=require('node:events');const win=new EventEmitter();let destroyed=false;win.webContents=new EventEmitter();win.webContents.executeJavaScript=async()=>true;win.isDestroyed=()=>destroyed;win.close=()=>{process.send?.({type:'close-request-seen',connected:process.connected});if(process.argv[1]!=='vetoed')setTimeout(()=>{destroyed=true;win.emit('closed');setTimeout(()=>process.exit(0),400);},40);};require(${jsLiteral(backend)}).installDiagnosticChild(win);setInterval(()=>{},1000);win.webContents.emit('did-finish-load');setImmediate(()=>process.send({type:'fixture-ready'}));`;
  const {control}=openDiagnosticFixture(t,{
   spawn:(exe,_args,options)=>{
    child=spawn(exe,['-e',script,mode],{...options,cwd:os.tmpdir()});

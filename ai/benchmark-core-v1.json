@@ -1,6 +1,6 @@
 {
   "id": "formnaro-practice-core",
-  "version": "1.0.33",
+  "version": "1.0.34",
   "knownDevelopmentTasks": true,
   "limits": {
     "seconds": 360,
@@ -130,7 +130,7 @@
     },
     {
       "path": "backend/practice-child.cjs",
-      "sha256": "d878eaa3a8b9ff392408ba667115dfe5d1308ae13d085a625720dbc3ca545bfa"
+      "sha256": "1a2c724ecf998602e4b65e246aebc1262ade423481c66240eee0001c9d466ce9"
     },
     {
       "path": "backend/practice-runner.cjs",
@@ -162,7 +162,7 @@
     },
     {
       "path": "backend/ai-diagnostic-child.cjs",
-      "sha256": "1c3021e11bea9a99b2261ff490aa48bb04fa744b4ac656f6efd3bf7de74d4c85"
+      "sha256": "7d53cd41fc6857312437acf9e4734e3202f4145844ed115ff81a0f7c37a990f4"
     },
     {
       "path": "src/cad-ai-analysis.js",
@@ -177,5 +177,5 @@
       "sha256": "6f5021d8c0879156ca11022879c222248496a0b681322b8fb86199563833f038"
     }
   ],
-  "revisionReason": "Rebind suites after merging main into the STEP exchange branch"
+  "revisionReason": "Escape JS literals interpolated into diagnostic and practice child scripts"
 }

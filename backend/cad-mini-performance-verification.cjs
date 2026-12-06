@@ -1,3 +1,4 @@
+const { jsLiteral } = require('./js-literal.cjs');
 const fs=require('node:fs'),path=require('node:path');
 const {createHash}=require('node:crypto');
 const assert=require('node:assert/strict');
@@ -133,7 +134,7 @@ exports.verifyCadMiniPerformance=async(win,{directory,fixtureDirectory,files}={}
  `);
  await check('Set up twelve imported native STEP spheres at fine display quality',`
   await a.resetProject();a.workbenchUI.setMode('easy');a.workbenchUI.setDomain('cad');
-  await a.importFile(new File([${JSON.stringify(require('./cad-mini-performance-fixture.cjs'))}],'analytic-sphere.step'));await a.settled();
+  await a.importFile(new File([${jsLiteral(require('./cad-mini-performance-fixture.cjs'))}],'analytic-sphere.step'));await a.settled();
   await a.mutate(p=>{const source=p.nodes[0];p.nodes=Array.from({length:12},(_,i)=>{const n=structuredClone(source);n.id=i?crypto.randomUUID():source.id;n.name='STEP sphere '+i;n.transform=[1,0,0,0,0,1,0,0,0,0,1,0,i%4*100,Math.floor(i/4)*100,40,1];return n;});},'STEP fixture copies');await a.settled();
   const quality=a.getQuality();quality.display={deflection:.004,angleDegrees:4};await a.setQuality(quality);await a.settled();a.select([{rootId:a.getModel().nodes[0].id,path:[]}]);assert(a.getModel().nodes.every(n=>n.source==='step'),'native STEP sources');
  `);

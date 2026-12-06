@@ -1,3 +1,4 @@
+const { jsLiteral } = require('./js-literal.cjs');
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),crypto=require('node:crypto');
 async function verify(win,app,{reportPath,converter,fixtures=path.join(__dirname,'../converter/examples'),prepareProject,normalFileInput=false,syntheticOnly=false,exercisePreview}){
  const checks=[],errors=[],external=[],started=Date.now(),out=path.dirname(reportPath),pause=ms=>new Promise(r=>setTimeout(r,ms)),js=async code=>{const value=await win.webContents.executeJavaScript(code);await pause(0);return value;};
@@ -8,7 +9,7 @@ async function verify(win,app,{reportPath,converter,fixtures=path.join(__dirname
  const until=async code=>{const start=Date.now();while(Date.now()-start<240000){if(await js(code))return;await pause(100);}throw Error('Timeout: '+code);};
  const fixture=(name)=>new Uint8Array(fs.readFileSync(path.join(fixtures,name)));
  const manifest=!app.isPackaged?(await import('../scripts/stl-integration-manifest.mjs')).integrationManifest:null,sourceManifest=manifest?.(path.resolve(__dirname,'..'))??null;
- const asFile=(name,bytes)=>`new File([Uint8Array.from(atob(${JSON.stringify(Buffer.from(bytes).toString('base64'))}),c=>c.charCodeAt(0))],${JSON.stringify(name)})`;
+ const asFile=(name,bytes)=>`new File([Uint8Array.from(atob(${jsLiteral(Buffer.from(bytes).toString('base64'))}),c=>c.charCodeAt(0))],${jsLiteral(name)})`;
  const open=async(name,bytes=fixture(name))=>{await js(normalFileInput?`(()=>{const d=new DataTransfer();d.items.add(${asFile(name,bytes)});const e=window.__cadTest.functionsUI.file;e.files=d.files;e.dispatchEvent(new Event('change'));})()`:`window.__cadTest.functionsUI.converter(${asFile(name,bytes)})`);await until('!document.getElementById("converter-run").disabled&&document.getElementById("converter-status").textContent.length>0');};
  let previewExercised=false;
  const transfer=async()=>{const before=await js('window.__cadTest.serialize()'),depth=await js('window.__cadTest.undoDepth()');await js('document.getElementById("converter-import").click()');
@@ -44,7 +45,7 @@ async function verify(win,app,{reportPath,converter,fixtures=path.join(__dirname
   await js('document.getElementById("stl-save-edits").click()');await pause(300);
   const savedEdits=JSON.parse(fs.readFileSync(path.join(exports,name.replace('.stl','.regionen.json')),'utf8'));check(savedEdits.schema===1&&savedEdits.protected_faces.length>0&&savedEdits.mesh_sha256.length===64,'Source-bound correction JSON exported');
   await js('document.getElementById("stl-undo").click()');await until('!document.getElementById("converter-run").disabled');
-  const loadEdits=async state=>{await js(`(()=>{document.getElementById('converter-status').textContent='';const d=new DataTransfer();d.items.add(new File([${JSON.stringify(JSON.stringify(state))}],'regions.json',{type:'application/json'}));const e=document.getElementById('stl-edit-file');e.files=d.files;e.dispatchEvent(new Event('change'));})()`);await until('!document.getElementById("converter-run").disabled&&document.getElementById("converter-status").textContent.length>0');};
+  const loadEdits=async state=>{await js(`(()=>{document.getElementById('converter-status').textContent='';const d=new DataTransfer();d.items.add(new File([${jsLiteral(JSON.stringify(state))}],'regions.json',{type:'application/json'}));const e=document.getElementById('stl-edit-file');e.files=d.files;e.dispatchEvent(new Event('change'));})()`);await until('!document.getElementById("converter-run").disabled&&document.getElementById("converter-status").textContent.length>0');};
   await loadEdits(savedEdits);check(await js('[...document.querySelectorAll("#stl-regions tr")].some(r=>r.children[4].textContent!=="–")'),'Saved source-bound protection reloads through file input');
   await js('document.getElementById("stl-undo").click()');await until('!document.getElementById("converter-run").disabled');
   await loadEdits({...savedEdits,mesh_sha256:'0'.repeat(64)});check(await js('!document.getElementById("converter-status").textContent.startsWith("Korrektur gespeichert")&&[...document.querySelectorAll("#stl-regions tr")].every(r=>r.children[4].textContent==="–")'),'Foreign source correction rejected without changing confirmed regions');

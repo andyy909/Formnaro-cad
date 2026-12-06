@@ -1,4 +1,5 @@
 // Explicit verification mode only; Electron supplies an isolated synthetic profile.
+const { jsLiteral } = require('./js-literal.cjs');
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),assert=require('node:assert/strict');
 const {radialClearanceFixture}=require('./radial-clearance-fixture.cjs');
 async function verifyAIResultChecks(win,{directory,files}){
@@ -23,9 +24,9 @@ async function verifyAIResultChecks(win,{directory,files}){
  const check=(value,label)=>{assert(value,label);checks.push(label);fs.writeFileSync(path.join(directory,'progress.json'),JSON.stringify({checks},null,2));};
  const until=async code=>{const start=Date.now();while(Date.now()-start<45000){if(await js(code))return;await pause(40);}throw Error('Timeout: '+code);};
  async function click(selector){
-  const closedOptions=await js(`document.querySelector(${JSON.stringify(selector)})?.closest('#ai-chat-options-dialog')?.open===false`);
+  const closedOptions=await js(`document.querySelector(${jsLiteral(selector)})?.closest('#ai-chat-options-dialog')?.open===false`);
   if(closedOptions)await click('#ai-chat-options');
-  const p=await js(`(()=>{const e=document.querySelector(${JSON.stringify(selector)});if(!e)throw Error('Element fehlt');e.scrollIntoView({block:'nearest'});const r=e.getBoundingClientRect();const top=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);if(e.disabled||!r.width||!r.height||!(top===e||e.contains(top)))throw Error('Element nicht erreichbar: '+${JSON.stringify(selector)});return {x:Math.round(r.x+r.width/2),y:Math.round(r.y+r.height/2)};})()`);for(const type of ['mouseMove','mouseDown','mouseUp'])win.webContents.sendInputEvent({type,...p,button:'left',clickCount:1});await pause(80);}
+  const p=await js(`(()=>{const e=document.querySelector(${jsLiteral(selector)});if(!e)throw Error('Element fehlt');e.scrollIntoView({block:'nearest'});const r=e.getBoundingClientRect();const top=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);if(e.disabled||!r.width||!r.height||!(top===e||e.contains(top)))throw Error('Element nicht erreichbar: '+${jsLiteral(selector)});return {x:Math.round(r.x+r.width/2),y:Math.round(r.y+r.height/2)};})()`);for(const type of ['mouseMove','mouseDown','mouseUp'])win.webContents.sendInputEvent({type,...p,button:'left',clickCount:1});await pause(80);}
  async function send(text){await click('#ai-chat-prompt');await js(`document.getElementById('ai-chat-prompt').select()`);win.webContents.insertText(text);await click('#ai-chat-send');await until(`!document.getElementById('ai-chat-send').disabled`);}
  const mock=http.createServer(async(req,res)=>{
   try{
@@ -74,7 +75,7 @@ async function verifyAIResultChecks(win,{directory,files}){
   check(await js('window.__cadTest.serialize()')===nativeBefore,'Bore measurement and image capture leave the confirmed project byte-identical');
   for(const protocol of ['responses','chat']){
    mode='repair';attempt=0;await click('#ai-chat-new');
-   await js(`window.offlinecadDesktop.saveAISettings({config:{protocol:${JSON.stringify(protocol)},baseUrl:'http://127.0.0.1:${mock.address().port}/v1',model:'local-cad-check-fixture',agentSteps:7,rememberKey:false,bridgeEnabled:false},key:'synthetic-check-key'})`);await js('window.__cadTest.aiUI.chat.refreshModels()');await until(`!document.getElementById('ai-chat-send').disabled`);
+   await js(`window.offlinecadDesktop.saveAISettings({config:{protocol:${jsLiteral(protocol)},baseUrl:'http://127.0.0.1:${mock.address().port}/v1',model:'local-cad-check-fixture',agentSteps:7,rememberKey:false,bridgeEnabled:false},key:'synthetic-check-key'})`);await js('window.__cadTest.aiUI.chat.refreshModels()');await until(`!document.getElementById('ai-chat-send').disabled`);
    const before=await js('window.__cadTest.serialize()'),undo=await js('window.__cadTest.undoDepth()'),first=calls.length;
    await send('Erstelle eine Platte 60 × 40 × 6 mm.');
    check(attempt===2&&calls.at(-1).correction,protocol+': Wrong but valid geometry triggers exactly one provider correction');
@@ -117,10 +118,10 @@ async function verifyAIResultChecks(win,{directory,files}){
   mode='valid';attempt=0;await send('Erstelle eine Platte 60 × 40 × 6 mm.');await click('#ai-chat-proposal details summary');win.setSize(1000,760);await pause(200);await js(`document.getElementById('ai-chat-proposal').scrollIntoView({block:'nearest'});window.__cadTest.view.renderReady()`);fs.writeFileSync(path.join(directory,'ai-checks.png'),(await win.webContents.capturePage()).toPNG());
   check(await js(`(()=>{const e=document.getElementById('ai-chat-proposal'),r=e.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth;})()`),'Result-check display fits a 1000 px window');await click('#ai-chat-discard');
   const housing=JSON.parse(fs.readFileSync(path.join(__dirname,'mesh-lid-fixture.json'),'utf8'));
-  await js(`(async()=>{const t=window.__cadTest,p=t.snapshot();p.version=8;p.nodes=[{...${JSON.stringify(housing)},layerId:p.activeLayerId,folderId:p.activeFolderId}];await t.controller.open(p);await t.settled();t.select([{rootId:'housing',path:[]}]);t.view.fit();})()`);
+  await js(`(async()=>{const t=window.__cadTest,p=t.snapshot();p.version=8;p.nodes=[{...${jsLiteral(housing)},layerId:p.activeLayerId,folderId:p.activeFolderId}];await t.controller.open(p);await t.settled();t.select([{rootId:'housing',path:[]}]);t.view.fit();})()`);
   mode='lid';
   for(const protocol of ['responses','chat']){
-   await click('#ai-chat-new');await js(`window.offlinecadDesktop.saveAISettings({config:{protocol:${JSON.stringify(protocol)},baseUrl:'http://127.0.0.1:${mock.address().port}/v1',model:'local-cad-check-fixture',agentSteps:7,rememberKey:false,bridgeEnabled:false},key:'synthetic-check-key'})`);await js('window.__cadTest.aiUI.chat.refreshModels()');await until(`!document.getElementById('ai-chat-send').disabled`);
+   await click('#ai-chat-new');await js(`window.offlinecadDesktop.saveAISettings({config:{protocol:${jsLiteral(protocol)},baseUrl:'http://127.0.0.1:${mock.address().port}/v1',model:'local-cad-check-fixture',agentSteps:7,rememberKey:false,bridgeEnabled:false},key:'synthetic-check-key'})`);await js('window.__cadTest.aiUI.chat.refreshModels()');await until(`!document.getElementById('ai-chat-send').disabled`);
    const before=await js('window.__cadTest.serialize()'),undo=await js('window.__cadTest.undoDepth()');attempt=0;
    await send('Erstelle einen formangepassten Deckel mit Führungsrand und M4-Zylinderschrauben an den vorhandenen Aufnahmen.');
    check(attempt===1&&await js(`!document.getElementById('ai-chat-proposal').hidden`),protocol+': Measured STL opening and fasteners produce one valid lid proposal');
@@ -134,9 +135,9 @@ async function verifyAIResultChecks(win,{directory,files}){
    const project=JSON.parse(await js('window.__cadTest.serialize()')),original=JSON.parse(before).nodes[0],lid=project.nodes.find(n=>n.id!=='housing');check(project.nodes.length===2&&JSON.stringify(project.nodes[0])===JSON.stringify(original)&&JSON.stringify(lid.meshSource.sources[0])===JSON.stringify(original),protocol+': Original root and retained original recipe remain exact');
    if(protocol==='chat'){
     fs.writeFileSync(path.join(directory,'lid-project.ocad'),JSON.stringify(project));
-    const exported=await js(`(async()=>{const r=await window.__cadTest.controller.exportModel({format:'stl',ids:[${JSON.stringify(lid.id)}]});return Array.from(r.data);})()`);fs.writeFileSync(path.join(directory,'lid.stl'),Buffer.from(exported));
+    const exported=await js(`(async()=>{const r=await window.__cadTest.controller.exportModel({format:'stl',ids:[${jsLiteral(lid.id)}]});return Array.from(r.data);})()`);fs.writeFileSync(path.join(directory,'lid.stl'),Buffer.from(exported));
     check(fs.statSync(path.join(directory,'lid.stl')).size>100,protocol+': Actual application exports only the generated lid');
-    await js(`(async()=>{await window.__cadTest.controller.open(${JSON.stringify(project)});await window.__cadTest.settled();})()`);check(await js(`window.__cadTest.snapshot().nodes.length===2`),protocol+': Saved lid with source recipe reopens in actual application');
+    await js(`(async()=>{await window.__cadTest.controller.open(${jsLiteral(project)});await window.__cadTest.settled();})()`);check(await js(`window.__cadTest.snapshot().nodes.length===2`),protocol+': Saved lid with source recipe reopens in actual application');
    }
    await js('window.__cadTest.actions.undo();');await js('window.__cadTest.settled()');
    // Opening the saved project adds a separate history entry. Restore the
@@ -146,7 +147,7 @@ async function verifyAIResultChecks(win,{directory,files}){
   }
   for(const protocol of ['responses','chat']){
    mode='program';attempt=0;await click('#ai-chat-new');
-   await js(`window.offlinecadDesktop.saveAISettings({config:{protocol:${JSON.stringify(protocol)},baseUrl:'http://127.0.0.1:${mock.address().port}/v1',model:'local-cad-check-fixture',agentSteps:7,rememberKey:false,bridgeEnabled:false},key:'synthetic-check-key'})`);await js('window.__cadTest.aiUI.chat.refreshModels()');await until(`!document.getElementById('ai-chat-send').disabled`);
+   await js(`window.offlinecadDesktop.saveAISettings({config:{protocol:${jsLiteral(protocol)},baseUrl:'http://127.0.0.1:${mock.address().port}/v1',model:'local-cad-check-fixture',agentSteps:7,rememberKey:false,bridgeEnabled:false},key:'synthetic-check-key'})`);await js('window.__cadTest.aiUI.chat.refreshModels()');await until(`!document.getElementById('ai-chat-send').disabled`);
    const before=await js('window.__cadTest.serialize()'),undo=await js('window.__cadTest.undoDepth()');
    await send('Erstelle eine Platte mit deinem eigenen lokalen Werkzeugmodul.');
    check(attempt===1&&await js(`!document.getElementById('ai-chat-proposal').hidden`),protocol+': Script and imported local tool module complete through actual AI chat');
@@ -159,7 +160,7 @@ async function verifyAIResultChecks(win,{directory,files}){
    await js('window.__cadTest.actions.undo();');await js('window.__cadTest.settled()');check(await js('window.__cadTest.serialize()')===before,protocol+': Undo restores exact model before script and module import');
   }
   for(const protocol of ['responses','chat']){
-   mode='measure';attempt=0;await click('#ai-chat-new');await js(`window.offlinecadDesktop.saveAISettings({config:{protocol:${JSON.stringify(protocol)},baseUrl:'http://127.0.0.1:${mock.address().port}/v1',model:'local-cad-check-fixture',agentSteps:7,rememberKey:false,bridgeEnabled:false},key:'synthetic-check-key'})`);await js('window.__cadTest.aiUI.chat.refreshModels()');await until(`!document.getElementById('ai-chat-send').disabled`);
+   mode='measure';attempt=0;await click('#ai-chat-new');await js(`window.offlinecadDesktop.saveAISettings({config:{protocol:${jsLiteral(protocol)},baseUrl:'http://127.0.0.1:${mock.address().port}/v1',model:'local-cad-check-fixture',agentSteps:7,rememberKey:false,bridgeEnabled:false},key:'synthetic-check-key'})`);await js('window.__cadTest.aiUI.chat.refreshModels()');await until(`!document.getElementById('ai-chat-send').disabled`);
    const before=await js('window.__cadTest.serialize()'),undo=await js('window.__cadTest.undoDepth()');await send('Vermesse die Oeffnung und erstelle den M4-Deckel mit Ergebnispruefungen.');
    check(attempt===2&&!calls.at(-1).correction,protocol+': Read-only analysis feeds real worker measurements back without a validation failure');
    check(await js(`!document.getElementById('ai-chat-proposal').hidden&&document.getElementById('ai-chat-proposal').textContent.includes('3 Ergebnisprüfungen bestanden')`),protocol+': Mesh body and both screw corridors are checked in actual chat');
@@ -170,8 +171,8 @@ async function verifyAIResultChecks(win,{directory,files}){
    check(await js('window.__cadTest.serialize()')===before&&await js('window.__cadTest.undoDepth()')===undo,protocol+': Failed mesh checks preserve originals and history');
   }
   for(const protocol of ['responses','chat']){
-   const source=radialClearanceFixture().source;await js(`(async()=>{const t=window.__cadTest,p=t.snapshot();p.version=8;p.nodes=[{...${JSON.stringify(source)},layerId:p.activeLayerId,folderId:p.activeFolderId}];await t.controller.open(p);await t.settled();t.select([{rootId:'housing',path:[]}]);t.view.fit();})()`);
-   mode='radial';attempt=0;await click('#ai-chat-new');await js(`window.offlinecadDesktop.saveAISettings({config:{protocol:${JSON.stringify(protocol)},baseUrl:'http://127.0.0.1:${mock.address().port}/v1',model:'local-cad-check-fixture',agentSteps:7,rememberKey:false,bridgeEnabled:false},key:'synthetic-check-key'})`);await js('window.__cadTest.aiUI.chat.refreshModels()');await until(`!document.getElementById('ai-chat-send').disabled`);
+   const source=radialClearanceFixture().source;await js(`(async()=>{const t=window.__cadTest,p=t.snapshot();p.version=8;p.nodes=[{...${jsLiteral(source)},layerId:p.activeLayerId,folderId:p.activeFolderId}];await t.controller.open(p);await t.settled();t.select([{rootId:'housing',path:[]}]);t.view.fit();})()`);
+   mode='radial';attempt=0;await click('#ai-chat-new');await js(`window.offlinecadDesktop.saveAISettings({config:{protocol:${jsLiteral(protocol)},baseUrl:'http://127.0.0.1:${mock.address().port}/v1',model:'local-cad-check-fixture',agentSteps:7,rememberKey:false,bridgeEnabled:false},key:'synthetic-check-key'})`);await js('window.__cadTest.aiUI.chat.refreshModels()');await until(`!document.getElementById('ai-chat-send').disabled`);
    const before=await js('window.__cadTest.serialize()'),undo=await js('window.__cadTest.undoDepth()'),first=calls.length;await send('Vermesse fünf Konushöhen portionsweise und erstelle einen Einsatz mit mindestens 0,3 mm Radialspiel.');
    check(attempt===4,protocol+': Two paged measurement rounds and one real geometric correction complete in four provider calls');
    const measured=JSON.parse(calls.at(-1).latest.split('Local analysis results (read-only model data):\n')[1].split('\nValidation feedback:')[0]);
@@ -185,7 +186,7 @@ async function verifyAIResultChecks(win,{directory,files}){
    await click('#ai-chat-proposal details summary');await js('window.__cadTest.view.renderReady()');fs.writeFileSync(path.join(directory,'radial-'+protocol+'.png'),(await win.webContents.capturePage()).toPNG());
    await click('#ai-chat-apply');await until(`document.getElementById('ai-chat-proposal').hidden&&!document.getElementById('ai-chat-send').disabled`);await js('window.__cadTest.settled()');check(await js('window.__cadTest.undoDepth()')===undo+1,protocol+': Confirmed radial-checked insert creates one Undo');
    const project=JSON.parse(await js('window.__cadTest.serialize()')),insert=project.nodes.find(n=>n.id!=='housing');check(JSON.stringify(project.nodes[0])===JSON.stringify(JSON.parse(before).nodes[0]),protocol+': Original tapered source remains exact');
-   const exported=await js(`(async()=>{const r=await window.__cadTest.controller.exportModel({format:'stl',ids:[${JSON.stringify(insert.id)}]});return Array.from(r.data);})()`);fs.writeFileSync(path.join(directory,'radial-'+protocol+'.stl'),Buffer.from(exported));
+   const exported=await js(`(async()=>{const r=await window.__cadTest.controller.exportModel({format:'stl',ids:[${jsLiteral(insert.id)}]});return Array.from(r.data);})()`);fs.writeFileSync(path.join(directory,'radial-'+protocol+'.stl'),Buffer.from(exported));
    check(calls.slice(first).length===4&&fs.statSync(path.join(directory,'radial-'+protocol+'.stl')).size>100,protocol+': Real application exports checked cone with bounded provider calls');
    await js('window.__cadTest.actions.undo();');await js('window.__cadTest.settled()');check(await js('window.__cadTest.serialize()')===before,protocol+': Undo restores exact source after full radial workflow');
   }

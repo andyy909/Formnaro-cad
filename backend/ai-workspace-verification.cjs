@@ -1,12 +1,13 @@
+const { jsLiteral } = require('./js-literal.cjs');
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 exports.verifyAIWorkspace=async(win,{directory})=>{
  const run=s=>win.webContents.executeJavaScript(s),checks=[],check=(v,label)=>{assert(v,label);checks.push(label);};
  const before=await run('window.__cadTest.serialize()'),initial=JSON.parse(before);
- const compute=async(code,name='Analyseprüfung')=>run(`window.__cadTest.controller.analyze([{id:'measure',engine:'python',kind:'run',options:${JSON.stringify({code,name})}}])`);
+ const compute=async(code,name='Analyseprüfung')=>run(`window.__cadTest.controller.analyze([{id:'measure',engine:'python',kind:'run',options:${jsLiteral({code,name})}}])`);
  const helper='from formnaro.analysis import fit_circle\ndef diameter(points):\n    return fit_circle(points)["diameter"]\n';
  try{
   const cube={id:require('node:crypto').randomUUID(),kind:'mesh',name:'Offene Analysevorlage',color:'#8294aa',opacity:1,layerId:initial.layers[0].id,folderId:null,transform:[1,0,0,0,0,1,0,0,0,0,1,0,90,0,0,1],mesh:{verts:[-10,-10,0,10,-10,0,10,10,0,-10,10,0,-10,-10,20,10,-10,20,10,10,20,-10,10,20],triangles:[4,5,6,4,6,7,0,1,5,0,5,4,1,2,6,1,6,5,2,3,7,2,7,6,3,0,4,3,4,7]}};
-  await run(`window.__cadTest.controller.open(${JSON.stringify({...initial,nodes:[...initial.nodes,cube]})})`);await run('window.__cadTest.settled();window.__cadTest.controller.beginAITask()');
+  await run(`window.__cadTest.controller.open(${jsLiteral({...initial,nodes:[...initial.nodes,cube]})})`);await run('window.__cadTest.settled();window.__cadTest.controller.beginAITask()');
   const base=await run('window.__cadTest.serialize()'),undo=await run('window.__cadTest.undoDepth()');
   const science=await compute(`from formnaro import model, workspace
 from formnaro.analysis import mesh, fit_circle, closest_surface
@@ -80,15 +81,15 @@ result={'diameter':tool.diameter(np.c_[6*np.cos(t),6*np.sin(t)]),'files':await w
   const checkConfig=await run("window.__cadTest.storage.getItem('formnaro-model-checks-v1')");let preview;
   try{
    await run("document.getElementById('ai-model-strictness-settings').click();document.getElementById('ai-check-mode').value='checked';document.getElementById('ai-check-mode').dispatchEvent(new Event('change'));document.querySelector('[data-check-key=solids]').checked=true;document.querySelector('[data-check-key=volume]').checked=true;document.getElementById('ai-check-save').click();void 0");
-   preview=await run(`window.__cadTest.access.preview({revision:window.__cadTest.access.scene().revision,commands:[{op:'python',name:'Gemessene CAD-Kopie',code:${JSON.stringify(code)}}],checks:[{kind:'solids',target:'$result',expected:1},{kind:'volume',target:'$result',expected:${8000-80*Math.PI},tolerance:.001}]})`);
-  }finally{await run(`(()=>{const s=window.__cadTest.storage,key='formnaro-model-checks-v1',value=${JSON.stringify(checkConfig)};if(value===null)s.removeItem(key);else s.setItem(key,value);})()`);}
+   preview=await run(`window.__cadTest.access.preview({revision:window.__cadTest.access.scene().revision,commands:[{op:'python',name:'Gemessene CAD-Kopie',code:${jsLiteral(code)}}],checks:[{kind:'solids',target:'$result',expected:1},{kind:'volume',target:'$result',expected:${8000-80*Math.PI},tolerance:.001}]})`);
+  }finally{await run(`(()=>{const s=window.__cadTest.storage,key='formnaro-model-checks-v1',value=${jsLiteral(checkConfig)};if(value===null)s.removeItem(key);else s.setItem(key,value);})()`);}
   fs.writeFileSync(path.join(directory,'analysis-preview-verification.json'),JSON.stringify(preview.verification,null,2));
   check(preview.verification.passed!==false&&preview.verification.checks.length===2,'Persisted measured dimensions drive real native CAD construction with independent volume and solid checks');
   check(await run('window.__cadTest.serialize()')===base,'Measured reconstruction remains an uncommitted preview');
-  await run(`window.__cadTest.access.apply({previewId:${JSON.stringify(preview.previewId)},revision:${JSON.stringify(preview.revision)}})`);await run('window.__cadTest.settled()');
+  await run(`window.__cadTest.access.apply({previewId:${jsLiteral(preview.previewId)},revision:${jsLiteral(preview.revision)}})`);await run('window.__cadTest.settled()');
   check(await run('window.__cadTest.undoDepth()')===undo+1,'Reconstruction applies as exactly one Undo step');await run('window.__cadTest.controller.undo();window.__cadTest.settled()');check(await run('window.__cadTest.serialize()')===base,'Undo restores the open original and all unrelated parts exactly');
   let refused=false;try{await compute('from formnaro import model\nmodel.box(1,2,3)');}catch(e){refused=/Analyse darf nur messen/.test(e.message);}check(refused&&await run('window.__cadTest.serialize()')===base,'Read-only computation cannot mutate the model through the Python SDK');
-  await run(`window.__analysisPending=window.__cadTest.controller.analyze([{id:'cancel',engine:'python',kind:'run',options:{code:${JSON.stringify('while True:\n    pass')}}}]).then(()=>({ok:true}),e=>({code:e.code,message:e.message}));void 0`);await new Promise(r=>setTimeout(r,600));await run('window.__cadTest.controller.cancel()');const cancelled=await run('window.__analysisPending');check(cancelled.code==='ABORTED','A numerical program without any RPC can be cancelled immediately');
+  await run(`window.__analysisPending=window.__cadTest.controller.analyze([{id:'cancel',engine:'python',kind:'run',options:{code:${jsLiteral('while True:\n    pass')}}}]).then(()=>({ok:true}),e=>({code:e.code,message:e.message}));void 0`);await new Promise(r=>setTimeout(r,600));await run('window.__cadTest.controller.cancel()');const cancelled=await run('window.__analysisPending');check(cancelled.code==='ABORTED','A numerical program without any RPC can be cancelled immediately');
   const tools=await run('window.offlinecadDesktop.aiToolLibrary({action:"search",search:"Kreis",limit:100})');check(tools.tools.some(t=>t.revision===measured.revision),'Named helper remains in the permanent desktop library after analysis and Undo');
   await run('window.__cadTest.aiUI.open()');await run("document.getElementById('ai-tool-library').open=true;void 0");await new Promise(r=>setTimeout(r,150));check(await run("document.getElementById('ai-tool-library').textContent.includes('gespeicherte Versionen')"),'Workshop lists persistent source versions through actual desktop IPC');
   fs.writeFileSync(path.join(directory,'analysis-tools.png'),(await win.webContents.capturePage()).toPNG());await run("document.getElementById('modal-close').click();window.__cadTest.controller.beginAITask();void 0");

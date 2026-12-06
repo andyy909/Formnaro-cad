@@ -1,3 +1,4 @@
+const { jsLiteral } = require('./js-literal.cjs');
 const {ipcMain}=require('electron');
 const {PRACTICE_CONTINUATION_LIMIT,PRACTICE_REPORT_MAX_BYTES,validatePracticePlan,sketchPoint,practiceAliasState}=require('./practice-runner.cjs');
 const {validatePracticeProjectCopy,validatePracticeResultProject}=require('./practice-project-copy.cjs');
@@ -69,7 +70,7 @@ function installPracticeChild(win,{ipc=ipcMain,channel=process,audit=false}={}){
   let auditProject;
   if(audit&&projectCopy&&!resultProject&&(review||value.report?.quality?.blocked===true)&&/^[0-9a-f]{16}$/.test(auditRevision??'')){
    try{
-    const snapshot=await win.webContents.executeJavaScript('window.__formnaroPracticeAuditSnapshot?.('+JSON.stringify(auditRevision)+')');
+    const snapshot=await win.webContents.executeJavaScript('window.__formnaroPracticeAuditSnapshot?.('+jsLiteral(auditRevision)+')');
     if(snapshot?.format==='OfflineCAD'&&Buffer.byteLength(JSON.stringify(snapshot))<=16*1024*1024)auditProject=snapshot;
    }catch{/* A private audit must not alter the exercise outcome. */}
    if(cancelled||finished)return false;
@@ -118,7 +119,7 @@ function installPracticeChild(win,{ipc=ipcMain,channel=process,audit=false}={}){
   if(action==='drag'&&!(generic&&typeof value==='string'&&Number.isFinite(Number(value))||target?.startsWith('shape:')&&value===undefined||gearDrag||sketch))throw Error('Ungültiges Ziehziel.');
   inFlight=true;channel.send?.({type:'activity',nonce,state:'input-start',target});try{
    const selector=target==='tree'?null:fixed[target];
-   const genericSpec=JSON.stringify({target,action,value});const gearSpec=JSON.stringify({rootId,anchorId,value});const faceSpec=JSON.stringify({rootId,side});const edgeSpec=JSON.stringify({rootId,sides});const sketchScript='window.__formnaroPracticeSketch('+JSON.stringify({point,to:sketchTo})+')';const script=sketch?sketchScript:edgeClick?'window.__formnaroPracticeEdge('+edgeSpec+')':faceClick?'window.__formnaroPracticeFace('+faceSpec+')':gearDrag?'window.__formnaroPracticeGearDrag('+gearSpec+')':generic?'window.__formnaroPracticeControl("locate",'+genericSpec+')':`(()=>{const selector=${JSON.stringify(selector)},id=${JSON.stringify(rootId??null)};const row=selector?null:[...document.querySelectorAll('#object-list [data-root-id]')].find(n=>n.dataset.rootId===id&&n.dataset.path==='[]');const node=selector?document.querySelector(selector):row?.querySelector(':scope > .object-label');if(!node||node.disabled||!node.getClientRects().length||getComputedStyle(node).visibility==='hidden')throw Error('Übungsziel nicht sichtbar oder deaktiviert.');node.scrollIntoView({block:'nearest',inline:'nearest'});const r=node.getBoundingClientRect();return {x:Math.round(r.left+r.width/2),y:Math.round(r.top+r.height/2),width:r.width,height:r.height};})()`;
+   const genericSpec=jsLiteral({target,action,value});const gearSpec=jsLiteral({rootId,anchorId,value});const faceSpec=jsLiteral({rootId,side});const edgeSpec=jsLiteral({rootId,sides});const sketchScript='window.__formnaroPracticeSketch('+jsLiteral({point,to:sketchTo})+')';const script=sketch?sketchScript:edgeClick?'window.__formnaroPracticeEdge('+edgeSpec+')':faceClick?'window.__formnaroPracticeFace('+faceSpec+')':gearDrag?'window.__formnaroPracticeGearDrag('+gearSpec+')':generic?'window.__formnaroPracticeControl("locate",'+genericSpec+')':`(()=>{const selector=${jsLiteral(selector)},id=${jsLiteral(rootId??null)};const row=selector?null:[...document.querySelectorAll('#object-list [data-root-id]')].find(n=>n.dataset.rootId===id&&n.dataset.path==='[]');const node=selector?document.querySelector(selector):row?.querySelector(':scope > .object-label');if(!node||node.disabled||!node.getClientRects().length||getComputedStyle(node).visibility==='hidden')throw Error('Übungsziel nicht sichtbar oder deaktiviert.');node.scrollIntoView({block:'nearest',inline:'nearest'});const r=node.getBoundingClientRect();return {x:Math.round(r.left+r.width/2),y:Math.round(r.top+r.height/2),width:r.width,height:r.height};})()`;
    await checkpoint();const box=await win.webContents.executeJavaScript(script);const bounds=win.getContentBounds();if(!box||box.width<=0||box.height<=0||box.x<0||box.y<0||box.x>=bounds.width||box.y>=bounds.height)throw Error('Übungsziel liegt außerhalb des Fensters.');if(action==='locate')return box;
    if(box.controlAction!==undefined){
     if(!generic||requestedAction!=='set'||!['choose','check'].includes(box.controlAction))throw Error('Ungültige interne Feldaktion.');
@@ -127,15 +128,15 @@ function installPracticeChild(win,{ipc=ipcMain,channel=process,audit=false}={}){
    }
    await checkpoint();const modifiers=append||add?['shift']:[];
    win.webContents.sendInputEvent({type:'mouseMove',x:box.x,y:box.y,modifiers});await pause(180);await checkpoint();
-   const hitScript=sketch?'(()=>{const p='+sketchScript+';return {ok:p.x==='+box.x+'&&p.y==='+box.y+'&&JSON.stringify(p.to??null)==='+JSON.stringify(JSON.stringify(box.to??null))+'};})()':edgeClick?`(()=>{const p=window.__formnaroPracticeEdge(${edgeSpec});return {ok:p.revision===${JSON.stringify(box.revision)}&&p.edgeToken===${JSON.stringify(box.edgeToken)}&&p.x===${box.x}&&p.y===${box.y}&&!!document.elementFromPoint(${box.x},${box.y})?.closest('canvas')};})()`:faceClick?`(async()=>{
+   const hitScript=sketch?'(()=>{const p='+sketchScript+';return {ok:p.x==='+box.x+'&&p.y==='+box.y+'&&JSON.stringify(p.to??null)==='+jsLiteral(JSON.stringify(box.to??null))+'};})()':edgeClick?`(()=>{const p=window.__formnaroPracticeEdge(${edgeSpec});return {ok:p.revision===${jsLiteral(box.revision)}&&p.edgeToken===${jsLiteral(box.edgeToken)}&&p.x===${box.x}&&p.y===${box.y}&&!!document.elementFromPoint(${box.x},${box.y})?.closest('canvas')};})()`:faceClick?`(async()=>{
     const p=await window.__formnaroPracticeFace(${faceSpec});
     const element=document.elementFromPoint(${box.x},${box.y});
     const marker=p.markerId??null;
-    return {ok:p.revision===${JSON.stringify(box.revision)}&&p.faceIndex===${JSON.stringify(box.faceIndex)}&&
-     p.x===${box.x}&&p.y===${box.y}&&marker===${JSON.stringify(box.markerId??null)}&&
+    return {ok:p.revision===${jsLiteral(box.revision)}&&p.faceIndex===${jsLiteral(box.faceIndex)}&&
+     p.x===${box.x}&&p.y===${box.y}&&marker===${jsLiteral(box.markerId??null)}&&
      (marker?element?.closest('.cad-reference-marker')?.dataset.pointId===marker:!!element?.closest('canvas')),
      hit:element?.className?.toString()};
-   })()`:gearDrag?`({ok:!!document.elementFromPoint(${box.x},${box.y})?.closest('#canvas-host')})`:generic?'window.__formnaroPracticeControl("hit",'+genericSpec+','+JSON.stringify({x:box.x,y:box.y})+')':`(()=>{const selector=${JSON.stringify(selector)},id=${JSON.stringify(rootId??null)};const row=selector?null:[...document.querySelectorAll('#object-list [data-root-id]')].find(n=>n.dataset.rootId===id&&n.dataset.path==='[]');const node=selector?document.querySelector(selector):row?.querySelector(':scope > .object-label');const hit=document.elementFromPoint(${box.x},${box.y});return {ok:!!node&&!node.disabled&&!!hit&&(node===hit||node.contains(hit))&&(!!selector||!hit.closest('button')),hit:hit?hit.tagName+'#'+String(hit.id||'').slice(0,80):'none'};})()`;
+   })()`:gearDrag?`({ok:!!document.elementFromPoint(${box.x},${box.y})?.closest('#canvas-host')})`:generic?'window.__formnaroPracticeControl("hit",'+genericSpec+','+jsLiteral({x:box.x,y:box.y})+')':`(()=>{const selector=${jsLiteral(selector)},id=${jsLiteral(rootId??null)};const row=selector?null:[...document.querySelectorAll('#object-list [data-root-id]')].find(n=>n.dataset.rootId===id&&n.dataset.path==='[]');const node=selector?document.querySelector(selector):row?.querySelector(':scope > .object-label');const hit=document.elementFromPoint(${box.x},${box.y});return {ok:!!node&&!node.disabled&&!!hit&&(node===hit||node.contains(hit))&&(!!selector||!hit.closest('button')),hit:hit?hit.tagName+'#'+String(hit.id||'').slice(0,80):'none'};})()`;
    let hit;while(true){await checkpoint();hit=await win.webContents.executeJavaScript(hitScript);if(paused)continue;const currentBounds=win.getContentBounds();if(box.x>=currentBounds.width||box.y>=currentBounds.height)throw Error('Übungsziel liegt außerhalb des Fensters.');if(!(hit===true||hit?.ok))throw Error('Das Übungsziel '+target+' wird verdeckt oder hat sich bewegt (Treffer: '+String(hit?.hit??'unbekannt')+').');break;}
    if(action==='drag'){
     let from={x:box.x,y:box.y},to;
@@ -157,7 +158,7 @@ function installPracticeChild(win,{ipc=ipcMain,channel=process,audit=false}={}){
     await pause(120);await checkpoint();if(await win.webContents.executeJavaScript('window.__formnaroPracticeControl("checked",'+genericSpec+')')!==box.expectedChecked)throw Error('Kontrollkästchen hat den verlangten Zustand nicht übernommen.');return box;
    }
    if(action==='set'){
-    const focusScript=generic?'window.__formnaroPracticeControl("focused",'+genericSpec+')':`document.activeElement===document.querySelector(${JSON.stringify(selector)})`,retry=Symbol('resume-field');let version=pauseVersion,restarting=false;
+    const focusScript=generic?'window.__formnaroPracticeControl("focused",'+genericSpec+')':`document.activeElement===document.querySelector(${jsLiteral(selector)})`,retry=Symbol('resume-field');let version=pauseVersion,restarting=false;
     const focused=async()=>{await checkpoint();if(version!==pauseVersion)throw retry;if(!await win.webContents.executeJavaScript(focusScript))throw Error('Das Eingabefeld hat den Fokus verloren.');await checkpoint();if(version!==pauseVersion)throw retry;};
     while(true){try{
      if(restarting){await checkpoint();await pause(80);version=pauseVersion;const current=await win.webContents.executeJavaScript(hitScript);if(!(current===true||current?.ok))throw Error('Das Fokusziel wird nach der Pause verdeckt.');await checkpoint();if(version!==pauseVersion)throw retry;win.webContents.sendInputEvent({type:'mouseMove',x:box.x,y:box.y});win.webContents.sendInputEvent({type:'mouseDown',x:box.x,y:box.y,button:'left',clickCount:1});win.webContents.sendInputEvent({type:'mouseUp',x:box.x,y:box.y,button:'left',clickCount:1});}

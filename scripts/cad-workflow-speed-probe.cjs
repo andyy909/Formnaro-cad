@@ -1,5 +1,6 @@
 // The paired runner installs this verification function in memory through the
 // Node inspector. It never rewrites an accepted application's files or ASAR.
+const { jsLiteral } = require('../backend/js-literal.cjs');
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),{createHash}=require('node:crypto');
 const sha=value=>createHash('sha256').update(value).digest('hex');
 exports.workflowStlSummary=function(bytes){
@@ -34,7 +35,7 @@ exports.verifyModeling=async(win,{directory,files}={})=>{
  for(const operation of ['move','rotate'])await measured(operation,`
   const p=window.__workflowSpeed,samples=[];
   for(let i=0;i<${warmups+count};i++){
-   const start=performance.now();await a.mutate(project=>{const m=project.nodes[0].transform;if(${JSON.stringify(operation)}==='move'){m[12]+=3;m[13]+=2;}else{const original=[...m],angle=.37,c=Math.cos(angle),s=Math.sin(angle);for(let j=0;j<3;j++){m[j*4]=c*original[j*4]-s*original[j*4+1];m[j*4+1]=s*original[j*4]+c*original[j*4+1];}}});await a.settled();await a.view.renderReady();const elapsed=performance.now()-start;
+   const start=performance.now();await a.mutate(project=>{const m=project.nodes[0].transform;if(${jsLiteral(operation)}==='move'){m[12]+=3;m[13]+=2;}else{const original=[...m],angle=.37,c=Math.cos(angle),s=Math.sin(angle);for(let j=0;j<3;j++){m[j*4]=c*original[j*4]-s*original[j*4+1];m[j*4+1]=s*original[j*4]+c*original[j*4+1];}}});await a.settled();await a.view.renderReady();const elapsed=performance.now()-start;
    check(a.undoDepth()===p.depth+1,'movement must be one Undo');check(a.getModel().nodes.every((n,k)=>n.brep.data===p.breps[k]),'movement changed original BReps');if(i>=${warmups})samples.push(elapsed);await a.actions.undo();await a.settled();p.assert();
   }return {samples,detail:'Committed native ${operation} through drawn frame; exact Undo outside timing'};
  `);
@@ -56,13 +57,13 @@ exports.verifyModeling=async(win,{directory,files}={})=>{
   const p=window.__workflowSpeed,samples=[];for(let i=0;i<${warmups+count};i++){const start=performance.now(),proposal=await a.controller.preview({kind:'create',recipe:{type:'box',size:[12,9,4]},options:{id:'workflow-preview'}});await a.showPreview(proposal);await a.view.renderReady();if(i>=${warmups})samples.push(performance.now()-start);check(a.serialize()===p.before,'preview committed');a.cancel();await a.settled();p.assert();}return {samples,detail:'Native geometric proposal, validation and preview display; discard retains exact confirmed project/history'};
  `);
  for(const format of ['step','stl'])await measured('export.'+format,`
-  const p=window.__workflowSpeed,samples=[];for(let i=0;i<${warmups+count};i++){const start=performance.now(),result=await a.exportModel(${JSON.stringify(format)});check(result.data?.length>0,'empty export');if(i>=${warmups})samples.push(performance.now()-start);p.assert();}return {samples,detail:'Complete ${format.toUpperCase()} generation and actual local file write through existing export IPC; unchanged native/export quality'};
+  const p=window.__workflowSpeed,samples=[];for(let i=0;i<${warmups+count};i++){const start=performance.now(),result=await a.exportModel(${jsLiteral(format)});check(result.data?.length>0,'empty export');if(i>=${warmups})samples.push(performance.now()-start);p.assert();}return {samples,detail:'Complete ${format.toUpperCase()} generation and actual local file write through existing export IPC; unchanged native/export quality'};
  `);
  await measured('cold.reopen',`
   const p=window.__workflowSpeed,samples=[];for(let i=0;i<${coldCount};i++){await p.retire();const start=performance.now();await a.openProject();await a.settled();await a.view.renderReady();samples.push(performance.now()-start);check(a.serialize()===p.before,'worker-cold reopen changed source');p.depth=a.undoDepth();p.assert();}return {samples,detail:'Fresh native worker/kernel/cache; actual file reopen+validation+draw. OS filesystem/GPU caches not cleared.'};
  `,{cold:true});
  for(const format of ['step','stl'])await measured('cold.export.'+format,`
-  const p=window.__workflowSpeed,samples=[];for(let i=0;i<${coldCount};i++){await p.retire();const start=performance.now(),result=await a.exportModel(${JSON.stringify(format)});check(result.data?.length>0,'empty cold export');samples.push(performance.now()-start);p.assert();}return {samples,detail:'Fresh native worker/kernel/cache before full ${format.toUpperCase()} generation and actual file write. OS file cache uncontrolled.'};
+  const p=window.__workflowSpeed,samples=[];for(let i=0;i<${coldCount};i++){await p.retire();const start=performance.now(),result=await a.exportModel(${jsLiteral(format)});check(result.data?.length>0,'empty cold export');samples.push(performance.now()-start);p.assert();}return {samples,detail:'Fresh native worker/kernel/cache before full ${format.toUpperCase()} generation and actual file write. OS file cache uncontrolled.'};
  `,{cold:true});
  const exportDirectory=path.join(directory,'exports'),exportEvidence=[];
  for(const format of ['step','stl']){const names=fs.readdirSync(exportDirectory).filter(n=>n.endsWith('.'+format));if(names.length!==warmups+count+coldCount)throw Error('Actual '+format+' export count differs.');for(const filename of names){const bytes=fs.readFileSync(path.join(exportDirectory,filename));if(format==='step'&&!bytes.subarray(0,100).toString().includes('ISO-10303-21'))throw Error('Invalid exported STEP header.');const geometry=format==='stl'?exports.workflowStlSummary(bytes):null;exportEvidence.push({file:path.join(exportDirectory,filename),bytes:bytes.length,sha256:sha(bytes),...(geometry?{geometry}:{})});}}

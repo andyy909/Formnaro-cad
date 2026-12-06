@@ -1,4 +1,5 @@
 // Isolated acceptance entry. No production credentials or provider requests.
+const { jsLiteral } = require('../../backend/js-literal.cjs');
 const {app,BrowserWindow,ipcMain,session}=require('electron'),path=require('node:path');
 const source=path.resolve(__dirname,'../..'),directory=process.env.FORMNARO_PRACTICE_DIRECTORY;app.setPath('userData',path.join(directory,'profile'));app.setPath('sessionData',path.join(directory,'profile'));
 global.fetch=async()=>{throw Error('No cloud inference in this fixture');};
@@ -66,7 +67,7 @@ app.whenReady().then(async()=>{
    focused:win.isFocused(),focusLosses,converterPid:converter?.state()?.pid??null,errors:errors.filter(message=>!/WebGL.*CONTEXT_LOST/.test(message))
   };
   else if(m.action==='outside'||m.action==='resume'||m.action==='end'||m.action==='parent'){
-   const id={resume:'practice-pause',end:'practice-end',parent:'practice-main'}[m.action];const p=await run(id?`(()=>{const r=document.getElementById(${JSON.stringify(id)}).getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`:`(()=>{const r=document.querySelector('#canvas-host canvas').getBoundingClientRect();return {x:r.x+r.width*.5,y:r.y+r.height*.2}})()`);
+   const id={resume:'practice-pause',end:'practice-end',parent:'practice-main'}[m.action];const p=await run(id?`(()=>{const r=document.getElementById(${jsLiteral(id)}).getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`:`(()=>{const r=document.querySelector('#canvas-host canvas').getBoundingClientRect();return {x:r.x+r.width*.5,y:r.y+r.height*.2}})()`);
    win.show();win.focus();for(const type of ['mouseDown','mouseUp'])win.webContents.sendInputEvent({type,x:Math.round(p.x),y:Math.round(p.y),button:'left',clickCount:1});value=true;
   }else if(m.action==='focus'){win.show();win.focus();value=true;}
   else if(m.action==='escape'){win.show();win.focus();for(const type of ['keyDown','keyUp'])win.webContents.sendInputEvent({type,keyCode:'Escape'});value=true;}

@@ -1,8 +1,9 @@
+const { jsLiteral } = require('./js-literal.cjs');
 const fs=require('node:fs'),path=require('node:path');
 exports.verifySketchTools=async(win,{directory}={})=>{
  const checks=[],pause=()=>new Promise(r=>setTimeout(r,100)),run=code=>win.webContents.executeJavaScript(`(async()=>{const a=window.__cadTest,check=(v,m)=>{if(!v)throw Error(m)};${code}})()`);
- const field=(selector,value)=>run(`const e=document.querySelector(${JSON.stringify(selector)});check(e,'missing input '+${JSON.stringify(selector)});e.value=${JSON.stringify(value)};e.dispatchEvent(new Event('input'));`);
- const choose=(id,value)=>run(`const e=document.getElementById(${JSON.stringify(id)});e.value=${JSON.stringify(value)};e.dispatchEvent(new Event('change'));`);
+ const field=(selector,value)=>run(`const e=document.querySelector(${jsLiteral(selector)});check(e,'missing input '+${jsLiteral(selector)});e.value=${jsLiteral(value)};e.dispatchEvent(new Event('input'));`);
+ const choose=(id,value)=>run(`const e=document.getElementById(${jsLiteral(id)});e.value=${jsLiteral(value)};e.dispatchEvent(new Event('change'));`);
  async function proof(name,fn){fs.writeFileSync(path.join(directory,'tools-progress.json'),JSON.stringify({checks,pending:name}));if(typeof fn==='string')await run(fn);else await fn();checks.push(name);}
  async function mouse(x,y,drag){const locate=(x,y)=>run(`const b=document.getElementById('sketch-board'),p=b.createSVGPoint();p.x=${x};p.y=${-y};const q=p.matrixTransform(b.getScreenCTM());return {x:Math.round(q.x),y:Math.round(q.y)};`),p=await locate(x,y),end=drag?await locate(...drag):p;for(const type of ['mouseMove','mouseDown'])win.webContents.sendInputEvent({type,...p,button:'left',clickCount:1});win.webContents.sendInputEvent({type:'mouseMove',...end,button:'left'});win.webContents.sendInputEvent({type:'mouseUp',...end,button:'left',clickCount:1});await pause();}
  const direct=async(key,text)=>{await field('[data-direct-dimension='+key+']',text);await run(`document.querySelector('[data-apply-dimension=${key}]').click();`);};
