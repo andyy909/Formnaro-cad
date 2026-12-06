@@ -77,6 +77,16 @@ test('Cold mesh export of a disjoint uniform multicolor group skips the material
 });
 
 
+test('STEP assembly splits a disjoint uniform group into its sources without material booleans',async()=>{
+ const service=createCadService({oc});try{const a=service.nativeNode({type:'box',size:[10,10,10]},{id:'a',name:'Erster Koerper',color:'#225588'}),b=service.nativeNode({type:'box',size:[4,4,20]},{id:'b',name:'Zweiter Koerper',color:'#225588',transform:(()=>{const m=cadIdentity();m[12]=30;return m;})()});
+ const group={id:'group',kind:'cad',source:'group',name:'Gleichfarbige Gruppe',color:'#225588',solid:true,multicolor:true,transform:cadIdentity(),operation:'union',children:[a,b],brep:a.brep,stats:a.stats},project=await service.rebuild(createCadProject({nodes:[group]}));
+ const cutBuild=oc.BRepAlgoAPI_Cut.prototype.Build,commonBuild=oc.BRepAlgoAPI_Common.prototype.Build;let cuts=0,commons=0;
+ oc.BRepAlgoAPI_Cut.prototype.Build=function(...args){cuts++;return cutBuild.apply(this,args);};oc.BRepAlgoAPI_Common.prototype.Build=function(...args){commons++;return commonBuild.apply(this,args);};let output;
+ try{output=service.exportModel(project,{format:'step',stepAssembly:true});}finally{oc.BRepAlgoAPI_Cut.prototype.Build=cutBuild;oc.BRepAlgoAPI_Common.prototype.Build=commonBuild;}
+ const text=typeof output.data==='string'?output.data:new TextDecoder().decode(output.data);assert.match(text,/Erster Koerper/);assert.match(text,/Zweiter Koerper/);assert.equal(cuts,0,'Assembly export ran a material difference');assert.equal(commons,0,'Assembly export ran a material intersection');
+ }finally{service.dispose();}
+});
+
 test('Strictly separated export joins bodies without any boolean or pairwise intersections',()=>{
  const service=createCadService({oc}),common=oc.BRepAlgoAPI_Common,build=oc.BRepAlgoAPI_Fuse.prototype.Build;let commons=0,builds=0,combined;
  const wrapper=function(...args){commons++;return Reflect.construct(common,args,common);};Object.assign(wrapper,common);wrapper.prototype=common.prototype;

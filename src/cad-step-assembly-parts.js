@@ -1,4 +1,4 @@
-import { cadColorPartsNative } from './cad-analysis-native.js';
+import { cadColorPartsNative, cadExportPartsNative } from './cad-analysis-native.js';
 import { readCadBrep } from './cad-native-kernel.js';
 import { hasCurrentPartSurfaceGroups, partFaceColors } from './cad-part-properties.js';
 import { exportCadStep, isRigidStepPlacement } from './cad-step-io.js';
@@ -67,7 +67,10 @@ export function exportCadStepProjectAssembly(oc, project, nodes) {
         // Partition the final union against direct components only. Regions
         // are disjoint and retain the finished bores and cuts of each child.
         const children = node.children.map(child => ({ ...child, multicolor: false }));
-        const regions = cadColorPartsNative(oc, { ...node, children });
+        // Disjoint direct components with one style need no material Boolean
+        // partition; cadExportPartsNative validates the source volumes and
+        // keeps the finished-body partition only for overlapping sources.
+        const regions = cadExportPartsNative(oc, { ...node, children });
         if (regions.length > 1) {
           for (const region of regions) parts.push({ ...region, id });
           continue;

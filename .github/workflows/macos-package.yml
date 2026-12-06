@@ -45,7 +45,7 @@ jobs:
     runs-on: ${{ inputs.runner || 'macos-15' }}
     timeout-minutes: 150
     env:
-      FORMNARO_MACOS_REVISION: ${{ inputs.revision || (github.ref_name == 'macos-obj-fix' && 'r2') || 'r1' }}
+      FORMNARO_MACOS_REVISION: ${{ inputs.revision || (github.ref_name == 'macos-obj-fix' && 'r3') || 'r1' }}
       FORMNARO_MACOS_OUTPUT_ROOT: '${{ github.workspace }}/output'
       FORMNARO_MACOS_BUILD_ROOT: '${{ github.workspace }}/work/build'
     steps:
