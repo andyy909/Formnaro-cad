@@ -28,13 +28,13 @@ final class SavePanelTests: XCTestCase {
             if app.state != .runningForeground { app.activate() }
 
             let labels: [String: [String]] = [
-                "save": ["Save", "Sichern"],
+                "save": ["Save", "Sichern", "Speichern"],
                 "keep": ["Cancel", "Abbrechen"],
                 "replace": ["Replace", "Ersetzen"]
             ]
             let names = try XCTUnwrap(labels[command.action])
             var result: [String: String] = [:]
-            if let button = findButton(labels: names, keepingOverwriteDialog: command.action == "keep") {
+            if let button = findButton(app: app, labels: names, keepingOverwriteDialog: command.action == "keep") {
                 if command.screenshot {
                     let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
                     attachment.name = "Native Save Panel"
@@ -45,8 +45,6 @@ final class SavePanelTests: XCTestCase {
                 button.click()
             } else {
                 result["error"] = "Could not click \(names) in the native panel"
-                result["buttons"] = app.buttons.allElementsBoundByIndex.prefix(40)
-                    .map { "\($0.label)|\($0.identifier)|\($0.isHittable)" }.joined(separator: ";")
                 result["accessibilityTree"] = app.debugDescription
             }
             result["request"] = String(requestNumber)
@@ -56,26 +54,35 @@ final class SavePanelTests: XCTestCase {
         XCTFail("No shutdown message from the runtime test")
     }
 
-    /// The save panel may be exposed through the application under test or
-    /// through AppKit's out-of-process panel service.  Try both, and prefer a
-    /// hittable element.  The overwrite confirmation is a sheet on top of the
-    /// save panel, so its buttons are checked last for the "keep" action.
+    /// The native save panel is hosted by a separate AppKit service.  Its
+    /// accessibility tree can take several seconds to populate on a fresh
+    /// runner, so wait for the actual button instead of enumerating a stale
+    /// snapshot.  The overwrite confirmation is a sheet on top of the panel;
+    /// wait for its Replace button before looking for the Cancel button.
     @MainActor
-    private func findButton(labels: [String], keepingOverwriteDialog: Bool) -> XCUIElement? {
-        let predicate = NSPredicate(format: "label IN %@", labels)
-        let application = XCUIApplication(url: URL(fileURLWithPath: appBundlePath))
-        let matches = application.buttons.matching(predicate)
+    private func findButton(app: XCUIApplication, labels: [String], keepingOverwriteDialog: Bool) -> XCUIElement? {
         if keepingOverwriteDialog {
-            _ = application.buttons.matching(
-                NSPredicate(format: "label IN %@", ["Replace", "Ersetzen"])
-            ).firstMatch.waitForExistence(timeout: 7)
+            guard firstExisting(app: app, labels: ["Replace", "Ersetzen"], timeout: 45) != nil else {
+                return nil
+            }
+            return firstExisting(app: app, labels: labels, timeout: 15)
         }
-        let ordered = matches.allElementsBoundByIndex
-        if let hittable = (keepingOverwriteDialog ? ordered.reversed() : ordered).first(where: { $0.isHittable }) {
-            return hittable
-        }
-        if matches.firstMatch.waitForExistence(timeout: 10) {
-            return matches.firstMatch
+        return firstExisting(app: app, labels: labels, timeout: 45)
+    }
+
+    @MainActor
+    private func firstExisting(app: XCUIApplication, labels: [String], timeout: TimeInterval) -> XCUIElement? {
+        let deadline = Date().addingTimeInterval(timeout)
+        repeat {
+            for label in labels {
+                let element = app.buttons[label]
+                if element.exists && element.isHittable { return element }
+            }
+            Thread.sleep(forTimeInterval: 0.5)
+        } while Date() < deadline
+        for label in labels {
+            let element = app.buttons[label]
+            if element.exists { return element }
         }
         return nil
     }

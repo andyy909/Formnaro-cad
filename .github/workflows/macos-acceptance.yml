@@ -64,6 +64,8 @@ jobs:
         run: node scripts/verify-macos-package.mjs "$PACKAGE" --report work/macos-acceptance/verifikation.json
       - name: First start, profile, menu, theme and clean shutdown
         run: node scripts/test-macos-package-smoke.mjs "$PACKAGE" work/macos-acceptance/runtime
+      - name: Confirmed autosave, crash restart and corrupt project
+        run: node scripts/test-macos-recovery.mjs "$PACKAGE" work/macos-acceptance/recovery
       - name: Upload runtime evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -72,6 +74,8 @@ jobs:
           path: |
             work/macos-acceptance/runtime/*.json
             work/macos-acceptance/runtime/*.log
+            work/macos-acceptance/recovery/*.json
+            work/macos-acceptance/recovery/*.log
             work/macos-acceptance/verifikation.json
           if-no-files-found: ignore
           retention-days: 14
@@ -113,6 +117,7 @@ jobs:
           cd "$GITHUB_WORKSPACE"
           mkdir -p freecad-runtime
           ln -s "$package/Formnaro.app/Contents/Resources/freecad" freecad-runtime/macos
+          ln -s "$package/Formnaro.app/Contents/Resources/converter" converter/runtime-v010-macos
           npm ci
           npm run build
           npm run build:cad-app-proof
@@ -196,6 +201,7 @@ jobs:
           cd "$GITHUB_WORKSPACE"
           mkdir -p freecad-runtime
           ln -s "$package/Formnaro.app/Contents/Resources/freecad" freecad-runtime/macos
+          ln -s "$package/Formnaro.app/Contents/Resources/converter" converter/runtime-v010-macos
           npm ci
           npm run build
           npm run build:cad-app-proof

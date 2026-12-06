@@ -208,7 +208,7 @@ try {
     await rename(temporary, request);
     if (action === 'quit') return;
     const proof = await waitFor(() => uiResponse(response => response.request === String(number)),
-      35000, 'XCUITest to click ' + action).catch(async error => {
+      90000, 'XCUITest to click ' + action).catch(async error => {
         throw Error(error.message + '\nXCUITest log tail:\n' + await uiTail());
       });
     if (proof.error) {
@@ -243,7 +243,7 @@ try {
     return waitForPanel();
   };
   const finishExport = async () => {
-    await waitFor(() => evaluate("!document.getElementById('modal').open"), 20000, 'the export to finish');
+    await waitFor(() => evaluate("!document.getElementById('modal').open"), 45000, 'the export to finish');
     const unchanged = await evaluate(`(() => {
       const app = window.__cadTest, before = globalThis.__formnaroExportBefore;
       return before.model === app.serialize() && before.undo === app.undoDepth();
