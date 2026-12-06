@@ -19,7 +19,7 @@ Der Button startet den Import über ein eigenes Fusion-Ereignis außerhalb des B
 
 Dreh- und Schubgelenke erhalten als Anker eine fixierte, ausgeblendete Konstruktionslinie in einer eigenen Skizze der Wurzelkomponente. Fusion heftet das erste Vorkommen einer neuen Komponente automatisch an den Elternteil. Ist dieses Vorkommen ein Gelenkendpunkt, löst der Import die Heftung, sonst blockiert sie den Mechanismus. Die Schraubkopplung wird mit Einheiten als `360 deg` zu Steigung in `mm` angelegt.
 
-Fusion fährt ein Drehgelenk höchstens bis ±360° und wählt dabei den Winkel, der dem aktuellen am nächsten liegt. ±360° als Einzelbefehl ab 0° ändert daher nichts. Mehrere Umdrehungen entstehen über das gekoppelte Schubgelenk: Beim Schraubstock ergeben 21 mm Schlittenhub −2520° an der Spindel. Die Anschläge des Schubgelenks begrenzen damit auch die Spindel. Drehgrenzen über eine Umdrehung hinaus kann Fusion nicht darstellen; der Import meldet sie in `unenforced_limits`.
+Fusion fährt ein Drehgelenk höchstens bis ±360° und wählt dabei den Winkel, der dem aktuellen am nächsten liegt. ±360° als Einzelbefehl ab 0° ändert daher nichts. Mehrere Umdrehungen entstehen über das gekoppelte Schubgelenk: Beim Schraubstock ergeben 21 mm Schlittenhub −2520° an der Spindel. Die Anschläge des Schubgelenks begrenzen damit auch die Spindel. Kann Fusion eine Bewegungsgrenze nicht übernehmen, zeigt der Menüimport nach dem Öffnen das Gelenk und die betroffene Grenze an. Programmatische Aufrufer finden den Befund in `ImportResult.joints.unenforced_limits`.
 
 ## Abnahme
 

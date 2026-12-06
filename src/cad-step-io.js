@@ -16,8 +16,12 @@ export function joinStepStringLines(bytes) {
     length = 0;
   for (let index = 0; index < bytes.length; index++) {
     const byte = bytes[index];
+    let commentDelimiter = false;
     if (inComment) {
-      if (byte === 0x2a && bytes[index + 1] === 0x2f) inComment = false;
+      if (byte === 0x2a && bytes[index + 1] === 0x2f) {
+        inComment = false;
+        commentDelimiter = true;
+      }
     } else if (inString) {
       if (byte === 0x27) inString = false;
       else if (byte === 0x0a || byte === 0x0d) {
@@ -29,8 +33,16 @@ export function joinStepStringLines(bytes) {
         continue;
       }
     } else if (byte === 0x27) inString = true;
-    else if (byte === 0x2f && bytes[index + 1] === 0x2a) inComment = true;
+    else if (byte === 0x2f && bytes[index + 1] === 0x2a) {
+      inComment = true;
+      commentDelimiter = true;
+    }
     if (out) out[length++] = byte;
+    // Both bytes belong to the delimiter and cannot start another one.
+    if (commentDelimiter) {
+      index++;
+      if (out) out[length++] = bytes[index];
+    }
   }
   return out ? out.subarray(0, length) : bytes;
 }

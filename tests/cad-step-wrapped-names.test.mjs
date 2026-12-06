@@ -15,11 +15,11 @@ const decode = (bytes) => new TextDecoder().decode(bytes);
 test('joinStepStringLines removes line breaks only inside string literals', () => {
   const source =
     "#1 = PRODUCT(\n'\\X2\\\r\n0050\n00E4\\X0\\',\n  'It''s\nok','',(#2));\n" +
-    "/* a 'comment\nwith quote */ #2 = X('a\nb');\n";
+    "/* a 'comment\nwith quote *//*/ another 'comment\r\n */ #2 = X('a\nb');\n";
   assert.equal(
     decode(joinStepStringLines(encode(source))),
     "#1 = PRODUCT(\n'\\X2\\005000E4\\X0\\',\n  'It''sok','',(#2));\n" +
-      "/* a 'comment\nwith quote */ #2 = X('ab');\n",
+      "/* a 'comment\nwith quote *//*/ another 'comment\r\n */ #2 = X('ab');\n",
   );
 });
 
@@ -42,7 +42,8 @@ test('Long Unicode assembly and part names survive the STEP round trip', () => {
     // Reproduce a line break inside the hex sequence regardless of writer version.
     const wrapped = decode(bytes).replace(/(\\X2\\\s*[0-9a-f]{2})\s*(?=[0-9a-f]{2})/gi, '$1\r\n');
     assert.ok(/\\X2\\\s*[0-9a-f]{2}\r\n[0-9a-f]{2}/i.test(wrapped), 'Die Testdaten enthalten einen Hex-Umbruch.');
-    const [root] = importCadStepAssembly(oc, encode(wrapped));
+    const withComment = wrapped.replace('DATA;', "DATA;\r\n/*/ A comment with an apostrophe ' */\r\n");
+    const [root] = importCadStepAssembly(oc, encode(withComment));
     assert.equal(root.name, names.root);
     assert.equal(root.children[0].name, names.group);
     assert.equal(root.children[0].children[0].name, names.part);

@@ -5,6 +5,7 @@ aus, sodass der Import wie das bisherige Skript außerhalb des Befehlskontexts
 läuft und sein neues Dokument nicht an die Transaktion des aktiven Designs
 gebunden ist.
 """
+import math
 from pathlib import Path
 import traceback
 
@@ -40,12 +41,31 @@ def show_error(ui, error, detail=False):
 
 
 def run_import(app, run):
-    """Führt den Import aus und meldet jeden Fehler in Fusion statt ihn zu verschlucken."""
+    """Führt den Import aus und zeigt Fehler und unwirksame Bewegungsgrenzen an."""
     try:
-        return run()
+        result = run()
     except Exception as error:
         show_error(app.userInterface, error)
         return None
+
+    limits = getattr(result.joints, "unenforced_limits", ()) if result is not None else ()
+    if limits:
+        details = []
+        for limit in limits:
+            name = result.joints[limit["jointId"]].name
+            bound = "Untergrenze" if limit["bound"] == "min" else "Obergrenze"
+            value = limit["requested"]
+            unit = " mm"
+            if limit["kind"] == "revolute":
+                value = math.degrees(value)
+                unit = "°"
+            details.append(f"{name}, {bound} {value:.9g}{unit}")
+        app.userInterface.messageBox(
+            "Das Paket wurde importiert. Fusion hat folgende Bewegungsgrenzen nicht übernommen.\n\n"
+            + "\n".join(details),
+            MESSAGE_TITLE,
+        )
+    return result
 
 
 def resource_folder():

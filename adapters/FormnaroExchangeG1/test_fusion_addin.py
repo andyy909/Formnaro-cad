@@ -1,4 +1,5 @@
 import json
+import math
 from pathlib import Path
 from types import SimpleNamespace
 import unittest
@@ -7,6 +8,7 @@ from unittest.mock import patch
 import FormnaroExchangeG1
 import fusion_addin
 from fusion_addin import COMMAND_ID, EVENT_ID, PANEL_ID, WORKSPACE_ID, AddInState
+from fusion_joints import JointResult
 
 HERE = Path(__file__).resolve().parent
 
@@ -167,6 +169,37 @@ class AddInTests(unittest.TestCase):
         deliver(self.app)
         self.assertEqual(self.imports, ["import", "import"])
         self.assertEqual(self.app.messages, [])
+
+    def test_import_warns_about_unenforced_limits(self):
+        joints = JointResult()
+        joints["spindle"] = SimpleNamespace(name="Spindel")
+        joints["slide"] = SimpleNamespace(name="Schlitten")
+        joints.unenforced_limits.extend([
+            {"jointId": "spindle", "kind": "revolute", "bound": "min", "requested": -14 * math.pi},
+            {"jointId": "slide", "kind": "prismatic", "bound": "max", "requested": 21},
+        ])
+        self.start(lambda: FormnaroExchangeG1.ImportResult({}, joints))
+
+        click(self.app)
+        self.assertEqual(self.app.messages, [])
+        deliver(self.app)
+
+        self.assertEqual(len(self.app.messages), 1)
+        title, message = self.app.messages[0]
+        self.assertEqual(title, "Formnaro CAD-Austausch")
+        self.assertIn("Paket wurde importiert", message)
+        self.assertIn("Spindel", message)
+        self.assertIn("Untergrenze -2520°", message)
+        self.assertIn("Schlitten", message)
+        self.assertIn("Obergrenze 21 mm", message)
+
+    def test_import_without_unenforced_limits_has_no_warning(self):
+        for joints in ({}, JointResult()):
+            with self.subTest(joints=type(joints)):
+                self.start(lambda: FormnaroExchangeG1.ImportResult({}, joints))
+                click(self.app)
+                deliver(self.app)
+                self.assertEqual(self.app.messages, [])
 
     def test_import_error_is_shown_in_fusion(self):
         def failing():
