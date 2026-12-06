@@ -206,7 +206,7 @@ for (const name of names) {
   const conversionReport = response.report;
   entry.report = summarizeReport(conversionReport, response);
   entry.step = {bytes: fs.statSync(step).size, sha256: response.step_sha256 ?? sha(step)};
-  const imported = run(freecadCmd, [worker, step], {timeout: 600000});
+  const imported = run(freecadCmd, [worker, step], {timeout: 600000, cwd: caseDir});
   entry.freecad = {
     status: imported.status,
     stdout: (imported.stdout ?? '').trim().split('\n').slice(-10),

@@ -121,12 +121,10 @@ jobs:
           sw_vers
           test "$(uname -m)" = arm64
       - name: Download and verify the published r3 reference
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p work/reference
-          gh release download v0.157.1-macos-r3 --repo andyy909/Formnaro-cad \
-            --pattern Formnaro-v0.157.1-r3-macOS-arm64.zip --dir work/reference --clobber
+          curl -L --fail --silent --show-error --retry 8 --retry-all-errors --retry-delay 3 \
+            -o work/reference/Formnaro-v0.157.1-r3-macOS-arm64.zip "$REFERENCE_URL"
           cd work/reference
           printf '%s  %s\n' "$REFERENCE_SHA256" Formnaro-v0.157.1-r3-macOS-arm64.zip | shasum -a 256 -c
           ditto -x -k Formnaro-v0.157.1-r3-macOS-arm64.zip unpacked
