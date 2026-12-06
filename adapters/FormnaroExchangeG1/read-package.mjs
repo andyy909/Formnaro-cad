@@ -11,11 +11,57 @@ const PROTOCOL_VERSION = 1;
 
 // The project tree stays exactly as the checked package exposed it. Leaves
 // carry the validated Formnaro occurrence identity and its verified anchor path;
-// the Python caller maps the world transform once into local placements.
+// registered v2 groups additionally carry their stable id and world matrix.
+// The Python caller maps the world transform once into local placements.
 function componentPlan(node) {
-  if (node.children) return { name: node.name, children: node.children.map(componentPlan) };
+  if (node.children) {
+    const plan = { name: node.name };
+    if (node.groupId !== undefined) {
+      plan.groupId = node.groupId;
+      plan.worldTransform = node.worldTransform;
+    }
+    plan.children = node.children.map(componentPlan);
+    return plan;
+  }
   const { name, definitionId, definitionName, occurrenceId, occurrencePath, worldTransform } = node;
   return { name, definitionId, definitionName, occurrenceId, occurrencePath, worldTransform };
+}
+
+// Manifest group matrices are stored as four rows; the tree protocol uses the
+// manifest's own flat column-major convention (X/Y/Z in columns 0/1/2,
+// translation in column 3, last row [0,0,0,1]).
+function groupWorldTransform(rows) {
+  return Array.from({ length: 4 }, (_, column) => Array.from({ length: 4 }, (_, row) => rows[row][column])).flat();
+}
+
+// A v2 group names one exported leaf and the positive distance to its group
+// ancestor. Resolve both anchor fields against the validated tree and attach
+// the stable group id plus world matrix to exactly that container. Names are
+// never used as identity, and two records may not claim the same container.
+function annotateGroups(tree, groups) {
+  if (!groups.length) return;
+  const leaves = new Map(),
+    claimed = new Set();
+  function visit(node, ancestors) {
+    if (node.children) {
+      node.children.forEach((child) => visit(child, [...ancestors, node]));
+      return;
+    }
+    leaves.set(node.occurrenceId, ancestors);
+  }
+  tree.forEach((node) => visit(node, []));
+  for (const group of groups) {
+    const ancestors = leaves.get(group.anchorOccurrenceId);
+    if (!ancestors) throw Error('Gruppenanker fehlt im geprüften STEP-Baum (' + group.id + ').');
+    if (group.ancestorLevels > ancestors.length)
+      throw Error('Gruppenanker überschreitet die Baumtiefe im geprüften STEP-Baum (' + group.id + ').');
+    const container = ancestors[ancestors.length - group.ancestorLevels];
+    if (claimed.has(container))
+      throw Error('Doppelter Gruppenpfad im geprüften STEP-Baum (' + group.id + ').');
+    claimed.add(container);
+    container.groupId = group.id;
+    container.worldTransform = groupWorldTransform(group.worldTransform);
+  }
 }
 
 // Keep the definition order deterministic and independent of every package
@@ -97,15 +143,17 @@ try {
   await checkWorkDirectory(directory);
   const bytes = await readArchive(path);
   const oc = await loadCadKernel({ print: () => {}, printErr: () => {} });
-  const { tree } = await importCadExchangePackage(oc, bytes);
+  const { tree, manifest } = await importCadExchangePackage(oc, bytes);
+  annotateGroups(tree, manifest.groups ?? []);
   const definitions = await writeDefinitionSteps(oc, tree, directory);
   process.stdout.write(
     JSON.stringify({
       version: PROTOCOL_VERSION,
       nodes: tree.map(componentPlan),
       definitions,
-      joints: [],
-      screwDrives: [],
+      joints: manifest.joints ?? [],
+      screwDrives: manifest.screwDrives ?? [],
+      fixedBaseId: manifest.fixedBaseId ?? null,
     }),
   );
 } catch (error) {
