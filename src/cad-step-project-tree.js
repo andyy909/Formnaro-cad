@@ -33,7 +33,7 @@ function folderOfPart(folders, nodes, part) {
   return { folderId, chain };
 }
 
-export function cadStepProjectTree(project, parts) {
+export function cadStepProjectTree(project, parts, groups = new Set()) {
   if (!project || typeof project !== 'object' || !Array.isArray(project.nodes) || !Array.isArray(project.folders))
     invalid('Ungültiges CAD-Projekt für den STEP-Exportbaum.');
   if (!Array.isArray(parts) || !parts.length) invalid('STEP-Exportbaum benötigt mindestens ein sichtbares Teil.');
@@ -56,11 +56,21 @@ export function cadStepProjectTree(project, parts) {
   // folder. The latter keeps ancestors that only exist for a nested selection
   // while pruning folders whose entire content was filtered out.
   const directParts = new Map(),
-    usedFolders = new Map();
+    usedFolders = new Map(),
+    directGroups = new Map();
   for (const [partIndex, part] of parts.entries()) {
     const { folderId, chain } = folderOfPart(folders, nodes, part),
-      siblings = directParts.get(folderId) ?? [];
-    siblings.push(partIndex);
+      siblings = directParts.get(folderId) ?? [],
+      leaf = { partIndex };
+    if (groups.has(part.id)) {
+      let group = directGroups.get(part.id);
+      if (!group) {
+        group = { name: nodes.get(part.id).name, children: [] };
+        directGroups.set(part.id, group);
+        siblings.push(group);
+      }
+      group.children.push(leaf);
+    } else siblings.push(leaf);
     directParts.set(folderId, siblings);
     for (const id of chain) usedFolders.set(id, (usedFolders.get(id) ?? 0) + 1);
   }
@@ -70,9 +80,9 @@ export function cadStepProjectTree(project, parts) {
   const buildFolder = (folder, depth) => {
     if (depth > MAX_STEP_TREE_LEVELS) invalid(`STEP-Exportbaum überschreitet ${MAX_STEP_TREE_LEVELS} Ebenen.`);
     const node = { name: folder.name, children: [] };
-    for (const partIndex of directParts.get(folder.id) ?? []) {
+    for (const entry of directParts.get(folder.id) ?? []) {
       if (depth + 1 > MAX_STEP_TREE_LEVELS) invalid(`STEP-Exportbaum überschreitet ${MAX_STEP_TREE_LEVELS} Ebenen.`);
-      node.children.push({ partIndex });
+      node.children.push(entry);
     }
     for (const child of childFolders.get(folder.id) ?? [])
       if (usedFolders.has(child.id)) node.children.push(buildFolder(child, depth + 1));
@@ -83,7 +93,7 @@ export function cadStepProjectTree(project, parts) {
   const name = typeof project.name === 'string' && project.name.trim() ? project.name : 'Baugruppe';
   if (name.length > 1000) invalid('Ungültiger STEP-Baugruppenname.');
   const root = { name, children: [] };
-  for (const partIndex of directParts.get(null) ?? []) root.children.push({ partIndex });
+  for (const entry of directParts.get(null) ?? []) root.children.push(entry);
   for (const folder of childFolders.get(null) ?? [])
     if (usedFolders.has(folder.id)) root.children.push(buildFolder(folder, 2));
   return root;

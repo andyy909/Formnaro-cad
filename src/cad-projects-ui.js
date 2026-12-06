@@ -13,7 +13,7 @@ export function createCadProjectsUI({
 }) {
   let release = () => {},
     generation = 0;
-  function attachTabletTransfer(dialog, after) {
+  function attachTabletTransfer(dialog, after, { quick = false } = {}) {
     if (!desktop?.beginTabletTransfer) return;
     const panel = dialog.ownerDocument.createElement('details');
     panel.innerHTML =
@@ -38,6 +38,15 @@ export function createCadProjectsUI({
     qr.width = 284;
     qr.hidden = true;
     status.before(qr);
+    if (quick) {
+      panel.querySelector('summary').textContent = 'Verbindungseinstellungen';
+      $('allow-live').checked = true;
+      const actions = dialog.ownerDocument.createElement('div');
+      actions.className = 'project-shortcuts';
+      actions.append(begin, copy);
+      after.append(qr, status, actions);
+    }
+    const active = () => dialog.open && panel.isConnected;
     let qrTimer,
       knownTimer,
       lastKnown,
@@ -56,18 +65,18 @@ export function createCadProjectsUI({
       { once: true },
     );
     async function refreshKnown() {
-      if (!panel.isConnected) {
+      if (!active()) {
         clearInterval(knownTimer);
         return;
       }
-      if (!panel.open || !desktop.tabletKnown || readingKnown) return;
+      if ((!quick && !panel.open) || !desktop.tabletKnown || readingKnown) return;
       readingKnown = true;
       try {
         const info = await desktop.tabletKnown();
         remembered.hidden = !info.available;
         if (!lastKnown) {
           $('remember').checked = info.enabled;
-          if (info.host && address.options.length) address.value = info.host;
+          if (Array.from(address.options).some((option) => option.value === info.host)) address.value = info.host;
         }
         const snapshot = JSON.stringify(info);
         if (snapshot === lastKnown) return;
@@ -102,55 +111,71 @@ export function createCadProjectsUI({
       }
     }
     if (desktop.tabletKnown) knownTimer = setInterval(() => void safe(refreshKnown), 1500);
-    panel.addEventListener('toggle', () => {
-      if (panel.open && !address.options.length)
-        void safe(async () => {
-          const addresses = await desktop.tabletAddresses();
-          for (const ip of addresses) {
-            const option = new Option(ip, ip);
-            address.add(option);
-          }
-          begin.disabled = !addresses.length;
-          if (begin.disabled) status.textContent = 'PC mit einem lokalen WLAN oder Netzwerkkabel verbinden.';
-          await refreshKnown();
+    async function loadAddresses() {
+      const addresses = await desktop.tabletAddresses();
+      if (!active()) return;
+      address.replaceChildren(...addresses.map((ip) => new Option(ip, ip)));
+      begin.disabled = !address.options.length;
+      if (begin.disabled) status.textContent = 'PC mit einem lokalen WLAN oder Netzwerkkabel verbinden.';
+      await refreshKnown();
+    }
+    async function beginTransfer() {
+      if (!active() || !address.value || begin.disabled) return;
+      begin.disabled = copy.disabled = true;
+      clearQr();
+      if (quick) status.textContent = 'QR-Code wird erzeugt …';
+      try {
+        const result = await desktop.beginTabletTransfer({
+          bind: address.value,
+          allowProvider: $('allow-ai').checked,
+          allowLive: $('allow-live').checked,
+          allowAgent: $('allow-agent').checked,
+          remember: $('remember').checked,
         });
-    });
-    begin.onclick = () =>
-      safe(async () => {
-        begin.disabled = copy.disabled = true;
-        clearQr();
-        try {
-          const result = await desktop.beginTabletTransfer({
-            bind: address.value,
-            allowProvider: $('allow-ai').checked,
-            allowLive: $('allow-live').checked,
-            allowAgent: $('allow-agent').checked,
-            remember: $('remember').checked,
-          });
-          await refreshKnown();
-          if (result.qr) {
-            qr.src = result.qr;
-            qr.hidden = false;
-            qrTimer = setTimeout(
-              () => {
-                clearQr();
-                copy.disabled = true;
-                status.textContent = 'Kopplungscode abgelaufen. Einen neuen Code erzeugen.';
-              },
-              Math.max(0, result.expires - Date.now()),
-            );
-          }
-          status.textContent =
-            'Ziel „' +
+        if (!active()) return;
+        await refreshKnown();
+        if (!active()) return;
+        if (result.qr) {
+          qr.src = result.qr;
+          qr.hidden = false;
+          qrTimer = setTimeout(
+            () => {
+              clearQr();
+              copy.disabled = true;
+              status.textContent = 'Kopplungscode abgelaufen. Einen neuen Code erzeugen.';
+            },
+            Math.max(0, result.expires - Date.now()),
+          );
+        }
+        status.textContent = quick
+          ? result.qr
+            ? 'QR-Code gilt zwei Minuten.'
+            : 'Kopplungscode kopieren und am Tablet eingeben.'
+          : 'Ziel „' +
             result.target.name +
             '“. ' +
             (result.qr ? 'QR scannen oder ' : '') +
             'Code kopieren und in Formano Mini einfügen. Zwei Minuten zum Koppeln.';
-          copy.disabled = false;
-        } finally {
-          begin.disabled = false;
-        }
+        copy.disabled = false;
+      } catch (error) {
+        if (!quick) throw error;
+        if (active()) status.textContent = error.message;
+      } finally {
+        begin.disabled = false;
+      }
+    }
+    if (quick) {
+      status.textContent = 'QR-Code wird erzeugt …';
+      void safe(async () => {
+        await loadAddresses();
+        await beginTransfer();
       });
+    } else {
+      panel.addEventListener('toggle', () => {
+        if (panel.open && !address.options.length) void safe(loadAddresses);
+      });
+    }
+    begin.onclick = () => safe(beginTransfer);
     copy.onclick = () =>
       safe(async () => {
         await desktop.copyTabletTransferCode();
@@ -166,6 +191,19 @@ export function createCadProjectsUI({
         await refreshKnown();
       });
     $('inbox').onclick = () => safe(() => desktop.openTabletInbox());
+  }
+  function openTabletPairing() {
+    ++generation;
+    release();
+    modal(
+      'Tablet koppeln',
+      '<div id="tablet-pairing-code"><p>Am Tablet „CAD-Projekt → Mit PC verbinden → QR scannen“ öffnen.</p></div>',
+    );
+    const code = document.getElementById('tablet-pairing-code');
+    attachTabletTransfer(code.closest('dialog'), code, { quick: true });
+  }
+  function closeTabletPairing() {
+    document.getElementById('tablet-pairing-code')?.closest('dialog')?.close();
   }
   async function show() {
     const ticket = ++generation;
@@ -385,5 +423,5 @@ export function createCadProjectsUI({
       $('projects-files').append(note);
     }
   }
-  return { show };
+  return { show, openTabletPairing, closeTabletPairing };
 }

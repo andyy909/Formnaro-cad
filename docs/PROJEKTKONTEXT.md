@@ -7,66 +7,47 @@ jeweiligen gewählten Körper. Gleichnamige Teile können verschiedene
 Nummern tragen. Nummern benötigen Projekt-/Bibliotheksformat 35. Ältere
 Dateien und die bisherigen Material-/Farbformate öffnen weiterhin.
 
+2026-11-22 Die beiden Windows-Ausgaben Mini Mesh und Mini CAD werden im
+aktiven Quellstand und in der Windows-CI nicht mehr geführt. `mini/` enthält
+den Web-Build und die Gradle-App für Android. Das Hauptprogramm behält seine
+Windows- und Linux-Prüfgruppen. Frühere Stände sind in der Git-Historie erreichbar.
+
+## CAD-Vereinigung und Kernfehler (verbindlich)
+
+`cadFuseMany` zerlegt mehrkörperige Verbünde in Einzelkörper und clustert sie über
+native Grenzen. Jede Boolesche Vereinigung in `cadFuseMany` hat genau einen Körper
+je Seite. Paare ohne Kontakt bleiben getrennt und kommen unverändert in den
+Ergebnisverbund. Für jede Vereinigung gelten zwei notwendige Bedingungen mit 1e-6
+Toleranz: Das native Volumen liegt zwischen größerem Operanden und Operandsumme,
+und der Körper bleibt in den Operandgrenzen. Die Toleranz deckt den OCCT-Abstand
+von 1e-7 mm gekrümmter Flächen. Der Überlapp selbst wird nicht nachgemessen.
+Vereinigungen werden nie per Fuzzy-Toleranz repariert, nur über die exakte duale
+Mengenidentität.
+
+Passt die duale Rechnung nach einem ungültigen Fuse nicht mehr ins Speicherbudget,
+meldet der Kern `retryExactUnion`. Der Worker-Client ersetzt den Worker nach den
+laufenden Aufträgen und wiederholt den Auftrag mit der dualen Rechnung zuerst. Die
+Schlüssel gelten auch für `initialize`, damit gespeicherte Gruppen wieder öffnen.
+Aufträge mit Host-Rückfragen werden nicht wiederholt. Je Auftrag sind vier
+Wiederholungen erlaubt.
+
+Ein WebAssembly-Trap oder embind-Fehler (`cad-kernel-fatal.js`) sperrt den Kern und
+ersetzt den Worker. Fehlgeschlagene Aufträge oberhalb der Ruhestandsschwelle
+ersetzen ihn ebenfalls. Bestätigtes Modell, Quellen, Sperren und Undo bleiben
+unverändert.
+
+Boolesche Builder geben ihren Arbeitsspeicher nur über `Clear()` frei. Der
+Kern-Loader ruft `Clear()` deshalb bei jedem `delete()` eines `BRepAlgoAPI_Algo`
+auf, außer auf einem gesperrten Kern. `cadBoolean` löscht den Builder direkt nach
+`Shape()`. Bekannte Grenze: Braucht eine einzelne Rechnung mit einem großen
+STL-Rekonstrukt mehr als das 2-GB-Budget, endet sie mit `CAD_MEMORY_BUDGET`.
+Tests: `tests/cad-boolean-memory.test.mjs`.
+
+2026-11-16 KI-Labor: Wiedergabe-Vertrag (verbindlich). Eine Wiedergabe führt gespeicherte Laborläufe ohne Anbieteranfrage erneut aus; nur die Modellantworten werden ersetzt, die Anwendung rechnet, prüft und bewertet vollständig neu. Das Original-Ausgangsmodell wird je Lauf als record.fixture gespeichert (Projekt, SHA-256, Ausgangsrevision, Objektbezüge, Herkunft) und vor der ersten Modellanfrage geprüft; fehlende oder abweichende Ausgangsdaten ergeben ausdrücklich not-comparable statt eines scheinbaren Ergebnisses. Das Transcript (Version 2) trägt Antworten, Fixture und transcriptHash; der Bericht (Version 3) trägt je Lauf sourceRunId, replayRunId, transcriptHash, fixtureHash, fixtureOrigin und ggf. earlyStop. Verglichen werden alle entscheidungsrelevanten Rückmeldungen je Runde (tool-result, format-feedback, practice-ui-feedback inklusive der tatsächlich übermittelten Messwerte); flüchtig sind nur Zeiten, Dateipfade, Bilder und die Kennung des frischen Übungsfensters. Eine Abweichung vor der nächsten gespeicherten Antwort stoppt die Wiedergabe früh (REPLAY_EARLY_DIVERGENCE, earlyStop, unusedResponses größer 0); ist kein Ereigniskanal angeschlossen, bleibt es beim Nachher-Vergleich; fehlende erwartete Rückmeldungen werden bei angeschlossenem Kanal als Abweichung behandelt. Eine Wiedergabe ist nie ein Modellerfolg: Modellkennung replay:<modell>, 0 Tokens, exakte Modellidentität nie erfüllt. Der Replay-Marker wird bei der Record-Erzeugung gespeichert und sperrt auch nach Neustart ein Replay eines Replays. Jede Wiedergabe schreibt einen eigenen Bericht <directory>/<seriesId>/Wiedergabe-<replayId>.json; frühere Berichte bleiben bytegleich. Infrastrukturfehler (auch beim Anlegen der Wiedergabe-Instanz, LAB_INFRASTRUCTURE_FAILED, LAB_STORAGE_FAILED und die Klassifikation eines vorhandenen Laufprotokolls) brechen die Serie nicht ab: abgeschlossene Läufe bleiben erhalten, der Bericht wird als unvollständig gekennzeichnet (incomplete, incompleteReason, infrastructureErrors); unbekannte Programmfehler bleiben sichtbar. Details: docs/KI-LABOR-WIEDERGABE.md; CI-Aufnahme: docs/KI-LABOR-0.3-CI-EMPFEHLUNG.md. Tests: tests/ai-lab-replay.test.cjs und tests/repin-benchmark-suites.test.mjs; Änderungen an gepinnten Dateien (u. a. backend/ai-diagnostics.cjs) erfordern kontrolliertes Repin, Änderungen an backend/ai-lab-replay.cjs nicht.
+
 Die Hilfe bietet „Formnaro über PayPal unterstützen“ auf Deutsch und
 Englisch. Der vorhandene Desktop-Linkdienst öffnet die feste öffentliche
 Spendenseite erst nach einem Klick im Standardbrowser.
-
-## Wiederverwendbare Bauteildefinitionen
-
-Ein einfaches projektinternes Teil kann als wiederverwendbare Definition
-(`componentDefinitions`) mit stabiler Kennung (`definitionId`) angelegt und
-im Projekt über seine Kennung wiedergefunden werden. Platzierungen
-referenzieren die `definitionId`. Gleichnamige Fremdteile ohne diese
-Definition (oder mit anderer Definition) besitzen eine eigene Identität.
-Projekte mit Bauteildefinitionen verlangen Format 36. Projekte ohne
-Definitionen behalten ihr bisheriges Mindestformat.
-
-## Assoziative Mittelpunktmarken, Mittellinien und Maßtoleranzen (Format 37)
-
-Im Zeichnungsblatt können projizierte Kreise und Kreisbögen mit einer
-assoziativen Mittelpunktmarke (`kind: 'centermark'`, `curveReferences`)
-versehen werden. Zwei Kreismitten derselben Ansicht lassen sich durch eine
-längenverstellbare Mittellinie (`kind: 'centerline'`, editierbare Überstände)
-verbinden. An Längen-, Durchmesser-, Radius- und Abstandsmaßen können obere
-und untere Abweichungen (`tolerance: { upper, lower, mode }`) angegeben
-werden (`deviation` mit Nennmaß und Vorzeichen oder `limits` mit aktuellen
-Grenzmaßen, die bei Modelländerungen mitwandern). Marken, Mittellinien und
-Grenzmaße wandern bei Verschiebung der Bohrungen/Kanten mit den neuen Mitten
-mit und werden bei entfallenen Bezügen als `unresolved` markiert.
-Widersprüchliche oder negative Grenzmaße werden abgewiesen. SVG- und PDF-Export
-zeichnen Achsenkreuze, genormte Strich-Punkt-Linien bzw. tolerierte Maßtexte in
-Papierkoordinaten; der DXF-Export erzeugt sie 1:1 in Modellkoordinaten auf dem
-Layer `ANNOTATIONS` (Linetype `CENTER` für Mittellinien). Projekte mit
-Mittelpunktmarke, Mittellinie oder Maßtoleranz verlangen Format 37. Ältere
-Blätter ohne diese Angaben behalten ihr bisheriges Mindestformat.
-
-## Detailansichten mit eigenem Papiermaßstab (Format 38)
-
-Eine Zeichnungsansicht kann als Detail (`kind: 'detail'`) einen kreisförmigen
-Ausschnitt einer vorhandenen Hauptansicht referenzieren
-(`cutout: { sourceViewId, center, radius }`) und einen eigenen Papiermaßstab
-(`scale`) tragen. Die Detailkurven werden aus den exakten analytischen Kurven
-der Quellansicht abgeleitet, auf den Ausschnitt begrenzt (Gerade, Kreis,
-Kreisbogen, Linienzug sowie vollständig innenliegende Ellipsen und Béziers)
-und um die Ausschnittmitte lokalisiert. Die Quellenzuordnung
-(`sourceReferences`) bleibt dabei erhalten. Ein Detail plant keine eigene
-native Projektion: Verschieben der Hauptansicht oder Ändern des Blattmaßstabs
-stapelt keinen zweiten Faktor. SVG/PDF geben den Ausschnitt mit dem
-Detailmaßstab in Papiermillimetern aus (beispielsweise Ø6 bei 2:1 als 12 mm),
-während DXF die Modellgeometrie weiterhin 1:1 führt (6 mm). Eine fehlende
-Quellansicht oder ein ungültiger Ausschnitt wird als Problem gemeldet und
-sperrt den Export. Projekte mit Detailansicht oder eigenem Ansichtsmaßstab
-verlangen Format 38; ältere Zeichnungsdateien ohne diese Angaben behalten ihr
-bisheriges Mindestformat.
-
-## Gespeicherte Reparaturfassungen (Format 38)
-
-Eine akzeptierte Netzreparatur kann als Herkunfts- und Ergebnisnachweis an
-einem CAD-Körper gespeichert werden (`metadata.meshRepair`, Herkunfts- und
-Ergebnis-Hash, Schwelle, Stichprobe und Prüfergebnis). Solche Projekte
-verlangen ebenfalls Projektformat 38; eine Reparaturfassung ist nur an
-CAD-Körpern zulässig, nicht an reinen Netzen. Ältere Projektdateien ohne
-diesen Nachweis behalten ihr bisheriges Mindestformat.
 
 ## Gespeicherte Kantenschritte ändern
 

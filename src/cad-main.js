@@ -10,6 +10,7 @@ import { createUiHelpers } from './app/ui-helpers.js';
 import {bindCadAboutLinks, showCadAbout} from './cad-about.js';
 import aboutLinks from '../backend/about-links.json';
 import {mountCadWelcome} from './cad-welcome.js';
+import {mountPortableAISetup} from './portable-ai-setup.js';
 import {configureModelCheckStorage,readModelCheckConfig,saveModelCheckConfig,MODEL_CHECK_CONFIG_KEY} from './ai-model-check-config.js';
 import { createOrcaDialog } from './cad-orca-dialog.js';
 import {createCadAutomationSession} from './cad-automation-session.js';
@@ -106,6 +107,9 @@ import {exchangeMainFile} from './exchange-formats.js';
 
 import {createCadProjectsUI} from './cad-projects-ui.js';
 import {createCadTabletPartUI} from './cad-tablet-part-ui.js';
+import {createCadTabletFaceUI} from './cad-tablet-face-ui.js';
+import {cadSketchExpression,resolveCadSketch} from './cad-sketch.js';
+import {resolveSketchProfile} from './sketch-profile.js';
 
 import {createCadIsolation,cadPermanentlyVisible} from './cad-isolation.js';
 
@@ -186,7 +190,7 @@ const packFiles=createFnpackFiles(window.offlinecadDesktop);
 const recoveryEncoder=window.offlinecadDesktop?.changeRecoveryData?createCadRecoveryEncoder():null;
 const recovery=createFnpackRecovery({desktop:window.offlinecadDesktop,storage,files:packFiles,legacy:createCadRecovery(storage),getProject:()=>controller.readSnapshot(),preferPack:()=>preferredProjectFormat==='fnpack'||cadProjectNeedsPackage(controller.readSnapshot())});
 
-let tabletPartUI,tabletSketchUI,partPropertiesUI,jointsUI,sketchUI,modelingUI,advancedFreeCADUI,drawingUI,projectParametersUI,meshTools,meshExtras,meshCopyUI,meshSelectionUI,meshInspectorUI,meshRepairUI,meshReduceUI,meshRemeshUI,meshSmoothUI,meshSculptUI,meshEraseFillUI,meshMakeSolidUI,meshHollowUI,meshFeaturesUI,meshHoleFillUI,workplaneUI,modalSequence=0;
+let tabletPartUI,tabletSketchUI,tabletFaceUI,partPropertiesUI,jointsUI,sketchUI,modelingUI,advancedFreeCADUI,drawingUI,projectParametersUI,meshTools,meshExtras,meshCopyUI,meshSelectionUI,meshInspectorUI,meshRepairUI,meshReduceUI,meshRemeshUI,meshSmoothUI,meshSculptUI,meshEraseFillUI,meshMakeSolidUI,meshHollowUI,meshFeaturesUI,meshHoleFillUI,workplaneUI,modalSequence=0;
 
 const fontLibrary=createCadFontLibrary(storage);
 
@@ -222,7 +226,7 @@ const progress=document.createElement('button');progress.id='cad-cancel';progres
 const {toast,safe,modal,download,setBusy}=createUiHelpers({$,t,errorReporter,beforeModal:()=>{profileExport?.cancel();cornerSession?.finish();freecadImportReader?.dispose();freecadImportReader=null;meshHoleFillUI?.close();meshRepairUI?.close();meshReduceUI?.close();meshRemeshUI?.close();meshSmoothUI?.close();meshSculptUI?.close();meshEraseFillUI?.close();meshMakeSolidUI?.close();meshHollowUI?.close();meshFeaturesUI?.close();meshInspectorUI?.cancel();meshSelectionUI?.cancel();modalSequence++;},getBusy:()=>busy,setBusyState:value=>{busy=value;},updateState,progress,document,window});
 
 const assemblyDisplay=createCadAssemblyDisplay();let assemblyOpening=false,assemblyScope=null,assemblyKnownIds=new Set();
-const controller=createCadController({canWrite:()=>!partPropertiesUI?.exploded(),resolveGeometry:packFiles.resolve,getDisplayIds:candidate=>assemblyDisplay.displayIds(candidate,assemblyOpening?candidate:controller.readSnapshot()),getProgramResources:()=>({fonts:fontLibrary.list(),formPackages:plugins.filter(p=>p.enabled).map(p=>p.manifest),functions:functionPlugins.list().filter(p=>p.enabled).map(p=>p.manifest)}),onError:(error,context)=>errorReporter.report(error,context),getFonts:fontLibrary.resources,createWorker:()=>new Worker(new URL('./cad-worker.js',import.meta.url),{type:'module'}),displayQuality:quality.get().display,onBusy:setBusy,onBuildPreview:showBuildPreview,onBuildPreviewFailure:({ticket})=>{if(activePreview?.aiInProgress&&activePreview.buildPreviewTicket===ticket)clearPreview();},onOperationProgress:value=>{const id=externalAutomation?.currentRequestId();if(id!==null&&id!==undefined)window.offlinecadDesktop?.automationProgress?.({id,...value});},onProgress:value=>{progress.textContent='Berechnung abbrechen · '+Math.round(value*100)+' %';},reuseTranslations:true,prepareCommit:async (candidate,{preparedView,quality:preparedQuality}={})=>{const displayQuality=JSON.stringify(quality.get().display),prepared=preparedView&&JSON.stringify(preparedQuality)===displayQuality,display=prepared?preparedView:await controller.display(candidate);const scene=prepared?preparedView.scene:await controller.describe(candidate);view.validateDisplay(display,candidate);preparedDisplay={display,quality:displayQuality,scene};return {meshes:display.meshes,scene,revision:scene.revision};},onChange:(_next,_state,hints)=>{if(cornerSession&&!cornerSession.ownsRevision())cornerSession.finish({abort:false});window.offlinecadDesktop?.automationState?.({revision:_state.revision});const scope=controller.projectScope();if(scope!==assemblyScope){if(!assemblyOpening)assemblyDisplay.restore(_next.workspace?.loadSet??null,_next);assemblyScope=scope;}else{const added=_next.nodes.filter(n=>!assemblyKnownIds.has(n.id)).map(n=>n.id);if(added.length&&assemblyDisplay.ids(_next)!==null)assemblyDisplay.load(added,_next);}assemblyDisplay.sync(_next);assemblyKnownIds=new Set(_next.nodes.map(n=>n.id));if(hints?.drawingsOnly&&nativeScene){nativeScene={...nativeScene,revision:controller.revision(),projectVersion:_next.version};lastDisplayed=controller.revision();preparedDisplay=null;if(sourceDisplayKey)sourceDisplayKey=sourceViewKey();}clearPreview();tabletPartUI?.refresh();tabletSketchUI?.refresh();partPropertiesUI?.revisionChanged();featureUI?.revisionChanged();referenceRebindUI?.revisionChanged();aiUI?.chat.refreshFeatureReferences();jointsUI?.revisionChanged();drawingUI?.revisionChanged();projectParametersUI?.revisionChanged();meshHoleFillUI?.revisionChanged();meshRepairUI?.revisionChanged();meshReduceUI?.revisionChanged();meshRemeshUI?.revisionChanged();meshSmoothUI?.revisionChanged();meshSculptUI?.revisionChanged();meshEraseFillUI?.revisionChanged();meshMakeSolidUI?.revisionChanged();meshHollowUI?.revisionChanged();meshFeaturesUI?.revisionChanged();meshInspectorUI?.revisionChanged();meshSelectionUI?.revisionChanged();meshCopyUI?.revisionChanged();tools?.revisionChanged();inspectionUI?.revisionChanged();thicknessUI?.revisionChanged();meshTools?.revisionChanged();meshExtras?.revisionChanged();workplaneUI?.revisionChanged();sketchUI?.revisionChanged();modelingUI?.revisionChanged();advancedFreeCADUI?.revisionChanged();functionsUI?.revisionChanged();scheduleRefresh();}});
+const controller=createCadController({canWrite:()=>!partPropertiesUI?.exploded(),resolveGeometry:packFiles.resolve,getDisplayIds:candidate=>assemblyDisplay.displayIds(candidate,assemblyOpening?candidate:controller.readSnapshot()),getProgramResources:()=>({fonts:fontLibrary.list(),formPackages:plugins.filter(p=>p.enabled).map(p=>p.manifest),functions:functionPlugins.list().filter(p=>p.enabled).map(p=>p.manifest)}),onError:(error,context)=>errorReporter.report(error,context),getFonts:fontLibrary.resources,createWorker:()=>new Worker(new URL('./cad-worker.js',import.meta.url),{type:'module'}),displayQuality:quality.get().display,onBusy:setBusy,onBuildPreview:showBuildPreview,onBuildPreviewFailure:({ticket})=>{if(activePreview?.aiInProgress&&activePreview.buildPreviewTicket===ticket)clearPreview();},onOperationProgress:value=>{const id=externalAutomation?.currentRequestId();if(id!==null&&id!==undefined)window.offlinecadDesktop?.automationProgress?.({id,...value});},onProgress:value=>{progress.textContent='Berechnung abbrechen · '+Math.round(value*100)+' %';},reuseTranslations:true,prepareCommit:async (candidate,{preparedView,quality:preparedQuality}={})=>{const displayQuality=JSON.stringify(quality.get().display),prepared=preparedView&&JSON.stringify(preparedQuality)===displayQuality,display=prepared?preparedView:await controller.display(candidate);const scene=prepared?preparedView.scene:await controller.describe(candidate);view.validateDisplay(display,candidate);preparedDisplay={display,quality:displayQuality,scene};return {meshes:display.meshes,scene,revision:scene.revision};},onChange:(_next,_state,hints)=>{if(cornerSession&&!cornerSession.ownsRevision())cornerSession.finish({abort:false});window.offlinecadDesktop?.automationState?.({revision:_state.revision});const scope=controller.projectScope();if(scope!==assemblyScope){if(!assemblyOpening)assemblyDisplay.restore(_next.workspace?.loadSet??null,_next);assemblyScope=scope;}else{const added=_next.nodes.filter(n=>!assemblyKnownIds.has(n.id)).map(n=>n.id);if(added.length&&assemblyDisplay.ids(_next)!==null)assemblyDisplay.load(added,_next);}assemblyDisplay.sync(_next);assemblyKnownIds=new Set(_next.nodes.map(n=>n.id));const restored=hints?.historyView?.();if(restored)preparedDisplay={display:restored,quality:JSON.stringify(quality.get().display),scene:restored.scene};if(hints?.drawingsOnly&&nativeScene){nativeScene={...nativeScene,revision:controller.revision(),projectVersion:_next.version};lastDisplayed=controller.revision();preparedDisplay=null;if(sourceDisplayKey)sourceDisplayKey=sourceViewKey();}clearPreview();tabletPartUI?.refresh();tabletSketchUI?.refresh();partPropertiesUI?.revisionChanged();featureUI?.revisionChanged();referenceRebindUI?.revisionChanged();aiUI?.chat.refreshFeatureReferences();jointsUI?.revisionChanged();drawingUI?.revisionChanged();projectParametersUI?.revisionChanged();meshHoleFillUI?.revisionChanged();meshRepairUI?.revisionChanged();meshReduceUI?.revisionChanged();meshRemeshUI?.revisionChanged();meshSmoothUI?.revisionChanged();meshSculptUI?.revisionChanged();meshEraseFillUI?.revisionChanged();meshMakeSolidUI?.revisionChanged();meshHollowUI?.revisionChanged();meshFeaturesUI?.revisionChanged();meshInspectorUI?.revisionChanged();meshSelectionUI?.revisionChanged();meshCopyUI?.revisionChanged();tools?.revisionChanged();inspectionUI?.revisionChanged();thicknessUI?.revisionChanged();meshTools?.revisionChanged();meshExtras?.revisionChanged();workplaneUI?.revisionChanged();sketchUI?.revisionChanged();modelingUI?.revisionChanged();advancedFreeCADUI?.revisionChanged();functionsUI?.revisionChanged();scheduleRefresh();}});
 
 let refreshQueued=false;
 
@@ -338,6 +342,10 @@ function activeFrame(p=project()){return p.coordinateMode==='plane'?workFrame(p)
 
 function select(values,append=false){const p=project();values=values.filter(value=>domainAllowsId(value.rootId,p));isolation.include(p,values);updateIsolation();const valid=values.filter(value=>{try{context(value,p);return true;}catch{return false;}}),combined=append?[...selection,...valid]:valid,seen=new Set(),key=value=>JSON.stringify([value.rootId,value.path]),unique=combined.filter(value=>{const id=key(value);if(seen.has(id))return false;seen.add(id);return true;});selection=copy(unique.filter(value=>!value.path.some((_,index)=>seen.has(key({rootId:value.rootId,path:value.path.slice(0,index)})))));view.setSelection(selection,nativeScene);ui?.refresh();aiUI?.chat.refreshSelection();featureUI?.selectionChanged();jointsUI?.selectionChanged();projectParametersUI?.selectionChanged();meshHoleFillUI?.selectionChanged();meshRepairUI?.selectionChanged();meshReduceUI?.selectionChanged();meshRemeshUI?.selectionChanged();meshSmoothUI?.selectionChanged();meshSculptUI?.selectionChanged();meshEraseFillUI?.selectionChanged();meshMakeSolidUI?.selectionChanged();meshHollowUI?.selectionChanged();meshFeaturesUI?.selectionChanged();meshInspectorUI?.selectionChanged();meshSelectionUI?.selectionChanged();meshCopyUI?.selectionChanged();tools?.selectionChanged();inspectionUI?.selectionChanged();thicknessUI?.selectionChanged();meshTools?.selectionChanged();meshExtras?.selectionChanged();sketchUI?.selectionChanged();modelingUI?.selectionChanged();advancedFreeCADUI?.selectionChanged();updateState();void safe(showSource);if(alignment){if(selection.length<2||selection.some(v=>v.path.length))escape();else{alignment.ids=selection.map(v=>v.rootId);if(!alignment.ids.includes(alignment.referenceId))alignment.referenceId=null;void safe(refreshAlignment);}}}
 
+let presentedDisplayKey = null;
+const canonicalDisplayKey = (project, revision, scope) =>
+  JSON.stringify([revision, scope, quality.get().display, assemblyDisplay.ids(project)]);
+
 async function refresh(){
   partPropertiesUI?.beforeDisplay();
 
@@ -349,7 +357,23 @@ async function refresh(){
 
   selection=selection.filter(value=>{try{context(value,p);return view.allows(value.rootId);}catch{return false;}});
 
-  if(lastDisplayed!==revision){const display=preparedDisplay?.display.revision===revision&&preparedDisplay.quality===JSON.stringify(quality.get().display)?preparedDisplay.display:await controller.display(p);if(ticket!==refreshTicket||revision!==controller.revision()||scope!==controller.projectScope())return;nativeScene=scene;nativeSceneScope=scope;view.setDisplay(display,p);lastDisplayed=revision;preparedDisplay=null;}else{nativeScene=scene;nativeSceneScope=scope;view.setSelection(selection,scene);}
+  if (lastDisplayed !== revision || nativeSceneScope !== scope) {
+    const key = canonicalDisplayKey(p, revision, scope);
+    const display = preparedDisplay?.display.revision === revision && preparedDisplay.quality === JSON.stringify(quality.get().display)
+      ? preparedDisplay.display
+      : await controller.display(p);
+    if (ticket !== refreshTicket || revision !== controller.revision() || scope !== controller.projectScope()) return;
+    nativeScene = scene;
+    nativeSceneScope = scope;
+    view.setDisplay(display, p);
+    presentedDisplayKey = key;
+    lastDisplayed = revision;
+    preparedDisplay = null;
+  } else {
+    nativeScene = scene;
+    nativeSceneScope = scope;
+    view.setSelection(selection, scene);
+  }
 
   if(assemblyDisplay.ids(p)!==null||view.assemblyBoxesState().parts)view.setAssemblyBoxes(assemblyDisplay.boxes(p));updateAssemblyNotice();partPropertiesUI?.afterDisplay();marksView?.setScene(nativeScene);ui?.refresh();aiUI?.chat.refreshSelection();updateState();await showSource();await refreshAlignment();await meshSelectionUI?.sync();await meshInspectorUI?.sync();
 
@@ -793,7 +817,30 @@ window.formnaroOpenChatSidebar=()=>workbenchUI?.mode()==='solid'?Promise.resolve
 
 layoutUI.syncPanels();
 
-ui=createCadInterface({controller,storage,fontLibrary,getPreferences:()=>preferences,setPreferences,getPlugins:()=>plugins,setPlugins,functionPlugins,getSelection,select,getScene,execute,mutate,modal,safe,toast,download,fit:()=>view.fit(),onAddShape:(type,event)=>addShape(type,event),onSketchTemplate:id=>sketchUI.openTemplate(id,activeEasyKind()==='mesh'||meshSelection()),onMeshSource:async(rootId,path)=>{select([{rootId,path:[]}]);await meshTools.openSource(rootId,path);},onFinishStep:(bodyId,stepId)=>tools.openEdges('round',{bodyId,stepId}),onAddPlugin:(manifest,shapeId,event)=>addPlugin(manifest,shapeId,event),mountAI:root=>aiUI.mountSettings(root),mountLayout:root=>layoutUI.mountSettings(root),mountFusion:root=>workbenchUI?.fusion.mountSettings(root),mountSolid:root=>workbenchUI?.solid.mountSettings(root),mountContext:root=>contextMenuUI?.mountSettings(root),getQuality:()=>quality.get(),setQuality,workflowSettings,getLayout:()=>layoutUI.state(),setLayout:value=>layoutUI.restore(value)});
+function openAISettings() {
+ if(!$('modal').open||!document.querySelector('[data-settings-tab="ai"]'))ui.settings.open();
+ document.querySelector('[data-settings-tab="ai"]')?.click();
+}
+function openPortableAISetup(manual = false, onReady) {
+ return mountPortableAISetup({desktop:window.offlinecadDesktop,openSettings:openAISettings,
+  language:()=>preferences.language,manual,onReady:()=>{
+   void aiUI.chat.refreshModels();
+   onReady?.();
+  }});
+}
+function mountAISettings(root) {
+ const mounted=aiUI.mountSettings(root);
+ if(window.offlinecadDesktop?.portableAISetup){
+  const button=document.createElement('button');
+  button.type='button';
+  button.textContent=t('Lokales Modell einrichten');
+  button.onclick=()=>void safe(()=>openPortableAISetup(true,()=>{if(root.isConnected)void mountAISettings(root);}));
+  root.prepend(button);
+ }
+ return mounted;
+}
+
+ui=createCadInterface({controller,storage,fontLibrary,getPreferences:()=>preferences,setPreferences,getPlugins:()=>plugins,setPlugins,functionPlugins,getSelection,select,getScene,execute,mutate,modal,safe,toast,download,fit:()=>view.fit(),onAddShape:(type,event)=>addShape(type,event),onSketchTemplate:id=>sketchUI.openTemplate(id,activeEasyKind()==='mesh'||meshSelection()),onMeshSource:async(rootId,path)=>{select([{rootId,path:[]}]);await meshTools.openSource(rootId,path);},onFinishStep:(bodyId,stepId)=>tools.openEdges('round',{bodyId,stepId}),onAddPlugin:(manifest,shapeId,event)=>addPlugin(manifest,shapeId,event),mountAI:mountAISettings,mountLayout:root=>layoutUI.mountSettings(root),mountFusion:root=>workbenchUI?.fusion.mountSettings(root),mountSolid:root=>workbenchUI?.solid.mountSettings(root),mountContext:root=>contextMenuUI?.mountSettings(root),getQuality:()=>quality.get(),setQuality,workflowSettings,getLayout:()=>layoutUI.state(),setLayout:value=>layoutUI.restore(value)});
 
 const importConverted=async(file,result,{current=()=>true}={})=>importFile(file,{converted:result,current});
 
@@ -880,7 +927,7 @@ function magnet(){
 
 }
 
-function escape(){profileExport?.cancel();tabletPartUI?.close();tabletSketchUI?.stopPicking();cornerSession?.finish();partPropertiesUI?.close();partPropertiesUI?.suspendExplosion();if($('modal').open&&$('modal').classList.contains('freecad-document-modal'))$('modal').close();featureUI?.close();referenceRebindUI?.close();if(jointsUI?.close())$('modal').close();projectParametersUI?.close();if(thicknessUI?.comparison.close())return;drawingUI?.close();meshHoleFillUI?.close();meshRepairUI?.close();meshReduceUI?.close();meshRemeshUI?.close();meshSmoothUI?.close();meshSculptUI?.close();meshEraseFillUI?.close();meshMakeSolidUI?.close();meshHollowUI?.close();meshFeaturesUI?.close();meshInspectorUI?.cancel();meshSelectionUI?.cancel();modelingUI?.close();advancedFreeCADUI?.close();if(sketchUI?.close())$('modal').close();if(functionsUI?.cancel())return;if(localStlTask){++localStlSequence;void localStlTask.cancel().catch(()=>{});localStlTask=null;setBusy(false);}const cancelled=controller.cancel();if(activePreview)controller.discard(activePreview.previewId);view.cancel();magnetSession=null;alignment=null;++alignmentTicket;alignmentMarks?.hide();view.setAlignmentReference(null);$('align-panel').hidden=true;$('mirror-panel').hidden=true;meshCopyUI?.close();inspectionUI?.close();thicknessUI?.close();tools?.escape();meshTools?.escape();meshExtras?.close();workplaneUI?.escape();clearPreview();$('magnet-mode').setAttribute('aria-pressed','false');ui?.refresh();if(cancelled){lastDisplayed=null;preparedDisplay=null;void scheduleRefresh().catch(error=>{if(error.name!=='AbortError')toast(error.message);});}}
+function escape(){profileExport?.cancel();tabletFaceUI?.stop();tabletPartUI?.close();tabletSketchUI?.stopPicking();cornerSession?.finish();partPropertiesUI?.close();partPropertiesUI?.suspendExplosion();if($('modal').open&&$('modal').classList.contains('freecad-document-modal'))$('modal').close();featureUI?.close();referenceRebindUI?.close();if(jointsUI?.close())$('modal').close();projectParametersUI?.close();if(thicknessUI?.comparison.close())return;drawingUI?.close();meshHoleFillUI?.close();meshRepairUI?.close();meshReduceUI?.close();meshRemeshUI?.close();meshSmoothUI?.close();meshSculptUI?.close();meshEraseFillUI?.close();meshMakeSolidUI?.close();meshHollowUI?.close();meshFeaturesUI?.close();meshInspectorUI?.cancel();meshSelectionUI?.cancel();modelingUI?.close();advancedFreeCADUI?.close();if(sketchUI?.close())$('modal').close();if(functionsUI?.cancel())return;if(localStlTask){++localStlSequence;void localStlTask.cancel().catch(()=>{});localStlTask=null;setBusy(false);}const cancelled=controller.cancel();if(activePreview)controller.discard(activePreview.previewId);view.cancel();magnetSession=null;alignment=null;++alignmentTicket;alignmentMarks?.hide();view.setAlignmentReference(null);$('align-panel').hidden=true;$('mirror-panel').hidden=true;meshCopyUI?.close();inspectionUI?.close();thicknessUI?.close();tools?.escape();meshTools?.escape();meshExtras?.close();workplaneUI?.escape();clearPreview();$('magnet-mode').setAttribute('aria-pressed','false');ui?.refresh();if(cancelled){lastDisplayed=null;preparedDisplay=null;void scheduleRefresh().catch(error=>{if(error.name!=='AbortError')toast(error.message);});}}
 
 function setMode(mode){escape();view.setMode(mode);document.querySelectorAll('[data-mode]').forEach(button=>button.classList.toggle('active',button.dataset.mode===mode));}
 
@@ -901,16 +948,24 @@ function confirmProjectChange({allowPartPreview=false}={}){
 
 }
 
-function cacheWelcomePackageThumbnail(file){
- const desktop=window.offlinecadDesktop,snapshot=controller.snapshot();
- if(!desktop?.cacheProjectThumbnail||!file.previewStamp||!snapshot.nodes.length)return;
- const revision=controller.revision(),scope=controller.projectScope();
- void (async()=>{
-  const display=await controller.display(snapshot);
-  if(revision!==controller.revision()||scope!==controller.projectScope())return;
-  const image=renderCadProjectThumbnail(snapshot,display);
-  await desktop.cacheProjectThumbnail({id:file.id,token:file.previewStamp,image});
- })().catch(()=>{});
+function cacheWelcomePackageThumbnail(file) {
+  const desktop = window.offlinecadDesktop, snapshot = project();
+  if (!desktop?.cacheProjectThumbnail || !file.previewStamp || !snapshot.nodes.length) return;
+  const revision = controller.revision(), scope = controller.projectScope();
+  const key = canonicalDisplayKey(snapshot, revision, scope);
+  void (async () => {
+    let display;
+    if (lastDisplayed === revision && presentedDisplayKey === key) {
+      const meshes = view.groups.bodies.children.map((mesh) => mesh.userData.record);
+      const roots = new Set(meshes.map((record) => record.rootId ?? record.id));
+      const expected = assemblyDisplay.displayIds(snapshot) ?? snapshot.nodes.map(({ id }) => id);
+      if (roots.size === expected.length && expected.every((id) => roots.has(id))) display = { meshes };
+    }
+    display ??= await controller.display(snapshot);
+    if (key !== canonicalDisplayKey(project(), controller.revision(), controller.projectScope())) return;
+    const image = renderCadProjectThumbnail(snapshot, display);
+    await desktop.cacheProjectThumbnail({ id: file.id, token: file.previewStamp, image });
+  })().catch(() => {});
 }
 async function projectThumbnail(encoded,signal){
  const worker=createCadController({resolveGeometry:packFiles.resolve,getFonts:fontLibrary.resources,createWorker:()=>new Worker(new URL('./cad-worker.js',import.meta.url),{type:'module'})});
@@ -972,6 +1027,36 @@ async function privateTabletLive(command) {
   const active=!!(activeProjectFile||recoveredProject||p.nodes.length);
   if(command!==undefined) {
     if(command.action==='tablet-part')return tabletPartUI.receive(command);
+    if(command.action==='tablet-face-cut'){
+      if(command.opening!==opening)throw Error('Das ursprüngliche Projekt am PC öffnen und die Fläche erneut senden.');
+      canSwitchWorkbench();
+      const {binding,originalSketch,frame,sketch,cut}=command;
+      const proposal=await controller.preview({kind:'tabletFaceCut',binding,originalSketch,frame,sketch,cut},{
+        revision:controller.revision(),label:cut.mode==='through'?'Tablet-Durchbruch':'Tablet-Ausschnitt',
+      });
+      try {
+        if(controller.projectScope()!==opening)throw Error('Am PC ist ein anderes Projekt geöffnet.');
+        await applyProposal(proposal);
+      } catch(error) {
+        controller.discard(proposal.previewId);
+        throw error;
+      }
+      toast(cut.mode==='through'?'Durchbruch vom Tablet im 3D-Teil ausgeführt.':'Ausschnitt vom Tablet im 3D-Teil ausgeführt.');
+      return {status:'applied'};
+    }
+    if(command.action==='tablet-face-return'){
+      if(command.opening!==opening)throw Error('Das ursprüngliche Projekt am PC öffnen und die Fläche erneut senden.');
+      const {sketch}=command;
+      if(sketch.version===1)resolveCadSketch(sketch);
+      else {
+        resolveSketchProfile(sketch,cadSketchExpression,{geometryOnly:true});
+        if(sketch.loops.some(loop=>!loop||!['outer','hole'].includes(loop.role)||
+          typeof loop.id!=='string'||loop.id.length>100||!Array.isArray(loop.elements)||
+          loop.elements.length>128||loop.elements.some(id=>typeof id!=='string'||id.length>100)))
+          throw Error('Ungültige Flächenkontur.');
+      }
+      return tabletFaceUI.receiveReturned(command);
+    }
     if(command.action==='tablet-sketch'){
       if(domain)throw Error('Tablet-Skizzen sind in der normalen CAD-Oberfläche verfügbar.');
       return tabletSketchUI.receive(command);
@@ -1069,6 +1154,31 @@ function privateTabletAgent({request,target}){
   return aiUI.externalAgentRequest(request,request.action==='cancel'?undefined:ensureTarget);
 }
 const tabletRpc={privateTabletTarget,privateTabletLive,privateTabletAgent};
+function tabletFacePart(node,p){
+  return node?.kind==='cad'&&node.solid&&cadPermanentlyVisible(node,p)&&assemblyDisplay.isLoaded(node.id);
+}
+tabletFaceUI=createCadTabletFaceUI({
+  host:$('viewport'),desktop:window.offlinecadDesktop,controller,view,t,toast,
+  ready:canSwitchWorkbench,
+  pair:()=>projectsUI.openTabletPairing(),
+  paired:()=>projectsUI.closeTabletPairing(),
+  hasParts:()=>{const p=project();return p.nodes.some(node=>tabletFacePart(node,p)&&(activeEasyKind()==='mesh'||view.allows(node.id)));},
+  preparePick:async()=>{
+    if(activeEasyKind()==='mesh'&&easyDomain.set('cad')){
+      changedEasyDomain();
+      await scheduleRefresh();
+    }
+  },
+  canReplaceReturned:({deliveryId})=>sketchUI.canRefreshTabletDraft(deliveryId),
+  openReturned:({sketch,frame,name,deliveryId})=>sketchUI.openImported({sketch,frame,name,tabletDeliveryId:deliveryId}),
+  partForHit:hit=>{
+    const target=hit?.object?.userData, p=project();
+    if(!target?.rootId||target.sourceTarget?.path.length||nativeSceneScope!==controller.projectScope()||
+      nativeScene?.revision!==controller.revision())return null;
+    const node=p.nodes.find(item=>item.id===target.rootId);
+    return tabletFacePart(node,p)&&view.allows(node.id)?node:null;
+  },
+});
 tabletSketchUI=createCadTabletSketchUI({
   controller, view, ready:()=>{
     if(activeEasyKind())throw Error('Tablet-Skizzen sind in der normalen CAD-Oberfläche verfügbar.');
@@ -1265,6 +1375,7 @@ async function start(){
  await refreshTask;if(!nativeScene){startup.setStartupPhase('build-view');await scheduleRefresh();}
  cleanRevision=controller.revision();startupEmptyRevision=cleanRevision;cleanWorkspaceSignature=workspaceSignature();
  startup.setStartupPhase('ready');window.__cadReady=true;welcome.setReady();
+ if(window.offlinecadDesktop?.portableAISetup)void openPortableAISetup().catch(error=>toast(error.message));
  if(!welcome.dismissed())void welcomeHistory(recovered,recoveryFormat);
  for(const warning of storage.info?.().warnings??[])toast(warning);if(Object.keys(storage.info?.().unavailable??{}).length)toast('Einige gespeicherte Dateien konnten nicht geladen werden. Sie bleiben unverändert und schreibgeschützt; bitte den Datenordner prüfen.');easyRepair?.schedule();if(new URLSearchParams(location.search).has('test'))window.__cadTest={externalAutomation,setPracticeQuality:value=>{practiceVerificationQuality=structuredClone(value);},startupPhases:startup.startupPhases,recoveryEncodingStats:()=>recoveryEncoder?.stats(),requestRecovery:()=>recoveryActions.writeConfirmedRecovery(workspace()),flushRecoveryOnClose:window.__formnaroFlushRecovery,partPropertiesUI,runLocalScript:runCadAIScript,sourceDisplayState:()=>({key:sourceDisplayKey,expected:sourceViewKey(),sceneRevision:nativeScene?.revision,revision:controller.revision(),canEdit:!busy&&nativeScene?.revision===controller.revision()&&(!selection.some(target=>target.path.length)||sourceDisplayKey===sourceViewKey())}),packFiles,programAssistant,assemblyDisplay,changeAssemblyDisplay,jointsUI,linkedContoursUI:modelingUI,workbenchUI,contextMenuUI,easyRepair,controller,view,inspectionUI,thicknessUI,marksView,aiUI,featureUI,activePreview:()=>activePreview?{previewId:activePreview.previewId,revision:activePreview.revision}:null,showPreview,clearPreview,ui,tools,meshTools,meshExtras,meshCopyUI,meshSelectionUI,meshInspectorUI,meshRepairUI,meshReduceUI,meshRemeshUI,meshSmoothUI,meshSculptUI,meshEraseFillUI,meshMakeSolidUI,meshHollowUI,meshFeaturesUI,meshHoleFillUI,workplaneUI,sketchUI,modelingUI,advancedFreeCADUI,drawingUI,projectParametersUI,recovery,access,storage,layoutUI,referenceRebindUI,actions,execute,mutate,refresh:scheduleRefresh,settled:async()=>{await refreshTask;while(controller.state().busy||controller.state().worker.running||controller.state().meshWorker.running)await new Promise(resolve=>setTimeout(resolve,20));await refreshTask;await alignmentTask;},selection:getSelection,select,getScene,getModel:()=>controller.snapshot(),snapshot:()=>controller.snapshot(),isolation,projectsUI,serialize:()=>controller.serialize(),resetProject:async()=>{const pending=actions.new();document.getElementById('project-change-discard')?.click();return pending;},serializeWorkspace,workspace,openProject,functionsUI,functionPlugins,activeProjectFile:()=>copy(activeProjectFile),addShape,addPlugin,group,ungroup,mirror,drop,centerSelection,duplicate,loadDemo,importFile,importDialog,workflowSettings,openFile,exportModel,save,download,changeParameter:ui.changeParameter,setMode,projectPoint:view.projectPoint,getHandles:()=>view.groups.handles.children.filter(handle=>handle.userData.corner&&!handle.userData.height).map(handle=>({kind:handle.userData.kind,axes:handle.userData.scaleAxes,corner:handle.userData.corner,point:handle.position.toArray(),target:handle.userData.target})),getHeightHandle:()=>{const h=view.groups.handles.children.find(h=>h.userData.height);return h?{corner:h.userData.corner,kind:h.userData.kind,axes:h.userData.scaleAxes,point:h.position.toArray(),target:h.userData.target}:null;},getLiftHandle:()=>{const handle=view.groups.handles.children.find(handle=>handle.userData.lift);return handle?{point:handle.position.toArray(),axis:handle.userData.axis,target:handle.userData.target}:null;},sectionState:()=>inspectionUI.sectionState()??tools.sectionState(),renderCacheState:view.cacheState,getSettings:()=>copy(preferences),getQuality:()=>quality.get(),setQuality,cancel:escape,undoDepth:()=>controller.state().undo,bridge:access.dispatch};}
 

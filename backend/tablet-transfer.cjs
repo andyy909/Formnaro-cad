@@ -6,6 +6,9 @@ const {mkdtemp, readFile, rm, mkdir, rename, writeFile, stat} = require('node:fs
 const {join} = require('node:path');
 const {createIdentity} = require('./tablet-certificate.cjs');
 const limit = 8 * 1024 * 1024;
+const faceSketchLimit = 64 * 1024;
+const faceSketchLifetime = 5 * 60 * 1000;
+const faceSketchId = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;
 const hex256 = /^[a-f0-9]{64}$/;
 const sha = value => createHash('sha256').update(value).digest('hex');
 const error = (message,status=400) => Object.assign(Error(message),{status});
@@ -138,13 +141,45 @@ async function startTabletTransfer({bind,identity,directory,getTarget,confirmPai
     }
     for(const response of session.pending)response.destroy();
   }
-  function connection(target,caps,deviceId){
-    if(deviceId)for(const session of sessions.values())if(session.deviceId===deviceId)closeSession(session);
+  function connection(target,caps,name,deviceId){
+    const previous=deviceId&&[...sessions.values()].find(session=>session.deviceId===deviceId);
+    if(previous)closeSession(previous);
     if(sessions.size>=32)throw error('Zu viele laufende Tablet-Verbindungen.',429);
-    const token=secret(),session={token,target,deviceId,owner:deviceId??randomUUID(),live:caps.live,assistant:caps.assistant,agent:caps.agent,
+    const token=secret(),session={token,target,deviceId,name,recipientId:previous?.recipientId??randomUUID(),
+      faceSketch:previous?.faceSketch,faceSketchReceipt:previous?.faceSketchReceipt,
+      faceSketchSources:previous?.faceSketchSources??new Map(),
+      owner:deviceId??randomUUID(),live:caps.live,assistant:caps.assistant,agent:caps.agent,
       expires:Date.now()+lifetime,pending:new Set()};
     sessions.set(token,session);
-    return {token,target,live:session.live,assistant:session.assistant,agent:session.agent,pcName,connectionStatus:true};
+    return {token,target,live:session.live,assistant:session.assistant,agent:session.agent,pcName,connectionStatus:true,
+      faceSketch:session.live};
+  }
+  function faceSketchRecipients(){
+    const now=Date.now();
+    return [...sessions.values()].filter(session=>session.live&&session.expires>now&&
+      session.faceSketchSeen>now-8000)
+      .map(({recipientId,name,faceSketchReceipt})=>({recipientId,name,receipt:faceSketchReceipt}));
+  }
+  function queueFaceSketch({recipientId,name,sketch,opening,frame,binding}={}){
+    const session=[...sessions.values()].find(candidate=>candidate.recipientId===recipientId);
+    if(!session||!faceSketchRecipients().some(item=>item.recipientId===recipientId))
+      throw Error('Das ausgewählte Tablet ist nicht mehr empfangsbereit.');
+    if(session.faceSketch?.expires>Date.now())
+      throw Error('Auf diesem Tablet steht noch eine Flächenskizze zur Übernahme aus.');
+    if(typeof opening!=='string'||!opening||opening.length>200||
+      !Array.isArray(frame)||frame.length!==16||!frame.every(Number.isFinite)||
+      typeof name!=='string'||!name.trim()||name.length>200||sketch?.version!==2||sketch.kind!=='profile'||
+      !Array.isArray(sketch.elements)||!sketch.elements.length||sketch.elements.length>128||
+      !Array.isArray(sketch.loops)||!sketch.loops.length||sketch.loops.length>64)
+      throw Error('Ungültige Flächenskizze.');
+    const delivery={id:randomUUID(),name,sketch};
+    if(Buffer.byteLength(JSON.stringify(delivery))>faceSketchLimit)
+      throw Error('Die Flächenskizze ist für die Übertragung zu groß.');
+    session.faceSketch={delivery,expires:Date.now()+faceSketchLifetime};
+    const sources=session.faceSketchSources;
+    if(sources.size>=32)sources.delete(sources.keys().next().value);
+    sources.set(delivery.id,{opening,frame,name,originalSketch:sketch,binding});
+    return {id:delivery.id};
   }
   function revoke(deviceId){
     if(!peerStore?.revoke(deviceId))return false;
@@ -180,7 +215,7 @@ async function startTabletTransfer({bind,identity,directory,getTarget,confirmPai
           if(sessions.size>=32)throw error('Zu viele laufende Tablet-Verbindungen.',429);
           const grant=remember?peerStore.grant(input.device,entry):null;
           invitation=null;
-          const result=connection(entry.target,entry,grant?.id);
+          const result=connection(entry.target,entry,input.device,grant?.id);
           reply(200,grant?{...result,deviceId:grant.id,deviceKey:grant.key}:result);
         } finally {entry.pairing=false;}
         return;
@@ -196,7 +231,7 @@ async function startTabletTransfer({bind,identity,directory,getTarget,confirmPai
         if(!grant||grant.id!==before.id)throw error('Dieses Tablet wurde entkoppelt.',403);
         if(closed||res.destroyed)return;
         reply(200,connection(current,{live:!!live&&grant.live,assistant:!!provider&&grant.assistant,
-          agent:!!agent&&grant.agent===true},grant.id));
+          agent:!!agent&&grant.agent===true},grant.name,grant.id));
         return;
       }
       const token=supplied.match(/^Bearer ([A-Za-z0-9_-]{43})$/)?.[1];
@@ -216,6 +251,60 @@ async function startTabletTransfer({bind,identity,directory,getTarget,confirmPai
       res.once('close',()=>session.pending.delete(res));
       if(req.method==='GET'&&req.url==='/tablet/v1/connection'){
         reply(200,{connected:true});
+        return;
+      }
+      if(req.url==='/tablet/v1/face-sketch'){
+        if(!session.live)throw error('Flächenskizzen sind für diese Verbindung nicht freigegeben.',403);
+        if(session.faceSketch?.expires<=Date.now())session.faceSketch=null;
+        if(req.method==='GET'){
+          session.faceSketchSeen=Date.now();
+          reply(200,{delivery:session.faceSketch?.delivery??null});
+          return;
+        }
+        if(req.method!=='POST')throw error('Unbekannter Tablet-Befehl.',404);
+        const {id}=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await body(req,96)))??{};
+        requireAccess();
+        if(typeof id!=='string'||!id||
+          (id!==session.faceSketch?.delivery.id&&id!==session.faceSketchReceipt))
+          throw error('Diese Flächenskizze ist nicht mehr zur Übernahme vorgemerkt.',409);
+        if(id===session.faceSketch?.delivery.id){
+          session.faceSketch=null;
+          session.faceSketchReceipt=id;
+        }
+        reply(200,{received:true});
+        return;
+      }
+      if(req.method==='POST'&&req.url==='/tablet/v1/face-sketch-return'){
+        if(!session.live)throw error('Flächenskizzen sind für diese Verbindung nicht freigegeben.',403);
+        const {id,returnId,sketch,cut}=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await body(req,384*1024)))??{};
+        if(typeof id!=='string'||!faceSketchId.test(id)||typeof returnId!=='string'||!faceSketchId.test(returnId)||
+          !sketch||typeof sketch!=='object'||Array.isArray(sketch))throw error('Ungültige Flächenskizze.');
+        requireAccess();
+        const source=session.faceSketchSources.get(id);
+        if(!source)throw error('Die ursprüngliche Flächenauswahl ist am PC nicht mehr verfügbar.',409);
+        if(cut!==undefined&&(!cut||!['through','depth'].includes(cut.mode)||
+          Object.keys(cut).some(key=>!['mode','depth'].includes(key))||
+          (cut.mode==='depth'?(!Number.isFinite(cut.depth)||cut.depth<0.01||cut.depth>10000):cut.depth!==undefined)))
+          throw error('Durchbruch oder eine Schnitttiefe von 0,01–10000 mm wählen.');
+        if(cut&&!source.binding)throw error('Die Fläche am PC erneut für den 3D-Schnitt senden.',409);
+        const digest=sha(JSON.stringify({sketch,cut}));
+        if(source.lastReturn?.id===returnId&&source.lastReturn.digest!==digest)
+          throw error('Die Flächenskizze wurde während der Übertragung geändert.',409);
+        if(source.lastReturn?.id!==returnId){
+          const {opening,frame,name,binding,originalSketch}=source;
+          const pending={id:returnId,digest};
+          source.lastReturn=pending;
+          pending.result=Promise.resolve().then(()=>{
+            requireAccess();
+            return live(cut
+              ? {action:'tablet-face-cut',opening,frame,binding,originalSketch,sketch,cut}
+              : {action:'tablet-face-return',deliveryId:id,opening,frame,name,sketch});
+          }).catch(reason=>{
+            if(source.lastReturn===pending)source.lastReturn=null;
+            throw error(reason.message,409);
+          });
+        }
+        reply(200,await source.lastReturn.result);
         return;
       }
       if(req.method==='POST'&&req.url==='/tablet/v1/forget'){
@@ -434,7 +523,7 @@ async function startTabletTransfer({bind,identity,directory,getTarget,confirmPai
   }
   try{
     const first=peerStore?{}:await invite();
-    return {...first,bind,port,invite,revoke,close};
+    return {...first,bind,port,invite,revoke,close,isOpen:()=>!closed&&Date.now()<end,faceSketchRecipients,queueFaceSketch};
   }catch(error){await close();throw error;}
 }
 
@@ -451,7 +540,7 @@ function installTabletTransfer(win,{ipcMain,dialog,shell,clipboard,directory,pee
   };
   const confirmPair=async(device,{remember,live,agent})=>{
     const access=live
-      ?'Das Tablet darf am PC Teile auswählen, ein- und ausblenden, isolieren, die Ansicht wechseln, Modellbilder abrufen sowie Skizzen, einzelne CAD-Teile zur Vorschau, Skizzenblockseiten und Projektkopien senden.'
+      ?'Das Tablet darf am PC Teile auswählen, ein- und ausblenden, isolieren, die Ansicht wechseln, Modellbilder abrufen sowie Skizzen, einzelne CAD-Teile zur Vorschau, Skizzenblockseiten und Projektkopien senden. Vom PC aus kannst du Flächenskizzen zur Bearbeitung an das Tablet schicken.'
       :'Das Tablet kann Kopien an das ausgewählte CAD-Projekt senden.';
     const result=await dialog.showMessageBox(win,{type:'question',buttons:['Ablehnen','Tablet koppeln'],
       defaultId:0,cancelId:0,title:'Formnaro · Tablet koppeln',message:'Tablet „'+device+'“ verbinden?',
@@ -473,15 +562,16 @@ function installTabletTransfer(win,{ipcMain,dialog,shell,clipboard,directory,pee
       identity=peers.identity();
       if(!identity){identity=await createIdentity(bind,3650);peers.saveIdentity(identity);}
     }
+    const shareProvider=known||allowProvider===true, shareLive=known||allowLive===true;
     const server=await startTabletTransfer({bind,identity,directory,getTarget,validateProject,confirmPair,
       ...(known?{peerStore:peers,listenPort:knownPort}:{}),
-      provider:known||allowProvider===true?provider:undefined,live:known||allowLive===true?live:undefined,
+      provider:shareProvider?provider:undefined,live:shareLive?live:undefined,
       agent,allowAgent:allowAgent===true});
     if(attempt!==generation||win.isDestroyed()){
       await server.close();
       throw Error('Tablet-Verbindung wurde geschlossen.');
     }
-    active={...server,known};
+    active={...server,known,shareProvider,shareLive};
     listenError='';
     return active;
   }
@@ -503,6 +593,11 @@ function installTabletTransfer(win,{ipcMain,dialog,shell,clipboard,directory,pee
   }
   for(const [name,call] of Object.entries({
     addresses:()=>tabletAddresses(),
+    faceSketchRecipients:()=>active?.faceSketchRecipients()??[],
+    queueFaceSketch:value=>{
+      if(!active)throw Error('Kein Tablet verbunden.');
+      return active.queueFaceSketch(value);
+    },
     known:()=>({available:!!peers,enabled:!!peers?.network(),host:active?.known?active.bind:null,
       devices:peers?.list()??[],error:listenError}),
     revoke:({id}={})=>{
@@ -519,7 +614,8 @@ function installTabletTransfer(win,{ipcMain,dialog,shell,clipboard,directory,pee
         if(!network)throw Error('Eine lokale PC-Adresse wählen.');
         if(remember===true&&!peers)throw Error('Gespeicherte Tablet-Freigaben sind hier nicht verfügbar.');
         const known=!!peers&&(remember===true||!!peers.network());
-        if(!known||!active?.known||active.bind!==bind){
+        if(!active?.isOpen()||active.known!==known||active.bind!==bind||
+          (allowProvider===true&&!active.shareProvider)||(allowLive===true&&!active.shareLive)){
           const stopped=close(),attempt=generation;
           await stopped;
           if(attempt!==generation)throw Error('Tablet-Verbindung wurde geschlossen.');
@@ -529,8 +625,8 @@ function installTabletTransfer(win,{ipcMain,dialog,shell,clipboard,directory,pee
             catch(error){await close();throw error;}
           }
         }
-        invitation=known?await active.invite({remember:remember===true,allowProvider:allowProvider===true,
-          allowLive:allowLive===true,allowAgent:allowAgent===true}):active;
+        invitation=await active.invite({remember:remember===true,allowProvider:allowProvider===true,
+          allowLive:allowLive===true,allowAgent:allowAgent===true});
         let qr=null;
         try{
           const encoder=require('qrcode-generator')(0,'M');

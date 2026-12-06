@@ -18,7 +18,7 @@ test('Remembered devices reconnect to the same PC and current project after rest
     decryptString:bytes=>Buffer.from(bytes).reverse().toString()};
   const openStore=()=>createTabletPeerStore(directory,protect);
   let target={id:'project-a',name:'Halter',revision:'revision-a'}, server, port, pin, approvals=0, actions=0,bind;
-  const entries=[],cancelled=[];
+  const entries=[],cancelled=[],faceReturns=[],faceCuts=[];
   let activeAgentId;
   const start=async(peerStore,requestedPort=0,address='127.0.0.1')=>{
     bind=address;
@@ -40,6 +40,14 @@ test('Remembered devices reconnect to the same PC and current project after rest
       live:async command=>{
         if(!command)return {project:{opening:target.id,name:target.name},parts:[],folders:[]};
         if(command.opening!==target.id)throw Error('Anderes Projekt');
+        if(command.action==='tablet-face-return'){
+          faceReturns.push(command);
+          return {status:'opened'};
+        }
+        if(command.action==='tablet-face-cut'){
+          faceCuts.push(command);
+          return {status:'applied'};
+        }
         actions++;
       }});
     port=next.port;
@@ -107,7 +115,49 @@ test('Remembered devices reconnect to the same PC and current project after rest
     assert.equal((await call('GET','/live',unaffected.value.token)).status,403);
     assert.equal(unaffected.value.agent,false);
     assert.equal((await call('GET',route,unaffected.value.token)).status,403);
-    const third=await pair('Tablet C',false,true);
+    const third=await pair('Tablet C',true,true);
+    const faceRoute='/face-sketch';
+    assert.equal(resumed.value.faceSketch,true);
+    assert.deepEqual(server.faceSketchRecipients(),[]);
+    assert.equal((await call('GET',faceRoute,unaffected.value.token)).status,403);
+    assert.deepEqual((await call('GET',faceRoute,resumed.value.token)).value,{delivery:null});
+    assert.deepEqual((await call('GET',faceRoute,third.token)).value,{delivery:null});
+    const recipient=server.faceSketchRecipients().find(item=>item.name==='Tablet A');
+    const sketch={version:2,kind:'profile',variables:[],dimensions:{height:'3'},
+      elements:[{id:'rim',type:'circle',center:[0,0],diameter:20}],
+      loops:[{id:'outer',role:'outer',elements:['rim']}]};
+    const draft={name:'Flansch · Fläche 1',sketch};
+    const frame=[1,0,0,0,0,1,0,0,0,0,1,0,3,4,5,1];
+    const binding={targetId:'flange',point:[3,4,5],normal:[0,0,1],geometryDigest:'a'.repeat(64)};
+    const source={recipientId:recipient.recipientId,...draft,opening:target.id,frame,binding};
+    const receipt=server.queueFaceSketch(source);
+    assert.throws(()=>server.queueFaceSketch(source),/steht noch/);
+    assert.deepEqual((await call('GET',faceRoute,third.token)).value,{delivery:null});
+    assert.equal((await call('POST',faceRoute,third.token,receipt)).status,409);
+    assert.deepEqual((await call('GET',faceRoute,resumed.value.token)).value,{delivery:{...receipt,...draft}});
+    const recovered=await call('POST','/resume',first.deviceKey,{});
+    assert.equal(recovered.status,200);
+    assert.equal((await call('GET',faceRoute,resumed.value.token)).status,401);
+    resumed.value.token=recovered.value.token;
+    assert.deepEqual((await call('GET',faceRoute,resumed.value.token)).value,{delivery:{...receipt,...draft}});
+    assert.equal((await call('POST',faceRoute,resumed.value.token,receipt)).status,200);
+    assert.equal((await call('POST',faceRoute,resumed.value.token,receipt)).status,200);
+    assert.deepEqual((await call('GET',faceRoute,resumed.value.token)).value,{delivery:null});
+    assert.equal(server.faceSketchRecipients().find(item=>item.recipientId===recipient.recipientId).receipt,receipt.id);
+    const returnRoute='/face-sketch-return';
+    const edited={...sketch,elements:[{...sketch.elements[0],diameter:25}]};
+    const returned={id:receipt.id,returnId:randomUUID(),sketch:edited};
+    assert.equal((await call('POST',returnRoute,third.token,returned)).status,409);
+    assert.deepEqual((await call('POST',returnRoute,resumed.value.token,returned)).value,{status:'opened'});
+    assert.deepEqual((await call('POST',returnRoute,resumed.value.token,returned)).value,{status:'opened'});
+    assert.equal((await call('POST',returnRoute,resumed.value.token,{...returned,sketch})).status,409);
+    assert.deepEqual(faceReturns,[{action:'tablet-face-return',deliveryId:receipt.id,opening:target.id,name:draft.name,frame,sketch:edited}]);
+    const cut={mode:'depth',depth:2.5},direct={...returned,returnId:randomUUID(),cut};
+    assert.equal((await call('POST',returnRoute,resumed.value.token,{...direct,cut:{mode:'depth',depth:0}})).status,400);
+    assert.deepEqual((await call('POST',returnRoute,resumed.value.token,direct)).value,{status:'applied'});
+    assert.deepEqual((await call('POST',returnRoute,resumed.value.token,direct)).value,{status:'applied'});
+    assert.equal((await call('POST',returnRoute,resumed.value.token,{...direct,cut:{mode:'through'}})).status,409);
+    assert.deepEqual(faceCuts,[{action:'tablet-face-cut',opening:target.id,frame,binding,originalSketch:sketch,sketch:edited,cut}]);
     const requestId=randomUUID(), prompt='Kante prüfen';
     const send={action:'send',requestId,prompt};
     assert.equal((await call('POST',route,resumed.value.token,{...send,extra:true})).status,400);

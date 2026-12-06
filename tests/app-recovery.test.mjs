@@ -63,6 +63,56 @@ test('close retries a changed revision and saves confirmed OCAD data while the c
   ]);
 });
 
+test('blocked package autosave closes only after current model and workspace were saved to the active file', async () => {
+  let revision = 4,
+    workspace = { tree: [] },
+    blocked = false;
+  const savedWorkspace = JSON.stringify(workspace);
+  const toasts = [];
+  const recovery = createRecoveryActions({
+    window: { __cadReady: true },
+    controller: {
+      projectScope: () => 'package',
+      revision: () => revision,
+      state: () => ({ busy: false }),
+      serialize: () => 'current model',
+    },
+    project: () => ({ version: 17 }),
+    workspace: () => workspace,
+    workspaceSignature: (state = workspace) => JSON.stringify(state),
+    serializeWorkspace: (state) => JSON.stringify(state),
+    recovery: {
+      packageMode: () => true,
+      blocked: () => blocked,
+      write: async () => {
+        blocked = true;
+        throw Error('Paket-Autosicherung wurde inzwischen geändert.');
+      },
+    },
+    updateSaveState: () => {},
+    toast: (message) => toasts.push(message),
+    errorReporter: { report: (error) => assert.fail(error.message) },
+    runtime: {
+      autosave: true,
+      startupEmptyRevision: 0,
+      activeProjectFile: { id: 'active-package', projectVersion: 17 },
+      savedRevision: 4,
+      cleanRevision: 4,
+      savedWorkspaceSignature: savedWorkspace,
+      cleanWorkspaceSignature: savedWorkspace,
+    },
+  });
+
+  assert.equal(await recovery.flushOnClose(), true);
+  revision = 5;
+  assert.equal(await recovery.flushOnClose(), false);
+  assert.match(toasts.at(-1), /vor dem Schließen manuell speichern/);
+  revision = 4;
+  workspace = { tree: ['expanded'] };
+  assert.equal(await recovery.flushOnClose(), false);
+  assert.match(toasts.at(-1), /vor dem Schließen manuell speichern/);
+});
+
 function harness({ startRevision, initialRevision, protectedFile }) {
   let revision = initialRevision;
   const writes = [];

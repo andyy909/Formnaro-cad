@@ -20,6 +20,8 @@ app.setName('Formnaro');
 // Authored settings/library/autosave use the portable data store below.
 const companion=process.argv.includes('--tablet-companion');
 const profilePath=practiceChild?path.join(practiceDirectory,'profile'):verifyPath?path.join(path.dirname(verifyPath),'offlinecad-verification-profile'):diagnosticHost?path.join(diagnosticHome,'profile'):path.join(app.getPath('appData'),companion?'formnaro-tablet-companion':'offlinecad');
+const portableAIEnabled=process.platform==='win32'&&!verifyPath&&!practiceChild&&!diagnosticHost&&!companion;
+const portableAIFirstLaunch=app.isPackaged&&!fs.existsSync(path.join(profilePath,'Preferences'));
 fs.mkdirSync(profilePath,{recursive:true});
 app.setPath('userData',profilePath);
 app.setPath('sessionData',profilePath);
@@ -34,7 +36,7 @@ app.whenReady().then(async () => {
     // Native/Python previews also run while an external assistant covers this
     // window. Throttling those renderers can turn a valid batch into a timeout.
     // The viewport already uses an idle render scheduler rather than a busy loop.
-    webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true, offscreen:!!verifyPath||backgroundPractice, preload:path.join(__dirname,'preload.cjs'), additionalArguments:['--formnaro-portable-data','--formnaro-stl-converter','--formnaro-error-log',...(practiceChild&&!diagnosticChild?['--formnaro-practice']:[])], backgroundThrottling:false } });
+    webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true, offscreen:!!verifyPath||backgroundPractice, preload:path.join(__dirname,'preload.cjs'), additionalArguments:['--formnaro-portable-data','--formnaro-stl-converter','--formnaro-error-log',...(portableAIEnabled?['--formnaro-portable-ai']:[]),...(practiceChild&&!diagnosticChild?['--formnaro-practice']:[])], backgroundThrottling:false } });
   const practiceAudit=practiceChild&&process.env.FORMNARO_PRACTICE_AUDIT==='1';
   const auditDirectory=verifyPath&&aiResultChecksVerifyArg&&process.env.FORMNARO_VERIFY_PRACTICE_ONLY==='1'&&
     process.env.FORMNARO_VERIFY_PRACTICE_EVIDENCE==='1'?path.join(path.dirname(verifyPath),'child-audit'):undefined;
@@ -70,10 +72,23 @@ app.whenReady().then(async () => {
     writeAtomic:require('./backend/program-storage.cjs').writeAtomicSync,
   });
   require('./backend/ai-rate-catalog.cjs').loadLocalRates(path.join(dataPath,'KI-Tarife.json'));
-  const desktopAI=require('./backend/desktop-ai.cjs').installDesktopAI(win,{settingsFile:path.join(dataPath,'ai-settings.json'),toolLibraryStatus:()=>toolLibrary.status(),fallbackFile:fs.existsSync(path.join(dataPath,'profil.json'))?undefined:legacyAIFile,initialSettings});
+  // Model downloads use Windows networking in a session outside the offline renderer.
+  const downloadPortableAI=(url, options)=>session.fromPartition('portable-ai-download',{cache:false}).fetch(url,options);
+  const portableAI=require('./backend/portable-ai.cjs').createPortableAI({
+    directory:path.join(dataPath,'KI-Modelle'),profileDirectory:profilePath,enabled:portableAIEnabled,
+    firstLaunch:portableAIFirstLaunch,downloadFetch:downloadPortableAI,
+  });
+  const desktopAI=require('./backend/desktop-ai.cjs').installDesktopAI(win,{portableAI,settingsFile:path.join(dataPath,'ai-settings.json'),toolLibraryStatus:()=>toolLibrary.status(),fallbackFile:fs.existsSync(path.join(dataPath,'profil.json'))?undefined:legacyAIFile,initialSettings});
   if(!practiceChild) require('./backend/ai-lab-development-evidence.cjs').installDevelopmentEvidence(win,path.join(dataPath,'KI-Diagnose'));
   const speechService=require('./backend/speech.cjs').installSpeech(win,{settingsDirectory:dataPath});
-  let speechQuitting=false;app.on('before-quit',event=>{if(!speechService.hasActive())return;event.preventDefault();if(speechQuitting)return;speechQuitting=true;speechService.dispose().finally(()=>app.quit());});
+  let quittingForDownloads=false;
+  app.on('before-quit',event=>{
+    if(!speechService.hasActive()&&!portableAI.active())return;
+    event.preventDefault();
+    if(quittingForDownloads)return;
+    quittingForDownloads=true;
+    Promise.allSettled([speechService.dispose(),portableAI.dispose()]).finally(()=>app.quit());
+  });
   require('./backend/speech-permissions.cjs').installSpeechPermissions(win,{entry:path.join(__dirname,'dist','index.html')});
   require('./backend/windows-dictation.cjs').installWindowsDictation(win,{entry:path.join(__dirname,'dist','index.html')});
   require('./backend/edit-menu.cjs').installEditMenu(win,{getLanguage:()=>{try{return JSON.parse(programStore.read('offlinecad-settings-v1').value||'{}').language||'de';}catch{return 'de';}}});

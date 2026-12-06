@@ -106,10 +106,18 @@ export function createRecoveryActions({
     }, 500);
   }
 
+  function hasSavedCurrentProject() {
+    return (
+      !!runtime.activeProjectFile?.id &&
+      runtime.savedRevision === controller.revision() &&
+      runtime.savedWorkspaceSignature === workspaceSignature()
+    );
+  }
+
   async function flushOnClose() {
     if (!window.__cadReady || !runtime.autosave || protectsStartupRecovery()) return true;
     if (runtime.startupRecoveryFailed || recovery.blocked()) {
-      if ([runtime.cleanRevision, runtime.savedRevision].includes(controller.revision())) return true;
+      if (hasSavedCurrentProject()) return true;
       toast('Die bisherige Autosicherung bleibt erhalten. Projekt bitte vor dem Schließen manuell speichern.');
       return false;
     }
@@ -132,6 +140,7 @@ export function createRecoveryActions({
         return true;
       }
     } catch (error) {
+      if (recovery.blocked() && hasSavedCurrentProject()) return true;
       toast(error.message);
       errorReporter.report(error);
       closeRecoveryPending = false;

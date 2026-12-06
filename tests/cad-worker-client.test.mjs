@@ -53,3 +53,63 @@ test('CAD LRU keeps explicit entry/byte bounds during repeated editing and delet
   for(let i=4;i<1004;i++){cache.set('edit',i,2);assert.ok(cache.state().entries<=3);assert.ok(cache.state().bytes<=10);}
   cache.clear();assert.equal(cache.state().bytes,0);assert.equal(new Set(deleted).size,deleted.length);assert.equal(deleted.length,1004);
 });
+
+const unionKey='ab'.repeat(32);
+test('A union retry drains the old worker and repeats once on a fresh one with the exact identity',async()=>{
+ const {workers,client}=fixture(),union=client.run({job:'command'},{revision:'a'}),queued=client.run({job:'query'},{revision:'a'}),old=workers[0],[,first,second]=old.messages;
+ old.send({...first,type:'error',code:'INVALID_CAD_TOPOLOGY',message:'x',recycleWorker:true,retryExactUnion:unionKey});
+ assert.equal(old.stopped,false);assert.equal(client.state().running,2);old.send({...second,type:'result',result:'queried'});assert.equal(await queued,'queried');
+ assert.equal(old.stopped,true);assert.equal(workers.length,2);assert.deepEqual(workers[1].messages[0].exactUnions,[unionKey]);assert.deepEqual(workers[1].messages[1].exactUnions,[unionKey]);
+ // The exact identity failed as well: report it instead of looping.
+ workers[1].send({...workers[1].messages[1],type:'error',code:'INVALID_CAD_TOPOLOGY',message:'final',recycleWorker:true,retryExactUnion:unionKey});
+ await assert.rejects(union,{code:'INVALID_CAD_TOPOLOGY',message:'final'});assert.equal(workers.length,2);
+ // A known problematic union starts with its exact identity in later jobs.
+ const later=client.run({job:'command'},{revision:'a'});assert.deepEqual(workers[2].messages[1].exactUnions,[unionKey]);workers[2].send(response(workers[2],1));assert.equal(await later,1);client.dispose();
+});
+
+test('A waiting union retry is rejected by cancellation, a worker crash and disposal',async()=>{
+ for(const end of ['abort','crash','dispose']){
+  const {workers,client}=fixture(),controller=new AbortController(),union=client.run({job:'command'},{revision:'a',signal:controller.signal}),queued=client.run({job:'query'},{revision:'a'}),old=workers[0],[,first]=old.messages;
+  old.send({...first,type:'error',code:'INVALID_CAD_TOPOLOGY',message:'x',recycleWorker:true,retryExactUnion:unionKey});
+  const settled=Promise.allSettled([union,queued]);
+  if(end==='abort')controller.abort();else if(end==='crash')old.onerror({message:'crash'});else client.dispose();
+  assert.deepEqual((await settled).map(v=>v.status),['rejected','rejected']);assert.equal(workers.length,1);assert.equal(client.state().running,0);client.dispose();
+ }
+});
+
+test('A job with host calls and malformed retry keys are never repeated',async()=>{
+ for(const host of [true,false]){
+  const {workers,client}=fixture(),job=client.run({job:'command'},{revision:'a',host:async()=>1}),worker=workers[0],message=worker.messages[1];
+  if(host)worker.send({...message,type:'hostRequest',callId:1,request:{}});
+  worker.send({...message,type:'error',code:'INVALID_CAD_TOPOLOGY',message:'x',recycleWorker:true,retryExactUnion:host?unionKey:'not-a-key'});
+  await assert.rejects(job,{code:'INVALID_CAD_TOPOLOGY'});assert.equal(workers.length,1);client.dispose();
+ }
+});
+
+test('Union retries of one job are bounded',async()=>{
+ const {workers,client}=fixture(),job=client.run({job:'command'},{revision:'a'}),settled=assert.rejects(job,{code:'INVALID_CAD_TOPOLOGY'});
+ for(let i=0;i<10;i++){const worker=workers.at(-1),message=worker.messages[1];if(worker.stopped)break;worker.send({...message,type:'error',code:'INVALID_CAD_TOPOLOGY',message:'x',recycleWorker:true,retryExactUnion:String(i).repeat(64)});}
+ await settled;assert.equal(workers.length,5);client.dispose();
+});
+
+test('A repeated display job offers no mesh of the previous worker and shows the new geometry',async()=>{
+ const mesh=x=>({vertices:[x,0,0,1,0,0,0,1,0],normals:[0,0,1,0,0,1,0,0,1],triangles:[0,1,2],faceGroups:[0,3,1]}),record=(id,x)=>({id,kind:'cad',meshToken:'cad-mesh-1',...(x===undefined?{}:{mesh:mesh(x)})});
+ const {workers,client}=fixture(),first=client.run({job:'display'},{revision:'a'}),old=workers[0];old.send(response(old,[record('a',111)]));await first;
+ const reused=client.run({job:'display'},{revision:'a'}),repeated=client.run({job:'display'},{revision:'a'}),[,,one,two]=old.messages;
+ assert.deepEqual(two.request.knownMeshes,['cad-mesh-1']);
+ old.send({...two,type:'error',code:'INVALID_CAD_TOPOLOGY',message:'x',recycleWorker:true,retryExactUnion:unionKey});
+ // The old worker still answers its own queued jobs from its own meshes.
+ old.send({...one,type:'result',result:[record('a')]});assert.equal((await reused)[0].mesh.vertices[0],111);
+ // Every worker numbers its meshes from 1 again.
+ const fresh=workers[1],message=fresh.messages[1];assert.deepEqual(message.request.knownMeshes,[]);
+ fresh.send({...message,type:'result',result:[record('b',222),record('c')]});
+ const shown=await repeated;assert.deepEqual(shown.map(v=>v.mesh.vertices[0]),[222,222]);client.dispose();
+});
+
+test('A repeated display job never resolves a mesh token of the previous worker',async()=>{
+ const {workers,client}=fixture(),first=client.run({job:'display'},{revision:'a'}),old=workers[0];
+ old.send(response(old,[{id:'a',kind:'cad',meshToken:'cad-mesh-1',mesh:{vertices:[1,0,0,1,1,0,0,1,0],normals:[0,0,1,0,0,1,0,0,1],triangles:[0,1,2],faceGroups:[0,3,1]}}]));await first;
+ const repeated=client.run({job:'display'},{revision:'a'});old.send({...old.messages[2],type:'error',code:'INVALID_CAD_TOPOLOGY',message:'x',recycleWorker:true,retryExactUnion:unionKey});
+ const fresh=workers[1];fresh.send({...fresh.messages[1],type:'result',result:[{id:'b',kind:'cad',meshToken:'cad-mesh-1'}]});
+ await assert.rejects(repeated,/Anzeigeverweis ist nicht mehr vorhanden/);client.dispose();
+});

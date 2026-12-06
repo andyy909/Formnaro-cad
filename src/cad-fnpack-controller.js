@@ -23,7 +23,12 @@ export function fnpackRequestRoots(project, request, { getDisplayIds = () => nul
   const roots = project.nodes.map((n) => n.id),
     all = () => roots;
   if (request.job === 'display') return request.ids ?? getDisplayIds(project) ?? all();
-  if (request.job === 'query' && request.query?.kind === 'scene') return getDisplayIds(project) ?? all();
+  if (request.job === 'query' && request.query?.kind === 'scene') {
+    const loaded = getDisplayIds(project) ?? all();
+    if (!request.sceneRootIds) return loaded;
+    const requested = new Set(request.sceneRootIds);
+    return loaded.filter((id) => requested.has(id));
+  }
   if (request.job === 'query' && ['fontInfo', 'fontLibrary', 'sketchOffset'].includes(request.query?.kind)) return [];
   if (['exportModel', 'exportMeshes', 'exportStep'].includes(request.job))
     return (request.options?.ids ?? all()).filter((id) => {
@@ -393,8 +398,7 @@ export function withFnpackGeometry(worker, { resolveProject, getProject, getDisp
       };
       const revision = cadProjectRevision(baseline ?? workerProject),
         result = await worker.run(prepared, { ...options, revision });
-      if (neighborMeshes)
-        return { ...result, project: replaceRootMeshes(result.project, neighborMeshes.original) };
+      if (neighborMeshes) return { ...result, project: replaceRootMeshes(result.project, neighborMeshes.original) };
       if (
         request.job === 'query' &&
         options.revision !== undefined &&

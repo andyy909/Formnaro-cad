@@ -10,6 +10,7 @@ Run with the converter environment:
 from pathlib import Path
 import json
 import math
+import os
 import sys
 import unittest
 from unittest import mock
@@ -26,8 +27,8 @@ from stlstep.repair_budget import assess_repair_candidate, topology_summary  # n
 from stlstep.surface_check import compare_surfaces  # noqa: E402
 
 
-ORIGINAL = Path("C:/Users/acer/Downloads/cam halter tilt .stl")
-REPAIRED = Path("F:/Formnaro/Kamera-Halter-CAD/Konverter-Abnahme/Kamerahalter-Lokal-Reparaturprobe.stl")
+ORIGINAL = Path(os.environ["FORMNARO_N03_ORIGINAL"]) if "FORMNARO_N03_ORIGINAL" in os.environ else None
+REPAIRED = Path(os.environ["FORMNARO_N03_REPAIRED"]) if "FORMNARO_N03_REPAIRED" in os.environ else None
 
 
 def plate_with_square_hole(edge=10.0, thickness=2.0, hole=0.2):
@@ -175,7 +176,7 @@ class N03RepairBudgetTests(unittest.TestCase):
         self.assertFalse(admission["accepted"])
         self.assertIsNone(admission["fassung"])
 
-    @unittest.skipUnless(ORIGINAL.is_file() and REPAIRED.is_file(),
+    @unittest.skipUnless(ORIGINAL is not None and REPAIRED is not None and ORIGINAL.is_file() and REPAIRED.is_file(),
                          "Private Kamerahalter-Prüfdateien fehlen; synthetische Fälle oben gelten.")
     def test_camera_holder_repaired_probe_is_admitted_by_the_outer_skin(self):
         reference = trimesh.load_mesh(str(ORIGINAL))

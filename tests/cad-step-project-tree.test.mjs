@@ -5,8 +5,44 @@ import { loadCadKernel } from '../src/cad-kernel-loader.js';
 import { createCadProject } from '../src/cad-project.js';
 import { createCadService } from '../src/cad-service.js';
 import { importCadStepAssembly } from '../src/cad-step-io.js';
+import { cadIdentity } from '../src/cad-affine.js';
 
 const oc = await loadCadKernel({ print: () => {}, printErr: () => {} });
+
+test('Assembly export keeps component groups, finished machined parts and shared native definitions', async () => {
+  const service = createCadService({ oc });
+  try {
+    const at = (x) => { const matrix = cadIdentity(); matrix[12] = x; return matrix; };
+    const box = (id, name, x, color = '#112233') =>
+      service.nativeNode({ type: 'box', size: [10, 6, 4] }, { id, name, color, transform: at(x) });
+    const group = (id, name, children) => ({
+      id, name, kind: 'cad', source: 'group', operation: 'union', solid: true, multicolor: true,
+      transform: cadIdentity(), children, brep: children[0].brep, stats: children[0].stats,
+    });
+    const assembly = group('assembly', 'Getriebe und Führung mit zwei getrennten Lagerkörpern', [
+      box('left', 'Lager links', 0), box('right', 'Lager rechts', 20, '#bb5500'),
+    ]);
+    const cutter = service.nativeNode({ type: 'cylinder', size: [2, 2, 10] }, { id: 'hole', solid: false });
+    const machined = group('machined', 'Gebohrte Welle', [box('stock', 'Rohling', 0), cutter]);
+    const first = box('first-copy', 'Abstandshalter vorne', 40);
+    const second = { ...first, id: 'second-copy', name: 'Abstandshalter hinten', transform: at(60) };
+    const project = await service.rebuild(createCadProject({ name: 'Präzisionsschraubstock', nodes: [assembly, machined, first, second] }));
+    const bytes = service.exportModel(project, { format: 'step', stepAssembly: true }).data;
+    const [root] = importCadStepAssembly(oc, bytes);
+    assert.equal(root.name, project.name);
+    const [drive, shaft, copy1, copy2] = root.children;
+    assert.equal(drive.name, assembly.name);
+    assert.deepEqual(drive.children.map(child => child.name), ['Lager links', 'Lager rechts']);
+    assert.equal(drive.children[1].appearance.color, '#bb5500');
+    assert.equal(shaft.name, 'Gebohrte Welle');
+    assert.ok(Math.abs(shaft.stats.volume - project.nodes[1].stats.volume) < 1e-6);
+    assert.deepEqual([copy1.name, copy2.name], [first.name, second.name]);
+    assert.equal(copy1.definitionId, copy2.definitionId);
+    assert.equal(copy2.worldTransform[12] - copy1.worldTransform[12], 20);
+  } finally {
+    service.dispose();
+  }
+});
 
 // D5: productionNodes/cadColorPartsNative already decided visibility and
 // selection. This fixture therefore only describes the selected parts, two

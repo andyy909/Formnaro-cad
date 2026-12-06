@@ -31,7 +31,7 @@ const root = fileURLToPath(new URL('..', import.meta.url)),
 function findFreeCad() {
   const candidates = [
     process.env.FORMNARO_FREECAD_CMD,
-    'C:/dev/formnaro/freecad-runtime/runtime/FreeCADCmd.exe',
+    path.join(root, 'freecad-runtime', 'runtime', 'FreeCADCmd.exe'),
     process.env.ProgramFiles && path.join(process.env.ProgramFiles, 'FreeCAD 1.1', 'bin', 'FreeCADCmd.exe'),
     process.env.ProgramFiles && path.join(process.env.ProgramFiles, 'FreeCAD', 'bin', 'FreeCADCmd.exe'),
   ].filter(Boolean);

@@ -1,6 +1,9 @@
 import { validateCadSolid, writeCadBrep, readCadBrep } from './cad-native-kernel.js';
 import { planCadStepImportTree } from './cad-step-import-tree.js';
 
+const MAX_STEP_MIB = 128;
+export const MAX_STEP_BYTES = MAX_STEP_MIB * 1024 * 1024;
+
 const MAX_STEP_IMPORT_BYTES = 40 * 1024 * 1024,
   MAX_STEP_DEFINITION_BYTES = 12 * 1024 * 1024;
 
@@ -10,7 +13,7 @@ const MAX_STEP_IMPORT_BYTES = 40 * 1024 * 1024,
 // local geometry plus a Formnaro column-major world transform.
 export function importCadStepAssembly(oc, bytes) {
   if (!(bytes instanceof Uint8Array) || !bytes.length || bytes.length > MAX_STEP_BYTES)
-    throw Error('STEP-Import benötigt eine Datei bis 128 MiB.');
+    throw Error(`STEP-Import benötigt eine Datei bis ${MAX_STEP_MIB} MiB.`);
   if (!/ISO-10303-21\s*;/i.test(new TextDecoder().decode(bytes.subarray(0, 256))))
     throw Error('Keine STEP-Datei im unterstützten Textformat.');
   const path = filePath();
@@ -112,7 +115,6 @@ function stepImportNode(node, definitions, hasNativeIdentity) {
 }
 
 let sequence = 0;
-export const MAX_STEP_BYTES = 128 * 1024 * 1024;
 function scope() {
   const values = [];
   return {
@@ -146,11 +148,35 @@ export function stepPartName(name) {
   );
 }
 
+// OCCT may wrap an encoded name in the middle of a hexadecimal code unit.
+// Keep each escape intact, using plain ASCII for the characters it can represent.
+function normalizeStepNames(bytes) {
+  const text = new TextDecoder().decode(bytes);
+  const fixed = text.replace(/\\X([24])\\([0-9A-F\r\n]+)\\X0\\/g, (encoded, width, hex) => {
+    if (!/[\r\n]/.test(hex)) return encoded;
+    const digits = Number(width) * 2;
+    const joined = hex.replace(/[\r\n]/g, '');
+    let name = '';
+    for (let i = 0; i < joined.length; i += digits) {
+      const unit = joined.slice(i, i + digits);
+      const point = Number.parseInt(unit, 16);
+      name +=
+        point >= 32 && point <= 126 && point !== 92
+          ? point === 39
+            ? "''"
+            : String.fromCodePoint(point)
+          : `\\X${width}\\${unit}\\X0\\`;
+    }
+    return name;
+  });
+  return fixed === text ? bytes : new TextEncoder().encode(fixed);
+}
+
 // The imported body remains in original millimetre coordinates. Placement and
 // optional centering belong to the caller's full affine matrix, never a mesh.
 export function importCadStep(oc, bytes) {
   if (!(bytes instanceof Uint8Array) || !bytes.length || bytes.length > MAX_STEP_BYTES)
-    throw Error('STEP-Import benötigt eine Datei bis 128 MiB.');
+    throw Error(`STEP-Import benötigt eine Datei bis ${MAX_STEP_MIB} MiB.`);
   if (!/ISO-10303-21\s*;/i.test(new TextDecoder().decode(bytes.subarray(0, 256))))
     throw Error('Keine STEP-Datei im unterstützten Textformat.');
   const path = filePath(),
@@ -566,8 +592,11 @@ export function exportCadStep(oc, parts, { assemblyName, assemblyTree } = {}) {
     // Perform uses the native null multi-file prefix. Passing an empty string
     // to Transfer would still select external files and omit body geometry.
     if (!writer.Perform(document, path, progress)) throw Error('Direkter CAD-STEP-Export fehlgeschlagen.');
-    const bytes = oc.FS.readFile(path).slice();
-    if (bytes.length > MAX_STEP_BYTES) throw Error('STEP-Ausgabe überschreitet die Dateigrenze.');
+    if (oc.FS.stat(path).size > MAX_STEP_BYTES)
+      throw Error(`STEP-Ausgabe überschreitet die Dateigrenze von ${MAX_STEP_MIB} MiB.`);
+    const bytes = normalizeStepNames(oc.FS.readFile(path));
+    if (bytes.length > MAX_STEP_BYTES)
+      throw Error(`STEP-Ausgabe überschreitet die Dateigrenze von ${MAX_STEP_MIB} MiB.`);
     return bytes;
   } finally {
     objects.close();

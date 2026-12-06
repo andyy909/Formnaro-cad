@@ -124,7 +124,7 @@ function createStlConverter({command,prefix=[],tempRoot=os.tmpdir(),timeoutMs=60
    }
    if(result.report?.valid!==true||result.report.version!==ENGINE||!Number.isInteger(result.report.solids)||result.report.solids<1)throw Error('Ungültiges Konverterergebnis.');
    const repairFassung=validateRepairAdmission(result.report,options);
-   const file=path.join(directory,'result.step');if((await fs.stat(file)).size>30*1024*1024)throw Error('STEP-Ergebnis überschreitet Formnaros 30-MB-Importlimit.');
+   const file=path.join(directory,'result.step');if((await fs.stat(file)).size>30*1024*1024)throw Error('STEP-Ergebnis überschreitet die 30-MiB-Grenze des STL-Konverters.');
    const bytes=new Uint8Array(await fs.readFile(file));aborted();
    if(crypto.createHash('sha256').update(bytes).digest('hex')!==result.step_sha256||!Buffer.from(bytes.subarray(0,100)).toString().includes('ISO-10303-21'))throw Error('STEP-Ergebnis konnte nicht bestätigt werden.');
    const part=await readArtifacts(directory,result.artifacts),{artifacts,artifactHashes}=part;

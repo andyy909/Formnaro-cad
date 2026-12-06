@@ -6,17 +6,19 @@ import {cadStepMeshParts} from './cad-step-appearance.js';
 import {meshColorsEnabled} from './mesh-appearance.js';
 import {createCadDisplayEncoder} from './cad-display-cache.js';
 import {cadDisplayStretch,cadDisplayIsometry,cadDisplayDeflectionLevels} from './cad-display-scale.js';
+import {isSimplifiedCadDisplay} from './cad-quality.js';
 import {cadConstructionStretch} from './cad-construction-scale.js';
 import {createCadAnnotationValidator} from './cad-annotations-native.js';
 import {buildCadRecipe,constructionTolerance,cadRecipeMinimumFeature,CAD_CONSTRUCTION_TOLERANCE} from './cad-recipes.js';
-import {cadAffineVolume,cadBoolean,cadCutMany,cadFuseMany,cadBounds,validateCadSolid,writeCadBrep,readCadBrep,transformCad,cadDisplayMesh,cadExportMesh} from './cad-native-kernel.js';
+import {cadAffineVolume,cadBoolean,cadCutMany,cadFuseMany,cadBounds,validateCadSolid,writeCadBrep,readCadBrep,readValidatedCadBrep,transformCad,cadDisplayMesh,cadExportMesh} from './cad-native-kernel.js';
+import {cadKernelFailure} from './cad-kernel-fatal.js';
 import {cadProjectSnapshot,validateAffineMatrix} from './cad-project.js';
 import {cadIdentity,multiplyCadMatrices,inverseCadMatrix,cadPoint} from './cad-affine.js';
 import {createCadCache} from './cad-worker-client.js';
-import {importCadStep,importCadStepAssembly,exportCadStep,isRigidStepPlacement} from './cad-step-io.js';
+import {importCadStep,importCadStepAssembly,exportCadStep} from './cad-step-io.js';
 import {importStepProject} from './cad-step-project-import.js';
-import {cadStepProjectTree} from './cad-step-project-tree.js';
-import {cadColorPartsNative} from './cad-analysis-native.js';
+import {exportCadStepProjectAssembly} from './cad-step-assembly-parts.js';
+import {cadColorPartsNative,cadUniformSourceStyle} from './cad-analysis-native.js';
 import {encodeCadMeshes} from './cad-mesh-formats.js';
 import {compactCadMesh} from './cad-mesh-copy-data.js';
 import {cadSketchRecipe} from './cad-sketch.js';
@@ -30,7 +32,7 @@ import {cadModelingNative,cadProfileModelingNative} from './cad-modeling-native.
 import {buildAssociativeBoxDrill} from './cad-associative-drill.js';
 import {affineCadSketchCircle,affineCadNativeStock} from './cad-drill-stock-native.js';
 import {cadDrillSourceProblems,assertCadDrillSourcesReady} from './cad-drill-source-data.js';
-import {exportCadExchangeProject} from './cad-exchange-project-export.js';
+import { exportCadExchangeProject } from './cad-exchange-project-export.js';
 
 // This independent service is not enabled in the v4 application. Unsupported
 // construction or transformation fails instead of entering a mesh code path.
@@ -92,7 +94,7 @@ export function createCadService({oc,maxEntries=128,maxBytes=64*1024*1024,finish
         try{
           for(const hole of holes)cutters.push(placed(hole));
           if(cutters.length){let cut;
-            try{cut=cadCutMany(oc,shape,cutters);}catch(error){if(cutters.length<2)throw error;
+            try{cut=cadCutMany(oc,shape,cutters);}catch(error){if(cadKernelFailure(oc,error).code==='CAD_KERNEL_FATAL')throw error;if(cutters.length<2)throw error;
               // Preserve the proven sequential path for native batch failures.
               for(const cutter of cutters){const next=cadBoolean(oc,'difference',shape,cutter);shape.delete();shape=next;}cut=null;
             }
@@ -163,8 +165,8 @@ export function createCadService({oc,maxEntries=128,maxBytes=64*1024*1024,finish
     const entry=cache.get(sourceKey(node,nodeTolerance(node,world)));
     if(entry?.brep===node.brep.data)return entry;
   }
-  function inspectThreadPlacement(node,world,linear){
-    if(node.source!=='native'||node.recipe?.type!=='thread'||!cadDisplayIsometry(linear))return;
+  function inspectRigidPlacement(node,world,linear){
+    if(!cadDisplayIsometry(linear))return;
     const determinant=linear[0]*(linear[5]*linear[10]-linear[9]*linear[6])
       -linear[4]*(linear[1]*linear[10]-linear[9]*linear[2])
       +linear[8]*(linear[1]*linear[6]-linear[5]*linear[2]);
@@ -173,10 +175,10 @@ export function createCadService({oc,maxEntries=128,maxBytes=64*1024*1024,finish
     // proved by this worker for the same BRep. A saved or supplied BRep still
     // goes through the native reader and solid validation on a cold cache.
     const cached=cachedThread(node,world);
-    const local=cached?.shape??readCadBrep(oc,node.brep.data);
+    const {shape:local, stats}=cached??readValidatedCadBrep(oc,node.brep.data);
     let transform,builder,placed;
     try{
-      const {bounds,volume,solids}=cached?.stats??validateCadSolid(oc,local);
+      const {bounds,volume,solids}=stats;
       const {min,max}=bounds;
       const localBounds={min,max,size:min.map((v,i)=>max[i]-v),center:min.map((v,i)=>(max[i]+v)/2)};
       if(linear.every((value,index)=>value===(index%5===0?1:0)))return {localBounds,worldBounds:{...localBounds},volume,solids};
@@ -196,7 +198,7 @@ export function createCadService({oc,maxEntries=128,maxBytes=64*1024*1024,finish
     const linear=[...world];linear[12]=linear[13]=linear[14]=0;
     const key=JSON.stringify([node.brep.data,linear]);let record=inspectionCache.get(key);
     if(!record){
-      record=inspectThreadPlacement(node,world,linear);
+      record=inspectRigidPlacement(node,world,linear);
       if(!record){const local=readCadBrep(oc,node.brep.data);let placed;
         try{const localBounds=cadBounds(oc,local);placed=transformCad(oc,local,linear);const checked=validateCadSolid(oc,placed);record={localBounds,worldBounds:checked.bounds,volume:checked.volume,solids:checked.solids};}
         finally{placed?.delete();local.delete();}
@@ -228,11 +230,23 @@ export function createCadService({oc,maxEntries=128,maxBytes=64*1024*1024,finish
     } finally {shape.delete();}
     return project;
   }
-  async function rebuild(project,{signal,progress,baseline,catalogOnly=false,restoreUnresolvedSources=false}={}){
+  async function rebuild(project,{signal,progress,baseline,promotedThreads,catalogOnly=false,restoreUnresolvedSources=false}={}){
     alive(signal);const draft=cadProjectSnapshot(project),total=draft.nodes.length;let completed=0;
     function visit(node,parent){
       alive(signal);if(node.kind!=='cad'){referenceBounds(node);return node;}
       const world=multiplyCadMatrices(parent,node.transform);
+      // Promoting an already inspected thread is a change of parent only.
+      // Match the complete source of the confirmed group, including its exact
+      // placed BRep and recipe. Never seed the recipe-construction proof cache.
+      const promoted = promotedThreads?.get(node.id);
+      if (promoted && JSON.stringify(promoted) === JSON.stringify(node)) {
+        const linear = [...world];
+        linear[12] = linear[13] = linear[14] = 0;
+        if (inspectionCache.get(JSON.stringify([node.brep.data, linear]))) {
+          const {localBounds, volume, solids} = inspect(node, cadIdentity());
+          return {...node, stats: {bounds: {min: localBounds.min, max: localBounds.max}, volume, solids}};
+        }
+      }
       if(node.extraction&&cadSourceGeometryDigest(node.children[0])!==node.extraction.sourceSignature){const error=Error('Die Originalgeometrie wurde geändert. Körper erneut herauslösen.');error.code='CAD_REEXTRACT_REQUIRED';throw error;}
       if(node.children)node.children=node.children.map(child=>visit(child,node.extraction?.constructionFrame??world));
       if(restoreUnresolvedSources&&cadDrillSourceProblems({nodes:[node]},{includeHidden:true}).length){
@@ -297,10 +311,15 @@ export function createCadService({oc,maxEntries=128,maxBytes=64*1024*1024,finish
     const mark=()=>timings?performance.now():0;
     const record=(name,start)=>{if(timings)timings[name]=(timings[name]??0)+performance.now()-start;};
     const known=knownMeshes===undefined?null:new Set(knownMeshes),included=ids===undefined?null:new Set(ids);
+    // The simplified preset meshes the finished body directly. This keeps
+    // native face indices and avoids reconstructing boolean source regions.
+    const simplified=colored&&isSimplifiedCadDisplay(quality);
     for(const node of draft.nodes){
       if(included&&!included.has(node.id))continue;
       if(node.kind!=='cad'){referenceBounds(node);result.push({id:node.id,kind:node.kind,transform:node.transform,mesh:structuredClone(node.mesh),...(partFaceColors(node).length?{faceColors:partFaceColors(node)}:{})});continue;}
-      if(colored&&node.solid&&node.multicolor&&node.children&&!hasCurrentPartSurfaceGroups(node)){
+      const sourceColors=colored&&!simplified&&node.solid&&node.multicolor&&node.children&&!hasCurrentPartSurfaceGroups(node);
+      const uniformStyle=sourceColors?cadUniformSourceStyle(node):null;
+      if(sourceColors&&!uniformStyle){
         const linear=[...node.transform];linear[12]=linear[13]=linear[14]=0;
         const colorSource=value=>[value.brep.data,value.transform,value.name,value.color,value.opacity,value.solid,!!value.suppressed,!!value.multicolor,value.children?.map(colorSource)];
         const placementStart=mark();
@@ -343,7 +362,8 @@ export function createCadService({oc,maxEntries=128,maxBytes=64*1024*1024,finish
           displayCache.set(key,mesh,Math.max(1,bytes));
         }finally{if(!thread)shape.delete();}
       }
-      result.push({id:node.id,kind:'cad',transform:node.transform,...(partFaceColors(node).length?{faceColors:partFaceColors(node)}:{}),...displayEnvelope(mesh,known)});
+      const faceColors=simplified||uniformStyle?[]:partFaceColors(node);
+      result.push({id:node.id,kind:'cad',transform:node.transform,...(uniformStyle?{rootId:node.id,...uniformStyle}:{}),...(faceColors.length?{faceColors}:{}),...displayEnvelope(mesh,known)});
     }
     return result;
   }
@@ -369,28 +389,24 @@ export function createCadService({oc,maxEntries=128,maxBytes=64*1024*1024,finish
     return outputs;
   }
   function exportStep(project,{ids,stepAssembly=false}={}){
+    const nodes=productionNodes(project,{ids});
+    if(stepAssembly)return exportCadStepProjectAssembly(oc,project,nodes);
     const parts=[];
     try{
-      for(const node of productionNodes(project,{ids})){
-        if(stepAssembly&&node.source==='step'&&node.definitionId&&!node.multicolor&&!node.children){
-          if(!isRigidStepPlacement(node.transform))
-            throw Error(`STEP-Baugruppenbaum: Die Lage von „${node.name}“ enthält Skalierung, Scherung oder Spiegelung. Einen gewöhnlichen STEP-Export verwenden, um diese Geometrie auszugeben.`);
-          const faceColors=partFaceColors(node);
-          const occurrenceStyle=node.color?{color:node.color,opacity:node.opacity??1}:undefined;
-          parts.push({id:node.id,name:node.name,shape:readCadBrep(oc,node.brep.data),
-            occurrenceStyle,faceColors,definitionId:node.definitionId,placement:{matrix:node.transform}});
-        }else{
-          for(const part of cadColorPartsNative(oc,node,{regionCache:colorRegionCache})) parts.push({...part,id:node.id});
-        }
-      }
-      return exportCadStep(oc,parts,stepAssembly?{assemblyTree:cadStepProjectTree(project,parts)}:undefined);
+      for(const node of nodes)parts.push(...cadColorPartsNative(oc,node,{regionCache:colorRegionCache}));
+      return exportCadStep(oc,parts);
     }finally{
       parts.forEach(part=>part.shape.delete());
     }
   }
-  function exportExchange(project,{ids}={}){
+  function exportExchange(project, { ids } = {}) {
     alive();
-    return exportCadExchangeProject(oc,project,{ids}).then(result=>({data:result.archive,extension:'fnexchange',mime:'application/zip',mapping:result.mapping}));
+    return exportCadExchangeProject(oc, project, { ids }).then((result) => ({
+      data: result.archive,
+      extension: 'fnexchange',
+      mime: 'application/zip',
+      mapping: result.mapping,
+    }));
   }
   function meshExportParts(project,{ids,includeReferences=false,meshColorParts}={}){
     const draft=cadProjectSnapshot(project),layers=new Map(draft.layers.map(v=>[v.id,v])),folders=new Map(draft.folders.map(v=>[v.id,v])),parts=[];
@@ -409,7 +425,7 @@ export function createCadService({oc,maxEntries=128,maxBytes=64*1024*1024,finish
     // The motion-aware exchange archive is asynchronous because it hashes the
     // completed STEP payload before the ZIP exists. Existing sync formats keep
     // their callable contract; the worker awaits either result.
-    if(format==='fnexchange')return exportExchange(project,{ids});
+    if (format === 'fnexchange') return exportExchange(project, { ids });
     if(format==='step')return {data:exportStep(project,{ids,stepAssembly}),extension:'step',mime:'application/step'};
     if(!['stl','obj','3mf','gltf','glb'].includes(format))throw Error('Unbekanntes CAD-Exportformat.');
     if(!Number.isFinite(quality.deflection)||quality.deflection<=0||!Number.isFinite(quality.angleDegrees)||quality.angleDegrees<=0||quality.angleDegrees>180)throw Error('Ungültige CAD-Exportqualität.');

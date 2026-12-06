@@ -251,8 +251,8 @@ export function createImportExport({
 
           check();
           options.metadata.notes = conversionSummary(converted.report).slice(0, 4000);
-          const repair = repairFassungFromReport(converted.report);
-          if (repair) options.metadata.meshRepair = repair;
+          const repairRecord = repairFassungFromReport(converted.report);
+          if (repairRecord) options.metadata.meshRepair = repairRecord;
 
           proposal = await controller.preview(
             {

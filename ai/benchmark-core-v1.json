@@ -1,6 +1,6 @@
 {
   "id": "formnaro-practice-core",
-  "version": "1.0.24",
+  "version": "1.0.33",
   "knownDevelopmentTasks": true,
   "limits": {
     "seconds": 360,
@@ -78,7 +78,7 @@
     },
     {
       "path": "backend/ai-practice-prompt.cjs",
-      "sha256": "f3666eef4124da4e429b08a2dab51ce14de1f31eb1f44f8c8063f766411f7c43"
+      "sha256": "cf43fc3d425eec432d0bdb02907db42b0744c81d2e2f314b4705a88d8d1caf7f"
     },
     {
       "path": "backend/practice-result-checks.cjs",
@@ -86,7 +86,7 @@
     },
     {
       "path": "ai/formnaro-tool-reference.mjs",
-      "sha256": "38de0ee9a1b1a43045e39345dd37440f2e3e4a5fb069a9b63485b0f01fa7cff7"
+      "sha256": "c7eb4fd70ecc05e01ddb59f546a3c21336a17f1c2e3b730685332130df5340b1"
     },
     {
       "path": "ai/formnaro-solid-labels.mjs",
@@ -98,7 +98,7 @@
     },
     {
       "path": "src/cad-service.js",
-      "sha256": "2acbaa9d1bf9093b0d526decee141a649d9ec8b6aa7fc1701f4674cc2f642b80"
+      "sha256": "d3651247a6f2208169f77bcd277950c97e9b983540ecbdbce94bcd872c9e75fe"
     },
     {
       "path": "src/cad-drill-stock-native.js",
@@ -118,7 +118,11 @@
     },
     {
       "path": "backend/ai-diagnostics.cjs",
-      "sha256": "6b099e1961753c1f2f30504f90e214353ef142e28319b2ce1717352c8d14cc2c"
+      "sha256": "bd30882274887de2a7381aeeff2572c6623aadb0838984d3cc2c6533f28ade41"
+    },
+    {
+      "path": "backend/ai-practice-focus-guard.cjs",
+      "sha256": "b22b47a9436d31a1d4c7137bbfe7e1e1ad08de76e744348f0115127f828c129c"
     },
     {
       "path": "src/cad-practice-controls.js",
@@ -130,7 +134,7 @@
     },
     {
       "path": "backend/practice-runner.cjs",
-      "sha256": "134612e1f114b59b0cc8291ec6c9736780c9ab32829d2ea7c6e9a4ba4b009899"
+      "sha256": "80f5d56fe7f36f2622f07c2911aa3ef559c1eb9c3cf9de30bdc722d1287599b7"
     },
     {
       "path": "src/cad-agent-ui-policy.js",
@@ -138,11 +142,11 @@
     },
     {
       "path": "backend/desktop-ai.cjs",
-      "sha256": "3b3f261cbb51587f0eb642054fe758083fa9fc138034c5e51e8ec2cdbd5ec1e1"
+      "sha256": "4461381d819830de1fdcb483f608af6704a362dd033c29be497f04a1506e2ccd"
     },
     {
       "path": "backend/ai-lab-storage.cjs",
-      "sha256": "d55c2482acc689953c6fd94407f6fd2a0edd1b6f1f0dc18342990391456d1ee6"
+      "sha256": "d7e11156b7d4f02ef83141e7d493d9c4f8c23a832e3610d1ca6c435cbe78e54d"
     },
     {
       "path": "backend/ai-task-atomic.cjs",
@@ -173,5 +177,5 @@
       "sha256": "6f5021d8c0879156ca11022879c222248496a0b681322b8fb86199563833f038"
     }
   ],
-  "revisionReason": "Resolve Mistral API aliases and route the selected reasoning level through the corresponding model ID. CAD tasks, checks, fixtures and budgets retain their definitions."
+  "revisionReason": "Rebind suites after merging main into the STEP exchange branch"
 }

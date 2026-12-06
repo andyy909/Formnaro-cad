@@ -13,6 +13,7 @@ import './cad-mesh-display.css';
 import { projectObjectIsHole } from './project-objects.js';
 import { createCadRenderScheduler } from './cad-render-scheduler.js';
 import * as THREE from 'three';
+import { DEFAULTS } from './preferences.js';
 import { createScaleDimensions } from './cad-scale-dimensions.js';
 import { createMoveDimensions } from './cad-move-dimensions.js';
 import { createCadRotationHandles } from './cad-rotation-handles.js';
@@ -38,6 +39,8 @@ import { cadIdentity, cadPoint, multiplyCadMatrices, inverseCadMatrix, resizeCad
 
 const matrix = (value) => new THREE.Matrix4().fromArray(value),
   point = (value) => new THREE.Vector3(...value);
+const SCALE_HANDLE_WIDTH = 1.6;
+const CORNER_HIT_HALF_WIDTH = 6;
 const targetKey = (target) => target.rootId + '\u0000' + target.path.join('\u0000');
 function dispose(object) {
   object.traverse((child) => {
@@ -67,7 +70,7 @@ export function createCadRenderer({
   onMeasurePick,
   onMagnetPick,
   onError = () => {},
-  getPreferences = () => ({ handleSize: 14, gridVisible: true, zoomSpeed: 1 }),
+  getPreferences = () => ({ handleSize: DEFAULTS.handleSize, gridVisible: true, zoomSpeed: 1 }),
   onDimensions = () => {},
   onViewUpdate = () => {},
 } = {}) {
@@ -770,7 +773,13 @@ export function createCadRenderer({
     pendingScale = null;
   function setCornerDimensions(data) {
     cornerDimensions = data;
-    if (data) scaleDimensions.update({ bounds: data.item.localBounds, worldMatrix: data.item.worldMatrix, sizes: data.sizes, controls: data.controls });
+    if (data)
+      scaleDimensions.update({
+        bounds: data.item.localBounds,
+        worldMatrix: data.item.worldMatrix,
+        sizes: data.sizes,
+        controls: data.controls,
+      });
     else scaleDimensions.hide();
     invalidate('corner-dimensions');
   }
@@ -797,7 +806,12 @@ export function createCadRenderer({
     const next = multiplyCadMatrices(parent, resized.transform),
       delta = matrix(multiplyCadMatrices(next, inverseCadMatrix(data.item.worldMatrix)));
     if (showDimensions)
-      scaleDimensions.update({ bounds: data.item.localBounds, worldMatrix: next, sizes, controls: data === cornerPreview ? cornerDimensions?.controls : undefined });
+      scaleDimensions.update({
+        bounds: data.item.localBounds,
+        worldMatrix: next,
+        sizes,
+        controls: data === cornerPreview ? cornerDimensions?.controls : undefined,
+      });
     for (const [mesh, original] of data.matrices) {
       mesh.matrix.copy(delta).multiply(original);
       mesh.matrixWorldNeedsUpdate = true;
@@ -902,6 +916,13 @@ export function createCadRenderer({
     return camera.isPerspectiveCamera
       ? (camera.position.distanceTo(position) * Math.tan((camera.fov * Math.PI) / 360) * 2 * pixels) / rect.height
       : (((camera.top - camera.bottom) / camera.zoom) * pixels) / rect.height;
+  }
+  function scaleHandle(handle, preferences, rect) {
+    const corner = handle.userData.kind === 'corner';
+    const pixels = corner
+      ? (preferences.cornerHandleSize ?? DEFAULTS.cornerHandleSize)
+      : (preferences.handleSize ?? DEFAULTS.handleSize);
+    handle.scale.setScalar(pixelRadius(handle.position, pixels, rect) / (corner ? SCALE_HANDLE_WIDTH : 2));
   }
   function updateBed(project) {
     const info = getScene(),
@@ -1019,14 +1040,14 @@ export function createCadRenderer({
         function addScaleHandle(local, corner, scaleAxes, kind) {
           const position = point(cadPoint(item.worldMatrix, local)),
             handle = new THREE.Mesh(
-              new THREE.BoxGeometry(1.6, 1.6, 0.45),
+              new THREE.BoxGeometry(SCALE_HANDLE_WIDTH, SCALE_HANDLE_WIDTH, 0.45),
               new THREE.MeshBasicMaterial({ color: kind === 'side' ? '#344c5c' : '#ffffff', depthTest: false }),
             );
           handle.position.copy(position);
           handle.quaternion.copy(camera.quaternion);
-          handle.scale.setScalar(pixelRadius(position, getPreferences().handleSize ?? 14) / 2);
           handle.renderOrder = 20;
           handle.userData = { corner, scaleAxes, kind, height: kind === 'height', local, target: selection[0], item };
+          scaleHandle(handle, getPreferences());
           handles.add(handle);
         }
         for (const sx of [-1, 1])
@@ -1047,7 +1068,7 @@ export function createCadRenderer({
           position = point(cadPoint(item.worldMatrix, [b.center[0], b.center[1], b.max[2]]));
         position.addScaledVector(
           new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion),
-          pixelRadius(position, getPreferences().handleSize ?? 14) * 3,
+          pixelRadius(position, getPreferences().handleSize ?? DEFAULTS.handleSize) * 3,
         );
         const lift = new THREE.Mesh(
           new THREE.ConeGeometry(0.75, 1.6, 4),
@@ -1055,7 +1076,7 @@ export function createCadRenderer({
         );
         lift.position.copy(position);
         lift.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), axis);
-        lift.scale.setScalar(pixelRadius(position, getPreferences().handleSize ?? 14) / 2);
+        scaleHandle(lift, getPreferences());
         lift.renderOrder = 20;
         lift.userData = { lift: true, axis: axis.toArray(), target: selection[0], item };
         handles.add(lift);
@@ -1206,9 +1227,33 @@ export function createCadRenderer({
     cast(event);
     return cadVisibleRayHit(raycaster, sources.children, [...bodies.children, ...assemblyBoxes.proxies]);
   }
+  function hitHandle(event) {
+    const hits = new Set(raycaster.intersectObjects(handles.children, false).map(({ object }) => object));
+    let nearest,
+      distance = Infinity;
+    for (const handle of handles.children) {
+      if (!handle.visible || (!hits.has(handle) && handle.userData.kind !== 'corner')) continue;
+      const position = projected(handle.position.toArray());
+      const dx = position.x - event.clientX,
+        dy = position.y - event.clientY;
+      // Keep small visible corner grips easy to target in screen pixels.
+      const inCornerHitArea =
+        position.z >= -1 &&
+        position.z <= 1 &&
+        Math.abs(dx) <= CORNER_HIT_HALF_WIDTH &&
+        Math.abs(dy) <= CORNER_HIT_HALF_WIDTH;
+      if (!hits.has(handle) && !inCornerHitArea) continue;
+      const next = Math.hypot(dx, dy);
+      if (next < distance) {
+        nearest = handle;
+        distance = next;
+      }
+    }
+    return nearest;
+  }
   function freeCornerSpace(event) {
-    if (visualHit(event)) return false;
-    const visible = [...preview.children, ...handles.children].filter((object) => object.visible);
+    if (visualHit(event) || hitHandle(event)) return false;
+    const visible = preview.children.filter((object) => object.visible);
     return raycaster.intersectObjects(visible, false).length === 0;
   }
   function visualTargets(event) {
@@ -1306,7 +1351,9 @@ export function createCadRenderer({
     (event) => {
       if (event.button !== 0 || gizmo.dragging) return;
       if (cornerDimensions) {
-        cornerClick = freeCornerSpace(event) ? { x: event.clientX, y: event.clientY, id: event.pointerId, session: cornerDimensions } : null;
+        cornerClick = freeCornerSpace(event)
+          ? { x: event.clientX, y: event.clientY, id: event.pointerId, session: cornerDimensions }
+          : null;
         event.preventDefault();
         event.stopImmediatePropagation();
         return;
@@ -1337,19 +1384,12 @@ export function createCadRenderer({
         return;
       }
       cast(event);
-      const handle = raycaster.intersectObjects(handles.children, false).sort((a, b) => {
-        const pa = projected(a.object.position.toArray()),
-          pb = projected(b.object.position.toArray());
-        return (
-          Math.hypot(pa.x - event.clientX, pa.y - event.clientY) -
-          Math.hypot(pb.x - event.clientX, pb.y - event.clientY)
-        );
-      })[0];
+      const handle = hitHandle(event);
       if (handle) {
         event.preventDefault();
         event.stopImmediatePropagation();
-        const { item, target, corner, lift, axis, scaleAxes, local } = handle.object.userData,
-          position = handle.object.position.clone(),
+        const { item, target, corner, lift, axis, scaleAxes, local } = handle.userData,
+          position = handle.position.clone(),
           surface = new THREE.Plane().setFromNormalAndCoplanarPoint(
             camera.getWorldDirection(new THREE.Vector3()),
             position,
@@ -1526,7 +1566,11 @@ export function createCadRenderer({
     if (cornerClick?.id === event.pointerId && event.button === 0) {
       const click = cornerClick;
       cornerClick = null;
-      if (cornerDimensions === click.session && Math.hypot(event.clientX - click.x, event.clientY - click.y) < 4 && freeCornerSpace(event)) {
+      if (
+        cornerDimensions === click.session &&
+        Math.hypot(event.clientX - click.x, event.clientY - click.y) < 4 &&
+        freeCornerSpace(event)
+      ) {
         if (!scaleDimensions.commit() && !cornerDimensions.controls.isApplying()) cornerDimensions.controls.cancel();
       }
       return;
@@ -1755,7 +1799,7 @@ export function createCadRenderer({
     if (!handles.children.length) return;
     rect ??= renderer.domElement.getBoundingClientRect();
     for (const handle of handles.children) {
-      handle.scale.setScalar(pixelRadius(handle.position, preferences.handleSize ?? 14, rect) / 2);
+      scaleHandle(handle, preferences, rect);
       if (handle.userData.scaleAxes) handle.quaternion.copy(camera.quaternion);
     }
   }

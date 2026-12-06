@@ -25,7 +25,7 @@ OBJ/MTL, 3MF und GLB/glTF übernehmen auch importierte Flächenfarben. STL besit
 keine Farbdaten. OCAD und FNPACK erhalten Ordner, Definitionen, Farben und
 Platzierungen. Gemeinsame Bauteildefinitionen benötigen Projektformat 36.
 
-Eine eigenständige Text-STEP-Datei darf bis zu 30 MB umfassen. Es gelten maximal 500 Teile,
+Import und Export eigenständiger Text-STEP-Dateien unterstützen bis zu 128 MiB. Es gelten maximal 500 Teile,
 500 Projektordner und 12 Ordnerebenen einschließlich vorhandener Ordner.
 BRep maximal 12 MB je Teil, beim Import insgesamt 40 MB; Projektdatei maximal
 50 MB. Originalnamen bis 200 Zeichen. Übergrenzen, offene CAD-Flächen und

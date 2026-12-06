@@ -304,7 +304,6 @@
     "tests/cad-rigid-budget.test.mjs": [8094, 8119],
     "tests/cad-rotation.test.mjs": [201, 134],
     "tests/cad-scaled-box-faces.test.mjs": [645, 588],
-    "tests/cad-screw-generators.test.mjs": [78904, 82105],
     "tests/cad-screw-surfaces.test.mjs": [3177, 2897],
     "tests/cad-self-contours.test.mjs": [3899, 3281],
     "tests/cad-service-extended.test.mjs": [3504, 2951],

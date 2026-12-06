@@ -10,6 +10,13 @@ const key = (target) => JSON.stringify([target.rootId, target.path]);
 const fail = (message, code = 'CAD_DRILL_SOURCE_REPLACEMENT_INVALID') => {
   throw Object.assign(Error(message), { code });
 };
+const selection = (project, target) => {
+  try {
+    return cadSelectionContext(project, target);
+  } catch (error) {
+    fail(error.message, error.code);
+  }
+};
 export function remapCadDrillStockParameters(data, plan) {
   if (!data || key(plan.previousStockTarget) === key(plan.stockTarget)) return data;
   const next = structuredClone(data),
@@ -36,8 +43,8 @@ export function prepareCadDrillSourceReplacement(input, id, request, bindings) {
   )
     fail('Bohrungszweig und vorhandene Ersatzquelle ausdrücklich wählen.');
   const project = structuredClone(input),
-    selected = cadSelectionContext(project, { rootId: id, path: request.path ?? [] }),
-    source = cadSelectionContext(project, request.source);
+    selected = selection(project, { rootId: id, path: request.path ?? [] }),
+    source = selection(project, request.source);
   if (selected.locked || selected.hidden || selected.sourceGeometryReadonly || !selected.node.drill)
     fail('Einen editierbaren aktiven Bohrungszweig wählen.');
   if (

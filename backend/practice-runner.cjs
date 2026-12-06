@@ -17,6 +17,12 @@ const photoPoints=value=>Array.isArray(value)&&value.length>=1&&value.length<=16
   typeof n==='number'&&n>=0&&n<=16000000&&/^\d+(?:\.\d{1,6})?$/.test(String(n))));
 const FIELDS=new Set(['size-0','size-1','size-2','pos-0','pos-1','pos-2']);
 const exact=(v,keys)=>v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).every(k=>keys.includes(k));
+function rejectUnknownField(value,keys,path){
+ const unknown=Object.keys(value).find(key=>!keys.includes(key));
+ if(unknown===undefined)return;
+ const field=/^[A-Za-z0-9_-]{1,80}$/.test(unknown)?'.'+unknown:'['+JSON.stringify(unknown.slice(0,80))+']';
+ throw Error(path+field+' ist unbekannt. Erlaubt: '+keys.join(', ')+'.');
+}
 const PRACTICE_CONTINUATION_LIMIT=7;
 // Up to50 steps can contain real multi-body observations; the project payload
 // is validated separately and is never part of this bounded report allowance.
@@ -29,7 +35,11 @@ function practiceAliasState(state){
 }
 function validatePracticePlan(value,initialCount=0,continuation){
  if(typeof value?.title==='string'&&value.title.length>200)throw Error('plan.title ist zu lang: '+value.title.length+' Zeichen, höchstens 200. Nur eine kurze Überschrift verwenden; eine Erklärung gehört in das oberste diagnosis-Feld.');
- if(!exact(value,['version','title','actions'])||value.version!==1||typeof value.title!=='string'||!value.title.trim()||value.title.length>200||!Array.isArray(value.actions)||!value.actions.length||value.actions.length>50)throw Error('Ungültiger Übungsplan.');
+ if(!value||typeof value!=='object'||Array.isArray(value))throw Error('plan muss ein Objekt sein.');
+ rejectUnknownField(value,['version','title','actions'],'plan');
+ if(value.version!==1)throw Error('plan.version muss 1 sein.');
+ if(typeof value.title!=='string'||!value.title.trim())throw Error('plan.title benötigt eine kurze Überschrift.');
+ if(!Array.isArray(value.actions)||!value.actions.length||value.actions.length>50)throw Error('plan.actions muss 1 bis 50 Übungsschritte enthalten.');
  if(!Number.isSafeInteger(initialCount)||initialCount<0||initialCount>8)throw Error('Ungültige Übungsauswahl.');
  let selected=Array.from({length:initialCount},(_,index)=>'existing-'+(index+1));
  const state=continuation===undefined?null:practiceAliasState(continuation);
@@ -39,15 +49,28 @@ function validatePracticePlan(value,initialCount=0,continuation){
  for(const [index,a] of value.actions.entries()){
   if(!a||typeof a!=='object'||Array.isArray(a)||a.text!==undefined&&(typeof a.text!=='string'||a.text.length>600))throw Error('Ungültiger Übungsschritt.');
   if(a.kind==='shape'){if(!exact(a,['kind','type','as','text'])||!SHAPES.has(a.type))throw Error('Unbekannte Übungsform.');add(a.as);}
-  else if(a.kind==='set'){if(!exact(a,['kind','field','value','text'])||!FIELDS.has(a.field)||typeof a.value!=='number'||!Number.isFinite(a.value)||Math.abs(a.value)>10000||!/^[-]?(?:\d+)(?:\.\d{1,6})?$/.test(String(a.value))||a.field.startsWith('size-')&&a.value<=0||selected.length!==1)throw Error('Ungültiges Übungsmaß oder keine Einzelauswahl.');}
+  else if(a.kind==='set'){
+   rejectUnknownField(a,['kind','field','value','text'],`plan.actions[${index}]`);
+   const step=`Übungsschritt ${index+1}`;
+   if(!FIELDS.has(a.field))throw Error(`${step}: field muss size-0/1/2 oder pos-0/1/2 sein.`);
+   if(!Number.isFinite(a.value)||Math.abs(a.value)>10000||!/^[-]?(?:\d+)(?:\.\d{1,6})?$/.test(String(a.value)))throw Error(`${step}: value für ${a.field} muss eine Zahl zwischen -10000 und 10000 mit höchstens sechs Nachkommastellen sein.`);
+   if(a.field.startsWith('size-')&&a.value<=0)throw Error(`${step}: value für ${a.field} muss größer als 0 sein.`);
+   if(selected.length!==1)throw Error(`${step}: Für ${a.field} genau ein Teil auswählen (aktuell ${selected.length}).`);
+  }
   else if(a.kind==='role'){if(!exact(a,['kind','value','text'])||!['solid','hole'].includes(a.value)||selected.length!==1)throw Error('Ungültige Übungsrolle.');}
   else if(a.kind==='select'){if(!exact(a,['kind','targets','text'])||!Array.isArray(a.targets)||!a.targets.length||a.targets.length>8||new Set(a.targets).size!==a.targets.length||a.targets.some(x=>!aliases.has(x)))throw Error('Ungültige Übungsauswahl.');selected=[...a.targets];}
   else if(a.kind==='group'){if(!exact(a,['kind','as','text'])||selected.length<2)throw Error('Zum Gruppieren mindestens zwei Übungsformen wählen.');for(const alias of selected)aliases.delete(alias);add(a.as);}
   else if(a.kind==='ui'){
+   rejectUnknownField(a,['kind','action','target','value','text'],`plan.actions[${index}]`);
+   if(!['click','point','set','choose','drag'].includes(a.action)){
+    const action=typeof a.action==='string'&&/^[A-Za-z0-9_-]{1,40}$/.test(a.action)?' '+JSON.stringify(a.action):'';
+    throw Error(`Übungsschritt ${index+1}: action${action} ist ungültig. Erlaubt: click, point, set, choose, drag. Für Checkboxen set mit value "true" oder "false" verwenden.`);
+   }
    const needsValue=['set','choose','drag'].includes(a.action);
    if(needsValue&&typeof a.value!=='string')throw Error(`Übungsschritt ${index+1}: ${a.action} benötigt value als Text. Verwende click ohne value für eine Schaltfläche.`);
    if(needsValue&&a.value.length>200)throw Error(`Übungsschritt ${index+1}: value darf höchstens 200 Zeichen haben (erhalten: ${a.value.length}).`);
-   if(!exact(a,['kind','action','target','value','text'])||!['click','point','set','choose','drag'].includes(a.action)||typeof a.target!=='string'||a.target.length>240||!/^(?:ui:(?:id|label|tool|menu|view):[^\r\n\x00]+|(?:menu|tool|view):[A-Za-z][A-Za-z0-9_-]{0,199})$/.test(a.target)||!a.target.startsWith('ui:label:')&&!/^(?:ui:)?(?:id|tool|menu|view):[A-Za-z][A-Za-z0-9_-]{0,199}$/.test(a.target)||!needsValue&&a.value!==undefined||a.text!==undefined&&(typeof a.text!=='string'||a.text.length>600))throw Error('Ungültige sichtbare Formnaro-Bedienung.');
+   if(typeof a.target!=='string'||a.target.length>240||!/^(?:ui:(?:id|label|tool|menu|view):[^\r\n\x00]+|(?:menu|tool|view):[A-Za-z][A-Za-z0-9_-]{0,199})$/.test(a.target)||!a.target.startsWith('ui:label:')&&!/^(?:ui:)?(?:id|tool|menu|view):[A-Za-z][A-Za-z0-9_-]{0,199}$/.test(a.target))throw Error(`Übungsschritt ${index+1}: target muss ein registriertes sichtbares Formnaro-Bedienelement sein.`);
+   if(!needsValue&&a.value!==undefined)throw Error(`Übungsschritt ${index+1}: value für ${a.action} weglassen.`);
   }
   else if(a.kind==='photo-points'){if(!exact(a,['kind','points','text'])||!photoPoints(a.points)||a.text!==undefined&&(typeof a.text!=='string'||a.text.length>600))throw Error('Ungültige Fotopunkte in Originalpixeln.');}
   else if(a.kind==='sketch-gesture'){if(!exact(a,['kind','point','to','add','text'])||!sketchPoint(a.point)||a.to!==undefined&&!sketchPoint(a.to)||a.add!==undefined&&typeof a.add!=='boolean'||a.text!==undefined&&(typeof a.text!=='string'||a.text.length>600))throw Error('Ungültige Skizzengeste. Punkte in Millimetern angeben.');}

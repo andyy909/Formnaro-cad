@@ -1,120 +1,160 @@
 <p align="center">
-  <img src="bilder/formnaro-logo.png" alt="" width="180">
+  <a href="https://formnaro.de/en/">
+    <img src="docs/bilder/readme/banner-en-dark.svg" alt="Formnaro – 3D CAD for your workshop. Design parts, repair meshes and build assemblies that actually move." width="100%">
+  </a>
 </p>
 
-<h1 align="center">Formnaro</h1>
-
-<p align="center"><strong>A local 3D workshop for Windows</strong></p>
-<p align="center">Design CAD parts, repair meshes, build assemblies and prepare technical drawings for model making and 3D printing.</p>
+<p align="center">
+  <a href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.0-r2/Formnaro-v0.157.0-r2-Windows.zip"><img src="https://img.shields.io/badge/Download_for_Windows-0.157.0--r2-C8892B?style=for-the-badge&logo=windows&logoColor=white&labelColor=1D2329" alt="Download Formnaro 0.157.0-r2 for Windows"></a>
+  <a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.1-r12"><img src="https://img.shields.io/badge/Linux_pre--release-Build_12-3B6C5B?style=for-the-badge&logo=linux&logoColor=white&labelColor=1D2329" alt="Formnaro Linux Build 12 pre-release"></a>
+  <a href="https://github.com/andyy909/Formnaro-Android/releases/download/v0.6.0-r2/Formnaro-CAD-0.6.0-r2.apk"><img src="https://img.shields.io/badge/Android_tablet-0.6.0--r2-2F5D8C?style=for-the-badge&logo=android&logoColor=white&labelColor=1D2329" alt="Download Formnaro CAD 0.6.0-r2 for Android"></a>
+</p>
 
 <p align="center">
-  <a href="#download">Download</a> ·
+  <a href="LICENSE.txt"><img src="https://img.shields.io/badge/licence-MIT-56616C?style=flat-square" alt="MIT licence"></a>
+  <img src="https://img.shields.io/badge/account-not_needed-56616C?style=flat-square" alt="No account needed">
+  <img src="https://img.shields.io/badge/modelling-offline-56616C?style=flat-square" alt="Offline modelling">
+  <img src="https://img.shields.io/badge/FreeCAD_kernel-included-56616C?style=flat-square" alt="FreeCAD kernel included">
+  <a href="https://github.com/andyy909/Formnaro-cad/actions/workflows/build.yml"><img src="https://img.shields.io/github/actions/workflow/status/andyy909/Formnaro-cad/build.yml?branch=main&style=flat-square&label=build" alt="Build status"></a>
+</p>
+
+<p align="center">
+  <a href="https://formnaro.de/en/"><b>Website</b></a> ·
+  <a href="#which-mode-suits-you">Modes</a> ·
+  <a href="https://formnaro.de/en/ai/">AI connection</a> ·
+  <a href="https://formnaro.de/en/ai-lab/">AI lab</a> ·
   <a href="docs/USER-GUIDE.md">User guide</a> ·
-  <a href="beispiele/README.md">Example models</a> ·
-  <a href="docs/BUILD.md">Build from source</a> ·
   <a href="https://www.paypal.com/donate/?hosted_button_id=TPZ9RQ242TJES">Support via PayPal</a> ·
   <a href="README.de.md">Deutsch</a>
 </p>
 
+<p align="center">
+  <a href="https://formnaro.de/en/"><img src="https://formnaro.de/cad-hero-lagerbaugruppe.webp" alt="Exploded bearing assembly rendered in Formnaro" width="720"></a>
+</p>
+
+---
+
 ## Download
 
-Formnaro is portable on Windows x64. The modelling workspace works offline.
-
-[Formano Mini for Android](https://github.com/andyy909/Formnaro-Android) is new and under active development. The Android repository offers early APK builds and lists the tested Windows companion build.
+Formnaro is available as a portable app for **Windows x64** and as a **Linux x64 pre-release**. FreeCAD is included. Modelling works offline and requires no account.
 
 | Build | Highlights | Download |
 | --- | --- | --- |
-| **0.144.0-r1** · stable release | AI Lab development checks and evidence | **[Windows x64 ZIP](https://github.com/andyy909/Formnaro-cad/releases/download/v0.144.0-r1/Formnaro-v0.144.0-r1-Windows-x64.zip)** · [Release notes](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.144.0-r1) · [SHA-256 checksums](https://github.com/andyy909/Formnaro-cad/releases/download/v0.144.0-r1/SHA256SUMS.txt) |
-| **0.148.0-r5** · Windows Nightly | Tablet pairing, direct part transfer with Android Pilot 35 r32, and the Orca 3MF seam fix | **[Windows x64 ZIP](https://github.com/andyy909/Formnaro-cad/releases/download/v0.148.0-r5/Formnaro-v0.148.0-r5-Windows.zip)** · [Release notes](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.148.0-r5) · [SHA-256 checksums](https://github.com/andyy909/Formnaro-cad/releases/download/v0.148.0-r5/SHA256SUMS.txt) |
+| **0.157.0-r2** · stable | STEP assemblies, faster CAD display and portable AI setup | **[Windows x64 ZIP](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.0-r2/Formnaro-v0.157.0-r2-Windows.zip)** · [Release notes](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.0-r2) · [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.0-r2/SHA256SUMS.txt) |
+| **0.148.0-r5** · nightly | Tablet pairing, direct part transfer with Android Pilot 35 r32, and the Orca 3MF seam fix | [Windows x64 ZIP](https://github.com/andyy909/Formnaro-cad/releases/download/v0.148.0-r5/Formnaro-v0.148.0-r5-Windows.zip) · [Release notes](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.148.0-r5) · [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v0.148.0-r5/SHA256SUMS.txt) |
+| **0.157.1 · Linux Build 12** · pre-release | Debian 13 (x86-64), improved project recovery and faster STEP export for the gearbox drive shaft | **[Linux x64 .tar.gz](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r12/Formnaro-v0.157.1-r12-Linux-x64.tar.gz)** · [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r12/Formnaro-v0.157.1-r12-Linux-x64.tar.gz.sha256) · [Debian 13 quick-start guide (German)](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r12/Formnaro-Linux-Build-12-Start-Debian-13.md) · [Release notes](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.1-r12) |
+| **Android 0.6.0-r2** · previous signing key | Sketch on the tablet, continue on the PC — Android 10 or later | [APK](https://github.com/andyy909/Formnaro-Android/releases/download/v0.6.0-r2/Formnaro-CAD-0.6.0-r2.apk) (≈ 19 MB) · [Release notes](https://github.com/andyy909/Formnaro-Android/releases/tag/v0.6.0-r2) |
+| **Android 0.6.0-r4** · new signing key | Shared agent chat with Formnaro for Windows; dark mode on fresh installs | [Release notes and download](https://github.com/andyy909/Formnaro-Android/releases/tag/v0.6.0-r4) |
 
-### Source archives
+**Android updates:** 0.6.0-r2 remains the direct update path for installations using the previous signing key. 0.6.0-r4 is a newer release signed with a different key. For migration from r2 on Android 13 or later, the [release notes](https://github.com/andyy909/Formnaro-Android/releases/tag/v0.6.0-r4) specify a separate migration APK; the regular r4 APK is not that bridge.
+
+Extract the whole Windows ZIP into a writable folder and open **Formnaro starten**. [All releases](https://github.com/andyy909/Formnaro-cad/releases) · [Releases and verification](docs/AKTUELLER-STAND.md) · [Packaging policy](docs/PORTABLE-PAKETE.md)
+
+**Linux test status:** tested on the Dell and in a Debian 13 VM. Testing on the Acer is still pending.
+
+<details>
+<summary><b>Source archives</b></summary>
 
 | Version | Formnaro | FreeCAD | CAD kernel |
 | --- | --- | --- | --- |
-| **0.144.0-r1** | [Formnaro](https://github.com/andyy909/Formnaro-cad/releases/download/v0.144.0-r1/Formnaro-Quellcode-v0.144.0-r1.zip) | [FreeCAD](https://github.com/andyy909/Formnaro-cad/releases/download/v0.144.0-r1/Formnaro-FreeCAD-Quellen-1.1.4.zip) | [CAD kernel](https://github.com/andyy909/Formnaro-cad/releases/download/v0.144.0-r1/Formnaro-CAD-Quellen.zip) |
+| **0.157.0-r2** | [Formnaro](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.0-r2/Formnaro-Quellcode-v0.157.0-r2.zip) | [FreeCAD](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.0-r2/Formnaro-FreeCAD-Quellen-1.1.4.zip) | [CAD kernel](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.0-r2/Formnaro-CAD-Quellen.zip) |
 | **0.148.0-r5** | [Formnaro](https://github.com/andyy909/Formnaro-cad/archive/refs/tags/v0.148.0-r5.zip) | [FreeCAD](https://github.com/andyy909/Formnaro-cad/releases/download/v0.148.0-r5/Formnaro-FreeCAD-Quellen-1.1.4.zip) | [CAD kernel](https://github.com/andyy909/Formnaro-cad/releases/download/v0.148.0-r5/Formnaro-CAD-Quellen.zip) |
 
-Formnaro starts with an empty workspace. The welcome screen shows three bundled examples, up to three recent projects and a restore button when an autosave is available. [Windows releases and verification](docs/AKTUELLER-STAND.md)
+</details>
 
-Extract the whole application ZIP into a writable folder and open the **Formnaro starten** shortcut. FreeCAD and Python are bundled. [All releases](https://github.com/andyy909/Formnaro-cad/releases) · [Packaging policy](docs/PORTABLE-PAKETE.md)
+## ATLAS-5 in motion
 
-## AI Lab
+![ATLAS-5: X, Y and Z travel, an A-axis tilting cradle with a coupled pinion, and a C-axis rotary table](docs/bilder/formnaro-atlas5-bewegung.gif)
 
-Open **Settings → AI / API → AI test lab**. In stable release 0.144.0-r1, **Simple** runs a 15-task development check at Low, with targeted retries at High and optional Max. Everyday CAD, STL conversion and photo mode can be checked separately. Use **Advanced** to set up custom trials.
+**144 parts · 78 joints · five axes.** Real joint movements in Formnaro: the cradle and pinion are coupled at **48:20** and ride along with the Y-axis carrier. The model was built with Codex (Astra) through Formnaro's local MCP interface; the recording used a separate copy with no further AI requests. It shows kinematics, not contact forces or manufacturing approval.
 
-**Results** shows first-attempt passes and passes after verifier feedback. The export also records earlier stages, gaps in context, recurring patterns and initial reactions.
+[Download the editable model (.ocad)](https://github.com/andyy909/Formnaro-cad/releases/download/v0.120.0-r4/atlas-5.ocad) · *recorded with 0.150.0-r2*
 
-[Preview 0.145.0-r1](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.145.0-r1) includes the standard benchmark v13, extended plan v14, STL diagnostics and a fit benchmark with a skill comparison. The automated campaign can stall in this version. Two open reference cases cover countersink opening direction in STL reconstruction and a name-dependent end-stop check.
+## From tablet to PC
 
-### AI model comparison in benchmark v13
+Draw a plate with five holes on the tablet, turn it into a 3D part and send it over your local network to Formnaro on Windows — no cloud involved. The recording uses a development build of the Android app.
 
-Eight runs covered 25 CAD, STL and technical drawing tasks. GPT-6.2 Sol solved the most tasks, at 24 out of 25. GPT-6.1 Terra had the lowest average time per solved task. DeepSeek Flash High had the lowest reported API cost estimate per solved task.
+[![A five-hole plate goes from a tablet sketch to a CAD part on the PC](https://formnaro.de/tablet-an-pc.webp)](https://formnaro.de/en/#tablet)
+
+[Watch the video](https://formnaro.de/en/#tablet) · [Video file on GitHub](https://github.com/andyy909/Formnaro-cad/blob/gh-pages/tablet-an-pc.webm)
+
+## Which mode suits you?
+
+One program, four interfaces. Switch at any time; your model stays the same.
+
+| **Easy Tinker** · bearing bracket | **Normal** · precision vise |
+| :---: | :---: |
+| [![Easy Tinker with a bearing bracket and shape palette in dark mode](docs/bilder/formnaro-easy-lagerhalter-dark.png)](docs/bilder/formnaro-easy-lagerhalter-dark.png) | [![Normal with a precision vise in dark mode](docs/bilder/formnaro-normal-schraubstock-dark.png)](docs/bilder/formnaro-normal-schraubstock-dark.png) |
+| **Solid** · ATLAS-5 gantry mill | **Fusion** · two-stage helical gearbox |
+| [![Solid with the ATLAS-5 gantry mill, five axes and a coupled A-axis drive](docs/bilder/formnaro-solid-atlas5.png)](docs/bilder/formnaro-solid-atlas5.png) | [![Fusion with construction steps and a four-gear helical gearbox](docs/bilder/formnaro-fusion-getriebe.png)](docs/bilder/formnaro-fusion-getriebe.png) |
+| [Solid guide](docs/SOLID-MODUS.md) | [Fusion guide](docs/FUSION-MODUS.md) |
+
+<sub>Actual application screenshots in dark mode from 0.117.0-r8 (Easy Tinker, Normal) and 0.150.0-r2 (Solid, Fusion). Click to enlarge.</sub>
+
+## The AI shows you. You decide.
+
+AI assistance is **optional**. It works on a copy of your project and shows a preview — changes are applied only after you approve them, and every step can be undone. Cloud requests need a provider account or API access and an internet connection; provider charges may apply. Python and FreeCAD tools always run locally.
+
+[![Eight drilled sleeves in a circular pattern — video at 100% practice speed](bilder/formnaro-uebungsmodus-muster-100.jpg)](bilder/formnaro-uebungsmodus-muster-100.mp4)
+
+**Practice mode: drilling and a circular pattern.** One cylinder becomes eight separate sleeves with real through-bores, while an unrelated part stays untouched. Formnaro replays a local reference plan step by step in the practice window: **16 visible steps at 100% speed · 5/5 native checks · 0 AI tokens**.
+
+[Watch the video (MP4, 1:06)](bilder/formnaro-uebungsmodus-muster-100.mp4) · [Earlier DeepSeek run with prompt and costs](docs/demos/muster-100.md) · [AI guide](docs/AI-GUIDE.md) · [Set up the AI connection](https://formnaro.de/en/ai/)
+
+<sub>Recorded with Formnaro 0.150.0-r2 using the local reference plan `advanced-03`, without a provider request.</sub>
+
+### AI lab and model comparison
+
+Open **Settings → AI / API → AI test lab**. **Simple** runs a 15-task development check at Low, with targeted retries at High and optional Max; everyday CAD, STL conversion and photo mode can be checked separately. **Advanced** sets up custom trials, and **Results** shows first-attempt passes and passes after verifier feedback.
+
+In benchmark v13 (eight runs, 25 CAD, STL and drawing tasks), **GPT-6.2 Sol** solved the most tasks (24/25), **GPT-6.1 Terra** was fastest per solved task, and **DeepSeek Flash High** had the lowest estimated API cost per solved task.
 
 [![Five v13 chart panels on tasks solved, costs, elapsed time, tokens and individual task results](docs/benchmarks/modellvergleich-v13.png)](docs/benchmarks/modellvergleich-v13.png)
 
-The sample contains one to three runs per model and reasoning setting. Plan v14 uses different budgets and some revised tasks and is evaluated separately. The original chart is in German.
+<sub>One to three runs per model and reasoning setting. Plan v14 uses different budgets and is evaluated separately. Chart in German.</sub>
 
-[Result tables and methodology](docs/benchmarks/modellvergleich-v13.md) · [AI Lab on formnaro.de](https://formnaro.de/en/ai-lab/#benchmark-v13) · [Archive of earlier 16-trial runs and retests](docs/benchmarks/README.md)
+[Result tables and methodology](docs/benchmarks/modellvergleich-v13.md) · [AI lab on formnaro.de](https://formnaro.de/en/ai-lab/#benchmark-v13) · [Earlier runs and retests](docs/benchmarks/README.md)
 
-## A look inside Formnaro
+## What you can do with it
 
-| **Easy Tinker** · bearing bracket (dark mode) | **Normal** · precision vise (dark mode) |
-| :---: | :---: |
-| [![Easy Tinker with a bearing bracket and shape palette in dark mode](docs/bilder/formnaro-easy-lagerhalter-dark.png)](docs/bilder/formnaro-easy-lagerhalter-dark.png) | [![Normal with a precision vise in dark mode](docs/bilder/formnaro-normal-schraubstock-dark.png)](docs/bilder/formnaro-normal-schraubstock-dark.png) |
-| **Solid** · ATLAS-5 gantry mill (light mode) | **Fusion** · two-stage helical gearbox (light mode) |
-| [![Solid with the ATLAS-5 gantry mill, five axes and a coupled A-axis drive](docs/bilder/formnaro-solid-atlas5.png)](docs/bilder/formnaro-solid-atlas5.png) | [![Fusion with construction steps and a four-gear helical gearbox](docs/bilder/formnaro-fusion-getriebe.png)](docs/bilder/formnaro-fusion-getriebe.png) |
+| | |
+| --- | --- |
+| **Design parts** | Dimensioned sketches, extrude, holes, fillets, chamfers, patterns, loft and sweep |
+| **Drive dimensions** | Parameters, formulas and variants for related parts |
+| **Convert STL to STEP** | The local converter rebuilds planes and cylinders from triangle meshes. [STL-to-CAD guide](docs/STL-TO-CAD.md) |
+| **Edit meshes** | Find open edges, close holes, reduce triangles and smooth areas |
+| **Build assemblies** | Joints, gear couplings, materials, mass, bills of materials and exploded views |
+| **Create drawings** | Views, sections and dimensions as PDF, SVG or DXF; bills of materials as CSV |
+| **Exchange models** | STEP, STL, OBJ, 3MF and GLB/glTF |
 
-*Actual application screenshots: Easy Tinker and Normal in dark mode from 0.117.0-r8; Solid with ATLAS-5 in light mode from 0.120.0-r4; Fusion in light mode from 0.119.0-r2. Click an image to enlarge it.*
+<details>
+<summary><b>Gearbox in motion</b> — two stages, four helical gears, 6:1</summary>
 
-[STL-to-CAD guide](docs/STL-TO-CAD.md)
+![Four helical gears with automatically coupled shafts and a 6:1 reduction ratio](docs/bilder/formnaro-schraeggetriebe-6zu1.gif)
+
+An open gearbox concept, for example for a slow rotary table. Only the input shaft is driven; the others follow through the coupling. Kinematic demonstration recorded with 0.150.0-r2, not a contact or load simulation. [Download the example project](https://github.com/andyy909/Formnaro-cad/releases/download/v0.119.0-r3/schraeggetriebe-6zu1.ocad)
+
+</details>
+
+## Good to know
+
+| | |
+| --- | --- |
+| **Public releases** | Formnaro 0.157.0-r2 for Windows x64 · Linux Build 12 pre-release · Android 0.6.0-r2 and 0.6.0-r4 (see update note above) |
+| **Installation** | None. Portable ZIP for Windows or portable `.tar.gz` for Linux. |
+| **Internet** | Not needed for modelling; only for optional cloud AI |
+| **Price** | Free and open source (MIT), no account |
+| **Examples** | Three bundled examples on the welcome screen · [more example models](beispiele/README.md) |
 
 ## Quick start
 
 1. Download the Windows ZIP and extract it completely into its own folder.
 2. Keep all subfolders together and open **Formnaro starten**.
-3. Open an example from the welcome screen or use **Open** to load an existing project.
+3. Pick an example on the welcome screen, or use **Open** to load a project. An autosave can be restored from the welcome screen.
 
-See the [user guide](docs/USER-GUIDE.md) for project files, workspace modes and portable updates. Speech options depend on the build. See the [speech guide](docs/SPRACHEINGABE.md) for the current source branch.
+**Debian 13:** Follow the [quick-start guide (German)](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r12/Formnaro-Linux-Build-12-Start-Debian-13.md) to verify the checksum, extract the archive and run `Formnaro starten.sh`.
 
-## Features
-
-- **Design parts:** primitives, sketches, holes, cutouts, fillets, lofts and sweeps.
-- **Edit dimensions:** parameters, formulas and variants for related parts.
-- **Edit meshes:** import, inspect, repair and selectively modify models.
-- **Create drawings:** export views, sections and dimensions as PDF, SVG or DXF.
-- **Organise assemblies:** joints, gear couplings, materials, mass, bills of materials and exploded views.
-
-STEP, STL, OBJ, 3MF and GLB/glTF support model exchange. Choose from four interface modes: **Easy Tinker, Normal, Solid and Fusion**. Changes can be checked in a preview and undone.
-
-**Optional AI assistance** helps with modelling tasks, reference photos and application questions. Cloud requests require a provider account or API access and an internet connection; provider charges may apply. Python and FreeCAD tools run locally.
-
-### ATLAS-5 in motion
-
-![ATLAS-5: X, Y and Z travel, an A-axis tilting cradle with a coupled pinion, and a C-axis rotary table](docs/bilder/formnaro-atlas5-bewegung.gif)
-
-**144 parts, 78 joints and five axes.** This short GIF shows actual joint movements in Formnaro 0.120.0-r4. The cradle and pinion are coupled at **48:20** and move together with the Y-axis carrier. [Download the editable example](https://github.com/andyy909/Formnaro-cad/releases/download/v0.120.0-r4/atlas-5.ocad). The model was constructed with Codex (Astra) through Formnaro's local MCP interface. The animation was then recorded using a separate model copy, without another AI request during recording. It demonstrates kinematics, not contact forces or approval for manufacturing.
-
-### Gearbox in motion
-
-![Four helical gears with automatically coupled shafts and a 6:1 reduction ratio](docs/bilder/formnaro-schraeggetriebe-6zu1.gif)
-
-Two stages, four gears and a **6:1 reduction ratio** — an open gearbox concept, for example for a slow rotary table. Only the input shaft is driven; the others follow through the coupling. [Download the example project](https://github.com/andyy909/Formnaro-cad/releases/download/v0.119.0-r3/schraeggetriebe-6zu1.ocad). This is a kinematic demonstration from 0.119.0-r2, not a contact or load simulation.
-
-### Practice mode: drilling and a circular pattern
-
-[![Eight drilled sleeves in a circular pattern — video at 100% practice speed](bilder/formnaro-uebungsmodus-muster-100.jpg)](https://formnaro.de/practice-pattern-100.mp4)
-
-**Formnaro 0.139.1-r1 · DeepSeek Flash/high · 22 visible steps · 5/5 native checks passed.** Turn one cylinder into eight separate sleeves with real through-bores, while preserving an unrelated part.
-
-[Watch: 100% speed, 1:06](https://formnaro.de/practice-pattern-100.mp4) · [Download MP4](bilder/formnaro-uebungsmodus-muster-100.mp4) · [Prompt, usage and cost calculation](docs/demos/muster-100.md)
-
-**Exact prompt (German, 66 words):**
-
-> Bohre den vorhandenen Zylinder Ø10×12 mm, Mitte (37,7,9), koaxial durchgehend Ø4. Erzeuge daraus insgesamt acht getrennte identische Hülsen einschließlich des gebohrten Originals. Die Mittelpunkte liegen auf Radius30 um die Welt-Z-Achse X7,Y7, Z-Mitte9, gleichmäßig alle45°. Das Original bei (37,7,9) gibt den Startwinkel0° vor. Jede Hülse reicht von Z3 bis15 und muss dieselbe echte Durchgangsbohrung besitzen. Alle unbeteiligten Teile einschließlich Schutzteil vollständig erhalten. Modellierung ausschließlich mit sichtbaren Übungswerkzeugen.
-
-**13,758 tokens:** 7,354 input (including 6,912 cached) + 6,404 output (including 5,705 reasoning). One original provider request. The 100% recording replays the same plan in real time with no additional AI tokens; it is not a new AI benchmark.
-
-**Estimated AI-request cost: USD 0.00393 ≈ EUR 0.00356.** [DeepSeek weekend rate](https://api-docs.deepseek.com/quick_start/pricing/), checked 14 November 2026; [ECB rate](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/eurofxref-graph-usd.en.html) dated 13 November 2026: EUR 1 = USD 1.1052. Rate-based estimate, not a verified account debit. Codex work and video production are excluded; see the report for details.
+The [user guide](docs/USER-GUIDE.md) covers project files, workspace modes and portable updates. Voice input options are described in the [speech guide](docs/SPRACHEINGABE.md).
 
 ## Documentation
 
@@ -123,28 +163,22 @@ Some detailed reference material is available in German.
 | Topic | Read more |
 | --- | --- |
 | Getting around | [User guide](docs/USER-GUIDE.md) · [Examples](beispiele/README.md) · [Solid](docs/SOLID-MODUS.md) · [Fusion](docs/FUSION-MODUS.md) |
-| Modelling | [Parameters and variants](docs/PROJEKTPARAMETER.md) · [Curves, lofts and sweeps](docs/CAD-KURVEN.md) |
+| Modelling | [Parameters and variants](docs/PROJEKTPARAMETER.md) · [Curves, lofts and sweeps](docs/CAD-KURVEN.md) · [STL to CAD](docs/STL-TO-CAD.md) |
 | Drawings and assemblies | [Technical drawings](docs/TECHNISCHE-ZEICHNUNGEN.md) · [Parts, materials and bills of materials](docs/TEILE-MATERIAL-BAUGRUPPEN.md) |
 | AI assistance | [AI guide](docs/AI-GUIDE.md) · [AI tasks](docs/KI-AUFTRAEGE.md) · [Photo assistant](docs/FOTO-ASSISTENT.md) · [Application assistant](docs/PROGRAMM-ASSISTENT.md) |
-| Development | [Build instructions](docs/BUILD.md) · [Architecture](docs/ARCHITECTURE.md) |
+| Development | [Build instructions](docs/BUILD.md) · [Architecture](docs/ARCHITECTURE.md) · [Contributing](CONTRIBUTING.md) |
 
 <!-- formnaro-development-status:start -->
-## Earlier release 0.142.0-r1
+## What's new in 0.157.0-r2
 
-Practice stays in the selected Solid or Fusion workbench. A new native trapezoidal thread primitive accepts lengths up to 3,000 mm.
+This release adds STEP assembly exchange, a simplified CAD view and portable AI setup. It also improves FNPACK loading and protects joint references when regrouping parts.
 
-[Release](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.142.0-r1) · [Abnahme / acceptance](docs/VEROEFFENTLICHUNG-0.142.0-r1.md)
-
-## Earlier release: 0.139.1-r1
-
-0.139.1-r1 bundled the AI Lab improvements from 0.139.0 with process shutdown and JSON handling fixes. The release report documents four targeted live retests from that version.
-
-[Release](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.139.1-r1) · [Source tag](https://github.com/andyy909/Formnaro-cad/tree/v0.139.1-r1) · [ZIP](https://github.com/andyy909/Formnaro-cad/releases/download/v0.139.1-r1/Formnaro-Quellcode-v0.139.1-r1.zip) · [Abnahme / acceptance](docs/VEROEFFENTLICHUNG-0.139.1-r1.md)
+[Release notes](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.0-r2) · [Source tag](https://github.com/andyy909/Formnaro-cad/tree/v0.157.0-r2) · [Releases and verification](docs/AKTUELLER-STAND.md)
 
 <!-- formnaro-development-status:end -->
 
 <details>
-<summary>Run from source</summary>
+<summary><b>Run from source</b></summary>
 
 With Node.js 22.16 or later and npm:
 
@@ -160,8 +194,10 @@ For FreeCAD features in a development checkout, run `npm run setup:cad-runtime`.
 
 </details>
 
-## Contributing and licence
+## Contributing, support and licence
 
-Found a bug or have an idea? Open an [issue](https://github.com/andyy909/Formnaro-cad/issues). For bug reports, include the version you used and steps to reproduce the problem.
+Found a bug or have an idea? Open an [issue](https://github.com/andyy909/Formnaro-cad/issues) and include the version you used and steps to reproduce. If Formnaro is useful to you, you can [support it via PayPal](https://www.paypal.com/donate/?hosted_button_id=TPZ9RQ242TJES).
 
-The application's own code is licensed under **[MIT](LICENSE.txt)**. Third-party components retain their [own licences](THIRD-PARTY-LICENSES.txt); the combined CAD kernel is not entirely MIT-licensed. [Licence details](docs/LIZENZ-MIT.md) · [CAD sources and build information](licenses/CAD-Quellen-und-Build.txt).
+The application's own code is licensed under **[MIT](LICENSE.txt)**. Third-party components keep their [own licences](THIRD-PARTY-LICENSES.txt); the combined CAD kernel is not entirely MIT-licensed. [Licence details](docs/LIZENZ-MIT.md) · [CAD sources and build information](licenses/CAD-Quellen-und-Build.txt)
+
+<p align="center"><sub><a href="https://formnaro.de/en/">formnaro.de</a> · Made for workshops, model making and 3D printing</sub></p>

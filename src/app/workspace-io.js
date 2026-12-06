@@ -72,6 +72,7 @@ export function createWorkspaceIO({
 
   async function saveProjectOnDesktop(args) {
     const desktop = window.offlinecadDesktop;
+    args = { ...args, language: runtime.preferences.language };
     if (!desktop.saveProjectReply) return desktop.saveProject(args);
     const reply = await desktop.saveProjectReply(args);
     if (!reply?.ok)
@@ -278,7 +279,7 @@ export function createWorkspaceIO({
 
     runtime.fileBusy = true;
     try {
-      const result = await window.offlinecadDesktop.openProject(id ? { id } : {});
+      const result = await window.offlinecadDesktop.openProject(id ? { id } : { language: runtime.preferences.language });
       if (result.opened) {
         packFiles.register(result.fnpack);
         const beforeFormat = runtime.preferredProjectFormat;
