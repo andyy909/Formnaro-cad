@@ -36,7 +36,7 @@ static napi_value control(napi_env env, napi_callback_info info) {
     NSDictionary *status = @{
       @"class": NSStringFromClass(panel.class), @"name": panel.nameFieldStringValue ?: @"",
       @"directory": panel.directoryURL.path ?: @"", @"title": panel.title ?: @"",
-      @"prompt": panel.prompt ?: @"", @"visible": @(panel.visible || panel.sheetParent != nil),
+      @"prompt": panel.prompt ?: @"", @"url": panel.URL.path ?: @"", @"visible": @(panel.visible || panel.sheetParent != nil),
       @"allowsOtherTypes": @(panel.allowsOtherFileTypes),
       @"extensions": panel.allowedFileTypes ?: @[], @"serial": @(serial)
     };

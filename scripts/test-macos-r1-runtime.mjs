@@ -200,11 +200,11 @@ try {
   const controlDir = ready.directory;
   assert.ok(controlDir, 'XCUITest did not report a writable control directory');
   let requestNumber = 0;
-  const requestClick = async (action, screenshot = false) => {
+  const requestClick = async (action, screenshot = false, name) => {
     const number = ++requestNumber;
     const request = path.join(controlDir, 'request-' + number + '.json');
     const temporary = request + '.tmp';
-    await writeFile(temporary, JSON.stringify({ action, screenshot }));
+    await writeFile(temporary, JSON.stringify({ action, screenshot, ...(name ? { name } : {}) }));
     await rename(temporary, request);
     if (action === 'quit') return;
     const proof = await waitFor(() => uiResponse(response => response.request === String(number)),
@@ -302,7 +302,7 @@ try {
   assert.equal(dialog.firstSave.panel.name.normalize('NFC').replace(/\.step$/i, ''), expectedStem);
   assert.ok(dialog.firstSave.panel.extensions.includes('step'));
   dialog.firstSave.destination = await selectDestination(resultDir, stepFile);
-  dialog.firstSave.action = await requestClick('save', true);
+  dialog.firstSave.action = await requestClick('save', true, stepFile);
   await saveReport();
   await finishExport();
   const output = await savedBytes(stepFile);
@@ -362,7 +362,7 @@ assert proof['volumeMatches'] and proof['boundsMatch'], proof
     evidence.panel = await openExport();
     const name = 'Antriebswelle – Größe 1';
     evidence.destination = await selectDestination(alternate, name);
-    evidence.action = await requestClick('save');
+    evidence.action = await requestClick('save', false, name + '.step');
     await finishExport();
     const saved = await savedBytes(path.join(path.basename(alternate), name + '.step'));
     assert.deepEqual(stepGeometry(saved), stepGeometry(output));
@@ -376,7 +376,7 @@ assert proof['volumeMatches'] and proof['boundsMatch'], proof
     await checkCase(label, async evidence => {
       evidence.panel = await openExport();
       evidence.destination = await selectDestination(alternate, path.basename(collision));
-      evidence.action = await requestClick('save');
+      evidence.action = await requestClick('save', false, path.basename(collision));
       evidence.confirmation = await requestClick(operation);
       if (operation === 'keep') {
         assert.equal(await readFile(collision, 'utf8'), original);
@@ -405,7 +405,7 @@ assert proof['volumeMatches'] and proof['boundsMatch'], proof
       assert.ok(evidence.panel.extensions.includes(extension));
       const name = 'Antriebswelle-' + format + '.' + extension;
       evidence.destination = await selectDestination(alternate, name);
-      evidence.action = await requestClick('save');
+      evidence.action = await requestClick('save', false, name);
       await finishExport();
       const saved = await savedBytes(path.join(path.basename(alternate), name));
       assert.ok(validate(saved), 'Unexpected ' + format + ' file contents');
@@ -422,7 +422,7 @@ assert proof['volumeMatches'] and proof['boundsMatch'], proof
     assert.match(evidence.panel.title, /Save project|Projekt speichern/);
     const projectFile = 'Schräggetriebe – Kopie.ocad';
     evidence.destination = await selectDestination(alternate, projectFile);
-    evidence.action = await requestClick('save');
+    evidence.action = await requestClick('save', false, projectFile);
     const result = await evaluate('globalThis.__formnaroProjectSave');
     assert.equal(result.saved, true, result.error);
     const saved = await savedBytes(path.join(path.basename(alternate), projectFile));

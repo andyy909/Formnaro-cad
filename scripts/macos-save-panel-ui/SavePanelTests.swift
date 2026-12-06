@@ -34,6 +34,9 @@ final class SavePanelTests: XCTestCase {
             ]
             let names = try XCTUnwrap(labels[command.action])
             var result: [String: String] = [:]
+            if command.action == "save", let name = command.name {
+                enterName(name, app: app)
+            }
             if let button = findButton(app: app, labels: names, keepingOverwriteDialog: command.action == "keep") {
                 if command.screenshot {
                     let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
@@ -42,6 +45,7 @@ final class SavePanelTests: XCTestCase {
                     add(attachment)
                 }
                 result["button"] = button.label
+                result["identifier"] = button.identifier
                 button.click()
             } else {
                 result["error"] = "Could not click \(names) in the native panel"
@@ -60,6 +64,22 @@ final class SavePanelTests: XCTestCase {
     /// keep the save/cancel lookup inside the sheet.  The overwrite
     /// confirmation is a separate sheet/alert on top and is looked up in the
     /// application scope.
+    /// Commit the filename through the panel's field editor.  Setting
+    /// nameFieldStringValue through AppKit updates the model, but the visible
+    /// field editor can still contain the previous suggestion; clicking OK
+    /// would then save that stale name.
+    @MainActor
+    private func enterName(_ name: String, app: XCUIApplication) {
+        let sheet = app.sheets.matching(identifier: "save-panel").firstMatch
+        let field = sheet.textFields["saveAsEdit"].exists
+            ? sheet.textFields["saveAsEdit"]
+            : sheet.textFields.firstMatch
+        guard field.waitForExistence(timeout: 10) else { return }
+        field.click()
+        field.typeKey("a", modifierFlags: .command)
+        field.typeText(name)
+    }
+
     @MainActor
     private func findButton(app: XCUIApplication, labels: [String], keepingOverwriteDialog: Bool) -> XCUIElement? {
         if keepingOverwriteDialog {
@@ -101,4 +121,5 @@ final class SavePanelTests: XCTestCase {
 private struct Command: Decodable {
     let action: String
     let screenshot: Bool
+    let name: String?
 }
