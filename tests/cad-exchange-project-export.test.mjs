@@ -6,6 +6,8 @@ import { loadCadKernel } from '../src/cad-kernel-loader.js';
 import { createCadService } from '../src/cad-service.js';
 import { createCadProject } from '../src/cad-project.js';
 import { importCadExchangePackage } from '../src/cad-exchange-package-read.js';
+import { cadJointWorldFrame, applyCadJointRequest } from '../src/cad-joints-data.js';
+import { inverseCadMatrix, multiplyCadMatrices } from '../src/cad-affine.js';
 import {
   exportCadExchangeProject,
   planCadExchangeProject,
@@ -38,8 +40,6 @@ function translation(x, y, z) {
   return [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1];
 }
 
-const identity = translation(0, 0, 0);
-
 function group(id, name, child, transform) {
   return {
     id,
@@ -55,15 +55,17 @@ function group(id, name, child, transform) {
   };
 }
 
-function joint(id, kind, parentId, childId, limits) {
+// Joint frames are consistent with the placed parts at the zero export pose:
+// the shared world frame is derived once and expressed in both body frames.
+function joint(id, kind, parent, child, world, limits) {
   return {
     id,
     name: id,
     kind,
-    parentId,
-    childId,
-    parentFrame: [...identity],
-    childFrame: [...identity],
+    parentId: parent.id,
+    childId: child.id,
+    parentFrame: multiplyCadMatrices(inverseCadMatrix(parent.transform), world),
+    childFrame: multiplyCadMatrices(inverseCadMatrix(child.transform), world),
     value: 0,
     ...(limits ? { limits } : {}),
   };
@@ -142,12 +144,21 @@ async function smallAssembly() {
         },
       ],
       joints: [
-        joint('vise-rotation', 'revolute', 'base-root', 'spindle-root', { min: -360, max: 360 }),
-        joint('vise-slide', 'prismatic', 'base-root', 'slider-root', { min: -3, max: 21 }),
-        joint('nut-joint', 'fixed', 'slider-root', 'nut'),
-        joint('pin-a-joint', 'fixed', 'slider-root', 'pin-a'),
-        joint('pin-b-joint', 'fixed', 'slider-root', 'pin-b'),
-        joint('knob-joint', 'prismatic', 'spindle-root', 'knob', { min: -1, max: 1 }),
+        joint('vise-rotation', 'revolute', base, spindle, cadJointWorldFrame([10, 0, 0], [0, 0, 1]), {
+          min: -360,
+          max: 360,
+        }),
+        joint('vise-slide', 'prismatic', base, slider, cadJointWorldFrame([20, 0, 0], [0, 0, 1]), {
+          min: -3,
+          max: 21,
+        }),
+        joint('nut-joint', 'fixed', slider, nut, cadJointWorldFrame([20, 0, 0], [0, 0, 1])),
+        joint('pin-a-joint', 'fixed', slider, pinA, cadJointWorldFrame([20, 0, 0], [0, 0, 1])),
+        joint('pin-b-joint', 'fixed', slider, pinB, cadJointWorldFrame([24, 0, 0], [0, 0, 1])),
+        joint('knob-joint', 'prismatic', spindle, knob, cadJointWorldFrame([10, 0, 0], [0, 0, 1]), {
+          min: -1,
+          max: 1,
+        }),
       ],
     },
     nodes: [base, spindle, slider, nut, pinA, pinB, variantA, variantB, knob, spare, hidden].map((node) => {
@@ -177,6 +188,44 @@ const { project } = await smallAssembly(),
 
 const near = (actual, expected, tolerance, message) =>
   assert.ok(Math.abs(actual - expected) <= tolerance, message ?? `${actual} != ${expected}`);
+
+function cross(x, y) {
+  return [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]];
+}
+
+// Manifest group matrices are rows; frames describe X/Y with Z = X x Y.
+function rowsToFlat(rows) {
+  return [0, 1, 2, 3].flatMap((column) => [0, 1, 2, 3].map((row) => rows[row][column]));
+}
+
+function frameToFlat(frame) {
+  const z = cross(frame.xAxis, frame.yAxis);
+  return [...frame.xAxis, 0, ...frame.yAxis, 0, ...z, 0, ...frame.origin, 1];
+}
+
+function leafById(node, occurrenceId) {
+  if (Array.isArray(node.children)) {
+    for (const child of node.children) {
+      const found = leafById(child, occurrenceId);
+      if (found) return found;
+    }
+    return null;
+  }
+  return node.occurrenceId === occurrenceId ? node : null;
+}
+
+function endpointWorld(manifest, tree, id) {
+  const group = manifest.groups.find((entry) => entry.id === id);
+  if (group) return rowsToFlat(group.worldTransform);
+  const leaf = leafById(tree[0], id);
+  assert.ok(leaf, 'Endpunkt im Paketbaum: ' + id);
+  return [...leaf.worldTransform];
+}
+
+function assertDerivedFrame(derived, frame, message) {
+  const expected = frameToFlat(frame);
+  for (let index = 0; index < 16; index++) near(derived[index], expected[index], 1e-9, message + '[' + index + ']');
+}
 
 function leafAt(root, path) {
   let node = root;
@@ -213,6 +262,57 @@ test('Project export writes an F6 archive with reproducible IDs and the FU01 gro
     ['base-root', 'spindle-root', 'slider-root'],
   );
 
+  // The same confirmed mapping now carries the v2 motion sections: joints name
+  // the unchanged root IDs as groups, the drive references those joints, and the
+  // fixed reference stays the unchanged base root.
+  assert.equal(manifest.version, 2);
+  assert.deepEqual(manifest.units, { length: 'mm', angle: 'rad' });
+  assert.deepEqual(result.mapping.skippedConnections, []);
+  assert.deepEqual(result.skippedConnections, []);
+  assert.deepEqual(
+    manifest.groups.map(({ id }) => id),
+    ['base-root', 'spindle-root', 'slider-root'],
+  );
+  for (const group of manifest.groups) {
+    assert.equal(group.anchorOccurrenceId, group.id + '-occ');
+    assert.equal(group.ancestorLevels, 1);
+    assert.deepEqual(group.worldTransform, [
+      [1, 0, 0, 0],
+      [0, 1, 0, 0],
+      [0, 0, 1, 0],
+      [0, 0, 0, 1],
+    ]);
+  }
+  assert.equal(manifest.fixedBaseId, 'base-root');
+  assert.deepEqual(manifest.screwDrives, [
+    {
+      id: 'vise-drive',
+      rotaryJointId: 'vise-rotation',
+      linearJointId: 'vise-slide',
+      leadMmPerTurn: 3,
+      direction: -1,
+    },
+  ]);
+  const joints = new Map(manifest.joints.map((joint) => [joint.id, joint]));
+  assert.deepEqual(
+    [...joints.keys()],
+    ['vise-rotation', 'vise-slide', 'nut-joint', 'pin-a-joint', 'pin-b-joint', 'knob-joint'],
+  );
+  assert.equal(joints.get('vise-rotation').parentOccurrenceId, 'base-root');
+  assert.equal(joints.get('vise-rotation').childOccurrenceId, 'spindle-root');
+  assert.equal(joints.get('vise-slide').parentOccurrenceId, 'base-root');
+  assert.equal(joints.get('vise-slide').childOccurrenceId, 'slider-root');
+  assert.equal(joints.get('nut-joint').childOccurrenceId, 'nut-occ');
+  assert.equal(joints.get('knob-joint').parentOccurrenceId, 'spindle-root');
+  near(joints.get('vise-rotation').limits.min, -2 * Math.PI, 1e-12);
+  near(joints.get('vise-rotation').limits.max, 2 * Math.PI, 1e-12);
+  near(joints.get('vise-slide').limits.min, -3, 1e-12);
+  near(joints.get('vise-slide').limits.max, 21, 1e-12);
+  near(joints.get('vise-rotation').parentFrame.origin[0], 10, 1e-9);
+  near(joints.get('vise-slide').parentFrame.origin[0], 20, 1e-9);
+  near(joints.get('nut-joint').parentFrame.origin[0], 20, 1e-9);
+  near(joints.get('nut-joint').childFrame.origin[0], 0, 1e-9);
+
   const { manifest: previewManifest, tree } = await importCadExchangePackage(oc, result.archive),
     root = tree[0];
   assert.deepEqual(previewManifest, manifest);
@@ -238,6 +338,24 @@ test('Project export writes an F6 archive with reproducible IDs and the FU01 gro
     near(anchor.leaf.worldTransform[12], node.transform[12], 1e-9, `${groupId}-Welt-X`);
     near(anchor.leaf.worldTransform[13], node.transform[13], 1e-9, `${groupId}-Welt-Y`);
     near(anchor.leaf.worldTransform[14], node.transform[14], 1e-9, `${groupId}-Welt-Z`);
+  }
+
+  // The reimported tree confirms the confirmed reference for every joint: the
+  // derived child frame in the export pose equals the stored child frame, so
+  // base, group anchor, leaf path and drive keep exactly the FU01 reference.
+  for (const joint of manifest.joints) {
+    const parentWorld = endpointWorld(manifest, tree, joint.parentOccurrenceId),
+      childWorld = endpointWorld(manifest, tree, joint.childOccurrenceId),
+      derived = multiplyCadMatrices(
+        inverseCadMatrix(childWorld),
+        multiplyCadMatrices(parentWorld, frameToFlat(joint.parentFrame)),
+      );
+    assertDerivedFrame(derived, joint.childFrame, `${joint.id}-Startlage`);
+  }
+  for (const group of manifest.groups) {
+    const anchor = resolveCadExchangeGroupAnchor(tree, result.mapping, group.id);
+    assert.equal(anchor.leaf.occurrenceId, group.anchorOccurrenceId);
+    assert.equal(anchor.group.anchorTreePath.at(-1), 0);
   }
 
   // The thread is the stored native geometry, not a rebuilt approximation.
@@ -286,6 +404,160 @@ test('Project export writes an F6 archive with reproducible IDs and the FU01 gro
   }
 });
 
+// A second motion layout keeps both screw joints between exported parts and
+// leaves the confirmed fixed base as a separate, deliberately unconnected part.
+// This is the case where a partial export contains the rotary and prismatic
+// joints but loses fixedBaseId and therefore the screw drive.
+function detachedMotionProject() {
+  const variant = structuredClone(project),
+    node = (id) => variant.nodes.find((entry) => entry.id === id);
+  variant.joints = {
+    version: 3,
+    bases: ['base-root', 'spindle-root', 'slider-root'],
+    gears: [],
+    drives: [
+      {
+        id: 'vise-drive',
+        kind: 'screw',
+        name: 'Spindelantrieb',
+        rotary: 'vise-rotation',
+        linear: 'vise-slide',
+        lead: 4,
+        direction: 1,
+        phase: 0,
+      },
+    ],
+    joints: [
+      joint(
+        'vise-rotation',
+        'revolute',
+        node('spindle-root'),
+        node('knob'),
+        cadJointWorldFrame([10, 0, 0], [0, 0, 1]),
+        { min: -360, max: 360 },
+      ),
+      joint('vise-slide', 'prismatic', node('slider-root'), node('nut'), cadJointWorldFrame([20, 0, 0], [0, 0, 1]), {
+        min: -3,
+        max: 21,
+      }),
+    ],
+  };
+  return variant;
+}
+
+function assertPackageFrames(manifest, tree) {
+  for (const joint of manifest.joints) {
+    const derived = multiplyCadMatrices(
+      inverseCadMatrix(endpointWorld(manifest, tree, joint.childOccurrenceId)),
+      multiplyCadMatrices(endpointWorld(manifest, tree, joint.parentOccurrenceId), frameToFlat(joint.parentFrame)),
+    );
+    assertDerivedFrame(derived, joint.childFrame, `${joint.id}-Startlage`);
+  }
+}
+
+test('Partial export keeps both contained screw joints when the fixed base is excluded', async () => {
+  const variant = detachedMotionProject(),
+    result = await exportCadExchangeProject(oc, variant, {
+      ids: ['spindle-root', 'knob', 'slider-root', 'nut'],
+    }),
+    { manifest, tree } = await importCadExchangePackage(oc, result.archive);
+  assert.equal(manifest.version, 2);
+  assert.deepEqual(
+    manifest.groups.map(({ id }) => id),
+    ['spindle-root', 'slider-root'],
+  );
+  assert.deepEqual(
+    manifest.joints.map(({ id }) => id),
+    ['vise-rotation', 'vise-slide'],
+  );
+  assert.deepEqual(manifest.screwDrives, []);
+  assert.equal(Object.hasOwn(manifest, 'fixedBaseId'), false);
+  assert.deepEqual(result.skippedConnections, [
+    { id: 'vise-drive', reason: 'fixed_base_excluded', missingOccurrenceId: 'base-root' },
+  ]);
+  for (const group of manifest.groups) {
+    const anchor = resolveCadExchangeGroupAnchor(tree, result.mapping, group.id);
+    assert.equal(anchor.leaf.occurrenceId, group.anchorOccurrenceId);
+  }
+  assertPackageFrames(manifest, tree);
+});
+
+test('Partial export keeps the base and reports the drive itself as joint_excluded', async () => {
+  const variant = detachedMotionProject(),
+    result = await exportCadExchangeProject(oc, variant, { ids: ['base-root', 'spindle-root', 'knob'] }),
+    { manifest, tree } = await importCadExchangePackage(oc, result.archive);
+  assert.equal(manifest.version, 2);
+  assert.deepEqual(
+    manifest.groups.map(({ id }) => id),
+    ['base-root', 'spindle-root'],
+  );
+  assert.deepEqual(
+    manifest.joints.map(({ id }) => id),
+    ['vise-rotation'],
+  );
+  assert.equal(manifest.fixedBaseId, 'base-root');
+  assert.deepEqual(manifest.screwDrives, []);
+  assert.deepEqual(result.skippedConnections, [
+    { id: 'vise-slide', reason: 'endpoint_excluded', missingOccurrenceId: 'slider-root' },
+    { id: 'vise-drive', reason: 'joint_excluded', missingJointId: 'vise-slide' },
+  ]);
+  assertPackageFrames(manifest, tree);
+});
+
+test('Full export keeps every spindle reference at a moved pose with another lead', async () => {
+  const moved = structuredClone(project);
+  moved.joints.drives = [{ ...moved.joints.drives[0], lead: 4, direction: 1 }];
+  // 90 degrees with 4 mm/turn moves the slider exactly 1 mm; both values are
+  // inside the stored limits and the drive phase stays zero.
+  applyCadJointRequest(moved, {
+    action: 'move',
+    values: [
+      { jointId: 'vise-rotation', value: 90 },
+      { jointId: 'vise-slide', value: 1 },
+    ],
+  });
+  const movedNodes = new Map(moved.nodes.map((node) => [node.id, node])),
+    result = await exportCadExchangeProject(oc, moved),
+    { manifest, tree } = await importCadExchangePackage(oc, result.archive),
+    joints = new Map(manifest.joints.map((joint) => [joint.id, joint]));
+  assert.equal(manifest.version, 2);
+  assert.deepEqual(manifest.screwDrives, [
+    {
+      id: 'vise-drive',
+      rotaryJointId: 'vise-rotation',
+      linearJointId: 'vise-slide',
+      leadMmPerTurn: 4,
+      direction: 1,
+    },
+  ]);
+  assert.equal(manifest.fixedBaseId, 'base-root');
+  assert.deepEqual(result.skippedConnections, []);
+  assert.deepEqual(
+    manifest.joints.map(({ id }) => id),
+    ['vise-rotation', 'vise-slide', 'nut-joint', 'pin-a-joint', 'pin-b-joint', 'knob-joint'],
+  );
+  near(joints.get('vise-rotation').limits.min, (-360 - 90) * (Math.PI / 180), 1e-12);
+  near(joints.get('vise-rotation').limits.max, (360 - 90) * (Math.PI / 180), 1e-12);
+  near(joints.get('vise-slide').limits.min, -4, 1e-12);
+  near(joints.get('vise-slide').limits.max, 20, 1e-12);
+  // The exported leaf paths follow the moved pose, so the complete reference
+  // model keeps fixed base, joint ends, drive and leaf paths together.
+  for (const groupId of ['base-root', 'spindle-root', 'slider-root']) {
+    const anchor = resolveCadExchangeGroupAnchor(tree, result.mapping, groupId),
+      node = movedNodes.get(groupId);
+    assert.equal(anchor.leaf.occurrenceId, `${groupId}-occ`);
+    for (const axis of [12, 13, 14])
+      near(anchor.leaf.worldTransform[axis], node.transform[axis], 1e-9, `${groupId}-Weltlage`);
+  }
+  near(
+    resolveCadExchangeGroupAnchor(tree, result.mapping, 'slider-root').leaf.worldTransform[14],
+    1,
+    1e-9,
+    'Schiebeweg',
+  );
+  assertPackageFrames(manifest, tree);
+});
+
 test('Project export honours the Formnaro selection, visibility and hidden-container rules', async () => {
   const result = await exportCadExchangeProject(oc, project, {
       ids: ['slider-root', 'nut', 'pin-a', 'knob', 'hidden-part'],
@@ -311,6 +583,31 @@ test('Project export honours the Formnaro selection, visibility and hidden-conta
   );
   near(anchor.leaf.stats.volume, nodeById.get('slider-root').stats.volume, 1e-6);
   near(anchor.leaf.worldTransform[12], nodeById.get('slider-root').transform[12], 1e-9);
+
+  // Only fully contained connections stay in the package. Every omitted joint
+  // and the drive name the exported identity of their missing endpoint, and
+  // neither fixedBaseId nor a substituted drive appears in the manifest.
+  assert.equal(manifest.version, 2);
+  assert.deepEqual(
+    manifest.joints.map(({ id }) => id),
+    ['nut-joint', 'pin-a-joint'],
+  );
+  assert.deepEqual(manifest.screwDrives, []);
+  assert.equal(Object.hasOwn(manifest, 'fixedBaseId'), false);
+  assert.deepEqual(result.skippedConnections, [
+    { id: 'vise-rotation', reason: 'endpoint_excluded', missingOccurrenceId: 'base-root' },
+    { id: 'vise-slide', reason: 'endpoint_excluded', missingOccurrenceId: 'base-root' },
+    { id: 'pin-b-joint', reason: 'endpoint_excluded', missingOccurrenceId: 'pin-b-occ' },
+    { id: 'knob-joint', reason: 'endpoint_excluded', missingOccurrenceId: 'spindle-root' },
+    { id: 'vise-drive', reason: 'fixed_base_excluded', missingOccurrenceId: 'base-root' },
+  ]);
+  for (const joint of manifest.joints) {
+    const derived = multiplyCadMatrices(
+      inverseCadMatrix(endpointWorld(manifest, tree, joint.childOccurrenceId)),
+      multiplyCadMatrices(endpointWorld(manifest, tree, joint.parentOccurrenceId), frameToFlat(joint.parentFrame)),
+    );
+    assertDerivedFrame(derived, joint.childFrame, `${joint.id}-Teilstartlage`);
+  }
 
   // The plan is pure and exposes the same deterministic mapping without
   // touching the archive. Repeated planning keeps the exact IDs.

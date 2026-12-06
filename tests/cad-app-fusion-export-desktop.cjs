@@ -85,16 +85,60 @@ app.whenReady().then(async () => {
    click('[data-action="export"]');set('#export-format','step');click('#export-confirm');
    await wait(()=>!document.querySelector('#modal').open,'STEP dialog export did not finish');
    check(a.serialize()===before,'STEP export preserves the confirmed model');
+   // --- v2 motion: base, driven spindle, driven slider and a different lead.
+   // The confirmed fixed base stays a separate, unconnected part, so a partial
+   // selection can contain both screw joints while dropping only the base.
+   const created=await a.execute({kind:'batch',commands:[
+     {op:'create',type:'box',name:'Grundgestell',size:[40,30,6],pos:[0,0,3],as:'frame'},
+     {op:'create',type:'box',name:'Spindel',size:[8,8,24],pos:[0,0,20],as:'spindle'},
+     {op:'create',type:'box',name:'Knebel',size:[6,4,4],pos:[0,0,32],as:'knob'},
+     {op:'create',type:'box',name:'Schlitten',size:[12,10,8],pos:[20,0,12],as:'slider'},
+     {op:'create',type:'box',name:'Mutter',size:[6,6,6],pos:[20,0,18],as:'nut'},
+   ]}),ids=created.aliases;
+   const addJoint=async request=>{const proposal=await a.controller.previewJoints(request);a.controller.apply({previewId:proposal.previewId,revision:proposal.revision});await a.settled();};
+   await addJoint({action:'create',joint:{id:'vise-rotation',name:'Drehgelenk',kind:'revolute',parentId:ids.spindle,childId:ids.knob,origin:[0,0,32],axis:[0,0,1],limits:{min:-360,max:360}}});
+   await addJoint({action:'create',joint:{id:'vise-slide',name:'Schiebegelenk',kind:'prismatic',parentId:ids.slider,childId:ids.nut,origin:[20,0,18],axis:[0,0,1],limits:{min:-3,max:21}}});
+   await addJoint({action:'drive-create',drive:{id:'vise-drive',name:'Spindelantrieb',kind:'screw',rotary:'vise-rotation',linear:'vise-slide',lead:4,direction:1}});
+   await a.mutate(draft=>{draft.joints.bases=[ids.frame,ids.spindle,ids.slider];});
+   await a.settled();
+   const motionBefore=a.serialize(),motionRevision=a.controller.revision(),frameOccurrence=ids.frame+'-occ';
+   check(a.snapshot().joints.bases[0]===ids.frame,'confirmed fixed base is the separate frame');
+   const openExchange=async scope=>{a.workbenchUI.setMode('normal');await a.settled();click('[data-action="export"]');set('#export-format','fnexchange');set('#export-scope',scope);click('#export-confirm');};
+   // Case 1: both joints contained, fixed base excluded.
+   a.select([{rootId:ids.spindle,path:[]},{rootId:ids.knob,path:[]},{rootId:ids.slider,path:[]},{rootId:ids.nut,path:[]}]);await a.settled();
+   await openExchange('selection');
+   await wait(()=>{const status=document.querySelector('#export-status');return status&&status.textContent.includes('Ausgelassene Verbindungen');},'partial export did not report omitted connections');
+   const baseMessage=document.querySelector('#export-status').textContent;
+   check(document.querySelector('#modal').open,'partial export keeps the dialog open after a successful download');
+   check(baseMessage.includes('vise-drive')&&baseMessage.includes('feste Basis')&&baseMessage.includes(frameOccurrence),'base message names drive, reason and missing base');
+   document.querySelector('#modal').close();
+   // Case 2: the base is contained, the prismatic joint is missing.
+   a.select([{rootId:ids.frame,path:[]},{rootId:ids.spindle,path:[]},{rootId:ids.knob,path:[]}]);await a.settled();
+   await openExchange('selection');
+   await wait(()=>{const status=document.querySelector('#export-status');return status&&status.textContent.includes('benötigtes Gelenk');},'reverse partial export did not report the excluded joint');
+   const jointMessage=document.querySelector('#export-status').textContent;
+   check(document.querySelector('#modal').open,'reverse partial export keeps the dialog open');
+   check(jointMessage.includes('vise-slide')&&jointMessage.includes(ids.slider+'-occ'),'joint message names joint and missing end');
+   document.querySelector('#modal').close();
+   // Full export without warnings closes like before.
+   a.select([]);await a.settled();
+   await openExchange('all');
+   await wait(()=>!document.querySelector('#modal').open,'full motion export did not finish');
+   check(document.querySelector('#export-status').textContent==='','full motion export leaves no visible warning');
+   const directPartial=await a.exportModel('fnexchange',{ids:[ids.spindle,ids.knob,ids.slider,ids.nut]});
+   check(Array.isArray(directPartial.skippedConnections)&&directPartial.skippedConnections.length===1,'direct partial export reports skippedConnections');
+   check(directPartial.skippedConnections[0].id==='vise-drive'&&directPartial.skippedConnections[0].reason==='fixed_base_excluded'&&directPartial.skippedConnections[0].missingOccurrenceId===frameOccurrence,'direct partial export names the missing fixed base');
+   check(a.controller.revision()===motionRevision&&a.serialize()===motionBefore,'motion exports preserve the confirmed model');
    clearInterval(timer);
-   return {ready:true,ticks,directBytes:direct.data.length,extension:direct.extension,mime:direct.mime,revision,version:a.getModel().version};
+   return {ready:true,ticks,directBytes:direct.data.length,extension:direct.extension,mime:direct.mime,revision,version:a.getModel().version,motionRevision,frameOccurrence,baseMessage,jointMessage,directPartialSkipped:directPartial.skippedConnections};
   })()`);
     const deadline = Date.now() + 120000;
-    while (downloads.length < 3 && Date.now() < deadline) await wait(25);
+    while (downloads.length < 7 && Date.now() < deadline) await wait(25);
     const states = await Promise.all(downloads.map((download) => download.promise));
     assert.equal(
       downloads.length,
-      3,
-      'Exactly the dialog exchange, direct exchange and STEP downloads start; cancellation starts none',
+      7,
+      'The two v1 exchanges, partial and full motion exchanges, STEP and the direct partial export start; cancellation starts none',
     );
     assert.ok(
       states.every((state) => state === 'completed'),
@@ -102,7 +146,7 @@ app.whenReady().then(async () => {
     );
     const exchangeFiles = downloads.filter((download) => download.name.endsWith('.fnexchange')),
       stepFiles = downloads.filter((download) => download.name.endsWith('.step'));
-    assert.equal(exchangeFiles.length, 2, 'Two fnexchange files with the expected extension were downloaded');
+    assert.equal(exchangeFiles.length, 6, 'Six fnexchange files with the expected extension were downloaded');
     assert.equal(stepFiles.length, 1, 'The existing STEP export still downloads a .step file');
     const packages = exchangeFiles.map((download) => {
       const entries = unzipSync(new Uint8Array(fs.readFileSync(download.file))),
@@ -112,12 +156,11 @@ app.whenReady().then(async () => {
       assert.deepEqual(
         Object.keys(entries).sort(),
         ['geometry.step', 'manifest.json'],
-        'Package has exactly the two v1 archive entries',
+        'Package has exactly the two archive entries',
       );
       const manifest = JSON.parse(strFromU8(manifestBytes)),
         step = strFromU8(geometry);
       assert.equal(manifest.format, 'formnaro-cad-exchange', 'Readable exchange manifest format');
-      assert.equal(manifest.version, 1, 'Readable exchange manifest version');
       assert.equal(
         manifest.step.sha256,
         crypto.createHash('sha256').update(geometry).digest('hex'),
@@ -128,10 +171,54 @@ app.whenReady().then(async () => {
       return {
         name: download.name,
         bytes: fs.statSync(download.file).size,
+        version: manifest.version,
         occurrences: manifest.occurrences.length,
         definitions: manifest.definitions.length,
+        groups: (manifest.groups ?? []).map((group) => group.id),
+        joints: (manifest.joints ?? []).map((joint) => joint.id),
+        drives: manifest.screwDrives ?? [],
+        fixedBaseId: manifest.fixedBaseId ?? null,
       };
     });
+    assert.equal(packages[0].version, 1, 'The unchanged geometry export stays v1');
+    assert.equal(packages[1].version, 1, 'The direct geometry export stays v1');
+    const expectations = [
+      { index: 2, joints: ['vise-rotation', 'vise-slide'], fixedBaseId: null, drive: false },
+      { index: 3, joints: ['vise-rotation'], fixedBaseId: result.frameOccurrence, drive: false },
+      { index: 4, joints: ['vise-rotation', 'vise-slide'], fixedBaseId: result.frameOccurrence, drive: true },
+      { index: 5, joints: ['vise-rotation', 'vise-slide'], fixedBaseId: null, drive: false },
+    ];
+    for (const expected of expectations) {
+      const current = packages[expected.index];
+      assert.equal(current.version, 2, 'Motion package ' + expected.index + ' is v2');
+      assert.deepEqual(
+        current.joints,
+        expected.joints,
+        'Motion package ' + expected.index + ' keeps exactly the contained joints',
+      );
+      assert.deepEqual(current.groups, [], 'Motion package ' + expected.index + ' has no registered group');
+      assert.equal(
+        current.fixedBaseId,
+        expected.fixedBaseId,
+        'Motion package ' + expected.index + ' fixed base reference',
+      );
+      if (!expected.drive) assert.deepEqual(current.drives, [], 'Partial package omits the drive');
+    }
+    assert.deepEqual(packages[4].drives, [
+      {
+        id: 'vise-drive',
+        rotaryJointId: 'vise-rotation',
+        linearJointId: 'vise-slide',
+        leadMmPerTurn: 4,
+        direction: 1,
+      },
+    ]);
+    assert.deepEqual(packages[2].joints, packages[5].joints);
+    assert.equal(result.baseMessage.includes('vise-drive'), true);
+    assert.equal(result.jointMessage.includes('vise-slide'), true);
+    assert.deepEqual(result.directPartialSkipped, [
+      { id: 'vise-drive', reason: 'fixed_base_excluded', missingOccurrenceId: result.frameOccurrence },
+    ]);
     const stepText = fs.readFileSync(stepFiles[0].file, 'utf8');
     assert.ok(
       stepText.startsWith('ISO-10303-21;') && stepText.includes('MANIFOLD_SOLID_BREP'),

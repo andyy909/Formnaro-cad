@@ -1,5 +1,6 @@
 import { easyExportIds } from './cad-easy-domain.js';
 import { exportCadProjectSvg } from './cad-svg-export.js';
+import { cadExchangeSkippedConnectionsText } from './cad-exchange-project-motion.js';
 
 export function createCadExportWorkflow({
   project,
@@ -111,7 +112,7 @@ export function createCadExportWorkflow({
             $('export-scope').value === 'selection'
               ? selected({ roots: true }).map((value) => value.node.id)
               : undefined;
-          await exportModel($('export-format').value, {
+          const result = await exportModel($('export-format').value, {
             ids,
             quality: {
               deflection: Number($('export-deflection').value),
@@ -119,7 +120,15 @@ export function createCadExportWorkflow({
             },
             current,
           });
-          if (current()) dialog.close();
+          if (!current()) return;
+          const skipped = result?.skippedConnections ?? result?.mapping?.skippedConnections ?? [];
+          if (skipped.length) {
+            // A successful partial download keeps the dialog open, so the user
+            // sees exactly which connections the package left out.
+            status.textContent = cadExchangeSkippedConnectionsText(skipped);
+            return;
+          }
+          dialog.close();
         } catch (error) {
           if (!current()) return;
           if (profileMode() || ['SVG_OPEN_MESH', 'SVG_INVALID_MESH'].includes(error.code)) {
