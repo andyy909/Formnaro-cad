@@ -651,8 +651,9 @@ function recoverCadBoolean(oc, operation, left, right, leftProof, rightProof) {
       ? exactUnion(oc, left, right, leftProof, rightProof)
       : dualCadBoolean(oc, operation, left, right);
   } catch (error) {
-    // A trap leaves the native kernel unusable; no fuzzy retry is meaningful.
-    if (cadKernelFailure(oc, error).code === 'CAD_KERNEL_FATAL') throw error;
+    // Neither a lost kernel nor a full heap can run a fuzzy retry.
+    const failure = cadKernelFailure(oc, error);
+    if (failure.code === 'CAD_KERNEL_FATAL' || failure.code === 'CAD_MEMORY_BUDGET') throw failure;
     last = error;
   }
   // Fuzzy healing silently merges near-coincident coplanar faces. On a real
@@ -733,17 +734,19 @@ export function cadBoolean(oc, operation, left, right, { allowEmpty = false } = 
   const leftProof = validateCadSolid(oc, left),
     rightProof = validateCadSolid(oc, right),
     reservedBefore = oc?.wasmMemory?.buffer?.byteLength ?? 0;
+  noteCadOperandFaces(oc, cadOperandFaces(oc, [left, right]));
   if (operation === 'union' && exactUnions.get(oc)?.size && exactUnions.get(oc).has(exactUnionKey(oc, left, right))) {
     try {
       const result = exactUnion(oc, left, right, leftProof, rightProof);
       recoveredBooleans.add(result);
       return result;
     } catch (error) {
-      error.cadPhase ??= 'boolean-union';
-      throw cadKernelFailure(oc, error).code === 'CAD_KERNEL_FATAL' ? error : invalidUnionGeometry(error);
+      const failure = cadKernelFailure(oc, error);
+      failure.cadPhase ??= 'boolean-union';
+      if (failure.code === 'CAD_KERNEL_FATAL' || failure.code === 'CAD_MEMORY_BUDGET') throw failure;
+      throw invalidUnionGeometry(failure);
     }
   }
-  noteCadOperandFaces(oc, cadOperandFaces(oc, [left, right]));
   let builder = new oc[type](),
     argumentsList,
     toolsList,

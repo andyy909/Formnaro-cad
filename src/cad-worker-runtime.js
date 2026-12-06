@@ -29,7 +29,7 @@ import {createCadAIReferencesNative} from './cad-ai-feature-references-native.js
 import {editCadAIFeaturesNative} from './cad-ai-feature-edits-native.js';
 import {validateCadFontLibrary} from './cad-fonts.js';
 import {cadFontInfo} from './cad-font-outline.js';
-import {isCadKernelFatal,isCadKernelPoisoned,poisonCadKernel} from './cad-kernel-fatal.js';
+import {assertCadKernelUsable,isCadKernelFatal,isCadKernelPoisoned,poisonCadKernel} from './cad-kernel-fatal.js';
 import {cadBooleanMemoryMessage,cadMemoryExhaustion} from './cad-memory-guard.js';
 import {setCadExactUnions} from './cad-native-kernel.js';
 
@@ -46,7 +46,10 @@ export function createCadWorkerRuntime({createKernel,postMessage,makeRecipe=nati
     // empty model is committed, never while an empty preview is unconfirmed.
     const recycle=(failed=false)=>failed&&importJob&&(kernel?.wasmMemory?.buffer?.byteLength??0)>=512*1024*1024;
     try{
-      await ready;if(closed||generation!==message.generation)return;setCadExactUnions(kernel,message.exactUnions??[]);cadNativeMemory(kernel).check('request-'+message.request?.job);if((kernel?.wasmMemory?.buffer?.byteLength??0)>=memoryPolicy.stopBytes)throw Object.assign(Error('CAD-Speicherbudget erreicht.'),{code:'CAD_MEMORY_BUDGET'});
+      await ready;
+      if(closed||generation!==message.generation)return;
+      assertCadKernelUsable(kernel);
+      setCadExactUnions(kernel,message.exactUnions??[]);cadNativeMemory(kernel).check('request-'+message.request?.job);if((kernel?.wasmMemory?.buffer?.byteLength??0)>=memoryPolicy.stopBytes)throw Object.assign(Error('CAD-Speicherbudget erreicht.'),{code:'CAD_MEMORY_BUDGET'});
       const started=message.measureTiming===true?performance.now():null;
       const request=message.request,readOnly=['display','query','exportMeshes','exportStep','exportModel'].includes(request.job),project=cadProjectSnapshot(request.project);
       // Read-only requests without a separate baseline have exactly one input.

@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadCadKernel } from '../src/cad-kernel-loader.js';
 import { createCadService } from '../src/cad-service.js';
-import { cadBoolean } from '../src/cad-native-kernel.js';
+import { cadBoolean, setCadExactUnions } from '../src/cad-native-kernel.js';
+import { cadGeometryDigest } from '../src/cad-geometry-digest.js';
 import { isCadKernelPoisoned, poisonCadKernel } from '../src/cad-kernel-fatal.js';
 import {
   cadMemoryExhaustion,
@@ -46,6 +47,29 @@ test('boolean pre-check refuses before Build when the heap is at the budget and 
   }
 });
 
+test('an exact union reports the boolean memory budget and the current operand face count', async () => {
+  const oc = await loadCadKernel(quiet),
+    service = createCadService({ oc }),
+    [left, right] = boxes(service);
+  try {
+    const key = cadGeometryDigest(
+      oc.FormnaroCadBridge.WriteNoTriangles(left) + '\n' + oc.FormnaroCadBridge.WriteNoTriangles(right),
+    );
+    setCadExactUnions(oc, [key]);
+    setCadBooleanMemoryLimit(oc, oc.wasmMemory.buffer.byteLength);
+    assert.throws(() => cadBoolean(oc, 'union', left, right), {
+      code: 'CAD_MEMORY_BUDGET',
+      cadBooleanMemory: true,
+      cadOperandFaces: 6,
+    });
+    assert.equal(isCadKernelPoisoned(oc), false);
+  } finally {
+    left.delete();
+    right.delete();
+    service.dispose();
+  }
+});
+
 test('heap growth beyond the boolean budget is denied and recorded only inside a boolean', async () => {
   const oc = await loadCadKernel(quiet),
     memory = oc.wasmMemory;
@@ -70,6 +94,51 @@ test('native destructors are skipped on a poisoned kernel so cleanup cannot mask
   const builder = new oc.BRepAlgoAPI_Cut();
   assert.doesNotThrow(() => builder.delete());
   right.delete();
+});
+
+test('a trap after exhausted kernel memory blocks queued native work', { timeout: 10000 }, async () => {
+  const oc = await loadCadKernel(quiet);
+  let boxCalls = 0;
+  oc.BRepPrimAPI_MakeBox = new Proxy(oc.BRepPrimAPI_MakeBox, {
+    construct(target, args) {
+      if (++boxCalls === 1)
+        throw Object.assign(new WebAssembly.RuntimeError('table index is out of bounds'), {
+          cadMemoryExhausted: true,
+          cadOperandFaces: 2183,
+        });
+      return Reflect.construct(target, args);
+    },
+  });
+  let receive;
+  const replies = new Promise((resolve) => {
+      receive = resolve;
+    }),
+    project = createCadProject(),
+    revision = cadProjectRevision(project),
+    terminal = [];
+  const runtime = createCadWorkerRuntime({
+    createKernel: async () => oc,
+    postMessage: (value) => {
+      if (value.type === 'error' || value.type === 'result') {
+        terminal.push(value);
+        if (terminal.length === 2) receive(terminal);
+      }
+    },
+  });
+  runtime.receive({ type: 'initialize', generation: 1, confirmed: project });
+  const request = { job: 'create', project, recipe: { type: 'box', size: [10, 10, 10] } };
+  for (const id of [1, 2]) runtime.receive({ type: 'compute', generation: 1, id, revision, request });
+  try {
+    const [error, queued] = await replies;
+    assert.equal(error.code, 'CAD_MEMORY_BUDGET');
+    assert.equal(error.kernelLost, true);
+    assert.equal(boxCalls, 1, 'a queued job may never enter the lost kernel');
+    assert.equal(queued.type, 'error');
+    assert.equal(queued.code, 'CAD_KERNEL_FATAL');
+    assert.equal(queued.kernelLost, true);
+  } finally {
+    runtime.dispose();
+  }
 });
 
 test('trap after exhausted kernel memory is reported as memory budget and replaces the worker', async () => {
