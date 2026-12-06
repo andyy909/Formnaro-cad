@@ -6,3 +6,4 @@ retry=accept-r3
 retry=freecad-assembly-import
 retry=freecad-log
 retry=assembly-source-bounds
+retry=assembly-volume-placement
