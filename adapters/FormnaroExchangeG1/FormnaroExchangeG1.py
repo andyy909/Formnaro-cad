@@ -1,4 +1,4 @@
-"""Fusion-Skript für den nativen Geometrieimport eines geprüften Formnaro-Pakets."""
+"""Fusion-Add-in für den nativen Geometrieimport eines geprüften Formnaro-Pakets."""
 import json
 from pathlib import Path
 import shutil
@@ -10,6 +10,7 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
+import fusion_addin
 from fusion_geometry import build_plan, referenced_steps
 from fusion_joints import build_joints
 from fusion_motion import build_screw_links
@@ -157,11 +158,16 @@ def import_selected(app, core, read=read_plan, make_workspace=tempfile.mkdtemp,
     dialog.isMultiSelectEnabled = False
     if dialog.showOpen() != core.DialogResults.DialogOK:
         return None
+    return import_package(app, core, dialog.filename, read, make_workspace, release_workspace)
 
+
+def import_package(app, core, filename, read=read_plan, make_workspace=tempfile.mkdtemp,
+                   release_workspace=shutil.rmtree):
+    """Importiert ein Paket ohne Dialog in ein neues Dokument (Button und Prüfläufe)."""
     workspace = Path(make_workspace(prefix="formnaro-fusion-"))
     document = None
     try:
-        package = read(dialog.filename, workspace)
+        package = read(filename, workspace)
         if not isinstance(package, dict):
             raise RuntimeError("Das CAD-Austauschpaket lieferte keinen gültigen Plan.")
         plan = build_plan(package.get("nodes", []), package.get("definitions", []))
@@ -199,11 +205,30 @@ def import_selected(app, core, read=read_plan, make_workspace=tempfile.mkdtemp,
         release_workspace(workspace, ignore_errors=True)
 
 
+ADDIN_STATE = fusion_addin.AddInState()
+
+
 def run(_context):
+    """Startet das Add-in: legt den Importbutton in »Einfügen« an."""
     import adsk.core
 
     app = adsk.core.Application.get()
     try:
-        import_selected(app, adsk.core)
+        fusion_addin.start(app, adsk.core, ADDIN_STATE, lambda: import_selected(app, adsk.core))
     except Exception as error:
-        app.userInterface.messageBox(str(error), "Formnaro CAD-Austausch")
+        try:
+            fusion_addin.stop(app, ADDIN_STATE)
+        except Exception:
+            pass
+        fusion_addin.show_error(app.userInterface, error, detail=True)
+
+
+def stop(_context):
+    """Beendet das Add-in und entfernt Button, Befehl und Ereignis."""
+    import adsk.core
+
+    app = adsk.core.Application.get()
+    try:
+        fusion_addin.stop(app, ADDIN_STATE)
+    except Exception as error:
+        fusion_addin.show_error(app.userInterface, error, detail=True)

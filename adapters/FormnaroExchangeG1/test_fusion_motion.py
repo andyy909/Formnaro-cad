@@ -16,9 +16,19 @@ from fusion_motion import (
 
 
 class ValueInput:
+    """Wie Fusion: Zeichenketten tragen Einheiten, interne Werte sind rad und cm."""
+
+    UNITS = {"deg": math.pi / 180.0, "mm": 0.1}
+
     @staticmethod
     def createByReal(value):
-        return SimpleNamespace(value=value)
+        # Fusion 2707 übernahm eine einheitenlose Kopplung nicht als 2π rad (FU14).
+        return SimpleNamespace(value=value * 1.5, expression=str(value))
+
+    @staticmethod
+    def createByString(text):
+        number, unit = text.split()
+        return SimpleNamespace(value=float(number) * ValueInput.UNITS[unit], expression=text)
 
 
 class JointMotionTypes:
@@ -190,6 +200,8 @@ class BuildScrewLinksTests(MotionTestCase):
         self.assertEqual(link.motionTwo, JointMotionTypes.SliderJointSlideMotionType)
         self.assertAlmostEqual(link.valueOne.value, TURN_RAD, places=12)
         self.assertAlmostEqual(link.valueTwo.value, 0.3, places=12)
+        self.assertEqual(links.inputs[0].valueOne.expression, "360 deg")
+        self.assertEqual(links.inputs[0].valueTwo.expression, "3 mm")
         self.assertFalse(link.isReversed)
         self.assertFalse(link.deleted)
 

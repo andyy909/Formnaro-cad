@@ -1,0 +1,258 @@
+import json
+from pathlib import Path
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+
+import FormnaroExchangeG1
+import fusion_addin
+from fusion_addin import COMMAND_ID, EVENT_ID, PANEL_ID, WORKSPACE_ID, AddInState
+
+HERE = Path(__file__).resolve().parent
+
+
+class Handler:
+    def notify(self, args):
+        raise NotImplementedError
+
+
+class Event(list):
+    def __init__(self, accept=True):
+        super().__init__()
+        self.accept = accept
+
+    def add(self, handler):
+        if not self.accept:
+            return False
+        self.append(handler)
+        return True
+
+
+class Item:
+    def __init__(self, owner, item_id):
+        self.owner = owner
+        self.id = item_id
+        self.isPromoted = False
+        self.isPromotedByDefault = False
+
+    def deleteMe(self):
+        del self.owner[self.id]
+        return True
+
+
+class Collection(dict):
+    def itemById(self, item_id):
+        return self.get(item_id)
+
+
+class Definitions(Collection):
+    def __init__(self):
+        super().__init__()
+        self.calls = []
+
+    def addButtonDefinition(self, item_id, name, tooltip, resources):
+        if item_id in self:
+            raise RuntimeError("Befehl existiert bereits")
+        self.calls.append((item_id, name, tooltip, resources))
+        definition = Item(self, item_id)
+        definition.commandCreated = Event()
+        self[item_id] = definition
+        return definition
+
+
+class Controls(Collection):
+    def addCommand(self, definition):
+        if definition.id in self:
+            raise RuntimeError("Button existiert bereits")
+        control = Item(self, definition.id)
+        self[definition.id] = control
+        return control
+
+
+class FakeApp:
+    def __init__(self):
+        self.messages = []
+        self.controls = Controls()
+        panel = SimpleNamespace(controls=self.controls)
+        workspace = SimpleNamespace(toolbarPanels=Collection({PANEL_ID: panel}))
+        self.definitions = Definitions()
+        self.userInterface = SimpleNamespace(
+            commandDefinitions=self.definitions,
+            workspaces=Collection({WORKSPACE_ID: workspace}),
+            messageBox=lambda text, title: self.messages.append((title, text)),
+        )
+        self.events = {}
+        self.fired = []
+        self.fire_result = True
+
+    def registerCustomEvent(self, event_id):
+        if event_id in self.events:
+            raise RuntimeError("Ereignis existiert bereits")
+        self.events[event_id] = Event()
+        return self.events[event_id]
+
+    def unregisterCustomEvent(self, event_id):
+        if event_id not in self.events:
+            raise RuntimeError("Ereignis unbekannt")
+        del self.events[event_id]
+        return True
+
+    def fireCustomEvent(self, event_id):
+        self.fired.append(event_id)
+        return self.fire_result
+
+
+CORE = SimpleNamespace(
+    CustomEventHandler=Handler,
+    CommandEventHandler=Handler,
+    CommandCreatedEventHandler=Handler,
+)
+
+
+def click(app):
+    """Bildet den Klick nach: Fusion erzeugt den Befehl und führt ihn aus."""
+    definition = app.definitions[COMMAND_ID]
+    command = SimpleNamespace(execute=Event())
+    for handler in definition.commandCreated:
+        handler.notify(SimpleNamespace(command=command))
+    for handler in command.execute:
+        handler.notify(SimpleNamespace(command=command))
+    return command
+
+
+def deliver(app):
+    """Bildet Fusions spätere Zustellung des eigenen Ereignisses nach."""
+    for _ in app.fired:
+        for handler in list(app.events.get(EVENT_ID, [])):
+            handler.notify(SimpleNamespace(additionalInfo=""))
+    app.fired.clear()
+
+
+class AddInTests(unittest.TestCase):
+    def setUp(self):
+        self.app = FakeApp()
+        self.state = AddInState()
+        self.imports = []
+
+    def start(self, run=None):
+        return fusion_addin.start(
+            self.app, CORE, self.state, run or (lambda: self.imports.append("import")),
+        )
+
+    def test_start_places_promoted_button_in_insert_panel(self):
+        control = self.start()
+        self.assertIs(self.app.controls[COMMAND_ID], control)
+        self.assertTrue(control.isPromoted)
+        self.assertTrue(control.isPromotedByDefault)
+        (item_id, name, _tooltip, resources), = self.app.definitions.calls
+        self.assertEqual(item_id, COMMAND_ID)
+        self.assertEqual(name, "Formnaro-Paket importieren")
+        self.assertEqual(Path(resources), HERE / "resources" / "FormnaroImport")
+        self.assertIn(EVENT_ID, self.app.events)
+        self.assertEqual(self.imports, [])
+
+    def test_icons_exist_for_all_fusion_sizes(self):
+        folder = HERE / "resources" / "FormnaroImport"
+        for name in ("16x16.png", "32x32.png", "16x16@2x.png", "32x32@2x.png"):
+            self.assertTrue((folder / name).read_bytes().startswith(b"\x89PNG"), name)
+
+    def test_click_imports_only_after_custom_event(self):
+        self.start()
+        click(self.app)
+        self.assertEqual(self.app.fired, [EVENT_ID])
+        self.assertEqual(self.imports, [], "Import darf nicht im Befehlskontext laufen")
+        deliver(self.app)
+        self.assertEqual(self.imports, ["import"])
+        click(self.app)
+        deliver(self.app)
+        self.assertEqual(self.imports, ["import", "import"])
+        self.assertEqual(self.app.messages, [])
+
+    def test_import_error_is_shown_in_fusion(self):
+        def failing():
+            raise RuntimeError("Paket beschädigt")
+
+        self.start(failing)
+        click(self.app)
+        deliver(self.app)
+        self.assertEqual(self.app.messages, [("Formnaro CAD-Austausch", "Paket beschädigt")])
+
+    def test_refused_custom_event_is_reported(self):
+        self.start()
+        self.app.fire_result = False
+        click(self.app)
+        self.assertEqual(len(self.app.messages), 1)
+        self.assertIn("nicht gestartet", self.app.messages[0][1])
+
+    def test_stop_removes_everything_and_restart_works(self):
+        self.start()
+        click(self.app)
+        fusion_addin.stop(self.app, self.state)
+        self.assertEqual(dict(self.app.controls), {})
+        self.assertEqual(dict(self.app.definitions), {})
+        self.assertEqual(self.app.events, {})
+        self.assertEqual(self.state.handlers, [])
+        self.assertIsNone(self.state.event)
+        self.start()
+        self.assertIn(COMMAND_ID, self.app.controls)
+
+    def test_start_cleans_leftovers_of_crashed_run(self):
+        self.start()
+        self.state = AddInState()
+        self.start()
+        self.assertEqual(list(self.app.controls), [COMMAND_ID])
+        self.assertEqual(list(self.app.events), [EVENT_ID])
+        self.assertEqual(len(self.app.events[EVENT_ID]), 1)
+
+    def test_stop_without_start_is_harmless(self):
+        fusion_addin.stop(self.app, self.state)
+        self.assertEqual(self.app.messages, [])
+
+    def test_missing_panel_fails_start(self):
+        self.app.userInterface.workspaces.clear()
+        with self.assertRaisesRegex(RuntimeError, "Einfügen"):
+            self.start()
+
+
+class EntryPointTests(unittest.TestCase):
+    def setUp(self):
+        self.app = FakeApp()
+        self.adsk = SimpleNamespace(core=SimpleNamespace(
+            Application=SimpleNamespace(get=lambda: self.app), **vars(CORE),
+        ))
+        self.addCleanup(setattr, FormnaroExchangeG1, "ADDIN_STATE", FormnaroExchangeG1.ADDIN_STATE)
+        FormnaroExchangeG1.ADDIN_STATE = AddInState()
+        modules = {"adsk": self.adsk, "adsk.core": self.adsk.core}
+        patcher = patch.dict("sys.modules", modules)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_run_registers_button_and_click_calls_import_core(self):
+        calls = []
+        with patch.object(FormnaroExchangeG1, "import_selected",
+                          lambda app, core: calls.append((app, core))):
+            FormnaroExchangeG1.run({"IsApplicationStartup": True})
+            click(self.app)
+            deliver(self.app)
+        self.assertEqual(calls, [(self.app, self.adsk.core)])
+        FormnaroExchangeG1.stop({})
+        self.assertEqual(dict(self.app.controls), {})
+        self.assertEqual(self.app.events, {})
+        self.assertEqual(self.app.messages, [])
+
+    def test_failed_run_reports_and_leaves_nothing_behind(self):
+        self.app.userInterface.workspaces.clear()
+        FormnaroExchangeG1.run({})
+        self.assertEqual(len(self.app.messages), 1)
+        self.assertIn("Einfügen", self.app.messages[0][1])
+        self.assertEqual(dict(self.app.definitions), {})
+        self.assertEqual(self.app.events, {})
+
+    def test_manifest_declares_startup_addin(self):
+        manifest = json.loads((HERE / "FormnaroExchangeG1.manifest").read_text(encoding="utf-8"))
+        self.assertEqual(manifest["type"], "addin")
+        self.assertTrue(manifest["runOnStartup"])
+
+
+if __name__ == "__main__":
+    unittest.main()
