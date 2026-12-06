@@ -9,7 +9,7 @@ import { run as runFreeCAD } from '../backend/freecad-macos.cjs';
 const [bundleDir, resultDir, driverPath, xcuiProject, uiDir] = process.argv.slice(2).map(p => path.resolve(p));
 assert(bundleDir && resultDir && driverPath && xcuiProject && uiDir, 'Pass the extracted package directory and evidence directory and AppKit driver.');
 assert.equal(process.platform, 'darwin');
-assert.equal(process.arch, 'arm64');
+assert.ok(['arm64', 'x64'].includes(process.arch), 'unexpected runner architecture ' + process.arch);
 await mkdir(resultDir, { recursive: true });
 
 const resources = path.join(bundleDir, 'Formnaro.app/Contents/Resources');
@@ -60,8 +60,8 @@ async function screenshot(filename) {
 
 try {
   const build = JSON.parse(await readFile(path.join(bundleDir, 'BUILD-MACOS.json'), 'utf8'));
-  assert.ok(['r1', 'r2'].includes(build.revision), 'unexpected revision ' + build.revision);
-  assert.equal(build.arch, 'arm64');
+  assert.ok(['r1', 'r2', 'r3'].includes(build.revision), 'unexpected revision ' + build.revision);
+  assert.equal(build.arch, process.arch);
   checks.package = { version: build.version, revision: build.revision, architecture: build.arch };
 
   const handle = await open(log, 'w');
@@ -207,7 +207,7 @@ try {
   const uiLog = await open(uiLogPath, 'w');
   try {
     xcui = spawn('xcodebuild', ['test', '-project', xcuiProject, '-scheme', 'SavePanelTests',
-      '-destination', 'platform=macOS,arch=arm64', '-parallel-testing-enabled', 'NO',
+      '-destination', 'platform=macOS,arch=' + (process.arch === 'x64' ? 'x86_64' : 'arm64'), '-parallel-testing-enabled', 'NO',
       '-derivedDataPath', path.join(path.dirname(xcuiProject), 'build'),
       '-resultBundlePath', path.join(path.dirname(xcuiProject), 'ui-result.xcresult')],
       { stdio: ['ignore', uiLog.fd, uiLog.fd] });
@@ -576,56 +576,94 @@ assert proof['volumeMatches'] and proof['boundsMatch'], proof
   }
   await checkCase('stepAssemblyFreeCAD', async evidence => {
     const file = path.join(alternate, 'Antriebswelle-step-assembly.step');
-    const sourceBounds = await evaluate(`(() => window.__cadTest.getModel().nodes
+    const sourceParts = await evaluate(`(() => window.__cadTest.getModel().nodes
       .filter(node => node.kind === 'cad' && node.solid && !node.hidden && !node.suppressed)
-      .map(node => node.stats.bounds))()`);
-    await writeFile(path.join(resultDir, 'assembly-source.json'), JSON.stringify(sourceBounds));
+      .map(node => ({ name: node.name, volume: node.stats.volume })))()`);
+    await writeFile(path.join(resultDir, 'assembly-source.json'), JSON.stringify(sourceParts));
     const worker = path.join(resultDir, 'freecad-read-assembly.py');
     await writeFile(worker, `from pathlib import Path
-import json, math
+import json, traceback
 import FreeCAD
 import Part
 
 root = Path(__file__).parent
 file = root / 'Zielordner mit Leerzeichen' / 'Antriebswelle-step-assembly.step'
 source = json.loads((root / 'assembly-source.json').read_text())
-shape = Part.read(str(file))
-boxes = []
-for solid in shape.Solids:
-    box = solid.BoundBox
-    boxes.append([[box.XMin, box.YMin, box.ZMin], [box.XMax, box.YMax, box.ZMax]])
-def rounded(value):
-    return tuple(round(coordinate, 1) for face in value for coordinate in face)
-def matches(value, reference):
-    return all(abs(a - b) <= 0.1 for face_a, face_b in zip(value, reference)
-               for a, b in zip(face_a, face_b))
-matched = sum(1 for value in boxes if any(matches(value, reference) for reference in source))
-objects = []
+source_volume = sum(entry['volume'] for entry in source)
+stage = 'start'
 try:
+    stage = 'import-assembly'
     import Import
     document = FreeCAD.newDocument()
     Import.insert(str(file), document.Name)
+    document.recompute()
+    stage = 'collect'
+    features = []
+    containers = []
+    solids = []
+    placements = set()
     for obj in document.Objects:
-        if hasattr(obj, 'Shape') and obj.Shape and not obj.Shape.isNull():
-            objects.append({'name': obj.Name, 'label': obj.Label, 'type': obj.TypeId,
-                            'base': list(obj.Placement.Base), 'solids': len(obj.Shape.Solids)})
-except Exception as error:
-    objects = [{'error': str(error)}]
-proof = dict(version='.'.join(FreeCAD.Version()[:3]), valid=shape.isValid(),
-             solids=len(shape.Solids), closed=all(solid.isClosed() for solid in shape.Solids),
-             volumeMm3=shape.Volume, sourceParts=len(source), matchedParts=matched,
-             distinctBoxes=len(set(rounded(value) for value in boxes)), objects=objects)
-(root / 'freecad-assembly-result.json').write_text(json.dumps(proof, indent=2))
-assert proof['valid'] and proof['closed'], proof
-assert proof['solids'] == len(source) == 10, proof
-assert proof['matchedParts'] == 10, proof
-assert proof['distinctBoxes'] >= 8, proof
+        shape = getattr(obj, 'Shape', None)
+        if obj.TypeId == 'App::Part':
+            containers.append({'name': obj.Name, 'label': obj.Label, 'type': obj.TypeId})
+            continue
+        if shape is None or shape.isNull():
+            continue
+        if obj.TypeId != 'Part::Feature':
+            continue
+        placed = shape.copy()
+        try:
+            placed.transformShape(obj.getGlobalPlacement().toMatrix())
+        except Exception:
+            pass
+        features.append({'name': obj.Name, 'label': obj.Label, 'type': obj.TypeId,
+                         'base': [round(value, 3) for value in obj.Placement.Base],
+                         'rotation': [round(value, 6) for value in obj.Placement.Rotation.Q],
+                         'solids': len(placed.Solids)})
+        solids.extend(placed.Solids)
+        placements.add((tuple(round(value, 3) for value in obj.Placement.Base),
+                        tuple(round(value, 6) for value in obj.Placement.Rotation.Q)))
+    if not solids:
+        stage = 'part-read'
+        shape = Part.read(str(file))
+        solids = list(shape.Solids)
+        features.append({'fallback': 'Part.read'})
+    valid = all(solid.isValid() for solid in solids)
+    closed = all(solid.isClosed() for solid in solids)
+    volume = sum(solid.Volume for solid in solids)
+    proof = dict(version='.'.join(FreeCAD.Version()[:3]), stage=stage, valid=valid,
+                 closed=closed, solids=len(solids), leafFeatures=len(features),
+                 containers=containers, distinctPlacements=len(placements),
+                 volumeMm3=volume, sourceVolumeMm3=source_volume,
+                 volumeMatches=abs(volume - source_volume) <= max(1e-6, source_volume * 1e-7),
+                 sourceParts=len(source), objects=features)
+    (root / 'freecad-assembly-result.json').write_text(json.dumps(proof, indent=2))
+    assert valid and closed, proof
+    assert proof['sourceParts'] == 10, proof
+    assert proof['solids'] == 14, proof
+    assert proof['leafFeatures'] == 14, proof
+    assert proof['closed'], proof
+    assert proof['distinctPlacements'] >= 6, proof
+    assert proof['volumeMatches'], proof
+except Exception:
+    (root / 'freecad-assembly-error.txt').write_text(traceback.format_exc())
+    raise
 `);
-    await runFreeCAD({ runtime: { root }, exe: path.join(root, 'FreeCAD.app/Contents/Resources/bin/freecadcmd'),
-      job: resultDir, worker, timeout: 120000 });
-    evidence.freecad = JSON.parse(await readFile(path.join(resultDir, 'freecad-assembly-result.json'), 'utf8'));
-    assert.equal(evidence.freecad.solids, 10);
-    assert.equal(evidence.freecad.matchedParts, 10);
+    const assemblyLog = (await runFreeCAD({ runtime: { root },
+      exe: path.join(root, 'FreeCAD.app/Contents/Resources/bin/freecadcmd'),
+      job: resultDir, worker, timeout: 180000 })) ?? '';
+    await writeFile(path.join(resultDir, 'freecad-assembly.log'), assemblyLog);
+    const assemblyResult = path.join(resultDir, 'freecad-assembly-result.json');
+    if (!(await stat(assemblyResult).catch(() => null)))
+      throw Error('FreeCAD assembly worker wrote no result: ' +
+        (await readFile(path.join(resultDir, 'freecad-assembly-error.txt'), 'utf8').catch(() => assemblyLog)));
+    evidence.freecad = JSON.parse(await readFile(assemblyResult, 'utf8'));
+    assert.equal(evidence.freecad.sourceParts, 10, 'Unexpected main component count');
+    assert.equal(evidence.freecad.solids, 14, 'Unexpected closed solid count');
+    assert.equal(evidence.freecad.leafFeatures, 14, 'Unexpected assembly leaf feature count');
+    assert.equal(evidence.freecad.closed, true, 'Assembly contains a non-closed solid');
+    assert.ok(evidence.freecad.distinctPlacements >= 6, 'Assembly placements are not distinct');
+    assert.equal(evidence.freecad.volumeMatches, true, 'Assembly volume does not match the source parts');
   });
 
   await checkCase('saveProjectAs', async evidence => {

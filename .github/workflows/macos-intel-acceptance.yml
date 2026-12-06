@@ -1,0 +1,454 @@
+name: macOS Intel acceptance
+
+# Acceptance for the separate unsigned macOS x64 test package. The converter
+# matrix runs the same 13 bundled examples through the Intel package and the
+# published r3 Apple Silicon package, imports every STEP with the matching
+# bundled FreeCAD, and compares geometry and reconstruction routes.
+on:
+  workflow_dispatch:
+    inputs:
+      package_run_id:
+        description: 'Run ID that owns the Intel package artifact'
+        required: true
+        type: string
+      package_artifact_id:
+        description: 'Artifact ID of the Intel package'
+        required: true
+        type: string
+      archive_sha256:
+        description: 'Expected SHA-256 of the Intel package ZIP'
+        required: true
+        type: string
+      revision:
+        description: 'Package revision (r1, ...)'
+        required: true
+        default: r1
+        type: string
+      reference_url:
+        description: 'Published r3 Apple Silicon ZIP'
+        required: true
+        default: 'https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-macos-r3/Formnaro-v0.157.1-r3-macOS-arm64.zip'
+        type: string
+      reference_sha256:
+        description: 'Expected SHA-256 of the r3 Apple Silicon ZIP'
+        required: true
+        default: 'b443842a37e72303bfc1ea744adabd9b4a15eacbc17f60d85472af32767baed0'
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  ARCH: x64
+  REVISION: ${{ inputs.revision }}
+  ARCHIVE_SHA256: ${{ inputs.archive_sha256 }}
+  REFERENCE_URL: ${{ inputs.reference_url }}
+  REFERENCE_SHA256: ${{ inputs.reference_sha256 }}
+  FORMNARO_MACOS_OUTPUT_ROOT: '${{ github.workspace }}/output'
+
+jobs:
+  converter-intel:
+    name: Converter matrix Intel x64
+    runs-on: macos-15-intel
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .node-version
+      - name: Check runner identity
+        run: |
+          uname -m
+          sw_vers
+          test "$(uname -m)" = x86_64
+          node -p "process.arch"
+      - name: Download and unpack the Intel package
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          artifact-ids: ${{ inputs.package_artifact_id }}
+          merge-multiple: true
+          run-id: ${{ inputs.package_run_id }}
+          github-token: ${{ github.token }}
+          path: work/package-input
+      - name: Verify the Intel archive and unpack it
+        run: |
+          cd work/package-input/output
+          archive="$(ls Formnaro-v*-${REVISION}-macOS-${ARCH}.zip)"
+          printf '%s  %s\n' "$ARCHIVE_SHA256" "$archive" | shasum -a 256 -c
+          ditto -x -k "$archive" "$GITHUB_WORKSPACE/work/unpacked"
+          package="$(find "$GITHUB_WORKSPACE/work/unpacked" -maxdepth 1 -type d -name "Formnaro-v*-${REVISION}-macOS-${ARCH}" | head -1)"
+          test -d "$package"
+          echo "PACKAGE=$package" >> "$GITHUB_ENV"
+      - name: Run all 13 examples through the packaged converter
+        run: |
+          node scripts/macos-converter-matrix.mjs "$PACKAGE" work/intel-converter --expected-arch x86_64
+      - name: Upload Intel converter matrix
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: intel-converter-matrix
+          if-no-files-found: error
+          retention-days: 14
+          path: |
+            work/intel-converter/converter-matrix.json
+            work/intel-converter/cases/**/*.step
+            work/intel-converter/cases/**/*.freecad.json
+            work/intel-converter/cases/**/*.bericht.json
+
+  converter-arm64-reference:
+    name: Converter matrix r3 Apple Silicon reference
+    runs-on: macos-15
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .node-version
+      - name: Check runner identity
+        run: |
+          uname -m
+          sw_vers
+          test "$(uname -m)" = arm64
+      - name: Download and verify the published r3 reference
+        run: |
+          mkdir -p work/reference
+          curl -L --fail --silent --show-error -o work/reference/Formnaro-v0.157.1-r3-macOS-arm64.zip "$REFERENCE_URL"
+          cd work/reference
+          printf '%s  %s\n' "$REFERENCE_SHA256" Formnaro-v0.157.1-r3-macOS-arm64.zip | shasum -a 256 -c
+          ditto -x -k Formnaro-v0.157.1-r3-macOS-arm64.zip unpacked
+          package="$PWD/unpacked/Formnaro-v0.157.1-r3-macOS-arm64"
+          test -d "$package"
+          echo "PACKAGE=$package" >> "$GITHUB_ENV"
+      - name: Run all 13 examples through the r3 converter
+        run: |
+          node scripts/macos-converter-matrix.mjs "$PACKAGE" work/arm64-converter --expected-arch arm64
+      - name: Upload r3 converter reference
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: arm64-converter-reference
+          if-no-files-found: error
+          retention-days: 14
+          path: |
+            work/arm64-converter/converter-matrix.json
+            work/arm64-converter/cases/**/*.step
+            work/arm64-converter/cases/**/*.freecad.json
+            work/arm64-converter/cases/**/*.bericht.json
+
+  converter-compare:
+    name: Compare Intel with r3 Apple Silicon
+    needs: [converter-intel, converter-arm64-reference]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .node-version
+      - name: Download both converter matrices
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: '*converter-*'
+          merge-multiple: false
+          path: work/matrices
+      - name: Compare geometry and conversion routes
+        run: |
+          node scripts/compare-converter-matrices.mjs \
+            work/matrices/intel-converter-matrix/converter-matrix.json \
+            work/matrices/arm64-converter-reference/converter-matrix.json \
+            work/converter-comparison.json
+      - name: Upload comparison
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: converter-comparison
+          if-no-files-found: error
+          retention-days: 14
+          path: work/converter-comparison.json
+
+  package-runtime:
+    name: Package runtime, dialogs, quit and UI conversion
+    runs-on: macos-15-intel
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .node-version
+      - name: Check runner identity
+        run: |
+          uname -m
+          sw_vers
+          test "$(uname -m)" = x86_64
+          node -p "process.arch"
+      - name: Download and unpack the Intel package
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          artifact-ids: ${{ inputs.package_artifact_id }}
+          merge-multiple: true
+          run-id: ${{ inputs.package_run_id }}
+          github-token: ${{ github.token }}
+          path: work/package-input
+      - name: Verify the Intel archive and unpack it
+        run: |
+          cd work/package-input/output
+          archive="$(ls Formnaro-v*-${REVISION}-macOS-${ARCH}.zip)"
+          printf '%s  %s\n' "$ARCHIVE_SHA256" "$archive" | shasum -a 256 -c
+          ditto -x -k "$archive" "$GITHUB_WORKSPACE/work/unpacked"
+          package="$(find "$GITHUB_WORKSPACE/work/unpacked" -maxdepth 1 -type d -name "Formnaro-v*-${REVISION}-macOS-${ARCH}" | head -1)"
+          test -d "$package"
+          echo "PACKAGE=$package" >> "$GITHUB_ENV"
+      - name: Install verifier dependencies
+        run: npm ci
+      - name: Verify the extracted package and native architectures
+        run: node scripts/verify-macos-package.mjs "$PACKAGE" --report work/intel-runtime/verifikation.json
+      - name: First start, profile, menu, theme and restart
+        continue-on-error: true
+        run: node scripts/test-macos-package-smoke.mjs "$PACKAGE" work/intel-runtime/smoke
+      - name: Dedicated regular quit (120 s)
+        continue-on-error: true
+        run: node scripts/test-macos-quit.mjs "$PACKAGE" work/intel-runtime/quit
+      - name: Fresh-profile UI conversion without developer PATH
+        continue-on-error: true
+        run: node scripts/test-macos-intel-ui-converter.mjs "$PACKAGE" work/intel-runtime/ui-converter
+      - name: Confirmed autosave, crash restart and corrupt project
+        continue-on-error: true
+        run: node scripts/test-macos-recovery.mjs "$PACKAGE" work/intel-runtime/recovery
+      - name: Summarize runtime results
+        if: always()
+        run: |
+          node -e '
+            const fs=require("node:fs");
+            const files=["smoke/result.json","quit/result.json","ui-converter/result.json","recovery/result.json"];
+            let failed=false;
+            for(const file of files){
+              const path="work/intel-runtime/"+file;
+              let value={ok:false,error:"missing"};
+              try{value=JSON.parse(fs.readFileSync(path,"utf8"));}catch(error){value={ok:false,error:error.message};}
+              console.log(file+": "+(value.ok?"ok":"FAILED"+(value.error?" - "+value.error:"")));
+              if(!value.ok)failed=true;
+            }
+            if(failed)process.exitCode=1;
+          '
+      - name: Upload runtime evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: intel-runtime-evidence
+          if-no-files-found: ignore
+          retention-days: 14
+          path: |
+            work/intel-runtime/**
+            work/intel-runtime/verifikation.json
+
+  exports:
+    name: Eight export formats, assembly and project roundtrips
+    runs-on: macos-15-intel
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .node-version
+      - name: Check runner identity
+        run: |
+          uname -m
+          sw_vers
+          test "$(uname -m)" = x86_64
+      - name: Download and unpack the Intel package
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          artifact-ids: ${{ inputs.package_artifact_id }}
+          merge-multiple: true
+          run-id: ${{ inputs.package_run_id }}
+          github-token: ${{ github.token }}
+          path: work/package-input
+      - name: Verify the Intel archive and unpack it
+        run: |
+          cd work/package-input/output
+          archive="$(ls Formnaro-v*-${REVISION}-macOS-${ARCH}.zip)"
+          printf '%s  %s\n' "$ARCHIVE_SHA256" "$archive" | shasum -a 256 -c
+          ditto -x -k "$archive" "$GITHUB_WORKSPACE/work/unpacked"
+          package="$(find "$GITHUB_WORKSPACE/work/unpacked" -maxdepth 1 -type d -name "Formnaro-v*-${REVISION}-macOS-${ARCH}" | head -1)"
+          test -d "$package"
+          echo "PACKAGE=$package" >> "$GITHUB_ENV"
+      - name: Install verifier dependencies
+        run: npm ci
+      - name: Compile the AppKit save and open drivers
+        run: |
+          mkdir -p work/intel-driver
+          node_include="$(dirname "$(dirname "$(command -v node)")")/include/node"
+          xcrun clang -bundle -undefined dynamic_lookup -fobjc-arc -framework AppKit \
+            -I "$node_include" scripts/test-macos-save-panel.m -o work/intel-driver/save-panel.node
+          xcrun clang -bundle -undefined dynamic_lookup -fobjc-arc -framework AppKit \
+            -I "$node_include" scripts/test-macos-open-panel.m -o work/intel-driver/open-panel.node
+      - name: Prepare the native UI test target
+        run: |
+          ruby -rxcodeproj -e '' || gem install --user-install xcodeproj --no-document
+          ui_dir="$PWD/work/intel-driver/ui"
+          mkdir -p "$ui_dir"
+          cp scripts/macos-save-panel-ui/SavePanelTests.swift "$ui_dir/"
+          app_path="$PACKAGE/Formnaro.app"
+          ruby scripts/macos-save-panel-ui/create-project.rb "$ui_dir" "$app_path"
+      - name: Eight export formats, native dialogs and STEP assembly
+        continue-on-error: true
+        run: |
+          node scripts/test-macos-r1-runtime.mjs \
+            "$PACKAGE" work/intel-exports \
+            work/intel-driver/save-panel.node \
+            work/intel-driver/ui/SavePanel.xcodeproj \
+            work/intel-driver/ui
+      - name: .ocad save, restart and reopen
+        continue-on-error: true
+        run: |
+          node scripts/test-macos-r1-project-roundtrip.mjs \
+            "$PACKAGE" work/intel-ocad \
+            work/intel-driver/save-panel.node \
+            work/intel-driver/open-panel.node \
+            work/intel-driver/ui/SavePanel.xcodeproj \
+            work/intel-driver/ui \
+            ocad
+      - name: .fnpack save, restart and reopen
+        continue-on-error: true
+        run: |
+          node scripts/test-macos-r1-project-roundtrip.mjs \
+            "$PACKAGE" work/intel-fnpack \
+            work/intel-driver/save-panel.node \
+            work/intel-driver/open-panel.node \
+            work/intel-driver/ui/SavePanel.xcodeproj \
+            work/intel-driver/ui \
+            fnpack
+      - name: Summarize export results
+        if: always()
+        run: |
+          node -e '
+            const fs=require("node:fs");
+            const files=["intel-exports/result.json","intel-ocad/result.json","intel-fnpack/result.json"];
+            let failed=false;
+            for(const file of files){
+              let value={ok:false,error:"missing"};
+              try{value=JSON.parse(fs.readFileSync("work/"+file,"utf8"));}catch(error){value={ok:false,error:error.message};}
+              console.log(file+": "+(value.ok?"ok":"FAILED"+(value.error?" - "+value.error:"")));
+              if(!value.ok)failed=true;
+            }
+            if(failed)process.exitCode=1;
+          '
+      - name: Export native screenshots
+        if: always()
+        run: |
+          for bundle in work/intel-driver/ui/ui-result-*.xcresult; do
+            [ -d "$bundle" ] || continue
+            name="$(basename "$bundle" .xcresult)"
+            xcrun xcresulttool export attachments --path "$bundle" --output-path "work/intel-evidence/$name" || true
+          done
+      - name: Upload export evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: intel-export-evidence
+          if-no-files-found: ignore
+          retention-days: 14
+          path: |
+            work/intel-exports/**
+            work/intel-ocad/**
+            work/intel-fnpack/**
+            work/intel-evidence/**
+            work/intel-driver/ui/ui-result-*.xcresult
+
+  node-tests:
+    name: Converter, repair, autopilot, symmetry and workspace tests
+    runs-on: macos-15-intel
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .node-version
+      - name: Check runner identity
+        run: |
+          uname -m
+          sw_vers
+          test "$(uname -m)" = x86_64
+      - name: Download and unpack the Intel package
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          artifact-ids: ${{ inputs.package_artifact_id }}
+          merge-multiple: true
+          run-id: ${{ inputs.package_run_id }}
+          github-token: ${{ github.token }}
+          path: work/package-input
+      - name: Verify the Intel archive and unpack it
+        run: |
+          cd work/package-input/output
+          archive="$(ls Formnaro-v*-${REVISION}-macOS-${ARCH}.zip)"
+          printf '%s  %s\n' "$ARCHIVE_SHA256" "$archive" | shasum -a 256 -c
+          ditto -x -k "$archive" "$GITHUB_WORKSPACE/work/unpacked"
+          package="$(find "$GITHUB_WORKSPACE/work/unpacked" -maxdepth 1 -type d -name "Formnaro-v*-${REVISION}-macOS-${ARCH}" | head -1)"
+          test -d "$package"
+          echo "PACKAGE=$package" >> "$GITHUB_ENV"
+      - name: Prepare the source tests with the packaged runtimes
+        run: |
+          npm ci
+          npm run build
+          npm run build:cad-app-proof
+          mkdir -p freecad-runtime
+          ln -s "$PACKAGE/Formnaro.app/Contents/Resources/freecad" freecad-runtime/macos
+          ln -s "$PACKAGE/Formnaro.app/Contents/Resources/converter" converter/runtime-v010-macos
+          ln -s "$PACKAGE/Formnaro.app/Contents/Resources/converter" converter/runtime-v010
+      - name: Run converter, repair, autopilot, symmetry and workspace tests
+        continue-on-error: true
+        run: |
+          mkdir -p work/intel-node
+          node --test --test-concurrency=1 --test-reporter=tap \
+            tests/stl-converter.test.cjs \
+            tests/stl-converter-repair-budget.test.cjs \
+            tests/converter-autopilot.test.mjs \
+            tests/converter-symmetry.test.mjs \
+            tests/converter-workspace.test.mjs \
+            tests/mesh-repair-budget.test.mjs \
+            tests/cad-stl-repair.test.mjs \
+            tests/shared-workspace-controller.test.mjs \
+            tests/ai-workspace.test.mjs 2>&1 | tee work/intel-node/node-tests.tap
+          test "${PIPESTATUS[0]}" = 0
+        env:
+          FORMNARO_FREECAD_RUNTIME: ${{ github.workspace }}/freecad-runtime/macos
+      - name: Converter workspace desktop vertical
+        continue-on-error: true
+        run: |
+          mkdir -p work/intel-node/desktop
+          FORMNARO_CONVERTER_PROOF="$PWD/work/intel-node/desktop/result.json" \
+            ./node_modules/.bin/electron tests/converter-workspace-desktop.cjs \
+            > work/intel-node/desktop.log 2>&1
+      - name: List skipped tests individually
+        if: always()
+        run: |
+          node -e '
+            const fs=require("node:fs");
+            const text=fs.readFileSync("work/intel-node/node-tests.tap","utf8");
+            const skipped=[...text.matchAll(/^not ok .*?# SKIP(?: (.*))?$/gm)].map(m=>({test:m[0],reason:m[1]||""}));
+            fs.writeFileSync("work/intel-node/skipped.json",JSON.stringify({count:skipped.length,skipped},null,2));
+            console.log("skipped:",skipped.length);
+            for(const item of skipped)console.log(item.test);
+          '
+      - name: Upload node test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: intel-node-evidence
+          if-no-files-found: ignore
+          retention-days: 14
+          path: |
+            work/intel-node/**

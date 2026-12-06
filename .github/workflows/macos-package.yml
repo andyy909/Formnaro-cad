@@ -1,9 +1,10 @@
 name: macOS package
 
-# Builds and verifies the unsigned portable macOS arm64 test package on a real
-# macOS host. Standard GitHub-hosted runners are free for public repositories;
-# the runner has 3 cores, 7 GB RAM and a 14 GB disk, so the build removes the
-# disk image and staging folders as soon as they are no longer needed.
+# Builds and verifies the unsigned portable macOS test package on a real macOS
+# host. The arch input selects arm64 (Apple Silicon) or x64 (Intel); the runner
+# must match it. Standard GitHub-hosted runners are free for public
+# repositories; the runner has a small disk, so the build removes the disk image
+# and staging folders as soon as they are no longer needed.
 on:
   push:
     branches: [macos-build-1, macos-obj-fix]
@@ -28,10 +29,18 @@ on:
         default: r1
         type: string
       runner:
-        description: 'Runner label (macos-latest, macos-15 or a self-hosted macOS label)'
+        description: 'Runner label (macos-latest, macos-15, macos-15-intel or a self-hosted macOS label)'
         required: true
         default: macos-15
         type: string
+      arch:
+        description: 'Package architecture (arm64 or x64)'
+        required: true
+        default: arm64
+        type: choice
+        options:
+          - arm64
+          - x64
 
 permissions:
   contents: read
@@ -46,8 +55,10 @@ jobs:
     timeout-minutes: 150
     env:
       FORMNARO_MACOS_REVISION: ${{ inputs.revision || (github.ref_name == 'macos-obj-fix' && 'r3') || 'r1' }}
+      FORMNARO_MACOS_ARCH: ${{ inputs.arch || 'arm64' }}
       FORMNARO_MACOS_OUTPUT_ROOT: '${{ github.workspace }}/output'
       FORMNARO_MACOS_BUILD_ROOT: '${{ github.workspace }}/work/build'
+      FORMNARO_REQUIRE_CONVERTER: '1'
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -66,14 +77,36 @@ jobs:
         run: |
           uname -m
           sw_vers
+          node -p "'node '+process.version+' '+process.arch"
+          python3 -c "import platform,sys; print('python',sys.version.split()[0],platform.machine())"
           df -h /
-          test "$(uname -m)" = "arm64"
+          case "$FORMNARO_MACOS_ARCH" in
+            arm64)
+              test "$(uname -m)" = "arm64"
+              test "$(node -p process.arch)" = "arm64"
+              test "$(python3 -c 'import platform; print(platform.machine())')" = "arm64"
+              ;;
+            x64)
+              test "$(uname -m)" = "x86_64"
+              test "$(node -p process.arch)" = "x64"
+              test "$(python3 -c 'import platform; print(platform.machine())')" = "x86_64"
+              ;;
+            *) echo "Unknown architecture $FORMNARO_MACOS_ARCH"; exit 1 ;;
+          esac
 
       - name: Install Node dependencies
         run: npm ci
 
       - name: Verify test inventory for Windows, Linux and macOS
         run: node scripts/run-tests.mjs --verify-coverage
+
+      - name: Verify the Intel converter lock without changing it
+        run: |
+          python3 -m pip install --user uv
+          mkdir -p "work/macos-build/$FORMNARO_MACOS_REVISION"
+          python3 scripts/verify-converter-lock.py \
+            --uv "$HOME/.local/bin/uv" \
+            --report "work/macos-build/$FORMNARO_MACOS_REVISION/lock-verification.json"
 
       - name: Check the platform-independent core suites
         run: |
@@ -102,6 +135,15 @@ jobs:
           python3 -m venv .venv-macos
           .venv-macos/bin/pip install uv
           UV_PROJECT_ENVIRONMENT=.venv-macos .venv-macos/bin/uv sync --frozen --extra dev
+          .venv-macos/bin/python -m pip list --format=freeze > ../work/macos-build/$FORMNARO_MACOS_REVISION/installed-packages.txt
+          .venv-macos/bin/python ../scripts/verify-converter-install.py --arch "$([ "$FORMNARO_MACOS_ARCH" = x64 ] && echo x86_64 || echo arm64)" | tee ../work/macos-build/$FORMNARO_MACOS_REVISION/native-imports.json
+          .venv-macos/bin/python -m stlstep.cli \
+            examples/platte-mit-bohrungen.stl ../work/macos-build/$FORMNARO_MACOS_REVISION/first-conversion.step \
+            --mode auto --tolerance 0.15 --unit mm --rounds keep --samples 6000 \
+            --target-faces 500 --repair --overwrite > ../work/macos-build/$FORMNARO_MACOS_REVISION/first-conversion-report.json
+          .venv-macos/bin/python ../scripts/verify-step-import.py \
+            ../work/macos-build/$FORMNARO_MACOS_REVISION/first-conversion.step \
+            > ../work/macos-build/$FORMNARO_MACOS_REVISION/first-conversion-import.json
           .venv-macos/bin/python -m PyInstaller --noconfirm \
             --distpath runtime-v010-macos-build \
             --workpath ../work/converter-macos/pyinstaller \
@@ -112,6 +154,9 @@ jobs:
           .venv-macos/bin/python collect-licenses.py runtime-v010-macos/Lizenzen
           cp -a examples runtime-v010-macos/
           test -x runtime-v010-macos/Formnaro-Konverter
+          expected_macho=arm64
+          [ "$FORMNARO_MACOS_ARCH" = x64 ] && expected_macho=x86_64
+          node ../scripts/macos-macho-architectures.mjs runtime-v010-macos "$expected_macho"
           # The runner disk is small: keep only the assembled runtime.
           rm -rf runtime-v010-macos-build ../work/converter-macos .venv-macos
           df -h /
@@ -127,7 +172,7 @@ jobs:
       - name: Verify the extracted package
         run: |
           version="$(node -p "require('./package.json').version")"
-          package="$FORMNARO_MACOS_OUTPUT_ROOT/Formnaro-v$version-$FORMNARO_MACOS_REVISION-macOS-arm64"
+          package="$FORMNARO_MACOS_OUTPUT_ROOT/Formnaro-v$version-$FORMNARO_MACOS_REVISION-macOS-$FORMNARO_MACOS_ARCH"
           test -d "$package"
           node scripts/verify-macos-package.mjs "$package" \
             --report "work/macos-build/$FORMNARO_MACOS_REVISION/verifikation.json"
@@ -135,13 +180,18 @@ jobs:
       - name: Upload package and verification report
         uses: actions/upload-artifact@v4
         with:
-          name: Formnaro-${{ env.FORMNARO_MACOS_REVISION }}-macOS-arm64
+          name: Formnaro-${{ env.FORMNARO_MACOS_REVISION }}-macOS-${{ env.FORMNARO_MACOS_ARCH }}
           if-no-files-found: error
           retention-days: 14
           path: |
-            output/Formnaro-v*-${{ env.FORMNARO_MACOS_REVISION }}-macOS-arm64.zip
-            output/Formnaro-v*-${{ env.FORMNARO_MACOS_REVISION }}-macOS-arm64.zip.sha256
-            output/Formnaro-v*-${{ env.FORMNARO_MACOS_REVISION }}-macOS-arm64.BUILD.json
-            output/Formnaro-v*-${{ env.FORMNARO_MACOS_REVISION }}-macOS-arm64/LIES-MICH-MACOS.txt
-            output/Formnaro-v*-${{ env.FORMNARO_MACOS_REVISION }}-macOS-arm64/NICHT-FREIGEGEBEN.txt
+            output/Formnaro-v*-${{ env.FORMNARO_MACOS_REVISION }}-macOS-${{ env.FORMNARO_MACOS_ARCH }}.zip
+            output/Formnaro-v*-${{ env.FORMNARO_MACOS_REVISION }}-macOS-${{ env.FORMNARO_MACOS_ARCH }}.zip.sha256
+            output/Formnaro-v*-${{ env.FORMNARO_MACOS_REVISION }}-macOS-${{ env.FORMNARO_MACOS_ARCH }}.BUILD.json
+            output/Formnaro-v*-${{ env.FORMNARO_MACOS_REVISION }}-macOS-${{ env.FORMNARO_MACOS_ARCH }}/LIES-MICH-MACOS.txt
+            output/Formnaro-v*-${{ env.FORMNARO_MACOS_REVISION }}-macOS-${{ env.FORMNARO_MACOS_ARCH }}/NICHT-FREIGEGEBEN.txt
             work/macos-build/${{ env.FORMNARO_MACOS_REVISION }}/verifikation.json
+            work/macos-build/${{ env.FORMNARO_MACOS_REVISION }}/lock-verification.json
+            work/macos-build/${{ env.FORMNARO_MACOS_REVISION }}/installed-packages.txt
+            work/macos-build/${{ env.FORMNARO_MACOS_REVISION }}/native-imports.json
+            work/macos-build/${{ env.FORMNARO_MACOS_REVISION }}/first-conversion-report.json
+            work/macos-build/${{ env.FORMNARO_MACOS_REVISION }}/first-conversion-import.json

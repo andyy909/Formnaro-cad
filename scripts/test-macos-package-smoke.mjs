@@ -11,7 +11,7 @@ import path from 'node:path';
 const [bundleDir, resultDir] = process.argv.slice(2).map(value => path.resolve(value));
 assert(bundleDir && resultDir, 'Pass the extracted package directory and the evidence directory.');
 assert.equal(process.platform, 'darwin');
-assert.equal(process.arch, 'arm64');
+assert.ok(['arm64', 'x64'].includes(process.arch), 'unexpected runner architecture ' + process.arch);
 await mkdir(resultDir, { recursive: true });
 
 const appBundle = path.join(bundleDir, 'Formnaro.app');
@@ -123,6 +123,7 @@ async function stop() {
 
 try {
   const build = JSON.parse(await readFile(path.join(bundleDir, 'BUILD-MACOS.json'), 'utf8'));
+  assert.equal(build.arch, process.arch, 'package architecture must match the runner');
   checks.package = { version: build.version, revision: build.revision, architecture: build.arch, signed: build.signed };
   const logFile = await start();
   const startState = await evaluate(`(() => {

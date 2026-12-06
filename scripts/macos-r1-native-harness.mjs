@@ -171,7 +171,7 @@ export async function startUi({ xcuiProject, uiDir, logPath, resultBundle }) {
         '-scheme',
         'SavePanelTests',
         '-destination',
-        'platform=macOS,arch=arm64',
+        process.arch === 'x64' ? 'platform=macOS,arch=x86_64' : 'platform=macOS,arch=arm64',
         '-parallel-testing-enabled',
         'NO',
         '-derivedDataPath',

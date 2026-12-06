@@ -96,6 +96,8 @@ const converterIncluded=fs.existsSync(path.join(converterMacos,'Formnaro-Konvert
 if(converterIncluded){
  fs.cpSync(converterMacos,path.join(resources,'converter'),{recursive:true,verbatimSymlinks:true});
  fs.cpSync(path.join(root,'converter/examples'),path.join(resources,'converter','examples'),{recursive:true});
+}else if(process.env.FORMNARO_REQUIRE_CONVERTER==='1'){
+ assert.fail('macOS converter runtime missing; this build requires the STL→STEP converter.');
 }else console.warn('macOS converter runtime missing; the STL→STEP feature will report it as unavailable.');
 fs.cpSync(path.join(root,'packaging/examples'),path.join(resources,'examples'),{recursive:true});
 const sourceDir=path.join(sourceRuntime,'sources');

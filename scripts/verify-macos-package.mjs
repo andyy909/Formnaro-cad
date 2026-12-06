@@ -7,6 +7,7 @@ import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import {unzipSync} from 'fflate';
+import {inspectMachO} from './macos-macho-architectures.mjs';
 
 const root=path.resolve(process.argv[2]??'');
 if(!process.argv[2])throw Error('Usage: node scripts/verify-macos-package.mjs <package-dir> [--report <file>]');
@@ -162,7 +163,28 @@ if(fs.existsSync(checksums)){
 let brokenLinks=0,totalLinks=0;
 walk(app,(file,kind)=>{if(kind!=='link')return;totalLinks++;const target=path.resolve(path.dirname(file),fs.readlinkSync(file));if(!inRoot(target,app)||!fs.existsSync(target))brokenLinks++;});
 check(brokenLinks===0,'Keine toten Symlinks im App-Bundle',brokenLinks+' von '+totalLinks);
-const result={ok:failures.length===0,root,app,checks,failures,manifestEntries:manifest?.files?.length??0,totalLinks,generatedAt:new Date().toISOString()};
+// Every native executable, library and extension module must contain the CPU
+// of this package. Universal binaries are accepted when they contain it too.
+const expectedMacho = build?.arch === 'x64' ? 'x86_64' : build?.arch === 'arm64' ? 'arm64' : null;
+let macho = null;
+if (expectedMacho) {
+  macho = inspectMachO(root, expectedMacho);
+  check(macho.files > 0, 'Mach-O-Dateien gefunden', String(macho.files));
+  check(macho.withoutExpected.length === 0,
+    'Alle Mach-O-Dateien enthalten ' + expectedMacho,
+    macho.withoutExpected.slice(0, 20).map(row => row.file + ' [' + row.architectures.join(',') + ']').join('; '));
+  check((macho.byArea.freecad?.files ?? 0) > 0, 'FreeCAD enthält native ' + expectedMacho + '-Programme');
+  check((macho.byArea.converter?.files ?? 0) > 0, 'STL-Konverter enthält native ' + expectedMacho + '-Programme');
+  check((macho.byArea['electron-main']?.files ?? 0) > 0, 'Electron-Hauptprogramm ist nativ vorhanden');
+  checks.push(`Mach-O: ${macho.files} Dateien (${macho.universal} universal), ${expectedMacho} überall vorhanden`);
+}
+if (process.platform === 'darwin') {
+  check(build?.arch === process.arch, 'Paketarchitektur entspricht dem Runner', `${build?.arch} auf ${process.arch}`);
+}
+const result={ok:failures.length===0,root,app,checks,failures,manifestEntries:manifest?.files?.length??0,totalLinks,architectures:macho?{
+  expected:expectedMacho,files:macho.files,universal:macho.universal,byArea:macho.byArea,
+  counts:macho.architectures,withoutExpected:macho.withoutExpected.slice(0,50),
+}:null,generatedAt:new Date().toISOString()};
 if(reportFile){fs.mkdirSync(path.dirname(reportFile),{recursive:true});fs.writeFileSync(reportFile,JSON.stringify(result,null,2)+'\n');}
 console.log(JSON.stringify(result,null,2));
 if(failures.length)process.exitCode=1;
