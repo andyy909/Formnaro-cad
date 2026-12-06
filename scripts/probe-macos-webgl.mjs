@@ -14,7 +14,7 @@ if (!bundleDir || !resultDir) {
 await mkdir(resultDir, {recursive: true});
 const executable = path.join(bundleDir, 'Formnaro.app', 'Contents', 'MacOS', 'Formnaro');
 const profile = path.join(process.env.HOME, 'Library', 'Application Support', 'offlinecad');
-const combinations = [
+const defaultCombinations = [
   {name: 'default', args: []},
   {name: 'angle-gl', args: ['--use-angle=gl']},
   {name: 'angle-gl-no-sandbox', args: ['--use-angle=gl', '--disable-gpu-sandbox']},
@@ -24,6 +24,22 @@ const combinations = [
   {name: 'disable-gpu', args: ['--disable-gpu', '--enable-unsafe-swiftshader']},
   {name: 'in-process-gpu', args: ['--in-process-gpu', '--disable-gpu-sandbox']},
 ];
+// A workflow can provide its own probe matrix as JSON, e.g.
+// [{"name":"angle-swiftshader","args":["--use-angle=swiftshader"]}]
+const combinations = process.env.FORMNARO_WEBGL_COMBINATIONS
+  ? JSON.parse(process.env.FORMNARO_WEBGL_COMBINATIONS)
+  : defaultCombinations;
+if (!Array.isArray(combinations) || combinations.length === 0
+  || combinations.some(entry => typeof entry?.name !== 'string' || !Array.isArray(entry.args))) {
+  throw Error('FORMNARO_WEBGL_COMBINATIONS must be a non-empty array of {name, args}');
+}
+const meta = {
+  node: process.version,
+  arch: process.arch,
+  platform: process.platform,
+  combinations: combinations.map(entry => entry.name),
+  bundleDir,
+};
 const results = [];
 for (const combination of combinations) {
   await rm(profile, {recursive: true, force: true});
@@ -98,7 +114,7 @@ for (const combination of combinations) {
     await delay(500);
   }
   results.push(result);
-  await writeFile(path.join(resultDir, 'webgl-probe.json'), JSON.stringify({results}, null, 2));
+  await writeFile(path.join(resultDir, 'webgl-probe.json'), JSON.stringify({meta, results}, null, 2));
   console.log(JSON.stringify(result));
 }
 function waitFor(probe, timeout, description) {
