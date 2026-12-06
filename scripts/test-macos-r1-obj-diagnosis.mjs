@@ -90,10 +90,10 @@ const installRendererDiagnostics = () =>
 const diagEvents = () => app.page.evaluate('window.__formnaroDiag?.events ?? []', 20000);
 const clickExport = async (format) => {
   const before = await app.page.evaluate(`(() => {
-    const format = document.getElementById('export-format');
     const state = { model: window.__cadTest.serialize(), undo: window.__cadTest.undoDepth(),
       selection: window.__cadTest.selection().map(value => value.rootId) };
     window.__cadTest.actions.export();
+    const format = document.getElementById('export-format');
     format.value = ${JSON.stringify(format)};
     if (!format.value) throw Error('Export format missing');
     format.dispatchEvent(new Event('change', { bubbles: true }));
