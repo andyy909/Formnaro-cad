@@ -1,0 +1,91 @@
+name: macOS r1 ocad roundtrip
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  roundtrip:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .node-version
+
+      - name: Download the unchanged r1 package
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          artifact-ids: '15970553414'
+          merge-multiple: true
+          run-id: '47608709628'
+          github-token: ${{ github.token }}
+          path: work/macos-r1-input
+
+      - name: Verify the archive before unpacking
+        run: |
+          uname -m
+          sw_vers
+          test "$(uname -m)" = arm64
+          cd work/macos-r1-input/output
+          archive=Formnaro-v0.157.1-r1-macOS-arm64.zip
+          printf '%s  %s\n' 5c9055d29189e18fb0d545ee0ee4cec224be351975bbe99c7764a0ec682c597d "$archive" | shasum -a 256 -c
+          ditto -x -k "$archive" ../../macos-r1-unpacked
+          test -x ../../macos-r1-unpacked/Formnaro-v0.157.1-r1-macOS-arm64/Formnaro.app/Contents/MacOS/Formnaro
+
+      - name: Compile the AppKit test drivers
+        run: |
+          mkdir -p work/macos-r1-driver
+          node_include="$(dirname "$(dirname "$(command -v node)")")/include/node"
+          xcrun clang -bundle -undefined dynamic_lookup -fobjc-arc -framework AppKit \
+            -I "$node_include" scripts/test-macos-save-panel.m -o work/macos-r1-driver/save-panel.node
+          xcrun clang -bundle -undefined dynamic_lookup -fobjc-arc -framework AppKit \
+            -I "$node_include" scripts/test-macos-open-panel.m -o work/macos-r1-driver/open-panel.node
+
+      - name: Prepare the native UI test target
+        run: |
+          ruby -rxcodeproj -e '' || gem install --user-install xcodeproj --no-document
+          ui_dir="$PWD/work/macos-r1-driver/ui"
+          mkdir -p "$ui_dir"
+          cp scripts/macos-save-panel-ui/SavePanelTests.swift "$ui_dir/"
+          app_path="$PWD/work/macos-r1-unpacked/Formnaro-v0.157.1-r1-macOS-arm64/Formnaro.app"
+          ruby scripts/macos-save-panel-ui/create-project.rb "$ui_dir" "$app_path"
+
+      - name: Save, restart and reopen the .ocad project
+        run: |
+          node scripts/test-macos-r1-project-roundtrip.mjs \
+            work/macos-r1-unpacked/Formnaro-v0.157.1-r1-macOS-arm64 \
+            work/ocad-roundtrip \
+            work/macos-r1-driver/save-panel.node \
+            work/macos-r1-driver/open-panel.node \
+            work/macos-r1-driver/ui/SavePanel.xcodeproj \
+            work/macos-r1-driver/ui \
+            ocad
+
+      - name: Export native screenshots
+        if: always()
+        run: |
+          for bundle in work/macos-r1-driver/ui/ui-result-*.xcresult; do
+            [ -d "$bundle" ] || continue
+            name="$(basename "$bundle" .xcresult)"
+            xcrun xcresulttool export attachments --path "$bundle" \
+              --output-path "work/ocad-roundtrip/$name" || true
+          done
+
+      - name: Upload roundtrip evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: macOS-r1-ocad-roundtrip
+          path: |
+            work/ocad-roundtrip/**
+            work/macos-r1-driver/ui/ui-result-*.xcresult
+          if-no-files-found: ignore
+          retention-days: 14
