@@ -370,6 +370,7 @@
   {"file":"tests/cad-step-project-import.test.mjs","referencedBy":[],"kind":"node","status":"pass"},
   {"file":"tests/cad-step-project-tree.test.mjs","referencedBy":[],"kind":"node"},
   {"file":"tests/cad-step-reference-acceptance.test.mjs","referencedBy":[],"kind":"node","status":"pass"},
+  {"file":"tests/cad-step-wrapped-names.test.mjs","referencedBy":[],"kind":"node","status":"pass"},
   {"file":"tests/cad-stl-faceted.test.mjs","referencedBy":["test:cad-stl"],"kind":"node","status":"pass","seconds":6.536},
   {"file":"tests/cad-stl-repair.test.mjs","referencedBy":["test:cad-stl"],"kind":"node","status":"pass","seconds":0.318},
   {"file":"tests/cad-stl-surfaces.test.mjs","referencedBy":["test:cad-stl"],"kind":"node","status":"pass","seconds":2.854},
