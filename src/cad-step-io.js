@@ -4,6 +4,37 @@ import { planCadStepImportTree } from './cad-step-import-tree.js';
 const MAX_STEP_IMPORT_BYTES = 40 * 1024 * 1024,
   MAX_STEP_DEFINITION_BYTES = 12 * 1024 * 1024;
 
+// Open CASCADE wraps long Part 21 string literals, also inside a \X2\ hex run,
+// and its reader then decodes the line break as hex: long Unicode names arrive
+// garbled. A line break carries no meaning inside a Part 21 string (an intended
+// one is \N\), so CR and LF inside strings are removed before reading. Comments
+// are skipped; a doubled apostrophe simply closes and reopens the string.
+export function joinStepStringLines(bytes) {
+  let inString = false,
+    inComment = false,
+    out = null,
+    length = 0;
+  for (let index = 0; index < bytes.length; index++) {
+    const byte = bytes[index];
+    if (inComment) {
+      if (byte === 0x2a && bytes[index + 1] === 0x2f) inComment = false;
+    } else if (inString) {
+      if (byte === 0x27) inString = false;
+      else if (byte === 0x0a || byte === 0x0d) {
+        if (!out) {
+          out = new Uint8Array(bytes.length);
+          out.set(bytes.subarray(0, index));
+          length = index;
+        }
+        continue;
+      }
+    } else if (byte === 0x27) inString = true;
+    else if (byte === 0x2f && bytes[index + 1] === 0x2a) inComment = true;
+    if (out) out[length++] = byte;
+  }
+  return out ? out.subarray(0, length) : bytes;
+}
+
 // XCAF structure is organization, never a Boolean union of overlapping parts.
 // The native document is validated and planned before any BRep is read, so an
 // older world-baked bridge and the occurrence bridge reach the same leaf shape:
@@ -15,7 +46,7 @@ export function importCadStepAssembly(oc, bytes) {
     throw Error('Keine STEP-Datei im unterstützten Textformat.');
   const path = filePath();
   try {
-    oc.FS.writeFile(path, bytes);
+    oc.FS.writeFile(path, joinStepStringLines(bytes));
     let document;
     try {
       document = oc.FormnaroCadBridge.ReadStepAssemblyJson(path);
