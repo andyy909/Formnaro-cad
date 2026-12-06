@@ -31,9 +31,9 @@ jobs:
       - name: Download the r2 candidate package
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          artifact-ids: '15980030701'
+          artifact-ids: '15981620604'
           merge-multiple: true
-          run-id: '47629915569'
+          run-id: '47633566451'
           github-token: ${{ github.token }}
           path: work/macos-r1-input
 
@@ -43,10 +43,10 @@ jobs:
           sw_vers
           test "$(uname -m)" = arm64
           cd work/macos-r1-input/output
-          archive=Formnaro-v0.157.1-r2-macOS-arm64.zip
-          printf '%s  %s\n' 31debdb8f4ea0a6d70d44d4080f6aec7d1bd2d9fe6ec8d5575d89eb0e0d4f074 "$archive" | shasum -a 256 -c
+          archive=Formnaro-v0.157.1-r3-macOS-arm64.zip
+          printf '%s  %s\n' b443842a37e72303bfc1ea744adabd9b4a15eacbc17f60d85472af32767baed0 "$archive" | shasum -a 256 -c
           ditto -x -k "$archive" ../../macos-r1-unpacked
-          test -x ../../macos-r1-unpacked/Formnaro-v0.157.1-r2-macOS-arm64/Formnaro.app/Contents/MacOS/Formnaro
+          test -x ../../macos-r1-unpacked/Formnaro-v0.157.1-r3-macOS-arm64/Formnaro.app/Contents/MacOS/Formnaro
 
       - name: Compile the AppKit save-panel driver
         run: |
@@ -61,15 +61,15 @@ jobs:
           ui_dir="$PWD/work/macos-r1-driver/ui"
           mkdir -p "$ui_dir"
           cp scripts/macos-save-panel-ui/SavePanelTests.swift "$ui_dir/"
-          app_path="$PWD/work/macos-r1-unpacked/Formnaro-v0.157.1-r2-macOS-arm64/Formnaro.app"
+          app_path="$PWD/work/macos-r1-unpacked/Formnaro-v0.157.1-r3-macOS-arm64/Formnaro.app"
           ruby scripts/macos-save-panel-ui/create-project.rb "$ui_dir" "$app_path"
 
       - name: Confirm OBJ as first export (affected vertical run)
         if: matrix.task == 'obj-first'
         run: |
           node scripts/test-macos-r1-obj-diagnosis.mjs \
-            work/macos-r1-unpacked/Formnaro-v0.157.1-r2-macOS-arm64 \
-            "work/fix-obj-r2/${{ matrix.task }}" \
+            work/macos-r1-unpacked/Formnaro-v0.157.1-r3-macOS-arm64 \
+            "work/fix-obj-r3/${{ matrix.task }}" \
             work/macos-r1-driver/save-panel.node \
             work/macos-r1-driver/ui/SavePanel.xcodeproj \
             work/macos-r1-driver/ui \
@@ -79,8 +79,8 @@ jobs:
         if: matrix.task == 'formats'
         run: |
           node scripts/test-macos-r1-runtime.mjs \
-            work/macos-r1-unpacked/Formnaro-v0.157.1-r2-macOS-arm64 \
-            "work/fix-obj-r2/${{ matrix.task }}" \
+            work/macos-r1-unpacked/Formnaro-v0.157.1-r3-macOS-arm64 \
+            "work/fix-obj-r3/${{ matrix.task }}" \
             work/macos-r1-driver/save-panel.node \
             work/macos-r1-driver/ui/SavePanel.xcodeproj \
             work/macos-r1-driver/ui
@@ -91,16 +91,16 @@ jobs:
           if [ -d work/macos-r1-driver/ui/ui-result.xcresult ]; then
             xcrun xcresulttool export attachments \
               --path work/macos-r1-driver/ui/ui-result.xcresult \
-              --output-path "work/fix-obj-r2/${{ matrix.task }}/native-screenshots" || true
+              --output-path "work/fix-obj-r3/${{ matrix.task }}/native-screenshots" || true
           fi
 
       - name: Upload fix evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: macOS-r2-fix-${{ matrix.task }}
+          name: macOS-r3-fix-${{ matrix.task }}
           path: |
-            work/fix-obj-r2/${{ matrix.task }}/**
+            work/fix-obj-r3/${{ matrix.task }}/**
             work/macos-r1-driver/ui/ui-result.xcresult
           if-no-files-found: ignore
           retention-days: 14
