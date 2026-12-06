@@ -36,13 +36,14 @@
 
 ## Download
 
-Formnaro ist portabel für **Windows x64** und als **Linux-x64-Vorabversion** verfügbar. FreeCAD ist enthalten. Zum Modellieren brauchst du weder ein Konto noch Internet.
+Formnaro ist portabel für **Windows x64** und als Vorabversion für **Linux x64** und **macOS mit Apple-Chip** verfügbar. FreeCAD ist enthalten. Zum Modellieren brauchst du weder ein Konto noch Internet.
 
 | Version | Inhalt | Download |
 | --- | --- | --- |
 | **0.157.0-r2** · regulär | STEP-Baugruppen, schnellere CAD-Anzeige und portabler KI-Erststart | **[Windows x64 ZIP](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.0-r2/Formnaro-v0.157.0-r2-Windows.zip)** · [Versionshinweise](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.0-r2) · [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.0-r2/SHA256SUMS.txt) |
 | **0.148.0-r5** · Nightly | Tablet-Kopplung, direkter Teiletransfer mit Android-Pilot 35 r32 und Korrektur der Orca-3MF-Naht | [Windows x64 ZIP](https://github.com/andyy909/Formnaro-cad/releases/download/v0.148.0-r5/Formnaro-v0.148.0-r5-Windows.zip) · [Versionshinweise](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.148.0-r5) · [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v0.148.0-r5/SHA256SUMS.txt) |
 | **0.157.1 · Linux Build 12** · Vorabversion | Debian 13 (x86-64), verbesserte Projektwiederherstellung und schnellerer STEP-Export der Getriebe-Antriebswelle | **[Linux x64 .tar.gz](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r12/Formnaro-v0.157.1-r12-Linux-x64.tar.gz)** · [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r12/Formnaro-v0.157.1-r12-Linux-x64.tar.gz.sha256) · [Debian-13-Startanleitung](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r12/Formnaro-Linux-Build-12-Start-Debian-13.md) · [Versionshinweise](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.1-r12) |
+| **0.157.1 · macOS Build r3** · Vorabversion | Apple Silicon (ARM64), korrigierter OBJ-Export und STEP-Baugruppenexport | **[macOS ARM64 ZIP](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-macos-r3/Formnaro-v0.157.1-r3-macOS-arm64.zip)** · [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-macos-r3/Formnaro-v0.157.1-r3-macOS-arm64.zip.sha256) · [Startanleitung](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-macos-r3/Startanleitung-macOS-Apple-Silicon.txt) · [Versionshinweise](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.1-macos-r3) |
 | **Android 0.6.0-r2** · bisheriger Signaturschlüssel | Am Tablet zeichnen, am PC weiterbauen – Android 10 oder neuer | [APK](https://github.com/andyy909/Formnaro-Android/releases/download/v0.6.0-r2/Formnaro-CAD-0.6.0-r2.apk) (ca. 19 MB) · [Versionshinweise](https://github.com/andyy909/Formnaro-Android/releases/tag/v0.6.0-r2) |
 | **Android 0.6.0-r4** · neuer Signaturschlüssel | Agentenchat mit Formnaro für Windows; Dunkelmodus bei Neuinstallation | [Versionshinweise und Download](https://github.com/andyy909/Formnaro-Android/releases/tag/v0.6.0-r4) |
 
@@ -51,6 +52,10 @@ Formnaro ist portabel für **Windows x64** und als **Linux-x64-Vorabversion** ve
 Das Windows-ZIP vollständig in einen beschreibbaren Ordner entpacken und **Formnaro starten** öffnen. [Alle Ausgaben](https://github.com/andyy909/Formnaro-cad/releases) · [Ausgaben und Abnahme](docs/AKTUELLER-STAND.md) · [Paketregel](docs/PORTABLE-PAKETE.md)
 
 **Linux-Teststand:** auf dem Dell und in einer Debian-13-VM geprüft. Der Test auf dem Acer steht noch aus.
+
+**Start auf Apple Silicon.** ZIP und Prüfsumme in denselben Ordner laden und dort im Terminal `shasum -a 256 -c Formnaro-v0.157.1-r3-macOS-arm64.zip.sha256` ausführen. Das ZIP entpacken und `Formnaro.app` im Finder öffnen. Der Build ist unsigniert und nicht notarisiert. Wenn macOS den ersten Start blockiert, hilft die [Startanleitung](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-macos-r3/Startanleitung-macOS-Apple-Silicon.txt).
+
+**macOS-Teststand.** Auf einem macOS-15-Runner in GitHub Actions geprüft. Der Test auf einem echten Mac steht noch aus.
 
 <details>
 <summary><b>Quellarchive</b></summary>

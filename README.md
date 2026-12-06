@@ -36,13 +36,14 @@
 
 ## Download
 
-Formnaro is available as a portable app for **Windows x64** and as a **Linux x64 pre-release**. FreeCAD is included. Modelling works offline and requires no account.
+Formnaro is available as a portable app for **Windows x64** and as a pre-release for **Linux x64** and **macOS on Apple silicon**. FreeCAD is included. Modelling works offline and requires no account.
 
 | Build | Highlights | Download |
 | --- | --- | --- |
 | **0.157.0-r2** · stable | STEP assemblies, faster CAD display and portable AI setup | **[Windows x64 ZIP](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.0-r2/Formnaro-v0.157.0-r2-Windows.zip)** · [Release notes](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.0-r2) · [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.0-r2/SHA256SUMS.txt) |
 | **0.148.0-r5** · nightly | Tablet pairing, direct part transfer with Android Pilot 35 r32, and the Orca 3MF seam fix | [Windows x64 ZIP](https://github.com/andyy909/Formnaro-cad/releases/download/v0.148.0-r5/Formnaro-v0.148.0-r5-Windows.zip) · [Release notes](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.148.0-r5) · [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v0.148.0-r5/SHA256SUMS.txt) |
 | **0.157.1 · Linux Build 12** · pre-release | Debian 13 (x86-64), improved project recovery and faster STEP export for the gearbox drive shaft | **[Linux x64 .tar.gz](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r12/Formnaro-v0.157.1-r12-Linux-x64.tar.gz)** · [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r12/Formnaro-v0.157.1-r12-Linux-x64.tar.gz.sha256) · [Debian 13 quick-start guide (German)](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r12/Formnaro-Linux-Build-12-Start-Debian-13.md) · [Release notes](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.1-r12) |
+| **0.157.1 · macOS Build r3** · pre-release | Apple silicon (ARM64), corrected OBJ export and STEP assembly export | **[macOS ARM64 ZIP](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-macos-r3/Formnaro-v0.157.1-r3-macOS-arm64.zip)** · [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-macos-r3/Formnaro-v0.157.1-r3-macOS-arm64.zip.sha256) · [Quick-start guide (German)](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-macos-r3/Startanleitung-macOS-Apple-Silicon.txt) · [Release notes](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.1-macos-r3) |
 | **Android 0.6.0-r2** · previous signing key | Sketch on the tablet, continue on the PC — Android 10 or later | [APK](https://github.com/andyy909/Formnaro-Android/releases/download/v0.6.0-r2/Formnaro-CAD-0.6.0-r2.apk) (≈ 19 MB) · [Release notes](https://github.com/andyy909/Formnaro-Android/releases/tag/v0.6.0-r2) |
 | **Android 0.6.0-r4** · new signing key | Shared agent chat with Formnaro for Windows; dark mode on fresh installs | [Release notes and download](https://github.com/andyy909/Formnaro-Android/releases/tag/v0.6.0-r4) |
 
@@ -51,6 +52,10 @@ Formnaro is available as a portable app for **Windows x64** and as a **Linux x64
 Extract the whole Windows ZIP into a writable folder and open **Formnaro starten**. [All releases](https://github.com/andyy909/Formnaro-cad/releases) · [Releases and verification](docs/AKTUELLER-STAND.md) · [Packaging policy](docs/PORTABLE-PAKETE.md)
 
 **Linux test status:** tested on the Dell and in a Debian 13 VM. Testing on the Acer is still pending.
+
+**Quick start on Apple silicon.** Download the ZIP and its checksum to the same folder and run `shasum -a 256 -c Formnaro-v0.157.1-r3-macOS-arm64.zip.sha256` in that folder. Extract the ZIP and open `Formnaro.app` in Finder. The build is unsigned and unnotarized. See the [quick-start guide](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-macos-r3/Startanleitung-macOS-Apple-Silicon.txt) if macOS blocks the first launch.
+
+**macOS test status.** Tested on a macOS 15 GitHub Actions runner. Testing on a physical Mac is still pending.
 
 <details>
 <summary><b>Source archives</b></summary>
