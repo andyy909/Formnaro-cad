@@ -66,7 +66,7 @@ try {
 
   const handle = await open(log, 'w');
   try {
-    processHandle = spawn(executable, ['--remote-debugging-address=127.0.0.1', '--remote-debugging-port=0', '--inspect=127.0.0.1:0'], {
+    processHandle = spawn(executable, ['--remote-debugging-address=127.0.0.1', '--remote-debugging-port=0', '--inspect=127.0.0.1:0', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-gpu-sandbox'], {
       cwd: bundleDir, stdio: ['ignore', handle.fd, handle.fd], detached: true,
     });
     processHandle.once('error', error => { spawnError = error; });

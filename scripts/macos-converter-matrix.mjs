@@ -124,43 +124,8 @@ function routeSummary(conversion) {
   };
 }
 
-const names = fs.existsSync(examplesDir)
-  ? fs.readdirSync(examplesDir).filter(name => name.toLowerCase().endsWith('.stl')).sort()
-  : [];
-if (names.length !== 13) fail(`expected 13 converter examples, found ${names.length}`);
-report.exampleNames = names;
-
-for (const name of names) {
-  const stem = name.replace(/\.stl$/i, '');
-  const caseDir = path.join(out, 'cases', stem);
-  fs.rmSync(caseDir, {recursive: true, force: true});
-  fs.mkdirSync(caseDir, {recursive: true});
-  const input = path.join(examplesDir, name);
-  const step = path.join(caseDir, stem + '.step');
-  const entry = {name, inputBytes: fs.statSync(input).size, startedAt: new Date().toISOString()};
-  report.examples[name] = entry;
-  const conversion = run(converter, [
-    input, step,
-    '--mode', 'auto', '--tolerance', '0.15', '--unit', 'mm', '--rounds', 'keep',
-    '--samples', '6000', '--target-faces', '500', '--repair', '--overwrite',
-  ], {cwd: caseDir});
-  entry.converter = {
-    status: conversion.status,
-    signal: conversion.signal,
-    stderrTail: (conversion.stderr ?? '').split('\n').slice(-30).join('\n'),
-  };
-  if (conversion.status !== 0) {
-    fail(`${name}: converter exited with ${conversion.status}: ${entry.converter.stderrTail.split('\n').slice(-3).join(' | ')}`);
-    entry.ok = false;
-    continue;
-  }
-  let conversionReport = null;
-  try { conversionReport = JSON.parse(conversion.stdout); } catch (error) {
-    fail(`${name}: converter report is not JSON: ${error.message}`);
-    entry.ok = false;
-    continue;
-  }
-  entry.report = {
+function summarizeReport(conversionReport, response) {
+  return {
     version: conversionReport.version,
     valid: conversionReport.valid,
     solids: conversionReport.solids,
@@ -176,8 +141,72 @@ for (const name of names) {
     elapsedSeconds: conversionReport.elapsed_seconds,
     route: routeSummary(conversionReport),
     notes: conversionReport.notes,
+    stepStatus: conversionReport.step,
+    responseDeviation: response.deviation ? {
+      kind: response.deviation.kind,
+      unit: response.deviation.unit,
+      samples: response.deviation.distances_mm?.length ?? null,
+    } : null,
   };
-  entry.step = {bytes: fs.statSync(step).size, sha256: sha(step)};
+}
+
+const names = fs.existsSync(examplesDir)
+  ? fs.readdirSync(examplesDir).filter(name => name.toLowerCase().endsWith('.stl')).sort()
+  : [];
+if (names.length !== 13) fail(`expected 13 converter examples, found ${names.length}`);
+report.exampleNames = names;
+
+for (const name of names) {
+  const stem = name.replace(/\.stl$/i, '');
+  const caseDir = path.join(out, 'cases', stem);
+  fs.rmSync(caseDir, {recursive: true, force: true});
+  fs.mkdirSync(caseDir, {recursive: true});
+  const input = path.join(examplesDir, name);
+  const inputCopy = path.join(caseDir, 'input.stl');
+  fs.copyFileSync(input, inputCopy);
+  fs.writeFileSync(path.join(caseDir, 'request.json'), JSON.stringify({
+    version: 2,
+    action: 'convert',
+    options: {
+      unit: 1, tolerance: 0.15, mode: 'auto', rounds: 'keep',
+      repair: true, fallback: true, samples: 6000, target_faces: 500,
+    },
+    edits: null,
+    commands: [],
+  }));
+  const step = path.join(caseDir, 'result.step');
+  const entry = {name, inputBytes: fs.statSync(input).size, startedAt: new Date().toISOString()};
+  report.examples[name] = entry;
+  const conversion = run(converter, [caseDir], {cwd: caseDir});
+  const response = readJson(path.join(caseDir, 'response.json'));
+  entry.converter = {
+    status: conversion.status,
+    signal: conversion.signal,
+    response: response ? {
+      ok: response.ok, version: response.version, engine: response.engine,
+      error: response.error ?? null, stepSha256: response.step_sha256 ?? null,
+    } : null,
+    stderrTail: (conversion.stderr ?? '').split('\n').slice(-30).join('\n'),
+  };
+  if (!response) {
+    fail(`${name}: converter wrote no response.json (exit ${conversion.status})`);
+    entry.ok = false;
+    continue;
+  }
+  if (!response.ok) {
+    fail(`${name}: converter reported ${response.error ?? 'failure'}`);
+    entry.ok = false;
+    if (response.report) entry.report = summarizeReport(response.report, response);
+    continue;
+  }
+  if (!fs.existsSync(step)) {
+    fail(`${name}: converter reported success without result.step`);
+    entry.ok = false;
+    continue;
+  }
+  const conversionReport = response.report;
+  entry.report = summarizeReport(conversionReport, response);
+  entry.step = {bytes: fs.statSync(step).size, sha256: response.step_sha256 ?? sha(step)};
   const imported = run(freecadCmd, [worker, step], {timeout: 600000});
   entry.freecad = {
     status: imported.status,

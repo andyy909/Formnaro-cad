@@ -102,7 +102,7 @@ jobs:
             work/intel-converter/converter-matrix.json
             work/intel-converter/cases/**/*.step
             work/intel-converter/cases/**/*.freecad.json
-            work/intel-converter/cases/**/*.bericht.json
+            work/intel-converter/cases/**/*.json
 
   converter-arm64-reference:
     name: Converter matrix r3 Apple Silicon reference
@@ -144,7 +144,7 @@ jobs:
             work/arm64-converter/converter-matrix.json
             work/arm64-converter/cases/**/*.step
             work/arm64-converter/cases/**/*.freecad.json
-            work/arm64-converter/cases/**/*.bericht.json
+            work/arm64-converter/cases/**/*.json
 
   converter-compare:
     name: Compare Intel with r3 Apple Silicon

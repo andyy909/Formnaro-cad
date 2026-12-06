@@ -19,7 +19,7 @@ const handle = await open(logFile, 'w');
 let child;
 try {
   child = spawn(executable, ['--remote-debugging-address=127.0.0.1', '--remote-debugging-port=0',
-    '--inspect=127.0.0.1:0'], {
+    '--inspect=127.0.0.1:0', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-gpu-sandbox'], {
     cwd: bundleDir, stdio: ['ignore', handle.fd, handle.fd], detached: true,
   });
 } finally {
