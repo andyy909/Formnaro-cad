@@ -98,7 +98,7 @@ async function start() {
       const response = await fetch('http://127.0.0.1:' + port + '/json/list', { signal: AbortSignal.timeout(2000) });
       return (await response.json()).find(target => target.type === 'page' && target.url.startsWith('file:'));
     } catch { return undefined; }
-  }, 120000, 'the packaged Formnaro window');
+  }, Number(process.env.FORMNARO_START_TIMEOUT_MS || 120000), 'the packaged Formnaro window');
   pageUrl = page.url;
   renderer = await connect(page.webSocketDebuggerUrl, 'the renderer test connection');
   const inspector = await waitFor(async () => {

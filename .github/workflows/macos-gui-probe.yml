@@ -201,8 +201,10 @@ jobs:
     env:
       FORMNARO_PACKAGE_ARCH: x64
       FORMNARO_LAUNCH_ARGS: ''
-      FORMNARO_TEST_TIMEOUT_MS: '5400000'
+      FORMNARO_TEST_TIMEOUT_MS: '7200000'
       FORMNARO_ANALYSIS_TIMEOUT_MS: '600000'
+      FORMNARO_START_TIMEOUT_MS: '300000'
+      FORMNARO_CONVERSION_TIMEOUT_MS: '1800000'
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -238,6 +240,30 @@ jobs:
           test -d "$package"
           echo "PACKAGE=$package" >> "$GITHUB_ENV"
           lipo -archs "$package/Formnaro.app/Contents/MacOS/Formnaro"
+      - name: Warm the translated bundle
+        continue-on-error: true
+        run: |
+          exe="$PACKAGE/Formnaro.app/Contents/MacOS/Formnaro"
+          "$exe" --remote-debugging-port=0 --inspect=127.0.0.1:0 > work/warmup.log 2>&1 &
+          pid=$!
+          for i in $(seq 1 90); do
+            grep -q "DevTools listening" work/warmup.log 2>/dev/null && break
+            sleep 5
+          done
+          grep -m1 "DevTools listening" work/warmup.log || echo "warm-up: no DevTools line"
+          sleep 5
+          kill -9 "$pid" 2>/dev/null || true
+      - name: Time one converter example under Rosetta
+        continue-on-error: true
+        run: |
+          case_dir=work/rosetta-converter/case
+          mkdir -p "$case_dir"
+          cp "$PACKAGE/Formnaro.app/Contents/Resources/converter/examples/platte-mit-bohrungen.stl" "$case_dir/input.stl"
+          node -e 'require("node:fs").writeFileSync(process.argv[1], JSON.stringify({version:2,action:"convert",options:{unit:1,tolerance:0.15,mode:"auto",rounds:"keep",repair:true,fallback:true,samples:6000,target_faces:500},edits:null,commands:[]}))' "$case_dir/request.json"
+          start=$(date +%s)
+          "$PACKAGE/Formnaro.app/Contents/Resources/converter/Formnaro-Konverter" "$case_dir" > work/rosetta-converter/converter.log 2>&1 || true
+          echo "converter seconds: $(( $(date +%s) - start ))" | tee work/rosetta-converter/timing.txt
+          ls -l "$case_dir"
       - name: Dedicated regular quit (120 s)
         continue-on-error: true
         run: node scripts/test-macos-quit.mjs "$PACKAGE" work/rosetta-runtime/quit
@@ -276,7 +302,10 @@ jobs:
           name: rosetta-runtime-evidence
           if-no-files-found: ignore
           retention-days: 14
-          path: work/rosetta-runtime/**
+          path: |
+            work/rosetta-runtime/**
+            work/rosetta-converter/**
+            work/warmup.log
 
   rosetta-project:
     name: ${{ matrix.mode }} under Rosetta
@@ -291,6 +320,7 @@ jobs:
       FORMNARO_PACKAGE_ARCH: x64
       FORMNARO_LAUNCH_ARGS: ''
       FORMNARO_TEST_TIMEOUT_MS: '7200000'
+      FORMNARO_START_TIMEOUT_MS: '300000'
       MODE: ${{ matrix.mode }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -327,6 +357,19 @@ jobs:
           test -d "$package"
           echo "PACKAGE=$package" >> "$GITHUB_ENV"
           lipo -archs "$package/Formnaro.app/Contents/MacOS/Formnaro"
+      - name: Warm the translated bundle
+        continue-on-error: true
+        run: |
+          exe="$PACKAGE/Formnaro.app/Contents/MacOS/Formnaro"
+          "$exe" --remote-debugging-port=0 --inspect=127.0.0.1:0 > work/warmup.log 2>&1 &
+          pid=$!
+          for i in $(seq 1 90); do
+            grep -q "DevTools listening" work/warmup.log 2>/dev/null && break
+            sleep 5
+          done
+          grep -m1 "DevTools listening" work/warmup.log || echo "warm-up: no DevTools line"
+          sleep 5
+          kill -9 "$pid" 2>/dev/null || true
       - name: Compile the AppKit save and open drivers for the translated app
         run: |
           mkdir -p work/rosetta-driver

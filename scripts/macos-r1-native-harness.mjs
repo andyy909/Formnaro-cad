@@ -111,7 +111,7 @@ export async function startApp({ bundleDir, resultDir, logName = 'Formnaro-start
         return undefined;
       }
     },
-    90000,
+    Number(process.env.FORMNARO_START_TIMEOUT_MS || 90000),
     'the packaged Formnaro window',
   );
   const page = await connectDebugger(target.webSocketDebuggerUrl);

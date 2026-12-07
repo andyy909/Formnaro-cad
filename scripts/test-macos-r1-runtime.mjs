@@ -88,7 +88,7 @@ try {
       const response = await fetch('http://127.0.0.1:' + port + '/json/list', { signal: AbortSignal.timeout(2000) });
       return (await response.json()).find(t => t.type === 'page' && t.url.startsWith('file:'));
     } catch { return undefined; }
-  }, 90000, 'the packaged Formnaro window');
+  }, Number(process.env.FORMNARO_START_TIMEOUT_MS || 90000), 'the packaged Formnaro window');
   socket = new WebSocket(target.webSocketDebuggerUrl);
   await waitFor(() => socket.readyState === WebSocket.OPEN, 10000, 'the local test connection');
   function onMessage(event) {

@@ -94,7 +94,7 @@ try {
       const response = await fetch('http://127.0.0.1:' + port + '/json/list', {signal: AbortSignal.timeout(2000)});
       return (await response.json()).find(target => target.type === 'page' && target.url.startsWith('file:'));
     } catch { return undefined; }
-  }, 120000, 'the packaged Formnaro window');
+  }, Number(process.env.FORMNARO_START_TIMEOUT_MS || 120000), 'the packaged Formnaro window');
   socket = connect(page.webSocketDebuggerUrl);
   await waitFor(() => socket.readyState === WebSocket.OPEN, 10000, 'the renderer connection');
   await call('Runtime.enable', {}, socket);
@@ -139,7 +139,7 @@ try {
     Number(process.env.FORMNARO_ANALYSIS_TIMEOUT_MS || 120000), 'the converter analysis');
   report.checks.analysis = await evaluate('window.__cadTest.functionsUI.state()', socket);
   await evaluate("document.getElementById('converter-run').click()", socket);
-  await waitFor(() => evaluate("window.__cadTest.functionsUI.state()?.hasResult && !window.__cadTest.functionsUI.state()?.busy", socket), 600000, 'the packaged conversion');
+  await waitFor(() => evaluate("window.__cadTest.functionsUI.state()?.hasResult && !window.__cadTest.functionsUI.state()?.busy", socket), Number(process.env.FORMNARO_CONVERSION_TIMEOUT_MS || 600000), 'the packaged conversion');
   report.checks.result = await evaluate(`(() => {
     const state = window.__cadTest.functionsUI.state();
     return {hasResult: state.hasResult, regions: state.regions,
