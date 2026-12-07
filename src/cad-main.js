@@ -117,6 +117,7 @@ import {createCadIsolation,cadPermanentlyVisible} from './cad-isolation.js';
 import {renderCadProjectThumbnail} from './cad-project-thumbnail.js';
 
 import { createWorkspaceIO } from './app/workspace-io.js';
+import { loadTimingEnabled, loadTimingRecords, markLoadPhase } from './cad-load-timing.js';
 import {createTabletViewPresets} from './tablet-view-presets.js';
 import {createTabletProjectNotes,renderTabletProjectNote} from './tablet-project-notes.js';
 
@@ -245,7 +246,7 @@ const { workspace, workspaceSignature, serializeWorkspace, save, saveFromAutomat
   readyForFile, confirmProjectChange, cacheWelcomePackageThumbnail, download, toast, updateState,
   onProjectSaved: (prior, next)=>{if(prior&&next&&prior!==next)tabletNotes.copy(prior,next);},
   refreshTablet: ()=>{tabletPartUI?.refresh();tabletSketchUI?.refresh();},
-  scheduleRefresh, updateIsolation: () => updateIsolation(), setQuality, setPreferences, setMode, select, activeEasyKind,
+  scheduleRefresh, updateIsolation: () => updateIsolation(), setQuality, applyQuality, setPreferences, setMode, select, activeEasyKind,
   // The entry, file actions and autosave all share the same live session.
   runtime: {
     get view() { return view; },
@@ -358,7 +359,10 @@ const canonicalDisplayKey = (project, revision, scope) =>
 async function refresh(){
   partPropertiesUI?.beforeDisplay();
 
-  const ticket=++refreshTicket,revision=controller.revision(),scope=controller.projectScope(),p=project();const scene=nativeScene?.revision===revision&&nativeSceneScope===scope?{...nativeScene,selection:copy(selection)}:preparedDisplay?.scene?.revision===revision?{...preparedDisplay.scene,selection:copy(selection)}:await controller.describe(p,selection);
+  const ticket=++refreshTicket,revision=controller.revision(),scope=controller.projectScope(),p=project();
+  markLoadPhase('refresh:begin',{ticket,revision,scope});
+  const scene=nativeScene?.revision===revision&&nativeSceneScope===scope?{...nativeScene,selection:copy(selection)}:preparedDisplay?.scene?.revision===revision?{...preparedDisplay.scene,selection:copy(selection)}:await controller.describe(p,selection);
+  markLoadPhase('refresh:scene-ready',{ticket,revision,described:!(nativeScene?.revision===revision&&nativeSceneScope===scope)&&!(preparedDisplay?.scene?.revision===revision)});
 
   if(ticket!==refreshTicket||revision!==controller.revision())return;
 
@@ -368,9 +372,11 @@ async function refresh(){
 
   if (lastDisplayed !== revision || nativeSceneScope !== scope) {
     const key = canonicalDisplayKey(p, revision, scope);
+    markLoadPhase('refresh:display-begin',{ticket,revision,quality:quality.get().display});
     const display = preparedDisplay?.display.revision === revision && preparedDisplay.quality === JSON.stringify(quality.get().display)
       ? preparedDisplay.display
       : await controller.display(p);
+    markLoadPhase('refresh:display-ready',{ticket,revision,prepared:!!preparedDisplay});
     if (ticket !== refreshTicket || revision !== controller.revision() || scope !== controller.projectScope()) return;
     nativeScene = scene;
     nativeSceneScope = scope;
@@ -378,6 +384,8 @@ async function refresh(){
     presentedDisplayKey = key;
     lastDisplayed = revision;
     preparedDisplay = null;
+    markLoadPhase('refresh:view-set',{ticket,revision});
+    if(loadTimingEnabled())requestAnimationFrame(()=>markLoadPhase('refresh:frame',{ticket,revision}));
   } else {
     nativeScene = scene;
     nativeSceneScope = scope;
@@ -385,6 +393,7 @@ async function refresh(){
   }
 
   if(assemblyDisplay.ids(p)!==null||view.assemblyBoxesState().parts)view.setAssemblyBoxes(assemblyDisplay.boxes(p));updateAssemblyNotice();partPropertiesUI?.afterDisplay();marksView?.setScene(nativeScene);ui?.refresh();aiUI?.chat.refreshSelection();updateState();await showSource();await refreshAlignment();await meshSelectionUI?.sync();await meshInspectorUI?.sync();
+  markLoadPhase('refresh:end',{ticket,revision});
 
   // Model and view recovery share the idle writer below; no disk write in a drag commit.
 
@@ -600,7 +609,8 @@ themeBinding.set(preferences.theme);
 window.addEventListener('unload',()=>themeBinding.dispose(),{once:true});
 function setPreferences(value,{persist=true}={}){const next=validatePreferences(value),languageChanged=preferences.language!==next.language;if(persist)storage.setItem('offlinecad-settings-v1',JSON.stringify(next));preferences=next;themeBinding.set(next.theme);$('snap').value=String(next.snap);if($('gear-snap'))$('gear-snap').checked=next.gearSnap;if($('gear-snap-angle'))$('gear-snap-angle').value=String(next.gearSnapAngle);view.setSelection(selection,nativeScene);ui?.refresh();localization.refresh();marksView?.visibilityChanged();if(languageChanged&&['solid','fusion'].includes(workbenchUI?.mode()))workbenchUI.sync();}
 
-async function setQuality(value){thicknessUI?.close();const previous=quality.get().display,next=quality.set(value);if(previous.deflection!==next.display.deflection||previous.angleDegrees!==next.display.angleDegrees){controller.setDisplayQuality(next.display);lastDisplayed=null;await scheduleRefresh();}return next;}
+async function applyQuality(value,{refresh=true}={}){thicknessUI?.close();const previous=quality.get().display,next=quality.set(value);if(previous.deflection!==next.display.deflection||previous.angleDegrees!==next.display.angleDegrees){controller.setDisplayQuality(next.display);lastDisplayed=null;if(refresh)await scheduleRefresh();}return next;}
+async function setQuality(value){return applyQuality(value,{refresh:true});}
 
 const {mirror,mirrorPanel,alignmentPlan,applyAlignment,refreshAlignment,alignPanel,centerSelection}=createAlignment({
   $,document,controller,view,project,activeFrame,context,selected,copy,translate,safe,escape,gesture,mutate,
@@ -1396,7 +1406,7 @@ async function start(){
  startup.setStartupPhase('ready');window.__cadReady=true;welcome.setReady();
  if(window.offlinecadDesktop?.portableAISetup)void openPortableAISetup().catch(error=>toast(error.message));
  if(!welcome.dismissed())void welcomeHistory(recovered,recoveryFormat);
- for(const warning of storage.info?.().warnings??[])toast(warning);if(Object.keys(storage.info?.().unavailable??{}).length)toast('Einige gespeicherte Dateien konnten nicht geladen werden. Sie bleiben unverändert und schreibgeschützt; bitte den Datenordner prüfen.');easyRepair?.schedule();if(new URLSearchParams(location.search).has('test'))window.__cadTest={externalAutomation,setPracticeQuality:value=>{practiceVerificationQuality=structuredClone(value);},startupPhases:startup.startupPhases,recoveryEncodingStats:()=>recoveryEncoder?.stats(),requestRecovery:()=>recoveryActions.writeConfirmedRecovery(workspace()),flushRecoveryOnClose:window.__formnaroFlushRecovery,partPropertiesUI,runLocalScript:runCadAIScript,sourceDisplayState:()=>({key:sourceDisplayKey,expected:sourceViewKey(),sceneRevision:nativeScene?.revision,revision:controller.revision(),canEdit:!busy&&nativeScene?.revision===controller.revision()&&(!selection.some(target=>target.path.length)||sourceDisplayKey===sourceViewKey())}),packFiles,programAssistant,assemblyDisplay,changeAssemblyDisplay,jointsUI,linkedContoursUI:modelingUI,workbenchUI,contextMenuUI,easyRepair,controller,view,inspectionUI,thicknessUI,marksView,aiUI,featureUI,activePreview:()=>activePreview?{previewId:activePreview.previewId,revision:activePreview.revision}:null,showPreview,clearPreview,ui,tools,meshTools,meshExtras,meshCopyUI,meshSelectionUI,meshInspectorUI,meshRepairUI,meshReduceUI,meshRemeshUI,meshSmoothUI,meshSculptUI,meshEraseFillUI,meshMakeSolidUI,meshHollowUI,meshFeaturesUI,meshHoleFillUI,workplaneUI,sketchUI,modelingUI,advancedFreeCADUI,drawingUI,projectParametersUI,recovery,access,storage,layoutUI,referenceRebindUI,actions,execute,mutate,refresh:scheduleRefresh,settled:async()=>{await refreshTask;while(controller.state().busy||controller.state().worker.running||controller.state().meshWorker.running)await new Promise(resolve=>setTimeout(resolve,20));await refreshTask;await alignmentTask;},selection:getSelection,select,getScene,getModel:()=>controller.snapshot(),snapshot:()=>controller.snapshot(),isolation,projectsUI,serialize:()=>controller.serialize(),resetProject:async()=>{const pending=actions.new();document.getElementById('project-change-discard')?.click();return pending;},serializeWorkspace,workspace,openProject,functionsUI,functionPlugins,activeProjectFile:()=>copy(activeProjectFile),addShape,addPlugin,group,ungroup,mirror,drop,centerSelection,duplicate,loadDemo,importFile,importDialog,workflowSettings,openFile,exportModel,save,download,changeParameter:ui.changeParameter,setMode,projectPoint:view.projectPoint,getHandles:()=>view.groups.handles.children.filter(handle=>handle.userData.corner&&!handle.userData.height).map(handle=>({kind:handle.userData.kind,axes:handle.userData.scaleAxes,corner:handle.userData.corner,point:handle.position.toArray(),target:handle.userData.target})),getHeightHandle:()=>{const h=view.groups.handles.children.find(h=>h.userData.height);return h?{corner:h.userData.corner,kind:h.userData.kind,axes:h.userData.scaleAxes,point:h.position.toArray(),target:h.userData.target}:null;},getLiftHandle:()=>{const handle=view.groups.handles.children.find(handle=>handle.userData.lift);return handle?{point:handle.position.toArray(),axis:handle.userData.axis,target:handle.userData.target}:null;},sectionState:()=>inspectionUI.sectionState()??tools.sectionState(),renderCacheState:view.cacheState,getSettings:()=>copy(preferences),getQuality:()=>quality.get(),setQuality,cancel:escape,undoDepth:()=>controller.state().undo,bridge:access.dispatch};}
+ for(const warning of storage.info?.().warnings??[])toast(warning);if(Object.keys(storage.info?.().unavailable??{}).length)toast('Einige gespeicherte Dateien konnten nicht geladen werden. Sie bleiben unverändert und schreibgeschützt; bitte den Datenordner prüfen.');easyRepair?.schedule();if(new URLSearchParams(location.search).has('test'))window.__cadTest={externalAutomation,setPracticeQuality:value=>{practiceVerificationQuality=structuredClone(value);},startupPhases:startup.startupPhases,loadTiming:()=>loadTimingRecords(),recoveryEncodingStats:()=>recoveryEncoder?.stats(),requestRecovery:()=>recoveryActions.writeConfirmedRecovery(workspace()),flushRecoveryOnClose:window.__formnaroFlushRecovery,partPropertiesUI,runLocalScript:runCadAIScript,sourceDisplayState:()=>({key:sourceDisplayKey,expected:sourceViewKey(),sceneRevision:nativeScene?.revision,revision:controller.revision(),canEdit:!busy&&nativeScene?.revision===controller.revision()&&(!selection.some(target=>target.path.length)||sourceDisplayKey===sourceViewKey())}),packFiles,programAssistant,assemblyDisplay,changeAssemblyDisplay,jointsUI,linkedContoursUI:modelingUI,workbenchUI,contextMenuUI,easyRepair,controller,view,inspectionUI,thicknessUI,marksView,aiUI,featureUI,activePreview:()=>activePreview?{previewId:activePreview.previewId,revision:activePreview.revision}:null,showPreview,clearPreview,ui,tools,meshTools,meshExtras,meshCopyUI,meshSelectionUI,meshInspectorUI,meshRepairUI,meshReduceUI,meshRemeshUI,meshSmoothUI,meshSculptUI,meshEraseFillUI,meshMakeSolidUI,meshHollowUI,meshFeaturesUI,meshHoleFillUI,workplaneUI,sketchUI,modelingUI,advancedFreeCADUI,drawingUI,projectParametersUI,recovery,access,storage,layoutUI,referenceRebindUI,actions,execute,mutate,refresh:scheduleRefresh,settled:async()=>{await refreshTask;while(controller.state().busy||controller.state().worker.running||controller.state().meshWorker.running)await new Promise(resolve=>setTimeout(resolve,20));await refreshTask;await alignmentTask;},selection:getSelection,select,getScene,getModel:()=>controller.snapshot(),snapshot:()=>controller.snapshot(),isolation,projectsUI,serialize:()=>controller.serialize(),resetProject:async()=>{const pending=actions.new();document.getElementById('project-change-discard')?.click();return pending;},serializeWorkspace,workspace,openProject,functionsUI,functionPlugins,activeProjectFile:()=>copy(activeProjectFile),addShape,addPlugin,group,ungroup,mirror,drop,centerSelection,duplicate,loadDemo,importFile,importDialog,workflowSettings,openFile,exportModel,save,download,changeParameter:ui.changeParameter,setMode,projectPoint:view.projectPoint,getHandles:()=>view.groups.handles.children.filter(handle=>handle.userData.corner&&!handle.userData.height).map(handle=>({kind:handle.userData.kind,axes:handle.userData.scaleAxes,corner:handle.userData.corner,point:handle.position.toArray(),target:handle.userData.target})),getHeightHandle:()=>{const h=view.groups.handles.children.find(h=>h.userData.height);return h?{corner:h.userData.corner,kind:h.userData.kind,axes:h.userData.scaleAxes,point:h.position.toArray(),target:h.userData.target}:null;},getLiftHandle:()=>{const handle=view.groups.handles.children.find(handle=>handle.userData.lift);return handle?{point:handle.position.toArray(),axis:handle.userData.axis,target:handle.userData.target}:null;},sectionState:()=>inspectionUI.sectionState()??tools.sectionState(),renderCacheState:view.cacheState,getSettings:()=>copy(preferences),getQuality:()=>quality.get(),setQuality,cancel:escape,undoDepth:()=>controller.state().undo,bridge:access.dispatch};}
 
 start().then(()=>{if(typeof window.offlinecadDesktop?.onPracticePlan==='function')practicePlayback=installCadPracticeRunner({desktop:window.offlinecadDesktop,controller,access,getSelection,select,view,setWorkbenchMode:workbenchUI.setMode,frameConstruction:framePracticeConstruction,getPracticeConverterState:()=>functionsUI.state(),getSketchFeedback:()=>sketchUI.practiceFeedback(),openSketchDraft:draft=>sketchUI.openPracticeDraft(draft),openPracticeFile:data=>{readyForFile();const file=practiceFileObject(data);return data.kind==='photo'?measurePracticePhoto(file,controller):functionsUI.converter(file,{intent:'import'});},getAlignmentState:()=>alignment?{ids:[...alignment.ids],referenceId:alignment.referenceId,revision:controller.revision()}:null,getEdgeState:()=>tools.practiceEdgeState(),getInspectionState:()=>inspectionUI.state(),getFacePickState:()=>modelingUI.state(),getDrillState:()=>tools.referenceUI.practiceDrillState(),getPreferences:()=>preferences,settled:async()=>{await refreshTask;while(controller.state().busy||controller.state().worker.running||controller.state().meshWorker.running)await new Promise(resolve=>setTimeout(resolve,20));await refreshTask;await alignmentTask;}});}).catch(error=>{window.__cadError=error.message;console.error(error);$('status').textContent='CAD-Start fehlgeschlagen: '+error.message;toast(error.message);});
 

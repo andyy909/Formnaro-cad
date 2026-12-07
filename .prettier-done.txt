@@ -508,3 +508,4 @@ src/cad-preview-registry.js
 src/cad-controller-task-candidate.js
 tests/practice-drawing-verification.test.cjs
 tests/practice-sketch-verification.test.cjs
+src/cad-load-timing.js

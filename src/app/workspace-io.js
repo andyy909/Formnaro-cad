@@ -1,6 +1,7 @@
 import { CAD_PROJECT_LIMITS, cadProjectNeedsPackage, createCadWorkspaceSerializer } from '../cad-project.js';
 import { hasGeometryRefs } from '../cad-geometry-ref.js';
 import { cadWorkspaceStoredProjectVersion, validateCadWorkspace } from '../cad-workspace.js';
+import { beginLoadTiming, endLoadTiming, markLoadPhase } from '../cad-load-timing.js';
 
 export function createWorkspaceIO({
   window,
@@ -24,6 +25,7 @@ export function createWorkspaceIO({
   scheduleRefresh,
   updateIsolation,
   setQuality,
+  applyQuality,
   setPreferences,
   setMode,
   select,
@@ -218,27 +220,47 @@ export function createWorkspaceIO({
   }
 
   async function openEncoded(encoded, file = null, { allowCatalog = false } = {}) {
+    beginLoadTiming(file?.name ?? 'recovery');
+    markLoadPhase('open:begin', { allowCatalog, hasFile: !!file });
     runtime.partPropertiesUI?.close();
     runtime.partPropertiesUI?.suspendExplosion();
     const prepared = await controller.readProject(encoded),
       checked = prepared.project,
       state = checked.workspace;
+    markLoadPhase('open:read-validate', {
+      migration: prepared.migration === true,
+      warnings: prepared.warnings?.length ?? 0,
+      nodes: checked.nodes?.length ?? 0,
+    });
     if (hasGeometryRefs(checked) && !allowCatalog)
       throw Error('Geometrieverweise benötigen ein vollständiges .fnpack-Paket.');
     delete checked.workspace;
+    // Apply the saved display quality before the project is prepared. Otherwise
+    // the first display is built at the previous quality and a second display
+    // repeats the whole tessellation after restoreWorkspace(). A failed open
+    // restores the previous quality below.
+    const previousQuality = typeof applyQuality === 'function' && state?.quality ? quality.get() : null,
+      primedQuality = previousQuality !== null;
+    if (primedQuality) {
+      await applyQuality(state.quality, { refresh: false });
+      markLoadPhase('open:quality-prepared', { quality: state.quality.display });
+    }
     const oldLoadSet = assemblyDisplay.ids(project());
     runtime.assemblyOpening = true;
     assemblyDisplay.restore(state?.loadSet ?? null, checked);
     const assemblySetChanged = JSON.stringify(oldLoadSet) !== JSON.stringify(assemblyDisplay.ids(checked));
     if (assemblySetChanged) controller.invalidateDisplayView();
     try {
-      await controller.open(checked);
+      if (controller.openPrepared) await controller.openPrepared(prepared);
+      else await controller.open(checked);
     } catch (error) {
       assemblyDisplay.restore(oldLoadSet, project());
+      if (primedQuality) await applyQuality(previousQuality, { refresh: false });
       throw error;
     } finally {
       runtime.assemblyOpening = false;
     }
+    markLoadPhase('open:geometry-ready', { revision: controller.revision() });
     refreshTablet?.();
     runtime.assemblyScope = controller.projectScope();
     runtime.assemblyKnownIds = new Set(project().nodes.map((n) => n.id));
@@ -249,6 +271,7 @@ export function createWorkspaceIO({
       runtime.lastDisplayed = null;
       await scheduleRefresh();
     } else await runtime.refreshTask;
+    markLoadPhase('open:first-display', { revision: controller.revision() });
     runtime.activeProjectFile = prepared.migration ? null : file ? { ...file, projectVersion: checked.version } : null;
     if (prepared.warnings.length) toast(prepared.warnings.join(' '));
     runtime.savedRevision = controller.revision();
@@ -258,13 +281,27 @@ export function createWorkspaceIO({
     runtime.savedWorkspaceSignature = workspaceSignature();
     runtime.cleanWorkspaceSignature = runtime.savedWorkspaceSignature;
     updateState();
+    markLoadPhase('open:workspace-restored', {
+      revision: controller.revision(),
+      quality: quality.get().display,
+    });
+    endLoadTiming({ revision: controller.revision(), nodes: project().nodes.length });
   }
 
   async function openFile(file) {
     if (file.name.toLowerCase().endsWith('.fnpack'))
       throw Error('Geometriepakete über Projekt öffnen in der portablen Anwendung laden.');
     if (file.size > CAD_PROJECT_LIMITS.bytes) throw Error('Projektdatei ist größer als 50 MB.');
-    await openEncoded(new Uint8Array(await file.arrayBuffer()));
+    beginLoadTiming(file.name);
+    markLoadPhase('file:read-begin', { bytes: file.size, name: file.name });
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    markLoadPhase('file:read-done', { bytes: bytes.length });
+    try {
+      await openEncoded(bytes);
+    } catch (error) {
+      endLoadTiming({ error: error.message });
+      throw error;
+    }
   }
 
   async function openProject(id) {
@@ -279,7 +316,14 @@ export function createWorkspaceIO({
 
     runtime.fileBusy = true;
     try {
+      beginLoadTiming(id ?? 'project-dialog');
+      markLoadPhase('file:open-begin', { id: id ?? null });
       const result = await window.offlinecadDesktop.openProject(id ? { id } : { language: runtime.preferences.language });
+      markLoadPhase('file:open-result', {
+        opened: !!result.opened,
+        fnpack: !!result.fnpack,
+        bytes: result.file?.size ?? null,
+      });
       if (result.opened) {
         packFiles.register(result.fnpack);
         const beforeFormat = runtime.preferredProjectFormat;
@@ -288,6 +332,7 @@ export function createWorkspaceIO({
           runtime.preferredProjectFormat = result.fnpack ? 'fnpack' : 'ocad';
         } catch (error) {
           runtime.preferredProjectFormat = beforeFormat;
+          endLoadTiming({ error: error.message });
           throw error;
         }
         $('modal').close();
@@ -306,9 +351,12 @@ export function createWorkspaceIO({
     if (activeEasyKind()) runtime.workbenchUI.setMode('normal');
     runtime.fileBusy = true;
     try {
+      beginLoadTiming(example.url);
+      markLoadPhase('file:fetch-begin', { url: example.url });
       const response = await fetch(example.url);
       if (!response.ok) throw Error('Beispielprojekt konnte nicht geladen werden.');
       const encoded = await response.text();
+      markLoadPhase('file:fetch-done', { bytes: encoded.length });
       await openEncoded(encoded);
       runtime.preferredProjectFormat = 'ocad';
       runtime.view.fit();

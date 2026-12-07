@@ -34,9 +34,19 @@ function fixture() {
   const desktop = {};
   const assemblyDisplay = createCadAssemblyDisplay();
   const calls = [];
+  let currentQuality = structuredClone(CAD_QUALITY_DEFAULTS);
+  const quality = {
+    get: () => structuredClone(currentQuality),
+    set: (value) => {
+      currentQuality = structuredClone(value);
+      return structuredClone(currentQuality);
+    },
+  };
   const controller = {
     serializeWorkspace: createCadWorkspaceSerializer(model),
     revision: () => 'current',
+    projectScope: () => 'fixture-scope',
+    setDisplayQuality: (value) => calls.push('display-quality:' + value.deflection),
     holdRevision(revision) {
       assert.equal(runtime.fileBusy, false);
       if (revision !== this.revision()) throw Object.assign(Error('Stale'), { code: 'STALE_REVISION' });
@@ -47,6 +57,20 @@ function fixture() {
       };
     },
   };
+  const applyQuality = async (value, { refresh = true } = {}) => {
+    const previous = quality.get().display;
+    const next = quality.set(value);
+    if (
+      previous.deflection !== next.display.deflection ||
+      previous.angleDegrees !== next.display.angleDegrees
+    ) {
+      controller.setDisplayQuality(next.display);
+      calls.push('quality:' + next.display.deflection + ':' + refresh);
+      if (refresh) await refreshSpy();
+    }
+    return next;
+  };
+  const refreshSpy = async () => calls.push('refresh');
   const io = createWorkspaceIO({
     window: { offlinecadDesktop: desktop },
     runtime,
@@ -55,7 +79,7 @@ function fixture() {
     $: () => ({ close: () => calls.push('close') }),
     t: (value) => value,
     assemblyDisplay,
-    quality: { get: () => CAD_QUALITY_DEFAULTS },
+    quality,
     getSelection: () => [],
     readyForFile: () => assert.equal(runtime.fileBusy, false),
     confirmProjectChange: async () => true,
@@ -64,13 +88,14 @@ function fixture() {
     updateState: () => calls.push('update'),
     scheduleRefresh: async () => calls.push('refresh'),
     updateIsolation: () => {},
-    setQuality: async () => {},
+    setQuality: (value) => applyQuality(value, { refresh: true }),
+    applyQuality,
     setPreferences: () => {},
     setMode: () => {},
     select: () => {},
     cacheWelcomePackageThumbnail: () => {},
   });
-  return { io, runtime, desktop, controller, calls, camera, assemblyDisplay, model };
+  return { io, runtime, desktop, controller, calls, camera, assemblyDisplay, model, quality };
 }
 
 test('OCAD automation validates and holds the revision through the native reply, then records the exact stored format', async () => {
@@ -198,4 +223,38 @@ test('an opened package registers its catalog before reading and only switches t
     'update',
     'close',
   ]);
+});
+
+test('the saved display quality is active before the first project display, so restoreWorkspace does not request a second one', async () => {
+  const { io, runtime, controller, calls, model, quality } = fixture();
+  const fine = {
+    format: 'FormnaroCADQuality',
+    version: 1,
+    display: { deflection: 0.005, angleDegrees: 10 },
+    export: { deflection: 0.01, angleDegrees: 5 },
+  };
+  const workspace = { ...io.workspace(), quality: fine };
+  const project = { ...structuredClone(model), workspace };
+  controller.readProject = async (value) => {
+    assert.equal(value, 'encoded');
+    return { project: structuredClone(project), migration: false, warnings: [] };
+  };
+  controller.openPrepared = async (prepared) => {
+    assert.deepEqual(prepared.project.workspace, undefined);
+    assert.deepEqual(quality.get().display, fine.display);
+    assert.deepEqual(controller.lastDisplayQuality, fine.display);
+    calls.push('open-prepared');
+    return { migration: false, warnings: [] };
+  };
+  controller.setDisplayQuality = (value) => {
+    controller.lastDisplayQuality = value;
+    calls.push('display-quality:' + value.deflection);
+  };
+  await io.openEncoded('encoded');
+  assert.deepEqual(quality.get().display, fine.display);
+  assert.equal(calls.includes('open-prepared'), true);
+  assert.equal(calls.filter((value) => value === 'refresh').length, 0);
+  assert.ok(calls.indexOf('display-quality:0.005') < calls.indexOf('open-prepared'));
+  assert.equal(JSON.parse(runtime.savedWorkspaceSignature).quality.display.deflection, 0.005);
+  assert.equal(runtime.cleanWorkspaceSignature, runtime.savedWorkspaceSignature);
 });

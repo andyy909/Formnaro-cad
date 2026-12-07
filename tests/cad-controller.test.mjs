@@ -202,3 +202,27 @@ test('An unsuccessful saved edge edit reports the actual step through the native
   cad.discard(restoredPrefix.previewId);
   assert.deepEqual(state(),confirmed);
 });
+
+test('openPrepared accepts the already validated project without a second parse or read',async()=>{
+ const {cad}=fixture();try{
+  await cad.execute({kind:'create',recipe:{type:'box',size:[20,12,6]},options:{id:'body',name:'Quelle'}});
+  const saved=cad.serialize();
+  const originalParse=JSON.parse;let parses=0;JSON.parse=(...args)=>{parses++;return originalParse(...args);};
+  let prepared;
+  try{prepared=await cad.readProject(saved);}finally{JSON.parse=originalParse;}
+  assert.equal(parses,1,'the modern OCAD document is parsed once');
+  assert.equal(prepared.migration,false);
+  assert.deepEqual(prepared.warnings,[]);
+  prepared.project.name='Geändert';
+  const before=cad.revision(),undo=cad.state().undo;
+  let reads=0;const originalRead=cad.readProject;cad.readProject=async(...args)=>{reads++;return originalRead(...args);};
+  const opened=await cad.openPrepared(prepared);
+  assert.equal(reads,0,'openPrepared does not read or validate the prepared project a second time');
+  assert.equal(opened.migration,false);
+  assert.deepEqual(opened.warnings,[]);
+  assert.notEqual(cad.revision(),before);
+  assert.equal(cad.state().undo,undo+1);
+  assert.equal(cad.snapshot().nodes[0].id,'body');
+  await assert.rejects(cad.openPrepared({project:{format:'OfflineCAD',version:5},migration:false,warnings:[]}),/CAD-Projekt/);
+ }finally{cad.dispose();}
+});

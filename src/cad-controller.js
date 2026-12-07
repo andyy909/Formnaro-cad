@@ -81,6 +81,7 @@ import { planCadDrillRebind } from './cad-drill-rebind-plan.js';
 import { cadDrillSourceProblems } from './cad-drill-source-data.js';
 import { cadDependencyAffected, cadDependencyNodeId } from './cad-dependency-graph.js';
 import { validateCadContourRequest } from './cad-linked-contours-automation.js';
+import { markLoadPhase } from './cad-load-timing.js';
 
 /** The renderer and local automation share one confirmed CAD store and worker.
  * Commands, display buffers and gestures remain outside persisted model state. */
@@ -2139,6 +2140,7 @@ export function createCadController({
     const sequence = ++displaySequence,
       scope = projectScope,
       revision = project === store.readSnapshot() ? store.revision() : cadProjectRevision(project);
+    markLoadPhase('display:begin', { sequence, revision, quality, ids: options.ids ?? null });
     // A geometrically verified preview can be drawn without being committed.
     // The worker validates its own fixed input revision for this display job.
     const canonicalDisplay = !Object.hasOwn(options, 'ids'),
@@ -2193,6 +2195,7 @@ export function createCadController({
     } else meshes = await build();
     if (canonicalDisplay && scope === projectScope && sequence === displaySequence)
       rememberQuery(project, { meshes, quality: JSON.stringify(quality) });
+    markLoadPhase('display:end', { sequence, revision, meshes: meshes.length });
     return { sequence, revision, current: sequence === displaySequence, meshes };
   }
   async function surfaceForComparison(project, id, quality = displayQuality, { signal } = {}) {
@@ -2245,9 +2248,14 @@ export function createCadController({
     alive();
     const confirmed = project === store.readSnapshot(),
       revision = confirmed ? store.revision() : cadProjectRevision(project);
+    markLoadPhase('describe:begin', { revision, selection: selection.length });
     const read = () =>
       worker.run({ job: 'query', project, query: { kind: 'scene', options: { selection } } }, { revision });
-    if (!confirmed) return read();
+    if (!confirmed) {
+      const scene = await read();
+      markLoadPhase('describe:end', { revision, confirmed: false });
+      return scene;
+    }
     const key = JSON.stringify([revision, projectScope, getDisplayIds(project), selection]);
     let entry = sceneRead;
     if (entry?.project !== project || entry.key !== key || entry.generation !== worker.state().generation) {
@@ -2261,7 +2269,9 @@ export function createCadController({
         throw error;
       }
     }
-    return structuredClone(await entry.promise);
+    const scene = structuredClone(await entry.promise);
+    markLoadPhase('describe:end', { revision, confirmed: true });
+    return scene;
   }
   async function verify(value) {
     alive();
@@ -2284,7 +2294,21 @@ export function createCadController({
   });
   async function open(value, { label = 'CAD-Projekt öffnen', revision = store.revision() } = {}) {
     const prepared = await readProject(value);
-    const result = await preview(undefined, { project: prepared.project, revision, label, replaceProject: true });
+    return openPrepared(prepared, { label, revision });
+  }
+  /** Open a project that already passed readProject. The store validates the
+   * candidate again before it can become confirmed, so skipping the repeated
+   * read here removes a duplicate parse/canonicalisation but no validation. */
+  async function openPrepared(prepared, { label = 'CAD-Projekt öffnen', revision = store.revision() } = {}) {
+    alive();
+    markLoadPhase('open:preview-begin', { label, revision, migration: prepared.migration === true });
+    const result = await preview(undefined, {
+      project: prepared.project,
+      revision,
+      label,
+      replaceProject: true,
+    });
+    markLoadPhase('open:preview-ready', { previewId: result.previewId, revision: result.revision });
     return {
       ...apply({ previewId: result.previewId, revision: result.revision }),
       migration: prepared.migration,
@@ -2298,10 +2322,14 @@ export function createCadController({
     if (typeof encoded === 'string' && new TextEncoder().encode(encoded).length > 50 * 1024 * 1024)
       throw Error('Projektdatei ist größer als 50 MB.');
     const input = typeof encoded === 'string' ? JSON.parse(encoded) : encoded;
+    markLoadPhase('read:parsed', { string: typeof encoded === 'string' });
     if (input?.format !== 'OfflineCAD' || ![1, 2, 3, 4, 6].includes(input.version)) {
       const project =
-          typeof encoded === 'string' ? parseCadProject(encoded, { repairSources: true }) : cadProjectSnapshot(encoded),
+          // The already parsed value is handed to the validator, so a modern
+          // .ocad document is not parsed a second time.
+          typeof encoded === 'string' ? parseCadProject(input, { repairSources: true }) : cadProjectSnapshot(encoded),
         problems = cadDrillSourceProblems(project, { includeHidden: true });
+      markLoadPhase('read:validated', { migration: false, nodes: project.nodes.length });
       return {
         project,
         migration: false,
@@ -2322,6 +2350,7 @@ export function createCadController({
         throw Object.assign(Error('Projekt während des Netzimports geändert. Erneut öffnen.'), {
           code: 'STALE_REVISION',
         });
+      markLoadPhase('read:validated', { migration: true, nodes: result.project?.nodes?.length ?? 0 });
       return { project: cadProjectSnapshot(result.project), migration: true, warnings: result.warnings ?? [] };
     } finally {
       onBusy(store.state().busy);
@@ -2521,6 +2550,7 @@ export function createCadController({
     exportModel,
     assertExportReady,
     open,
+    openPrepared,
     readProject,
     inspectMeshSolid,
     meshQuery,
