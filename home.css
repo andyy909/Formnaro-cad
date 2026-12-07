@@ -235,3 +235,15 @@ footer .sp { margin-right: auto; color: var(--graphit); font-weight: 700 }
 
 /* Nested download sections do not inherit page-section spacing. */
 .hero-downloads, .hero-downloads > section { padding-block: 0 }
+
+/* Native disclosure keeps the macOS picker keyboard-accessible without scripts. */
+.mac-download-picker > summary { cursor: pointer; list-style: none }
+.mac-download-picker > summary::-webkit-details-marker { display: none }
+.mac-download-toggle::after {
+  content: ""; width: .43rem; height: .43rem; margin-inline-start: .55rem;
+  border: solid currentColor; border-width: 0 2px 2px 0;
+  transform: translateY(-.1rem) rotate(45deg);
+}
+.mac-download-picker[open] .mac-download-toggle::after { transform: translateY(.1rem) rotate(225deg) }
+.mac-download-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: .45rem; margin-top: .45rem }
+.mac-download-picker:not([open]) > .mac-download-options { display: none }
