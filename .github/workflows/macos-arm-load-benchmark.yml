@@ -1,0 +1,59 @@
+name: macOS Apple Silicon load benchmark
+on:
+  push:
+    branches: [macos-native-load-test-c82df50]
+    paths:
+      - .github/workflows/macos-arm-load-benchmark.yml
+      - scripts/benchmark-macos-project-open.mjs
+permissions:
+  contents: read
+  actions: read
+jobs:
+  compare:
+    if: github.ref_name == 'macos-native-load-test-c82df50'
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version-file: .node-version
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          artifact-ids: '16053302249'
+          merge-multiple: true
+          run-id: '47802150667'
+          github-token: ${{ github.token }}
+          path: work/load-bench/input
+      - name: Verify and extract both original packages
+        shell: bash
+        run: |
+          test "$(uname -m)" = arm64
+          cd work/load-bench
+          f=Formnaro-v0.157.1-r3-macOS-arm64.zip
+          curl --retry 3 --fail --location --silent --show-error -o "$f" "https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-macos-r3/$f"
+          printf '%s  %s\n' b443842a37e72303bfc1ea744adabd9b4a15eacbc17f60d85472af32767baed0 "$f" | shasum -a 256 -c
+          ditto -x -k "$f" baseline
+          f="$(find input -type f -name Formnaro-v0.157.1-r91-macOS-arm64.zip)"
+          test -f "$f"
+          printf '%s  %s\n' be09892ec4dd8e9b626312a9c2bec483690716dcc2bd2ae102c720ef2426273e "$f" | shasum -a 256 -c
+          ditto -x -k "$f" candidate
+          for app in baseline/*/Formnaro.app candidate/*/Formnaro.app; do
+            test "$(lipo -archs "$app/Contents/MacOS/Formnaro")" = arm64
+          done
+      - name: Compare repeated loads with fresh profiles
+        run: |
+          node scripts/benchmark-macos-project-open.mjs \
+            work/load-bench/baseline/Formnaro-v0.157.1-r3-macOS-arm64 \
+            work/load-bench/candidate/Formnaro-v0.157.1-r91-macOS-arm64 \
+            work/load-bench/evidence
+          cat work/load-bench/evidence/result.json >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload timing and viewport evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: macOS-arm64-project-open-evidence
+          path: work/load-bench/evidence
+          retention-days: 14
