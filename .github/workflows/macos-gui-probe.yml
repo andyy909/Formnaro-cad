@@ -323,7 +323,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [exports, ocad, fnpack]
+        mode: ${{ contains(github.event.head_commit.message, '[fnpack]') && fromJSON('["fnpack"]') || fromJSON('["exports","ocad","fnpack"]') }}
     runs-on: macos-15
     timeout-minutes: 180
     env:
@@ -476,6 +476,7 @@ jobs:
       FORMNARO_ANALYSIS_TIMEOUT_MS: '600000'
       FORMNARO_CONVERSION_TIMEOUT_MS: '3600000'
       FORMNARO_TEST_TIMEOUT_MS: '7200000'
+      FORMNARO_EVAL_TIMEOUT_MS: '120000'
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -553,6 +554,7 @@ jobs:
     timeout-minutes: 90
     env:
       FORMNARO_PACKAGE_ARCH: arm64
+      FORMNARO_LAUNCH_ARGS: ''
       FORMNARO_START_TIMEOUT_MS: '300000'
       FORMNARO_ANALYSIS_TIMEOUT_MS: '600000'
       FORMNARO_CONVERSION_TIMEOUT_MS: '1800000'

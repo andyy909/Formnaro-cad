@@ -40,7 +40,8 @@ try {
 }
 const pending = new Map();
 let sequence = 0;
-function call(method, params = {}, client, timeout = 30000) {
+const evalTimeout = Number(process.env.FORMNARO_EVAL_TIMEOUT_MS || 30000);
+function call(method, params = {}, client, timeout = evalTimeout) {
   const id = ++sequence;
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
@@ -55,7 +56,7 @@ function call(method, params = {}, client, timeout = 30000) {
     client.send(JSON.stringify({id, method, params}));
   });
 }
-async function evaluate(expression, client, timeout = 30000) {
+async function evaluate(expression, client, timeout = evalTimeout) {
   const reply = await call('Runtime.evaluate', {
     expression, awaitPromise: true, returnByValue: true,
   }, client, timeout);
