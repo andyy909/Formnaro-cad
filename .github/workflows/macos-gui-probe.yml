@@ -197,10 +197,12 @@ jobs:
     name: Package runtime, recovery and UI conversion under Rosetta
     if: ${{ contains(github.event.head_commit.message, '[full]') }}
     runs-on: macos-15
-    timeout-minutes: 150
+    timeout-minutes: 90
     env:
       FORMNARO_PACKAGE_ARCH: x64
       FORMNARO_LAUNCH_ARGS: ''
+      FORMNARO_TEST_TIMEOUT_MS: '5400000'
+      FORMNARO_ANALYSIS_TIMEOUT_MS: '600000'
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -270,14 +272,20 @@ jobs:
           retention-days: 14
           path: work/rosetta-runtime/**
 
-  rosetta-exports:
-    name: Eight export formats and project roundtrips under Rosetta
+  rosetta-project:
+    name: ${{ matrix.mode }} under Rosetta
     if: ${{ contains(github.event.head_commit.message, '[full]') }}
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [exports, ocad, fnpack]
     runs-on: macos-15
-    timeout-minutes: 150
+    timeout-minutes: 180
     env:
       FORMNARO_PACKAGE_ARCH: x64
       FORMNARO_LAUNCH_ARGS: ''
+      FORMNARO_TEST_TIMEOUT_MS: '7200000'
+      MODE: ${{ matrix.mode }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -313,14 +321,18 @@ jobs:
           test -d "$package"
           echo "PACKAGE=$package" >> "$GITHUB_ENV"
           lipo -archs "$package/Formnaro.app/Contents/MacOS/Formnaro"
-      - name: Compile the AppKit save and open drivers
+      - name: Compile the AppKit save and open drivers for the translated app
         run: |
           mkdir -p work/rosetta-driver
           node_include="$(dirname "$(dirname "$(command -v node)")")/include/node"
-          xcrun clang -bundle -undefined dynamic_lookup -fobjc-arc -framework AppKit \
+          # The driver is loaded inside the x86_64 app process under Rosetta.
+          xcrun clang -arch x86_64 -bundle -undefined dynamic_lookup -fobjc-arc -framework AppKit \
             -I "$node_include" scripts/test-macos-save-panel.m -o work/rosetta-driver/save-panel.node
-          xcrun clang -bundle -undefined dynamic_lookup -fobjc-arc -framework AppKit \
+          xcrun clang -arch x86_64 -bundle -undefined dynamic_lookup -fobjc-arc -framework AppKit \
             -I "$node_include" scripts/test-macos-open-panel.m -o work/rosetta-driver/open-panel.node
+          codesign --force --sign - work/rosetta-driver/save-panel.node
+          codesign --force --sign - work/rosetta-driver/open-panel.node
+          file work/rosetta-driver/save-panel.node
       - name: Prepare the native UI test target
         run: |
           ruby -rxcodeproj -e '' || gem install --user-install xcodeproj --no-document
@@ -330,6 +342,7 @@ jobs:
           app_path="$PACKAGE/Formnaro.app"
           ruby scripts/macos-save-panel-ui/create-project.rb "$ui_dir" "$app_path"
       - name: Eight export formats, native dialogs and STEP assembly
+        if: matrix.mode == 'exports'
         continue-on-error: true
         run: |
           node scripts/test-macos-r1-runtime.mjs \
@@ -338,6 +351,7 @@ jobs:
             work/rosetta-driver/ui/SavePanel.xcodeproj \
             work/rosetta-driver/ui
       - name: .ocad save, restart and reopen
+        if: matrix.mode == 'ocad'
         continue-on-error: true
         run: |
           node scripts/test-macos-r1-project-roundtrip.mjs \
@@ -348,6 +362,7 @@ jobs:
             work/rosetta-driver/ui \
             ocad
       - name: .fnpack save, restart and reopen
+        if: matrix.mode == 'fnpack'
         continue-on-error: true
         run: |
           node scripts/test-macos-r1-project-roundtrip.mjs \
@@ -357,20 +372,17 @@ jobs:
             work/rosetta-driver/ui/SavePanel.xcodeproj \
             work/rosetta-driver/ui \
             fnpack
-      - name: Summarize export results
+      - name: Summarize result
         if: always()
         run: |
           node -e '
             const fs=require("node:fs");
-            const files=["rosetta-exports/result.json","rosetta-ocad/result.json","rosetta-fnpack/result.json"];
-            let failed=false;
-            for(const file of files){
-              let value={ok:false,error:"missing"};
-              try{value=JSON.parse(fs.readFileSync("work/"+file,"utf8"));}catch(error){value={ok:false,error:error.message};}
-              console.log(file+": "+(value.ok?"ok":"FAILED"+(value.error?" - "+value.error:"")));
-              if(!value.ok)failed=true;
-            }
-            if(failed)process.exitCode=1;
+            const dirs={exports:"rosetta-exports",ocad:"rosetta-ocad",fnpack:"rosetta-fnpack"};
+            const dir=dirs[process.env.MODE];
+            let value={ok:false,error:"missing"};
+            try{value=JSON.parse(fs.readFileSync("work/"+dir+"/result.json","utf8"));}catch(error){value={ok:false,error:error.message};}
+            console.log(process.env.MODE+": "+(value.ok?"ok":"FAILED"+(value.error?" - "+value.error:"")));
+            if(!value.ok)process.exitCode=1;
           '
       - name: Export native screenshots
         if: always()
@@ -380,16 +392,14 @@ jobs:
             name="$(basename "$bundle" .xcresult)"
             xcrun xcresulttool export attachments --path "$bundle" --output-path "work/rosetta-evidence/$name" || true
           done
-      - name: Upload export evidence
+      - name: Upload evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: rosetta-export-evidence
+          name: rosetta-${{ matrix.mode }}-evidence
           if-no-files-found: ignore
           retention-days: 14
           path: |
-            work/rosetta-exports/**
-            work/rosetta-ocad/**
-            work/rosetta-fnpack/**
+            work/rosetta-${{ matrix.mode }}/**
             work/rosetta-evidence/**
             work/rosetta-driver/ui/ui-result*.xcresult

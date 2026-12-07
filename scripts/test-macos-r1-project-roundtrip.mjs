@@ -29,6 +29,10 @@ await mkdir(resultDir, { recursive: true });
 const bundleName = path.basename(bundleDir);
 const resources = path.join(bundleDir, 'Formnaro.app/Contents/Resources');
 const profile = path.join(process.env.HOME, 'Library', 'Application Support', 'offlinecad');
+setTimeout(() => {
+  console.error('Formnaro test watchdog expired');
+  process.exit(1);
+}, Number(process.env.FORMNARO_TEST_TIMEOUT_MS || 3600000)).unref();
 const report = { ok: false, mode, platform: process.platform, architecture: process.arch, checks: {} };
 const checks = report.checks;
 const saveReport = () => writeFile(path.join(resultDir, 'result.json'), JSON.stringify(report, null, 2));

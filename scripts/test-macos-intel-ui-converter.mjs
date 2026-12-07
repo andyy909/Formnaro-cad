@@ -20,6 +20,10 @@ const profile = path.join(process.env.HOME, 'Library', 'Application Support', 'o
 await rm(profile, {recursive: true, force: true});
 await mkdir(profile, {recursive: true});
 const logFile = path.join(resultDir, 'Formnaro-ui-converter.log');
+setTimeout(() => {
+  console.error('Formnaro test watchdog expired');
+  process.exit(1);
+}, Number(process.env.FORMNARO_TEST_TIMEOUT_MS || 3600000)).unref();
 const report = {ok: false, checks: {}, platform: process.platform, arch: process.arch,
   path: '/usr/bin:/bin:/usr/sbin:/sbin'};
 const handle = await open(logFile, 'w');
@@ -131,7 +135,8 @@ try {
   })()`, socket, 30000);
   assert.equal(opened.route, true);
   report.checks.route = opened.usedButton ? 'file-actions STL to STEP button' : 'Functions action';
-  await waitFor(() => evaluate("window.__cadTest.functionsUI.state()?.regions > 0 && !window.__cadTest.functionsUI.state()?.busy", socket), 120000, 'the converter analysis');
+  await waitFor(() => evaluate("window.__cadTest.functionsUI.state()?.regions > 0 && !window.__cadTest.functionsUI.state()?.busy", socket),
+    Number(process.env.FORMNARO_ANALYSIS_TIMEOUT_MS || 120000), 'the converter analysis');
   report.checks.analysis = await evaluate('window.__cadTest.functionsUI.state()', socket);
   await evaluate("document.getElementById('converter-run').click()", socket);
   await waitFor(() => evaluate("window.__cadTest.functionsUI.state()?.hasResult && !window.__cadTest.functionsUI.state()?.busy", socket), 600000, 'the packaged conversion');

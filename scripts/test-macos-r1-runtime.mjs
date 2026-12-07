@@ -18,6 +18,10 @@ const executable = path.join(bundleDir, 'Formnaro.app/Contents/MacOS/Formnaro');
 const filename = 'schraeggetriebe-6zu1.ocad';
 const stepFile = 'Antriebswelle.step';
 const log = path.join(resultDir, 'Formnaro-start.log');
+setTimeout(() => {
+  console.error('Formnaro test watchdog expired');
+  process.exit(1);
+}, Number(process.env.FORMNARO_TEST_TIMEOUT_MS || 3600000)).unref();
 const report = { ok: false, platform: process.platform, architecture: process.arch, checks: {} };
 const checks = report.checks;
 const saveReport = () => writeFile(path.join(resultDir, 'result.json'), JSON.stringify(report, null, 2));
