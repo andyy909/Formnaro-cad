@@ -1,0 +1,25 @@
+FORMNARO: ERSTSTART AUF DEM MAC
+
+1. Passendes Testpaket wählen: arm64 (r91) für Apple Silicon, x64 (r92) für Intel.
+   Prüfsumme mit der beigefügten SHA-256-Datei vergleichen:
+   shasum -a 256 -c "<Name der ZIP>.sha256"
+   Die Prüfsummendatei bezieht sich auf die ZIP mit dieser Anleitung.
+
+2. Die ZIP im Finder entpacken. Im entpackten Programmordner Formnaro.app öffnen.
+   Diese Testversion ist nicht mit einer Apple Developer ID signiert und nicht
+   von Apple notarisiert. Beim ersten Start kann macOS deshalb den Start blockieren.
+   Der Wortlaut der Warnung hängt von der macOS-Version ab. Das ist ein macOS-Dialog,
+   keine Meldung von Formnaro. Zur Orientierung: https://support.apple.com/de-de/102445
+
+3. Nur wenn du dieses Testpaket aus einer vertrauenswürdigen Quelle erhalten hast
+   und die Prüfsumme stimmt: Systemeinstellungen → Datenschutz & Sicherheit.
+   Unten bei der Meldung für Formnaro auf „Dennoch öffnen“ klicken und gezielt für
+   diese App bestätigen. Die Option erscheint ggf. erst nach dem ersten Startversuch.
+   Nicht fortfahren bei einer Schadsoftware-Warnung, beschädigtem Paket,
+   nicht passender Prüfsumme oder einer Sperre durch die IT. Keine globalen
+   Sicherheitseinstellungen ändern.
+
+4. In Formnaro „Öffnen“ wählen und TEST/schraeggetriebe-6zu1.ocad aus der
+   entpackten ZIP laden. Vollständig sichtbar und drehbar? Erwartet werden
+   10 Teile, 3 Gelenke und 2 Kopplungen. Ersten Lauf und drei Wiederholungen
+   notieren, zusammen mit Mac-Modell, Chip und macOS-Version.

@@ -1,0 +1,101 @@
+name: macOS first-open test packages
+on:
+  push:
+    branches: [macos-native-load-test-c82df50]
+    paths:
+      - .github/workflows/macos-first-open.yml
+permissions:
+  contents: read
+  actions: read
+jobs:
+  inspect:
+    if: github.ref_name == 'macos-native-load-test-c82df50'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            arch: arm64
+            machine: arm64
+            rev: r91
+            run: '47802150667'
+            artifact: '16053302249'
+          - runner: macos-15-intel
+            arch: x64
+            machine: x86_64
+            rev: r92
+            run: '47802156418'
+            artifact: '16053765810'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    env:
+      ARCH: ${{ matrix.arch }}
+      NATIVE: ${{ matrix.machine }}
+      REVISION: ${{ matrix.rev }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version-file: .node-version
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          artifact-ids: ${{ matrix.artifact }}
+          run-id: ${{ matrix.run }}
+          github-token: ${{ github.token }}
+          merge-multiple: true
+          path: work/first-open/input
+      - name: Reproduce, verify and extract the deliverable
+        run: |
+          test "$(uname -m)" = "$NATIVE"
+          sw_vers
+          d=work/first-open
+          name="Formnaro-v0.157.1-$REVISION-macOS-$ARCH"
+          src="$(find "$d/input" -type f -name "$name.zip")"
+          test -f "$src"
+          python3 scripts/pack-macos-first-open.py "$src" "$d/$name-mit-Ladezeittest-und-Erststart.zip" scripts/macos-first-open-de.txt "$ARCH"
+          grep " $name-mit-Ladezeittest-und-Erststart.zip$" scripts/macos-first-open.sha256 | (cd "$d"; shasum -a 256 -c)
+          ditto -x -k "$d/$name-mit-Ladezeittest-und-Erststart.zip" "$d/package"
+          cmp scripts/macos-first-open-de.txt "$d/package/START-HIER-macOS.txt"
+          test "$(lipo -archs "$d/package/$name/Formnaro.app/Contents/MacOS/Formnaro")" = "$NATIVE"
+      - name: Launch app and try the package's external test project
+        run: |
+          d=work/first-open
+          node scripts/test-macos-first-open.mjs \
+            "$d/package/Formnaro-v0.157.1-$REVISION-macOS-$ARCH" "$d/package/TEST/schraeggetriebe-6zu1.ocad" "$d/evidence" "$REVISION"
+      - name: Assess Gatekeeper and observe isolated quarantined first launch
+        if: always()
+        run: |
+          d=work/first-open
+          p="$PWD/$d/package/Formnaro-v0.157.1-$REVISION-macOS-$ARCH/Formnaro.app"
+          if ! test -d "$p"; then exit 0; fi
+          mkdir -p "$d/evidence"
+          name="$RUNNER_TEMP/first-open-$REVISION"
+          mkdir -p "$name"
+          copy="$name/Formnaro.app"
+          ditto "$p" "$copy"
+          {
+            sw_vers
+            spctl --status
+            codesign -dv --verbose=4 "$copy"
+            syspolicy_check distribution "$copy"
+            echo "syspolicy_check=$?"
+            spctl --assess --type execute --verbose=4 "$copy"
+            echo "spctl_assess=$?"
+          } > "$d/evidence/gatekeeper.txt" 2>&1 || true
+          cat "$d/evidence/gatekeeper.txt"
+          uuid="$(uuidgen)"
+          xattr -w com.apple.quarantine "0083;$(printf %x "$(date +%s)");Safari;$uuid" "$copy"
+          xattr -p com.apple.quarantine "$copy" >> "$d/evidence/gatekeeper.txt"
+          (open -n "$copy" --args --formnaro-diagnostics > "$d/evidence/launchservices.txt" 2>&1; echo "open=$?" >> "$d/evidence/launchservices.txt") &
+          sleep 12
+          screencapture -x "$d/evidence/first-open-desktop.png" || true
+          cat "$d/evidence/launchservices.txt" || true
+      - name: Upload verification logs and screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: macOS-first-open-${{ matrix.rev }}
+          path: work/first-open/evidence
+          retention-days: 14
