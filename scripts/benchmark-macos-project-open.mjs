@@ -111,14 +111,26 @@ async function measure(bundle, revision, index) {
     const loaded = await shot();
     assert.notEqual(loaded, empty, 'Viewport screenshot unchanged after load');
     await writeFile(path.join(evidence, index + '-' + revision + '.png'), Buffer.from(loaded, 'base64'));
-    return { revision, gpu, ...measurement };
+    const sample = { revision, gpu, ...measurement };
+    console.log('Measured', JSON.stringify(sample));
+    return sample;
   } finally {
     page?.close();
-    main?.close();
-    if (child.pid && child.exitCode === null && child.signalCode === null) {
-      try { process.kill(-child.pid, 'SIGTERM'); } catch (error) { if (error.code !== 'ESRCH') throw error; }
-      await wait(() => child.exitCode !== null || child.signalCode !== null, 10000, 'app exit');
-    }
+    const exited = () => child.exitCode !== null || child.signalCode !== null;
+    if (child.pid && !exited()) {
+      // Only the isolated runner app is under test. Stop it through Electron
+      // before signalling helpers, or Chromium may restart them during teardown.
+      try {
+        await main?.evaluate("setTimeout(() => process.getBuiltinModule('module').createRequire(process.execPath)('electron').app.exit(0), 50); true", 3000);
+        await wait(exited, 8000, 'Electron app exit');
+      } catch {
+        if (!exited()) {
+          console.warn('Force-stopping isolated benchmark process group', child.pid);
+          try { process.kill(-child.pid, 'SIGKILL'); } catch (error) { if (error.code !== 'ESRCH') throw error; }
+          await wait(exited, 8000, 'isolated app termination');
+        }
+      } finally { main?.close(); }
+    } else { main?.close(); }
     await delay(1500);
   }
 }
