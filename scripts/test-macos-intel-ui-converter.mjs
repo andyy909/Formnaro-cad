@@ -170,6 +170,11 @@ try {
 } catch (error) {
   report.error = error.stack;
   process.exitCode = 1;
+  try {
+    report.checks.stateAtError = await evaluate('window.__cadTest.functionsUI.state()', socket, 20000);
+    report.checks.statusAtError = await evaluate("document.getElementById('converter-status')?.textContent ?? ''", socket, 20000);
+    report.checks.toastAtError = await evaluate("document.querySelector('.toast')?.textContent ?? ''", socket, 20000);
+  } catch {}
 } finally {
   socket?.close();
   inspector?.close();

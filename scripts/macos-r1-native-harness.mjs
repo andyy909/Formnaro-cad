@@ -9,6 +9,9 @@ import { setTimeout as delay } from 'node:timers/promises';
 import path from 'node:path';
 import { gpuArguments } from './macos-gpu-args.mjs';
 
+// A translated (Rosetta) run needs a larger budget for long evaluations.
+const evalTimeout = Number(process.env.FORMNARO_EVAL_TIMEOUT_MS || 30000);
+
 export async function waitFor(probe, timeout, description) {
   const end = Date.now() + timeout;
   do {
@@ -41,7 +44,7 @@ export async function connectDebugger(url) {
       );
     }
   });
-  function send(method, params = {}, timeout = 30000) {
+  function send(method, params = {}, timeout = evalTimeout) {
     const id = ++sequence;
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
@@ -56,7 +59,7 @@ export async function connectDebugger(url) {
       socket.send(JSON.stringify({ id, method, params }));
     });
   }
-  async function evaluate(expression, timeout = 30000) {
+  async function evaluate(expression, timeout = evalTimeout) {
     const reply = await send(
       'Runtime.evaluate',
       { expression, awaitPromise: true, returnByValue: true },
