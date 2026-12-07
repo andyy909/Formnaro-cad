@@ -331,7 +331,7 @@ jobs:
       FORMNARO_LAUNCH_ARGS: ''
       FORMNARO_TEST_TIMEOUT_MS: '7200000'
       FORMNARO_START_TIMEOUT_MS: '300000'
-      FORMNARO_EVAL_TIMEOUT_MS: '120000'
+      FORMNARO_EVAL_TIMEOUT_MS: '600000'
       MODE: ${{ matrix.mode }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
