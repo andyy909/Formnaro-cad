@@ -7,7 +7,7 @@
 <p align="center">
   <a href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.0-r2/Formnaro-v0.157.0-r2-Windows.zip"><img src="https://img.shields.io/badge/F%C3%BCr_Windows_laden-0.157.0--r2-C8892B?style=for-the-badge&logo=windows&logoColor=white&labelColor=1D2329" alt="Formnaro 0.157.0-r2 für Windows laden"></a>
   <a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.1-r12"><img src="https://img.shields.io/badge/Linux--Vorabversion-Build_12-3B6C5B?style=for-the-badge&logo=linux&logoColor=white&labelColor=1D2329" alt="Formnaro Linux Build 12 – Vorabversion"></a>
-  <a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.1-macos-r91-r92-test"><img src="https://img.shields.io/badge/macOS--Testversionen-ARM64%20%7C%20Intel-505C78?style=for-the-badge&logo=apple&logoColor=white&labelColor=1D2329" alt="Formnaro macOS-Testversionen für Apple Silicon und Intel"></a>
+  <a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.1-macos-r9103-r9202-test"><img src="https://img.shields.io/badge/macOS--Testversionen-ARM64%20%7C%20Intel-505C78?style=for-the-badge&logo=apple&logoColor=white&labelColor=1D2329" alt="Formnaro macOS-Testversionen für Apple Silicon und Intel"></a>
   <a href="https://github.com/andyy909/Formnaro-Android/releases/tag/v0.6.0-r4"><img src="https://img.shields.io/badge/Android--Tablet-0.6.0--r4-2F5D8C?style=for-the-badge&logo=android&logoColor=white&labelColor=1D2329" alt="Formnaro CAD 0.6.0-r4 für Android"></a>
 </p>
 
@@ -43,7 +43,7 @@ Formnaro ist portabel für **Windows x64** und als Vorabversion für **Linux x64
 | --- | --- | --- |
 | **0.157.0-r2** · regulär | STEP-Baugruppen, schnellere CAD-Anzeige und portabler KI-Erststart | **[Windows x64 ZIP](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.0-r2/Formnaro-v0.157.0-r2-Windows.zip)** · [Versionshinweise](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.0-r2) · [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.0-r2/SHA256SUMS.txt) |
 | **0.157.1 · Linux Build 12** · Vorabversion | Debian 13 (x86-64), verbesserte Projektwiederherstellung und schnellerer STEP-Export der Getriebe-Antriebswelle | **[Linux x64 .tar.gz](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r12/Formnaro-v0.157.1-r12-Linux-x64.tar.gz)** · [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r12/Formnaro-v0.157.1-r12-Linux-x64.tar.gz.sha256) · [Debian-13-Startanleitung](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r12/Formnaro-Linux-Build-12-Start-Debian-13.md) · [Versionshinweise](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.1-r12) |
-| **0.157.1 · macOS r91/r92** · Testversion | Apple Silicon (ARM64), Intel (x64) | [Mac-Download wählen](#macos) |
+| **0.157.1 · macOS r9103/r9202** · Testversion | Apple Silicon (ARM64), Intel (x64) | [Mac-Download wählen](#macos) |
 | **Android 0.6.0-r4** · neuer Signaturschlüssel | Agentenchat mit Formnaro für Windows; Dunkelmodus bei Neuinstallation | [Versionshinweise und Download](https://github.com/andyy909/Formnaro-Android/releases/tag/v0.6.0-r4) |
 
 **Android-Update:** 0.6.0-r4 ist mit einem neuen Schlüssel signiert. Für den Umstieg von einer früheren Installation sehen die [Versionshinweise](https://github.com/andyy909/Formnaro-Android/releases/tag/v0.6.0-r4) ab Android 13 eine separate Brücken-APK vor; die reguläre r4-APK ist nicht diese Brücke.
@@ -59,14 +59,14 @@ Das Windows-ZIP vollständig in einen beschreibbaren Ordner entpacken und **Form
 
 | Version | Download | Prüfsumme |
 | --- | --- | --- |
-| **Apple Silicon (ARM64) · r91** | [ZIP laden](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-macos-r91-r92-test/Formnaro-v0.157.1-r91-macOS-arm64-mit-Langzeittest.zip) | [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-macos-r91-r92-test/Formnaro-v0.157.1-r91-macOS-arm64-mit-Langzeittest.zip.sha256) |
-| **Intel (x64) · r92** | [ZIP laden](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-macos-r91-r92-test/Formnaro-v0.157.1-r92-macOS-x64-mit-Langzeittest.zip) | [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-macos-r91-r92-test/Formnaro-v0.157.1-r92-macOS-x64-mit-Langzeittest.zip.sha256) |
+| **Apple Silicon (ARM64) · r9103** | [ZIP laden](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-macos-r9103-r9202-test/Formnaro-v0.157.1-r9103-macOS-arm64-mit-Test.zip) | [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-macos-r9103-r9202-test/Formnaro-v0.157.1-r9103-macOS-arm64-mit-Test.zip.sha256) |
+| **Intel (x64) · r9202** | [ZIP laden](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-macos-r9103-r9202-test/Formnaro-v0.157.1-r9202-macOS-x64-mit-Test.zip) | [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-macos-r9103-r9202-test/Formnaro-v0.157.1-r9202-macOS-x64-mit-Test.zip.sha256) |
 
-Jede ZIP enthält das Programm, den Teststarter und eine GIF-Anleitung. Vollständig entpacken und Formnaro.app im Finder öffnen. Die Apps sind nicht mit Apple Developer ID signiert oder notarisiert. Tests auf echten Macs stehen noch aus.
+Jede ZIP enthält das Programm, den Teststarter und eine GIF-Anleitung. Vollständig entpacken und Formnaro.app im Finder öffnen. Die Apps sind nicht mit Apple Developer ID signiert oder notarisiert. Auf einem Mac mini M4 starteten nach individueller macOS-Freigabe r9103 nativ und r9202 unter Rosetta. Beide zeigten alle 10 Objekte des Beispielgetriebes. Der Test auf einem echten Intel-Mac steht noch aus.
 
 </details>
 
-[GitHub-Vorabversion und Hinweise](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.1-macos-r91-r92-test)
+[GitHub-Vorabversion und Hinweise](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.1-macos-r9103-r9202-test)
 
 <details>
 <summary><b>Quellarchive</b></summary>
