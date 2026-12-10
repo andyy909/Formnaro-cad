@@ -16,7 +16,7 @@ Anwenderdokumentation für die portable Windows-Ausgabe: Bedienwege, Werkzeuge, 
 
 | Dokument | Einordnung |
 | --- | --- |
-| [AKTUELLER-STAND.md](AKTUELLER-STAND.md) | Reguläre Ausgabe und Windows Nightly mit Download, Prüfsummen, Quellen und Prüfstatus. |
+| [AKTUELLER-STAND.md](AKTUELLER-STAND.md) | Reguläre Windows-Ausgabe und Testversion mit Download, Quellen und Prüfstatus. |
 | [ARBEITSGESCHWINDIGKEIT.md](ARBEITSGESCHWINDIGKEIT.md) | Bedienhinweise zu den Geschwindigkeitsverbesserungen ab 0.80.0 bei Skizzen, Netzauswahl und Ansicht. |
 | [AUSHOEHLEN.md](AUSHOEHLEN.md) | Aushöhlen geschlossener Netzkörper mit Wandstärke, Auflösung und Ablauföffnungen (Paket 26). |
 | [AUSTAUSCHFORMATE-3MF-GLB-GLTF.md](AUSTAUSCHFORMATE-3MF-GLB-GLTF.md) | Import und Weitergabe von 3MF, GLB und glTF mit Farben, Einheiten und Anordnung. |
@@ -105,7 +105,7 @@ Die erfassten Tests und ihre Ausführungsarten stehen im [Testmanifest](../tests
 | [FNPACK-FORMAT.md](FNPACK-FORMAT.md) | Dateispezifikation des lokalen Paketformats `.fnpack` Version 1. |
 | [LIZENZ-MIT.md](LIZENZ-MIT.md) | MIT-Lizenzierung des eigenen Anwendungscodes einschließlich der Mini-Quellen. |
 | [PORTABLE-PAKETE.md](PORTABLE-PAKETE.md) | Englische Vorgabe, portable Windows-ZIPs und Quellarchive getrennt zu veröffentlichen. |
-| [PROJEKTKONTEXT.md](PROJEKTKONTEXT.md) | Technischer Projektkontext mit Versions-, Test- und Architekturverlauf. |
+| [PROJEKTKONTEXT.md](PROJEKTKONTEXT.md) | Aktueller technischer Projektkontext mit geltenden Regeln, Architektur und Link zur Historie. |
 | [README.md](README.md) | Dieser Wegweiser: deutsche Übersicht aller Markdown-Dokumente unter `docs/` in vier Abschnitten. |
 | [UEBUNGSMODUS-FUNKTIONSTESTS.md](UEBUNGSMODUS-FUNKTIONSTESTS.md) | Spezifikation der 30 Übungsfunktionen für den KI-Übungsmodus (Stand 06.11.2026). |
 | [WARTBARKEIT-PHASE2.md](WARTBARKEIT-PHASE2.md) | Abgeschlossene Wartbarkeitsphase 2 zu Abhängigkeiten und Altlasten samt Prüfständen. |

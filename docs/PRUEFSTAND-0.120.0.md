@@ -4,7 +4,7 @@ Stand 29.10.2026. Die Veröffentlichung umfasst die aktuellen Entwicklungsquelle
 
 ## Inhalt
 
-Mitwachsende Bohrungen auf nativen Quadern, ursprünglich kreisrunden Zylinderquellen und begrenzten STEP-Prismen; explizite Überführung einfacher alter Bohrgruppen; gemeinsame Neuzuordnung erhaltener Bohrungsflächen mit aktuellen Projektparametern und Varianten. Verknüpfte Körper-/Bohrungsmuster und direkte Skizzenbedienung gehören ebenfalls zum Entwicklungsstand. Außerdem enthalten sind die bereits lokal entwickelten Änderungen an großen Netzprojekten, Spracheingabe, KI-Kontextbudget und getrenntem Übungsmodus. Der genaue Funktionsumfang und seine Grenzen stehen im [Umsetzungsstand](ALLTAGSAUSBAU-UMSETZUNGSSTAND.md) und im [technischen Projektkontext](PROJEKTKONTEXT.md).
+Mitwachsende Bohrungen auf nativen Quadern, ursprünglich kreisrunden Zylinderquellen und begrenzten STEP-Prismen; explizite Überführung einfacher alter Bohrgruppen; gemeinsame Neuzuordnung erhaltener Bohrungsflächen mit aktuellen Projektparametern und Varianten. Verknüpfte Körper-/Bohrungsmuster und direkte Skizzenbedienung gehören ebenfalls zum Entwicklungsstand. Außerdem enthalten sind die bereits lokal entwickelten Änderungen an großen Netzprojekten, Spracheingabe, KI-Kontextbudget und getrenntem Übungsmodus. Der genaue Funktionsumfang und seine Grenzen stehen im [Umsetzungsstand](ALLTAGSAUSBAU-UMSETZUNGSSTAND.md) und im [früheren technischen Projektkontext](https://github.com/andyy909/Formnaro-cad/blob/18069b5f17d3e5afc31afc6d10422473e9060ae9/docs/PROJEKTKONTEXT.md).
 
 ## Nachweise
 

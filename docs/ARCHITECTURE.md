@@ -21,4 +21,4 @@ The Parts & Material panel edits existing component definitions through the nati
 
 The former SolidCraft integration is documented under [parametric](../parametric) for older saved projects.
 
-For dated development and verification notes, see the [technical project history](PROJEKTKONTEXT.md). For the portable Windows package, see the [current release](AKTUELLER-STAND.md).
+The [technical project context](PROJEKTKONTEXT.md) summarises the active contracts and links to the archived development history. For the portable Windows package, see the [current releases](AKTUELLER-STAND.md).
