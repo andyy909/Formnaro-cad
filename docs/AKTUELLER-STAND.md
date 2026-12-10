@@ -1,23 +1,28 @@
-# Öffentliche Windows-Ausgabe / Public Windows release
+# Öffentliche Windows-Ausgaben / Public Windows releases
 
-## Formnaro 0.157.0-r2
+| Ausgabe / Release | Download und Prüfung / Download and verification |
+| --- | --- |
+| **0.157.1-r4** · Regulär / Stable | [Windows x64 ZIP](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r4/Formnaro-v0.157.1-r4-Windows.zip) · [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r4/SHA256SUMS.txt) · [Abnahme / Validation](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r4/Abnahmebericht.md) · [Versionshinweise / Release notes](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.1-r4) |
+| **0.157.1-r5** · Testversion / Test build | [Windows x64 ZIP](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r5/Formnaro-v0.157.1-r5-Windows.zip) · [Versionshinweise / Release notes](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.1-r5) |
 
-[GitHub Release](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.0-r2) · [Windows x64 ZIP](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.0-r2/Formnaro-v0.157.0-r2-Windows.zip) · [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.0-r2/SHA256SUMS.txt) · [Abnahme / Validation](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.0-r2/Abnahmebericht.md)
+## Deutsch
 
-### Deutsch
+Die reguläre Ausgabe r4 öffnet einen FNPACK-Schraubstock mit gekoppelter Spindel und beweglicher Backe. Eigenständige Text-STEP-Dateien bis 64 MiB lassen sich importieren und exportieren. STEP-Baugruppen behalten Hierarchie und Teilnamen. Beim erneuten Berechnen der CAD-Anzeige verwirft Formnaro veraltete Anzeigedaten.
 
-Formnaro kann STEP-Baugruppen mit Struktur und wiederverwendeten Teilen importieren und exportieren. Die vereinfachte CAD-Anzeige erleichtert die Arbeit an großen Baugruppen. Exakte Geometrie, Gewinde und Teilnamen bleiben im Projekt erhalten. Beim Umgruppieren schützt Formnaro vorhandene Gelenkbezüge. Der direkte STL-Import und das Schließen nach manueller Projektspeicherung wurden korrigiert.
+Das vollständige Windows-ZIP in einen beschreibbaren Ordner entpacken und den Startanweisungen der gewählten Ausgabe folgen. FreeCAD und Python sind enthalten.
 
-Der portable KI-Erststart unterstützt ein lokales Qwen-Modell, eigene GGUF-Textmodelle, die Browseranmeldung und den Betrieb ohne KI. Das KI-Labor wertet eigene Benchmark-Läufe aus.
+## English
 
-Das vollständige Windows-ZIP in einen beschreibbaren Ordner entpacken und **Formnaro starten** öffnen. FreeCAD, Python und der STL-Konverter sind enthalten. Die Windows-EXE ist unsigniert.
+The stable r4 release opens a FNPACK vise with a coupled spindle and a moving jaw. It can import and export standalone text STEP files up to 64 MiB. STEP assemblies retain their hierarchy and part names. Retrying a CAD display job discards stale display data.
 
-### English
+Extract the complete Windows ZIP to a writable folder and follow the startup instructions for your chosen release. FreeCAD and Python are bundled.
 
-Formnaro can import and export structured STEP assemblies with shared components. A simplified CAD display helps when working on large assemblies. The project retains exact geometry, threads and part names. Regrouping protects existing joint references. Direct STL import and closing after a manual project save received fixes.
+## Quellen für r4 / r4 sources
 
-The portable AI setup supports a local Qwen model, your own GGUF text models, browser sign-in and working without AI. AI Lab evaluates benchmark results from your own runs.
+[Formnaro](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r4/Formnaro-Quellcode-v0.157.1-r4.zip) · [CAD-Kern / CAD kernel](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r4/Formnaro-CAD-Quellen.zip) · [FreeCAD 1.1.4](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r4/Formnaro-FreeCAD-Quellen-1.1.4.zip)
 
-Extract the complete Windows ZIP to a writable folder and open **Formnaro starten**. FreeCAD, Python and the STL converter are included. The Windows executable is unsigned.
+## Quellen für r5 / r5 sources
 
-[Formnaro-Quellcode / Application source](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.0-r2/Formnaro-Quellcode-v0.157.0-r2.zip) · [CAD-Kern / CAD kernel](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.0-r2/Formnaro-CAD-Quellen.zip) · [FreeCAD 1.1.4](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.0-r2/Formnaro-FreeCAD-Quellen-1.1.4.zip) · [Frühere Ausgaben / Previous releases](https://github.com/andyy909/Formnaro-cad/releases)
+[Formnaro](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r5/Formnaro-Quellcode-v0.157.1-r5.zip) · [CAD-Kern / CAD kernel](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r5/Formnaro-CAD-Quellen.zip) · [FreeCAD 1.1.4](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r5/Formnaro-FreeCAD-Quellen-1.1.4.zip) · [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r5/SHA256SUMS.txt)
+
+[Frühere Ausgaben / Previous releases](https://github.com/andyy909/Formnaro-cad/releases)

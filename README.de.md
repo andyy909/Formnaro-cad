@@ -5,10 +5,10 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.0-r2/Formnaro-v0.157.0-r2-Windows.zip"><img src="https://img.shields.io/badge/F%C3%BCr_Windows_laden-0.157.0--r2-C8892B?style=for-the-badge&logo=windows&logoColor=white&labelColor=1D2329" alt="Formnaro 0.157.0-r2 für Windows laden"></a>
+  <a href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r4/Formnaro-v0.157.1-r4-Windows.zip"><img src="https://img.shields.io/badge/F%C3%BCr_Windows_laden-0.157.1--r4-C8892B?style=for-the-badge&logo=windows&logoColor=white&labelColor=1D2329" alt="Formnaro 0.157.1-r4 für Windows laden"></a>
   <a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.1-r12"><img src="https://img.shields.io/badge/Linux--Vorabversion-Build_12-3B6C5B?style=for-the-badge&logo=linux&logoColor=white&labelColor=1D2329" alt="Formnaro Linux Build 12 – Vorabversion"></a>
   <a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.1-macos-r9103-r9202-test"><img src="https://img.shields.io/badge/macOS--Testversionen-ARM64%20%7C%20Intel-505C78?style=for-the-badge&logo=apple&logoColor=white&labelColor=1D2329" alt="Formnaro macOS-Testversionen für Apple Silicon und Intel"></a>
-  <a href="https://github.com/andyy909/Formnaro-Android/releases/tag/v0.6.0-r4"><img src="https://img.shields.io/badge/Android--Tablet-0.6.0--r4-2F5D8C?style=for-the-badge&logo=android&logoColor=white&labelColor=1D2329" alt="Formnaro CAD 0.6.0-r4 für Android"></a>
+  <a href="https://github.com/andyy909/Formnaro-Android/releases/tag/v0.7.0"><img src="https://img.shields.io/badge/Android--Tablet-0.7.0-2F5D8C?style=for-the-badge&logo=android&logoColor=white&labelColor=1D2329" alt="Formnaro CAD 0.7.0 für Android"></a>
 </p>
 
 <p align="center">
@@ -41,12 +41,13 @@ Formnaro ist portabel für **Windows x64** und als Vorabversion für **Linux x64
 
 | Version | Inhalt | Download |
 | --- | --- | --- |
-| **0.157.0-r2** · regulär | STEP-Baugruppen, schnellere CAD-Anzeige und portabler KI-Erststart | **[Windows x64 ZIP](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.0-r2/Formnaro-v0.157.0-r2-Windows.zip)** · [Versionshinweise](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.0-r2) · [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.0-r2/SHA256SUMS.txt) |
+| **0.157.1-r4** · regulär | Beweglicher FNPACK-Schraubstock, STEP-Dateien bis 64 MiB und korrigierte CAD-Anzeige | **[Windows x64 ZIP](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r4/Formnaro-v0.157.1-r4-Windows.zip)** · [Versionshinweise](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.1-r4) · [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r4/SHA256SUMS.txt) |
+| **0.157.1-r5** · Windows-Testversion | Neuester Windows-x64-Teststand | **[Windows x64 ZIP](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r5/Formnaro-v0.157.1-r5-Windows.zip)** · [Versionshinweise](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.1-r5) |
 | **0.157.1 · Linux Build 12** · Vorabversion | Debian 13 (x86-64), verbesserte Projektwiederherstellung und schnellerer STEP-Export der Getriebe-Antriebswelle | **[Linux x64 .tar.gz](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r12/Formnaro-v0.157.1-r12-Linux-x64.tar.gz)** · [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r12/Formnaro-v0.157.1-r12-Linux-x64.tar.gz.sha256) · [Debian-13-Startanleitung](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r12/Formnaro-Linux-Build-12-Start-Debian-13.md) · [Versionshinweise](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.1-r12) |
 | **0.157.1 · macOS r9103/r9202** · Testversion | Apple Silicon (ARM64), Intel (x64) | [Mac-Download wählen](#macos) |
-| **Android 0.6.0-r4** · neuer Signaturschlüssel | Agentenchat mit Formnaro für Windows; Dunkelmodus bei Neuinstallation | [Versionshinweise und Download](https://github.com/andyy909/Formnaro-Android/releases/tag/v0.6.0-r4) |
+| **Android 0.7.0** | Langlöcher mit dem S Pen, steuerbare Maßanzeige und STL-Import mit Modellecke am Ursprung | **[APK](https://github.com/andyy909/Formnaro-Android/releases/download/v0.7.0/Formnaro-CAD-0.7.0-GitHub.apk)** · [Versionshinweise](https://github.com/andyy909/Formnaro-Android/releases/tag/v0.7.0) |
 
-**Android-Update:** 0.6.0-r4 ist mit einem neuen Schlüssel signiert. Für den Umstieg von einer früheren Installation sehen die [Versionshinweise](https://github.com/andyy909/Formnaro-Android/releases/tag/v0.6.0-r4) ab Android 13 eine separate Brücken-APK vor; die reguläre r4-APK ist nicht diese Brücke.
+**Android-Update:** Eine Installation über einer vorhandenen App setzt eine kompatible Signatur voraus. Beachte die [Update-Hinweise für Android 0.7.0](https://github.com/andyy909/Formnaro-Android/releases/tag/v0.7.0) und bei Installationen mit älterem Schlüssel die [Hinweise zum Schlüsselwechsel](https://github.com/andyy909/Formnaro-Android/releases/tag/v0.6.0-r4).
 
 Das Windows-ZIP vollständig in einen beschreibbaren Ordner entpacken und **Formnaro starten** öffnen. [Alle Ausgaben](https://github.com/andyy909/Formnaro-cad/releases) · [Ausgaben und Abnahme](docs/AKTUELLER-STAND.md) · [Paketregel](docs/PORTABLE-PAKETE.md)
 
@@ -73,7 +74,7 @@ Jede ZIP enthält das Programm, den Teststarter und eine GIF-Anleitung. Vollstä
 
 | Version | Formnaro | FreeCAD | CAD-Kern |
 | --- | --- | --- | --- |
-| **0.157.0-r2** | [Formnaro](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.0-r2/Formnaro-Quellcode-v0.157.0-r2.zip) | [FreeCAD](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.0-r2/Formnaro-FreeCAD-Quellen-1.1.4.zip) | [CAD-Kern](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.0-r2/Formnaro-CAD-Quellen.zip) |
+| **0.157.1-r4** | [Formnaro](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r4/Formnaro-Quellcode-v0.157.1-r4.zip) | [FreeCAD](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r4/Formnaro-FreeCAD-Quellen-1.1.4.zip) | [CAD-Kern](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r4/Formnaro-CAD-Quellen.zip) |
 
 </details>
 
@@ -155,7 +156,7 @@ Ein offenes Getriebekonzept etwa für einen langsamen Drehteller. Nur die Antrie
 
 | | |
 | --- | --- |
-| **Öffentliche Versionen** | Formnaro 0.157.0-r2 für Windows x64 · Linux Build 12 als Vorabversion · Android 0.6.0-r4 (siehe Updatehinweis oben) |
+| **Öffentliche Versionen** | Formnaro 0.157.1-r4 für Windows x64 · r5 als Windows-Testversion · Linux Build 12 als Vorabversion · Android 0.7.0 (siehe Updatehinweis oben) |
 | **Installation** | Keine – portables ZIP für Windows oder portables `.tar.gz` für Linux |
 | **Internet** | Zum Modellieren nicht nötig; nur für optionale Cloud-KI |
 | **Kosten** | Kostenlos und quelloffen (MIT), kein Konto |
@@ -182,11 +183,11 @@ Die [Spracheingabe im KI-Chat](docs/SPRACHEINGABE.md) nutzt Windows-Diktat oder 
 | Entwicklung | [Bauanleitung](docs/BUILD.md) · [Architektur](docs/ARCHITECTURE.md) · [Mitwirken](CONTRIBUTING.md) |
 
 <!-- formnaro-development-status:start -->
-## Neu in 0.157.0-r2
+## Neu in Windows 0.157.1
 
-Diese Ausgabe bringt STEP-Baugruppenaustausch, eine vereinfachte CAD-Ansicht und den portablen KI-Erststart. Sie beschleunigt das Laden von FNPACK und schützt Gelenkbezüge beim Umgruppieren.
+Windows r4 enthält den gekoppelten FNPACK-Schraubstock, unterstützt eigenständige Text-STEP-Dateien bis 64 MiB und verwirft veraltete CAD-Anzeigedaten beim Neuberechnen. r5 steht als Windows-Testversion bereit.
 
-[Versionshinweise](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.0-r2) · [Source-Tag](https://github.com/andyy909/Formnaro-cad/tree/v0.157.0-r2) · [Ausgaben und Abnahme](docs/AKTUELLER-STAND.md)
+[Versionshinweise](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.1-r4) · [Source-Tag](https://github.com/andyy909/Formnaro-cad/tree/v0.157.1-r4) · [Ausgaben und Abnahme](docs/AKTUELLER-STAND.md) · [Windows r5 testen](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.1-r5)
 
 <!-- formnaro-development-status:end -->
 
