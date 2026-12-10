@@ -1,0 +1,5 @@
+.tool-hint{position:fixed;z-index:1100;max-width:min(320px,calc(100vw - 16px));padding:7px 10px;border:1px solid #52708633;border-radius:6px;background:#243b4e;color:#fff;font-size:12px;line-height:1.5;text-align:left;overflow-wrap:anywhere;box-shadow:0 4px 16px #122b4433;pointer-events:none;user-select:none}
+.tool-hint[hidden]{display:none}
+.dark .tool-hint,[data-theme=dark] .tool-hint{background:#0e1c27;border-color:#5c7a90;color:#eaf2f8}
+@media(prefers-reduced-motion:no-preference){.tool-hint{animation:tool-hint-in .09s ease-out}}
+@keyframes tool-hint-in{from{opacity:0}to{opacity:1}}

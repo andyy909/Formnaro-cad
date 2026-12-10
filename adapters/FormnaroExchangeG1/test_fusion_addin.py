@@ -85,7 +85,6 @@ class FakeApp:
         )
         self.events = {}
         self.fired = []
-        self.fire_result = True
 
     def registerCustomEvent(self, event_id):
         if event_id in self.events:
@@ -101,7 +100,7 @@ class FakeApp:
 
     def fireCustomEvent(self, event_id):
         self.fired.append(event_id)
-        return self.fire_result
+        return False
 
 
 CORE = SimpleNamespace(
@@ -135,6 +134,13 @@ class AddInTests(unittest.TestCase):
         self.app = FakeApp()
         self.state = AddInState()
         self.imports = []
+        thread = patch.object(fusion_addin, "Thread", side_effect=self.make_worker)
+        self.worker = thread.start()
+        self.addCleanup(thread.stop)
+
+    def make_worker(self, *, target, args, daemon):
+        self.assertTrue(daemon)
+        return SimpleNamespace(start=lambda: target(*args))
 
     def start(self, run=None):
         return fusion_addin.start(
@@ -210,12 +216,16 @@ class AddInTests(unittest.TestCase):
         deliver(self.app)
         self.assertEqual(self.app.messages, [("Formnaro CAD-Austausch", "Paket beschädigt")])
 
-    def test_refused_custom_event_is_reported(self):
+    def test_event_dispatch_runs_in_worker_and_import_waits_for_delivery(self):
         self.start()
-        self.app.fire_result = False
         click(self.app)
-        self.assertEqual(len(self.app.messages), 1)
-        self.assertIn("nicht gestartet", self.app.messages[0][1])
+        self.worker.assert_called_once_with(
+            target=self.app.fireCustomEvent, args=(EVENT_ID,), daemon=True,
+        )
+        self.assertEqual(self.app.messages, [])
+        self.assertEqual(self.imports, [])
+        deliver(self.app)
+        self.assertEqual(self.imports, ["import"])
 
     def test_stop_removes_everything_and_restart_works(self):
         self.start()

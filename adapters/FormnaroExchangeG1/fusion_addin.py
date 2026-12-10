@@ -7,6 +7,7 @@ gebunden ist.
 """
 import math
 from pathlib import Path
+from threading import Thread
 import traceback
 
 COMMAND_ID = "FormnaroExchangeG1Import"
@@ -100,8 +101,8 @@ def start(app, core, state, run):
 
     class CommandExecuted(core.CommandEventHandler):
         def notify(self, _args):
-            if not app.fireCustomEvent(EVENT_ID):
-                show_error(ui, RuntimeError("Fusion hat den Paketimport nicht gestartet."))
+            # Fusion delivers the import on the main thread once the command is idle.
+            Thread(target=app.fireCustomEvent, args=(EVENT_ID,), daemon=True).start()
 
     class CommandCreated(core.CommandCreatedEventHandler):
         def notify(self, args):
