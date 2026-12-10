@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r4/Formnaro-v0.157.1-r4-Windows.zip"><img src="https://img.shields.io/badge/Download_for_Windows-0.157.1--r4-C8892B?style=for-the-badge&logo=windows&logoColor=white&labelColor=1D2329" alt="Download Formnaro 0.157.1-r4 for Windows"></a>
+  <a href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r5/Formnaro-v0.157.1-r5-Windows.zip"><img src="https://img.shields.io/badge/Download_for_Windows-0.157.1--r5-C8892B?style=for-the-badge&logo=windows&logoColor=white&labelColor=1D2329" alt="Download Formnaro 0.157.1-r5 for Windows"></a>
   <a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.1-r12"><img src="https://img.shields.io/badge/Linux_pre--release-Build_12-3B6C5B?style=for-the-badge&logo=linux&logoColor=white&labelColor=1D2329" alt="Formnaro Linux Build 12 pre-release"></a>
   <a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.1-macos-r9103-r9202-test"><img src="https://img.shields.io/badge/macOS_test_builds-ARM64%20%7C%20Intel-505C78?style=for-the-badge&logo=apple&logoColor=white&labelColor=1D2329" alt="Formnaro macOS test builds for Apple Silicon and Intel"></a>
   <a href="https://github.com/andyy909/Formnaro-Android/releases/tag/v0.7.0"><img src="https://img.shields.io/badge/Android_tablet-0.7.0-2F5D8C?style=for-the-badge&logo=android&logoColor=white&labelColor=1D2329" alt="Formnaro CAD 0.7.0 for Android"></a>
@@ -41,8 +41,7 @@ Formnaro is available as a portable app for **Windows x64** and as a pre-release
 
 | Build | Highlights | Download |
 | --- | --- | --- |
-| **0.157.1-r4** · stable | Moving FNPACK vise, STEP files up to 64 MiB and corrected CAD display | **[Windows x64 ZIP](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r4/Formnaro-v0.157.1-r4-Windows.zip)** · [Release notes](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.1-r4) · [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r4/SHA256SUMS.txt) |
-| **0.157.1-r5** · Windows test build | Latest Windows x64 test build | **[Windows x64 ZIP](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r5/Formnaro-v0.157.1-r5-Windows.zip)** · [Release notes](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.1-r5) |
+| **0.157.1-r5** · stable | Tool hints, movable sketch contours and a fixed Fusion import dialog | **[Windows x64 ZIP](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r5/Formnaro-v0.157.1-r5-Windows.zip)** · [Release notes](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.1-r5) · [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r5/SHA256SUMS.txt) |
 | **0.157.1 · Linux Build 12** · pre-release | Debian 13 (x86-64), improved project recovery and faster STEP export for the gearbox drive shaft | **[Linux x64 .tar.gz](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r12/Formnaro-v0.157.1-r12-Linux-x64.tar.gz)** · [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r12/Formnaro-v0.157.1-r12-Linux-x64.tar.gz.sha256) · [Debian 13 quick-start guide (German)](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r12/Formnaro-Linux-Build-12-Start-Debian-13.md) · [Release notes](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.1-r12) |
 | **0.157.1 · macOS r9103/r9202** · test build | Apple Silicon (ARM64), Intel (x64) | [Choose Mac download](#macos) |
 | **Android 0.7.0** | S Pen slot recognition, dimension display controls and STL import with a model corner at the origin | **[APK](https://github.com/andyy909/Formnaro-Android/releases/download/v0.7.0/Formnaro-CAD-0.7.0-GitHub.apk)** · [Release notes](https://github.com/andyy909/Formnaro-Android/releases/tag/v0.7.0) |
@@ -74,7 +73,7 @@ Each ZIP includes the app, the test launcher and a GIF guide. Extract the entire
 
 | Version | Formnaro | FreeCAD | CAD kernel |
 | --- | --- | --- | --- |
-| **0.157.1-r4** | [Formnaro](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r4/Formnaro-Quellcode-v0.157.1-r4.zip) | [FreeCAD](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r4/Formnaro-FreeCAD-Quellen-1.1.4.zip) | [CAD kernel](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r4/Formnaro-CAD-Quellen.zip) |
+| **0.157.1-r5** | [Formnaro](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r5/Formnaro-Quellcode-v0.157.1-r5.zip) | [FreeCAD](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r5/Formnaro-FreeCAD-Quellen-1.1.4.zip) | [CAD kernel](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r5/Formnaro-CAD-Quellen.zip) |
 
 </details>
 
@@ -156,7 +155,7 @@ An open gearbox concept, for example for a slow rotary table. Only the input sha
 
 | | |
 | --- | --- |
-| **Public releases** | Formnaro 0.157.1-r4 for Windows x64 · r5 Windows test build · Linux Build 12 pre-release · Android 0.7.0 (see update note above) |
+| **Public releases** | Formnaro 0.157.1-r5 for Windows x64 · Linux Build 12 pre-release · Android 0.7.0 (see update note above) |
 | **Installation** | None. Portable ZIP for Windows or portable `.tar.gz` for Linux. |
 | **Internet** | Not needed for modelling; only for optional cloud AI |
 | **Price** | Free and open source (MIT), no account |
@@ -185,11 +184,13 @@ Some detailed reference material is available in German.
 | Development | [Build instructions](docs/BUILD.md) · [Architecture](docs/ARCHITECTURE.md) · [Contributing](CONTRIBUTING.md) |
 
 <!-- formnaro-development-status:start -->
-## What's new in Windows 0.157.1
+## What's new in Windows 0.157.1-r5
 
-Windows r4 adds the coupled FNPACK vise, supports standalone text STEP files up to 64 MiB, and discards stale CAD display data when retrying a display job. r5 is available as a Windows test build.
+Press and briefly hold a tool to see its hint. Entire sketch contours and legacy rectangles can be moved. The Fusion add-in opens the import dialog after the command runs.
 
-[Release notes](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.1-r4) · [Source tag](https://github.com/andyy909/Formnaro-cad/tree/v0.157.1-r4) · [Releases and verification](docs/AKTUELLER-STAND.md) · [Try Windows r5](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.1-r5)
+The same published ZIP was tested in an offline Windows 11 Pro VM. Starting from the included shortcut, converting an STL test plate to STEP and importing that STEP file all succeeded.
+
+[Release notes](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.1-r5) · [Source tag](https://github.com/andyy909/Formnaro-cad/tree/v0.157.1-r5) · [Releases and verification](docs/AKTUELLER-STAND.md) · [Previous release r4](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.1-r4)
 
 <!-- formnaro-development-status:end -->
 

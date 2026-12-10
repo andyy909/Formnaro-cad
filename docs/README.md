@@ -16,7 +16,7 @@ Anwenderdokumentation für die portable Windows-Ausgabe: Bedienwege, Werkzeuge, 
 
 | Dokument | Einordnung |
 | --- | --- |
-| [AKTUELLER-STAND.md](AKTUELLER-STAND.md) | Reguläre Windows-Ausgabe und Testversion mit Download, Quellen und Prüfstatus. |
+| [AKTUELLER-STAND.md](AKTUELLER-STAND.md) | Aktuelle reguläre Windows-Ausgabe mit Download, Quellen, Prüfstatus und Vorgängerversion. |
 | [ARBEITSGESCHWINDIGKEIT.md](ARBEITSGESCHWINDIGKEIT.md) | Bedienhinweise zu den Geschwindigkeitsverbesserungen ab 0.80.0 bei Skizzen, Netzauswahl und Ansicht. |
 | [AUSHOEHLEN.md](AUSHOEHLEN.md) | Aushöhlen geschlossener Netzkörper mit Wandstärke, Auflösung und Ablauföffnungen (Paket 26). |
 | [AUSTAUSCHFORMATE-3MF-GLB-GLTF.md](AUSTAUSCHFORMATE-3MF-GLB-GLTF.md) | Import und Weitergabe von 3MF, GLB und glTF mit Farben, Einheiten und Anordnung. |
