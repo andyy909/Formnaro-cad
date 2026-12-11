@@ -145,6 +145,8 @@ import {createCadQualitySettings} from './cad-quality.js';
 import {createCadWorkflowSettings} from './cad-workflow-settings.js';
 
 import {createLayoutUI} from './layout-ui.js';
+import {installToolHints} from './tool-hints.js';
+import {pcToolHint} from './tool-hint-texts.js';
 import {createCadWorkbenchUI} from './cad-workbench-ui.js';
 import {createCadContextMenu} from './cad-context-menu.js';
 import {createEasyDomain,easyDomainAllows,easyExportIds} from './cad-easy-domain.js';
@@ -166,6 +168,7 @@ import {createCadProjectParametersUI} from './cad-project-parameters-ui.js';
 import {createCadFontLibrary} from './cad-fonts.js';
 
 import './sidebar.css';
+import './tool-hints.css';
 
 import {FORMNARO_VERSION,FORMNARO_BUILD_LABEL} from './version.js';
 
@@ -1365,6 +1368,7 @@ async function welcomeHistory(recovered,recoveryFormat){
 }
 async function start(){
  setPreferences(preferences,{persist:false});await layoutUI.ready();
+ installToolHints({hintFor:pcToolHint,enabled:()=>!layoutUI.isActive()});
  const recoveryFormat=storage.getItem(PACK_RECOVERY_KIND)==='fnpack'?'fnpack':'ocad';
  let recovered=null;
  if(!window.offlinecadDesktop?.practiceReady){

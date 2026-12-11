@@ -5,9 +5,12 @@ aus, sodass der Import wie das bisherige Skript außerhalb des Befehlskontexts
 läuft und sein neues Dokument nicht an die Transaktion des aktiven Designs
 gebunden ist.
 """
+import logging
 import math
 from pathlib import Path
+from threading import Event, Thread
 import traceback
+from uuid import uuid4
 
 COMMAND_ID = "FormnaroExchangeG1Import"
 COMMAND_NAME = "Formnaro-Paket importieren"
@@ -16,10 +19,21 @@ COMMAND_TOOLTIP = (
     "ungespeicherte Fusion-Baugruppe mit nativen Gelenken."
 )
 EVENT_ID = "FormnaroExchangeG1ImportRequested"
+FAILURE_PREFIX = "failed:"
+DISPATCH_ACK_TIMEOUT = 2.0
+DISPATCH_ERROR = "Fusion hat den Paketimport nicht gestartet."
 WORKSPACE_ID = "FusionSolidEnvironment"
 PANEL_ID = "InsertPanel"
 MESSAGE_TITLE = "Formnaro CAD-Austausch"
 RESOURCES = Path(__file__).resolve().parent / "resources" / "FormnaroImport"
+LOG = logging.getLogger(__name__)
+
+
+class _ImportRequest:
+    def __init__(self):
+        self.id = uuid4().hex
+        self.finished = Event()
+        self.unconfirmed = Event()
 
 
 class AddInState:
@@ -28,6 +42,12 @@ class AddInState:
     def __init__(self):
         self.handlers = []
         self.event = None
+        self.pending = None
+
+    def finish_request(self):
+        if self.pending is not None:
+            self.pending.finished.set()
+            self.pending = None
 
 
 def show_error(ui, error, detail=False):
@@ -84,6 +104,27 @@ def remove_ui(ui):
         definition.deleteMe()
 
 
+def _request_import(app, request):
+    """Sendet nur Ereignisse. Fusion-Dialog und Import bleiben im Hauptthread."""
+    if request.finished.is_set():
+        return
+    try:
+        if app.fireCustomEvent(EVENT_ID, request.id):
+            return
+    except Exception:
+        LOG.exception("Fusion-Importereignis konnte nicht gesendet werden.")
+
+    # Fusion hat bereits Ereignisse trotz False zugestellt. Der Callback bestätigt den Empfang.
+    if request.finished.wait(DISPATCH_ACK_TIMEOUT):
+        return
+    request.unconfirmed.set()
+    try:
+        if not app.fireCustomEvent(EVENT_ID, FAILURE_PREFIX + request.id):
+            LOG.warning("Fusion hat die Zustellung der Import-Fehlermeldung nicht bestätigt.")
+    except Exception:
+        LOG.exception("Fusion-Import-Fehlermeldung konnte nicht gesendet werden.")
+
+
 def start(app, core, state, run):
     """Registriert Ereignis, Befehl und Button. ``run`` ist der eigentliche Import."""
     ui = app.userInterface
@@ -95,13 +136,31 @@ def start(app, core, state, run):
         pass
 
     class ImportRequested(core.CustomEventHandler):
-        def notify(self, _args):
-            run_import(app, run)
+        def notify(self, args):
+            request = state.pending
+            if request is None:
+                return
+            if args.additionalInfo == request.id:
+                state.finish_request()
+                run_import(app, run)
+            elif args.additionalInfo == FAILURE_PREFIX + request.id:
+                state.finish_request()
+                show_error(ui, RuntimeError(DISPATCH_ERROR))
 
     class CommandExecuted(core.CommandEventHandler):
         def notify(self, _args):
-            if not app.fireCustomEvent(EVENT_ID):
-                show_error(ui, RuntimeError("Fusion hat den Paketimport nicht gestartet."))
+            if state.pending is not None:
+                if state.pending.unconfirmed.is_set():
+                    state.finish_request()
+                    show_error(ui, RuntimeError(DISPATCH_ERROR))
+                return
+            request = _ImportRequest()
+            state.pending = request
+            try:
+                Thread(target=_request_import, args=(app, request), daemon=True).start()
+            except RuntimeError as error:
+                state.finish_request()
+                show_error(ui, error)
 
     class CommandCreated(core.CommandCreatedEventHandler):
         def notify(self, args):
@@ -144,6 +203,7 @@ def start(app, core, state, run):
 
 def stop(app, state):
     """Gibt alles frei, was ``start`` angelegt hat. Fehlende Teile sind kein Fehler."""
+    state.finish_request()
     errors = []
     try:
         remove_ui(app.userInterface)
