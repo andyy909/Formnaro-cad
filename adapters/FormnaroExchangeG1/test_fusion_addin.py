@@ -378,6 +378,29 @@ class EntryPointTests(unittest.TestCase):
         self.assertEqual(self.app.events, {})
         self.assertEqual(self.app.messages, [])
 
+    def test_real_worker_stops_waiting_when_false_delivery_is_acknowledged(self):
+        calls = []
+        workers = []
+        self.app.fire_results = [(False, True)]
+
+        def capture_worker(**kwargs):
+            worker = threading.Thread(**kwargs)
+            workers.append(worker)
+            return worker
+
+        with patch.object(fusion_addin, "Thread", side_effect=capture_worker):
+            fusion_addin.start(self.app, self.adsk.core, FormnaroExchangeG1.ADDIN_STATE,
+                               lambda: calls.append(threading.current_thread()))
+            click(self.app)
+            self.assertTrue(self.app.event_queued.wait(2))
+            deliver(self.app)
+            workers[0].join(2)
+
+        self.assertFalse(workers[0].is_alive())
+        self.assertEqual(calls, [threading.main_thread()])
+        self.assertEqual(len(self.app.fire_attempts), 1)
+        self.assertEqual(self.app.messages, [])
+
     def test_failed_run_reports_and_leaves_nothing_behind(self):
         self.app.userInterface.workspaces.clear()
         FormnaroExchangeG1.run({})
