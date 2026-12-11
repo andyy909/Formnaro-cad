@@ -1194,7 +1194,7 @@ export function createCadSketchUI({
         !pan &&
         s.sketch.kind === 'rectangle' &&
         (tool === 'move' || (tool === 'select' && !e.shiftKey && !e.ctrlKey)) &&
-        (hit !== undefined || insidePolygon(data.resolved?.points, p));
+        (hit !== undefined || onContour || insidePolygon(data.resolved?.points, p));
       const legacyCircle =
         !pan && s.sketch.kind === 'circle' && tool === 'move' && (onContour || Math.hypot(...p) <= tolerance());
       if (legacyRectangle) {
@@ -1210,7 +1210,7 @@ export function createCadSketchUI({
         start.measureOrigin = [0, 0];
         selected.clear();
       } else if (!pan && tool === 'move') {
-        const contour = hit === undefined ? sketchContourAt(s.sketch, data, p) : null;
+        const contour = hit === undefined ? sketchContourAt(s.sketch, data, p, 0.5 / boardScale()) : null;
         const indices = contour ? sketchContourDragHandles(s.sketch, data, contour) : [];
         if (indices.length) start.drag = indices;
         else {
@@ -1232,7 +1232,7 @@ export function createCadSketchUI({
           start.drag = [...selected];
         } else if (!e.shiftKey && !e.ctrlKey) {
           selected.clear();
-          const contour = sketchContourAt(s.sketch, data, p);
+          const contour = sketchContourAt(s.sketch, data, p, 0.5 / boardScale());
           const indices = contour ? sketchContourDragHandles(s.sketch, data, contour) : [];
           if (indices.length) {
             start.drag = indices;

@@ -1,13 +1,14 @@
 import json
 import math
 from pathlib import Path
+import threading
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
 import FormnaroExchangeG1
 import fusion_addin
-from fusion_addin import COMMAND_ID, EVENT_ID, PANEL_ID, WORKSPACE_ID, AddInState
+from fusion_addin import COMMAND_ID, DISPATCH_ERROR, EVENT_ID, FAILURE_PREFIX, PANEL_ID, WORKSPACE_ID, AddInState
 from fusion_joints import JointResult
 
 HERE = Path(__file__).resolve().parent
@@ -74,17 +75,28 @@ class Controls(Collection):
 class FakeApp:
     def __init__(self):
         self.messages = []
+        self.worker_ui_accesses = []
+        self.in_worker = False
         self.controls = Controls()
         panel = SimpleNamespace(controls=self.controls)
         workspace = SimpleNamespace(toolbarPanels=Collection({PANEL_ID: panel}))
         self.definitions = Definitions()
-        self.userInterface = SimpleNamespace(
+        self.ui = SimpleNamespace(
             commandDefinitions=self.definitions,
             workspaces=Collection({WORKSPACE_ID: workspace}),
             messageBox=lambda text, title: self.messages.append((title, text)),
         )
         self.events = {}
         self.fired = []
+        self.fire_attempts = []
+        self.fire_results = []
+        self.event_queued = threading.Event()
+
+    @property
+    def userInterface(self):
+        if self.in_worker or threading.current_thread() is not threading.main_thread():
+            self.worker_ui_accesses.append("userInterface")
+        return self.ui
 
     def registerCustomEvent(self, event_id):
         if event_id in self.events:
@@ -98,9 +110,16 @@ class FakeApp:
         del self.events[event_id]
         return True
 
-    def fireCustomEvent(self, event_id):
-        self.fired.append(event_id)
-        return False
+    def fireCustomEvent(self, event_id, payload):
+        message = (event_id, payload)
+        self.fire_attempts.append(message)
+        accepted, queued = self.fire_results.pop(0) if self.fire_results else (True, True)
+        if isinstance(accepted, Exception):
+            raise accepted
+        if queued:
+            self.fired.append(message)
+            self.event_queued.set()
+        return accepted
 
 
 CORE = SimpleNamespace(
@@ -123,10 +142,11 @@ def click(app):
 
 def deliver(app):
     """Bildet Fusions spätere Zustellung des eigenen Ereignisses nach."""
-    for _ in app.fired:
-        for handler in list(app.events.get(EVENT_ID, [])):
-            handler.notify(SimpleNamespace(additionalInfo=""))
+    fired = app.fired.copy()
     app.fired.clear()
+    for event_id, payload in fired:
+        for handler in list(app.events.get(event_id, [])):
+            handler.notify(SimpleNamespace(additionalInfo=payload))
 
 
 class AddInTests(unittest.TestCase):
@@ -134,13 +154,25 @@ class AddInTests(unittest.TestCase):
         self.app = FakeApp()
         self.state = AddInState()
         self.imports = []
+        self.addCleanup(self.assertEqual, self.app.worker_ui_accesses, [])
+        timeout = patch.object(fusion_addin, "DISPATCH_ACK_TIMEOUT", 0)
+        timeout.start()
+        self.addCleanup(timeout.stop)
         thread = patch.object(fusion_addin, "Thread", side_effect=self.make_worker)
         self.worker = thread.start()
         self.addCleanup(thread.stop)
 
     def make_worker(self, *, target, args, daemon):
         self.assertTrue(daemon)
-        return SimpleNamespace(start=lambda: target(*args))
+
+        def execute_worker():
+            self.app.in_worker = True
+            try:
+                target(*args)
+            finally:
+                self.app.in_worker = False
+
+        return SimpleNamespace(start=execute_worker)
 
     def start(self, run=None):
         return fusion_addin.start(
@@ -167,7 +199,8 @@ class AddInTests(unittest.TestCase):
     def test_click_imports_only_after_custom_event(self):
         self.start()
         click(self.app)
-        self.assertEqual(self.app.fired, [EVENT_ID])
+        self.assertEqual(len(self.app.fired), 1)
+        self.assertEqual(self.app.fired[0][0], EVENT_ID)
         self.assertEqual(self.imports, [], "Import darf nicht im Befehlskontext laufen")
         deliver(self.app)
         self.assertEqual(self.imports, ["import"])
@@ -219,13 +252,71 @@ class AddInTests(unittest.TestCase):
     def test_event_dispatch_runs_in_worker_and_import_waits_for_delivery(self):
         self.start()
         click(self.app)
-        self.worker.assert_called_once_with(
-            target=self.app.fireCustomEvent, args=(EVENT_ID,), daemon=True,
-        )
+        self.worker.assert_called_once()
+        self.assertEqual(len(self.app.fire_attempts), 1)
         self.assertEqual(self.app.messages, [])
         self.assertEqual(self.imports, [])
+        self.app.fired.append(self.app.fired[0])
         deliver(self.app)
         self.assertEqual(self.imports, ["import"])
+
+    def test_false_return_can_still_deliver_import_without_warning(self):
+        self.start()
+        self.app.fire_results = [(False, True), (True, True)]
+        click(self.app)
+        self.assertEqual(len(self.app.fired), 2)
+        deliver(self.app)
+        self.assertEqual(self.imports, ["import"])
+        self.assertEqual(self.app.messages, [])
+
+    def test_rejected_import_event_is_reported_at_main_thread_delivery(self):
+        self.start()
+        self.app.fire_results = [(False, False), (True, True)]
+        click(self.app)
+        self.assertEqual(self.app.messages, [])
+        self.assertEqual(self.app.fired[0][1], FAILURE_PREFIX + self.app.fire_attempts[0][1])
+        deliver(self.app)
+        self.assertEqual(self.app.messages, [("Formnaro CAD-Austausch", DISPATCH_ERROR)])
+        self.assertEqual(self.imports, [])
+
+    def test_late_import_event_does_not_run_or_claim_the_next_request(self):
+        self.start()
+        self.app.fire_results = [(False, False), (True, True)]
+        click(self.app)
+        late = self.app.fire_attempts[0]
+        deliver(self.app)
+        self.assertEqual(self.imports, [])
+
+        self.app.fired.append(late)
+        click(self.app)
+        deliver(self.app)
+        self.assertEqual(self.imports, ["import"])
+        self.assertEqual(self.app.messages, [("Formnaro CAD-Austausch", DISPATCH_ERROR)])
+
+    def test_rejected_error_event_surfaces_on_next_click(self):
+        self.start()
+        self.app.fire_results = [(False, False), (False, False)]
+        with self.assertLogs(fusion_addin.LOG, level="WARNING"):
+            click(self.app)
+        self.assertEqual(self.app.messages, [])
+        self.assertEqual(self.app.fired, [])
+
+        click(self.app)
+        self.assertEqual(self.app.messages, [("Formnaro CAD-Austausch", DISPATCH_ERROR)])
+        self.worker.assert_called_once()
+        click(self.app)
+        deliver(self.app)
+        self.assertEqual(self.imports, ["import"])
+
+    def test_failed_dispatch_exception_is_reported_on_main_thread(self):
+        self.start()
+        self.app.fire_results = [(RuntimeError("blocked"), False), (True, True)]
+        with self.assertLogs(fusion_addin.LOG, level="ERROR"):
+            click(self.app)
+        self.assertEqual(self.app.messages, [])
+        deliver(self.app)
+        self.assertEqual(self.app.messages, [("Formnaro CAD-Austausch", DISPATCH_ERROR)])
+        self.assertEqual(self.imports, [])
 
     def test_stop_removes_everything_and_restart_works(self):
         self.start()
@@ -238,6 +329,8 @@ class AddInTests(unittest.TestCase):
         self.assertIsNone(self.state.event)
         self.start()
         self.assertIn(COMMAND_ID, self.app.controls)
+        deliver(self.app)
+        self.assertEqual(self.imports, [])
 
     def test_start_cleans_leftovers_of_crashed_run(self):
         self.start()
@@ -260,6 +353,7 @@ class AddInTests(unittest.TestCase):
 class EntryPointTests(unittest.TestCase):
     def setUp(self):
         self.app = FakeApp()
+        self.addCleanup(self.assertEqual, self.app.worker_ui_accesses, [])
         self.adsk = SimpleNamespace(core=SimpleNamespace(
             Application=SimpleNamespace(get=lambda: self.app), **vars(CORE),
         ))
@@ -276,6 +370,7 @@ class EntryPointTests(unittest.TestCase):
                           lambda app, core: calls.append((app, core))):
             FormnaroExchangeG1.run({"IsApplicationStartup": True})
             click(self.app)
+            self.assertTrue(self.app.event_queued.wait(2))
             deliver(self.app)
         self.assertEqual(calls, [(self.app, self.adsk.core)])
         FormnaroExchangeG1.stop({})
