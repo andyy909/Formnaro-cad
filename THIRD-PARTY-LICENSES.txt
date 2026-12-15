@@ -4,8 +4,8 @@ under resources/freecad. It is governed by its own upstream licenses; the
 Formnaro license does not replace them. See resources/freecad/SOURCE-NOTICE.txt,
 packages.txt, doc/LICENSE.html, doc/ThirdPartyLibraries.html, share/licenses,
 share/doc and individual Python package notices. The corresponding FreeCAD
-source archive and isolation launcher source are included under
-resources/freecad/sources. Package versions and build strings are in packages.txt.
+source archive and isolation launcher source are supplied separately in
+Formnaro-FreeCAD-Quellen-1.1.4.zip. Package versions and build strings are in packages.txt.
 
 Ergaenzung 18.10.2026 / Formnaro 0.61.0: nativer STEPCAF/XCAF-Leser in der MIT-Bridge; gleiche OCCT-/OpenCascade.js-Quellen und Lizenzbedingungen. Aktuelles Quellenarchiv: Formnaro-CAD-Quellen-v0.61.0.zip; aktuelle App-Quellen: Formnaro-Quellcode-v0.61.0.zip. Provenienz und native Lizenztexte: licenses/cad-kernel/.
 
@@ -3143,7 +3143,7 @@ That's all there is to it!
 Zusätzliche Textschriften (Formnaro 0.12)
 61 unveränderte Original-Schriftdateien aus 53 Google-Fonts-Familien unter SIL Open Font License 1.1. Vollständige Original-Lizenzen und Copyrighttexte: licenses/fonts/*-OFL.txt. Exakte Quellenrevision und SHA256: licenses/fonts/sources.json. Die Originaldateien werden lokal gebündelt und erst bei Auswahl geladen.
 
-OpenType.js 2.0.0 – MIT
+OpenType.js 2.0.2 – MIT
 Copyright (c) 2020 Frederik De Bleser. Vollständiger Lizenztext: licenses/opentype-js-MIT.txt.
 
 
