@@ -1,3 +1,4 @@
+const { jsLiteral } = require('../backend/js-literal.cjs');
 const {app,BrowserWindow,ipcMain}=require('electron'),fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const root=path.resolve(__dirname,'..'),asar=path.resolve(process.argv[2]),out=path.join(root,'work/roles-ui-'+Date.now());
 fs.mkdirSync(out,{recursive:true});process.env.FORMNARO_DIAGNOSTIC_HOME=path.join(out,'app');process.argv.push('--formnaro-diagnostics');app.setPath('appData',path.join(out,'profile'));app.setPath('userData',path.join(out,'profile/offlinecad'));app.setAppPath(asar);
@@ -73,13 +74,13 @@ app.whenReady().then(async()=>{let win;try{
  assert.doesNotMatch(await js("document.querySelector('[data-status]').textContent"),/Funktionstests benötigen/);
  await js("Array.from(document.querySelectorAll('[data-presets] button')).find(b=>b.textContent==='Kleiner Pilot').click()");
  await until(hasValidPractice,'pilot preset restored');
- const choose=async(role,field,value)=>{await js(`(()=>{const e=document.querySelector('[data-lab-role=${role}] [data-role-field=${field}]');e.value=${JSON.stringify(value)};e.dispatchEvent(new Event('change',{bubbles:true}));})()`);await until(()=>js(`!document.querySelector('[data-lab-role=${role}] [data-role-field=model]').disabled`),role+' ready');await pause(200);};
+ const choose=async(role,field,value)=>{await js(`(()=>{const e=document.querySelector('[data-lab-role=${role}] [data-role-field=${field}]');e.value=${jsLiteral(value)};e.dispatchEvent(new Event('change',{bubbles:true}));})()`);await until(()=>js(`!document.querySelector('[data-lab-role=${role}] [data-role-field=model]').disabled`),role+' ready');await pause(200);};
  await choose('modeler','provider',B);await choose('modeler','model','gpt-6.1-sol');await choose('modeler','effort','medium');
  await choose('supervisor','provider',C);await choose('supervisor','effort','low');
  await choose('reviewer','provider',A);await choose('reviewer','model','deepseek-v4-pro');await choose('reviewer','effort','high');
  const selections=runner.state().lab.roles.selections;assert.equal(selections.modeler.model,'gpt-6.1-sol');assert.equal(selections.modeler.effort,'medium');assert.equal(selections.supervisor.providerId,C);assert.equal(selections.reviewer.model,'deepseek-v4-pro');assert.equal(profiles[A].config.model,'deepseek-flash');assert.equal(calls.length,0);
  const p=require(asar+'/backend/ai-test-lab-plan.cjs').preset();Object.assign(p,{name:'Rollenprüfung',caseIds:['drill'],variants:['A'],roles:selections});
- await js(`document.querySelector('[data-plan-json]').value=${JSON.stringify(JSON.stringify(p))};document.querySelector('[data-import-plan]').click()`);await until(()=>js("!document.querySelector('[data-run]').disabled && document.querySelector('[data-name]').value==='Rollenprüfung' && document.querySelector('[data-plan-count]').textContent.startsWith('1 isolierte')"),'imported plan ready');
+ await js(`document.querySelector('[data-plan-json]').value=${jsLiteral(JSON.stringify(p))};document.querySelector('[data-import-plan]').click()`);await until(()=>js("!document.querySelector('[data-run]').disabled && document.querySelector('[data-name]').value==='Rollenprüfung' && document.querySelector('[data-plan-count]').textContent.startsWith('1 isolierte')"),'imported plan ready');
  await js("document.querySelector('[data-run]').click()");await until(()=>runner.state().lab.reviewer.reviews.some(r=>r.status==='completed'),'review complete');await pause(500);
  assert.deepEqual(calls.map(c=>[c.role,c.model,c.key]),[['modeler','gpt-6.1-sol','fixture-api'],['supervisor','gpt-6.1-sol','fixture-account'],['reviewer','deepseek-v4-pro','fixture-modeler']]);
  assert.equal(runner.state().records.length,1);assert.equal(runner.state().records[0].spec.effort,'medium');

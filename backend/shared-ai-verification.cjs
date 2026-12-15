@@ -1,11 +1,12 @@
 // Runs only with an explicit verification flag, in a separate temporary profile.
+const { jsLiteral } = require('./js-literal.cjs');
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),assert=require('node:assert/strict');
 async function verifySharedAI(win,{directory,fixtures}){
   fixtures=process.env.FORMNARO_VERIFY_CONVERTER_FIXTURES||(fs.existsSync(fixtures)?fixtures:path.join(__dirname,'../converter/examples'));
  const checks=[],calls=[],js=code=>win.webContents.executeJavaScript(code),pause=ms=>new Promise(r=>setTimeout(r,ms));let mode='protect';
   const check=(value,label)=>{assert(value,label);checks.push(label);fs.writeFileSync(path.join(directory,'progress.json'),JSON.stringify({checks},null,2));};
   const until=async (code,limit=120000)=>{const start=Date.now();while(Date.now()-start<limit){if(await js(code))return;await pause(40);}throw Error('Timeout: '+code+'; Status: '+await js("document.getElementById(\"converter-status\")?.textContent"));};
-  const click=id=>js(`document.getElementById(${JSON.stringify(id)}).click()`);
+  const click=id=>js(`document.getElementById(${jsLiteral(id)}).click()`);
   const mock=http.createServer(async(req,res)=>{try{
     const chunks=[];for await(const c of req)chunks.push(c);res.setHeader('Content-Type','application/json');
     if(req.url.endsWith('/models'))return res.end(JSON.stringify({data:[{id:'shared-first'},{id:'shared-second'}]}));
@@ -24,7 +25,7 @@ async function verifySharedAI(win,{directory,fixtures}){
     check(calls.length===1&&calls[0].domain==='cad','Normal CAD chat uses the shared provider');
     await js('window.__cadTest.loadDemo()');await js('window.__cadTest.settled()');const original=await js('window.__cadTest.serialize()'),depth=await js('window.__cadTest.undoDepth()');
     const name='platte-mit-zwei-senkungen.stl',base64=fs.readFileSync(path.join(fixtures,name)).toString('base64');
-    const open=async()=>{await js(`(()=>{const d=new DataTransfer();d.items.add(new File([Uint8Array.from(atob(${JSON.stringify(base64)}),c=>c.charCodeAt(0))],${JSON.stringify(name)}));const e=window.__cadTest.functionsUI.file;e.files=d.files;e.dispatchEvent(new Event('change'));})()`);await until(`window.__cadTest.functionsUI.state()?.regions>0&&!window.__cadTest.functionsUI.state().busy`);await js(`document.getElementById('converter-assistance').value='manual';document.getElementById('converter-assistance').dispatchEvent(new Event('change'));document.querySelector('#stl-regions tr').click();document.getElementById('converter-ai').open=true;`);};
+    const open=async()=>{await js(`(()=>{const d=new DataTransfer();d.items.add(new File([Uint8Array.from(atob(${jsLiteral(base64)}),c=>c.charCodeAt(0))],${jsLiteral(name)}));const e=window.__cadTest.functionsUI.file;e.files=d.files;e.dispatchEvent(new Event('change'));})()`);await until(`window.__cadTest.functionsUI.state()?.regions>0&&!window.__cadTest.functionsUI.state().busy`);await js(`document.getElementById('converter-assistance').value='manual';document.getElementById('converter-assistance').dispatchEvent(new Event('change'));document.querySelector('#stl-regions tr').click();document.getElementById('converter-ai').open=true;`);};
     await open();check(await js(`!!document.getElementById('converter-ai-send')`),'Converter exposes AI beside existing region tools');
     await click('converter-ai-settings');await until(`!!document.getElementById('converter-ai-settings-root').querySelector('#ai-model')?.value`);check(await js(`document.getElementById('converter-ai-settings-root').querySelector('#ai-model').value==='shared-first'`),'Embedded settings read the existing Formnaro model');
     await js(`const r=document.getElementById('converter-ai-settings-root');r.querySelector('#ai-model').value='shared-second';r.querySelector('#ai-save-settings').click()`);await until(`window.offlinecadDesktop.getAISettings().then(s=>s.model==='shared-second'&&s.hasKey)`);check(await js(`document.getElementById('converter-ai-settings-root').querySelector('#ai-key').value===''`),'Empty key preserves shared credentials when changing the model');await click('converter-ai-settings');
@@ -56,7 +57,7 @@ async function verifySharedAI(win,{directory,fixtures}){
     // Normal user import entry: no region picks or intermediate buttons.
     const autoOriginal=await js('window.__cadTest.serialize()'),autoDepth=await js('window.__cadTest.undoDepth()');
     const openAuto=async()=>{
-      await js(`(()=>{const d=new DataTransfer();d.items.add(new File([Uint8Array.from(atob(${JSON.stringify(base64)}),c=>c.charCodeAt(0))],${JSON.stringify(name)}));const e=document.getElementById('import-file');e.files=d.files;e.dispatchEvent(new Event('change'));})()`);
+      await js(`(()=>{const d=new DataTransfer();d.items.add(new File([Uint8Array.from(atob(${jsLiteral(base64)}),c=>c.charCodeAt(0))],${jsLiteral(name)}));const e=document.getElementById('import-file');e.files=d.files;e.dispatchEvent(new Event('change'));})()`);
       await until(`document.getElementById('import-kind')&&document.getElementById('import-confirm')`);
       await js(`document.getElementById('import-kind').value='cad';document.getElementById('import-kind').dispatchEvent(new Event('change'));document.getElementById('import-assistance').value='with';document.getElementById('import-confirm').click()`);
     };
@@ -103,7 +104,7 @@ async function verifySharedAI(win,{directory,fixtures}){
     if(process.env.FORMNARO_VERIFY_SYMMETRY_STL){
       const file=process.env.FORMNARO_VERIFY_SYMMETRY_STL,source=fs.readFileSync(file),initialCount=calls.length;
       const data=source.toString('base64');
-      await js(`(()=>{const input=document.getElementById('import-file'),d=new DataTransfer();d.items.add(new File([Uint8Array.from(atob(${JSON.stringify(data)}),c=>c.charCodeAt(0))],${JSON.stringify(path.basename(file))}));input.files=d.files;input.dispatchEvent(new Event('change'));})()`);
+      await js(`(()=>{const input=document.getElementById('import-file'),d=new DataTransfer();d.items.add(new File([Uint8Array.from(atob(${jsLiteral(data)}),c=>c.charCodeAt(0))],${jsLiteral(path.basename(file))}));input.files=d.files;input.dispatchEvent(new Event('change'));})()`);
       await until(`!!document.getElementById('import-kind')`);
       await js(`document.getElementById('import-kind').value='cad';document.getElementById('import-kind').dispatchEvent(new Event('change'));document.getElementById('import-assistance').value='with';document.getElementById('import-confirm').click()`);
       await until(`window.__cadTest.functionsUI.state()?.projectPreview&&!window.__cadTest.functionsUI.state().busy`,240000);

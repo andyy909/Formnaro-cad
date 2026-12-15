@@ -43,7 +43,23 @@ test('contour hit picks the loop under the point, prefers a hole and ignores ope
   assert.equal(sketchContourAt(open, contourData(open), [2, 2]), null);
 });
 
-test('contour hit finds a full circle and rejects points outside it', () => {
+test('contour hit picks the hole on each edge, including the visible stroke', () => {
+  const sketch = rectangleSketch();
+  const data = contourData(sketch);
+  for (const point of [
+    [6, 4],
+    [10, 4],
+    [8, 2],
+    [8, 6],
+  ]) {
+    assert.equal(sketchContourAt(sketch, data, point), 'hole');
+  }
+  assert.equal(sketchContourAt(sketch, data, [10.1, 4], 0.2), 'hole');
+  assert.equal(sketchContourAt(sketch, data, [10.3, 4], 0.2), 'outer');
+  assert.equal(sketchContourAt(sketch, data, [20, 5]), 'outer');
+});
+
+test('contour hit finds a full circle and its exact edge between sample vertices', () => {
   const circle = profilePrimitive('circle', [0, 0], [10, 0]);
   const sketch = {
     version: 2,
@@ -55,7 +71,21 @@ test('contour hit finds a full circle and rejects points outside it', () => {
   };
   const data = contourData(sketch);
   assert.equal(sketchContourAt(sketch, data, [2, 2]), 'circle');
+  const angle = Math.PI / 64;
+  assert.equal(sketchContourAt(sketch, data, [10 * Math.cos(angle), 10 * Math.sin(angle)]), 'circle');
   assert.equal(sketchContourAt(sketch, data, [40, 0]), null);
+});
+
+test('contour hit picks a rounded hole on the arc between sample vertices', () => {
+  const sketch = rectangleSketch();
+  const hole = profilePrimitive('slot', [6, 2], [14, 6]);
+  sketch.elements = [...sketch.elements.slice(0, 4), ...hole];
+  sketch.loops[1].elements = hole.map((element) => element.id);
+  const data = contourData(sketch);
+  const arc = data.geometry.elements.find(({ type }) => type === 'arc');
+  const angle = arc.startAngle + arc.sweep / 64;
+  const point = [arc.center[0] + arc.radius * Math.cos(angle), arc.center[1] + arc.radius * Math.sin(angle)];
+  assert.equal(sketchContourAt(sketch, data, point), 'hole');
 });
 
 test('dragging an outer rectangle contour moves all four corners and keeps 20 by 10', () => {

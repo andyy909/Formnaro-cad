@@ -1,3 +1,4 @@
+const { jsLiteral } = require('./js-literal.cjs');
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 exports.verifyPractice=async(win,{directory})=>{
  const js=s=>win.webContents.executeJavaScript(s),checks=[];
@@ -30,13 +31,13 @@ exports.verifyPractice=async(win,{directory})=>{
  if(drawingCase){
   await js(`(async()=>{
    const a=window.__cadTest,controller=a.controller;
-   const preview=await controller.preview({kind:'batch',commands:[{op:'create',type:'box',name:'Halter',size:${JSON.stringify(drawingSize)}}]});
+   const preview=await controller.preview({kind:'batch',commands:[{op:'create',type:'box',name:'Halter',size:${jsLiteral(drawingSize)}}]});
    await controller.apply(preview);await a.settled();
   })()`);
  }else if(fixedBase){
   const {parseCadProject}=await import('../src/cad-project.js');
   const project=parseCadProject(fs.readFileSync(fixedBase,'utf8'));
-  await js(`(async()=>{const a=window.__cadTest;await a.controller.open(${JSON.stringify(project)});await a.settled();a.select([]);})()`);
+  await js(`(async()=>{const a=window.__cadTest;await a.controller.open(${jsLiteral(project)});await a.settled();a.select([]);})()`);
  }else{
   await js("window.__cadTest.addShape('box');void 0");await js('window.__cadTest.settled()');await js("window.__cadTest.addShape('cylinder');void 0");await js('window.__cadTest.settled()');await js('window.__cadTest.actions.undo()');
  }
@@ -108,7 +109,7 @@ exports.verifyPractice=async(win,{directory})=>{
    }catch(error){fixtureFailure=error;throw error;}
   };
   try{
-   await js(`window.offlinecadDesktop.saveAISettings({config:${JSON.stringify(config)},key:'local-fixture'})`);
+   await js(`window.offlinecadDesktop.saveAISettings({config:${jsLiteral(config)},key:'local-fixture'})`);
    await js('window.__cadTest.aiUI.chat.refreshModels()');
    await js(`(()=>{
     const cad=window.__cadTest;
@@ -198,7 +199,7 @@ exports.verifyPractice=async(win,{directory})=>{
     const applied=await js('window.__cadTest.serialize()');
     assert.notEqual(applied,before.serialized);
     assert.deepEqual(JSON.parse(applied).nodes.filter(node=>node.id!==chosen.id),JSON.parse(before.serialized).nodes.filter(node=>node.id!==chosen.id));
-    const actual=await js(`(async()=>{const scene=await window.__cadTest.controller.describe();return scene.objects.find(node=>node.id===${JSON.stringify(chosen.id)}).worldBounds.size[0]})()`);
+    const actual=await js(`(async()=>{const scene=await window.__cadTest.controller.describe();return scene.objects.find(node=>node.id===${jsLiteral(chosen.id)}).worldBounds.size[0]})()`);
     assert(Math.abs(actual-44)<0.001,'Transferred width');
     await js('window.__cadTest.actions.undo()');
     assert.equal(await js('window.__cadTest.serialize()'),before.serialized);
@@ -208,7 +209,7 @@ exports.verifyPractice=async(win,{directory})=>{
     const saved=await js(`window.__cadTest.save({automation:true,expectedRevision:window.__cadTest.controller.revision(),filename:'adopted-practice.ocad',format:'ocad'})`);
     assert(saved.saved);
     const encoded=fs.readFileSync(saved.file.path,'utf8');
-    await js(`window.__cadTest.openFile(new File([${JSON.stringify(encoded)}],'adopted-practice.ocad'))`);
+    await js(`window.__cadTest.openFile(new File([${jsLiteral(encoded)}],'adopted-practice.ocad'))`);
     assert.equal(await js('window.__cadTest.serialize()'),applied);
     checks.push('Adoption preview is read-only and names the affected body','Explicit Apply commits once, width is 44 mm and the unrelated body remains identical','Undo, Redo, save and reopen preserve the expected project states');
    }
@@ -235,7 +236,7 @@ exports.verifyPractice=async(win,{directory})=>{
   return {ok:true,checks};
  }
  const plan={version:1,title:'Quader und Bohrung',actions:[{kind:'shape',type:'box',as:'plate'},{kind:'set',field:'size-0',value:40},{kind:'set',field:'size-1',value:30},{kind:'set',field:'size-2',value:6},{kind:'set',field:'pos-0',value:0},{kind:'set',field:'pos-1',value:0},{kind:'set',field:'pos-2',value:3},{kind:'shape',type:'cylinder',as:'hole'},{kind:'set',field:'size-0',value:6},{kind:'set',field:'size-1',value:6},{kind:'set',field:'size-2',value:10},{kind:'set',field:'pos-0',value:0},{kind:'set',field:'pos-1',value:0},{kind:'set',field:'pos-2',value:3},{kind:'role',value:'hole'},{kind:'select',targets:['plate','hole']},{kind:'group',as:'result'}]};
- const original=global.fetch;global.fetch=async()=>{throw Error('No cloud calls allowed during practice verification.');};let result;try{result=await js('window.offlinecadDesktop.startPractice('+JSON.stringify(plan)+')');}finally{global.fetch=original;}fs.writeFileSync(path.join(directory,'practice-result.json'),JSON.stringify(result,null,2));assert(result.ok,'Übungsablauf: '+result.reason);assert.equal(result.steps.length,plan.actions.length);checks.push('Native child UI exercised and every step verified');
+ const original=global.fetch;global.fetch=async()=>{throw Error('No cloud calls allowed during practice verification.');};let result;try{result=await js('window.offlinecadDesktop.startPractice('+jsLiteral(plan)+')');}finally{global.fetch=original;}fs.writeFileSync(path.join(directory,'practice-result.json'),JSON.stringify(result,null,2));assert(result.ok,'Übungsablauf: '+result.reason);assert.equal(result.steps.length,plan.actions.length);checks.push('Native child UI exercised and every step verified');
  const group=result.steps.find(s=>s.kind==='group'),selectionCheck=result.steps.find(s=>s.kind==='select');assert(selectionCheck.visibilityAndLocksUnchanged,'Object-tree selection must not toggle lock or visibility');assert.equal(group.solids,1);assert(Math.abs(group.volume-(40*30*6-Math.PI*9*6))<.01,'Plate volume and through hole');checks.push('Independent volume oracle, single solid, source preservation and safe object-tree selection');
  const after=await js(parentSnapshot);fs.writeFileSync(path.join(directory,'parent-preview-after.png'),await win.webContents.capturePage().then(image=>image.toPNG()));
  assert.equal(after.serialized,before.serialized);for(const key of ['undo','redo','previews','revision'])assert.equal(after.state[key],before.state[key],key);assert.deepEqual(after.selection,before.selection);assert.equal(after.previewId,before.previewId);assert.deepEqual(after.visiblePreviewRoots,before.visiblePreviewRoots);checks.push('Parent project, selection, undo, redo and visible pending preview preserved');

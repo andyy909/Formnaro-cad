@@ -49,17 +49,47 @@ function contains(points, [x, y]) {
   return inside;
 }
 
-export function sketchContourAt(sketch, data, point) {
+function onSegment([x, y], [ax, ay], [bx, by], tolerance) {
+  const dx = bx - ax;
+  const dy = by - ay;
+  const lengthSquared = dx * dx + dy * dy;
+  const position = lengthSquared ? ((x - ax) * dx + (y - ay) * dy) / lengthSquared : 0;
+  const closest = Math.min(1, Math.max(0, position));
+  return Math.hypot(x - ax - closest * dx, y - ay - closest * dy) <= tolerance;
+}
+
+function onArc(element, [x, y], tolerance) {
+  const dx = x - element.center[0];
+  const dy = y - element.center[1];
+  if (Math.abs(Math.hypot(dx, dy) - element.radius) > tolerance) return false;
+  const turn = 2 * Math.PI;
+  const offset = (Math.atan2(dy, dx) - element.startAngle) * Math.sign(element.sweep);
+  return ((offset % turn) + turn) % turn <= Math.abs(element.sweep);
+}
+
+export function sketchContourAt(sketch, data, point, strokeTolerance = 0) {
   if (!Array.isArray(point) || point.length !== 2 || !point.every(Number.isFinite)) return null;
   if (!data?.geometry?.elements) return null;
+  const tolerance = Math.max(JOIN_TOLERANCE, strokeTolerance);
   let hit = null,
     hitArea = Infinity;
   for (const loop of sketch?.loops ?? []) {
     const chain = loopChain(data.geometry, loop);
     if (!chain) continue;
     const shape = polygon(chain);
-    if (shape.length < 3 || !contains(shape, point)) continue;
-    const area = surface(shape);
+    const circle = chain[0].type === 'circle' ? chain[0] : null;
+    if (circle) {
+      if (Math.hypot(point[0] - circle.center[0], point[1] - circle.center[1]) > circle.radius + tolerance) continue;
+    } else {
+      const onEdge = shape.some((a, index) => onSegment(point, a, shape[(index + 1) % shape.length], tolerance));
+      if (
+        !onEdge &&
+        !contains(shape, point) &&
+        !chain.some((element) => element.type === 'arc' && onArc(element, point, tolerance))
+      )
+        continue;
+    }
+    const area = circle ? Math.PI * circle.radius ** 2 : surface(shape);
     if (area < hitArea) {
       hit = loop.id;
       hitArea = area;

@@ -1,3 +1,4 @@
+const { jsLiteral } = require('./js-literal.cjs');
 const fs=require('node:fs'),path=require('node:path');
 
 exports.verifyMoveDimensions=async function(win,{directory}={}){
@@ -11,13 +12,13 @@ exports.verifyMoveDimensions=async function(win,{directory}={}){
   return run(`
    a.cancel();a.workbenchUI.setMode('normal');await a.resetProject();
    if(${source}){await a.loadDemo();const root=a.getModel().nodes[0];a.select([{rootId:root.id,path:[root.children.find(n=>!n.solid).id]}]);}
-   else if(${JSON.stringify(kind)}==='cad'){
+   else if(${jsLiteral(kind)}==='cad'){
     await a.execute({kind:'batch',commands:[{op:'create',type:'box',size:[30,24,18],pos:[0,0,24]},...(${multi}?[{op:'create',type:'box',size:[14,14,14],pos:[42,0,24]}]:[])]});a.select(a.getModel().nodes.map(n=>({rootId:n.id,path:[]})));
    }else{await a.mutate(p=>{p.nodes=[{id:'mesh',kind:'mesh',name:'Testnetz',transform:[-1.2,0,0,0,.3,1,0,0,0,0,1,0,0,0,15,1],mesh:{verts:[-15,-12,0,15,-12,0,15,12,0,-15,12,0,-15,-12,18,15,-12,18,15,12,18,-15,12,18],triangles:[0,2,1,0,3,2,4,5,6,4,6,7,0,1,5,0,5,4,1,2,6,1,6,5,2,3,7,2,7,6,3,0,4,3,4,7]}}];});a.select([{rootId:'mesh',path:[]}]);}
    if(${plane})await a.mutate(p=>{p.workplane.origin=[11,-7,4];p.workplane.orientation=[Math.sin(Math.PI/12),0,0,Math.cos(Math.PI/12)];p.coordinateMode='plane';});
-   const targets=a.selection();if(${JSON.stringify(mode)}==='easy'){a.workbenchUI.setMode('easy');a.workbenchUI.setDomain(${JSON.stringify(kind)});}a.select(targets);
-   const snap=document.getElementById('snap');snap.value=${JSON.stringify(snap)};snap.dispatchEvent(new Event('change',{bubbles:true}));
-   a.setMode(${JSON.stringify(tool)});await a.settled();a.view.setView(${JSON.stringify(view)});a.view.fit(a.selection());
+   const targets=a.selection();if(${jsLiteral(mode)}==='easy'){a.workbenchUI.setMode('easy');a.workbenchUI.setDomain(${jsLiteral(kind)});}a.select(targets);
+   const snap=document.getElementById('snap');snap.value=${jsLiteral(snap)};snap.dispatchEvent(new Event('change',{bubbles:true}));
+   a.setMode(${jsLiteral(tool)});await a.settled();a.view.setView(${jsLiteral(view)});a.view.fit(a.selection());
    if(a.view.camera().isPerspectiveCamera)a.view.toggleProjection();await new Promise(r=>setTimeout(r,180));
    const target=a.selection()[0],item=a.getScene().objects.find(o=>o.target.rootId===target.rootId&&o.id===(target.path.at(-1)||target.rootId));
    const candidates=[[.82,.78],[.18,.22],[.18,.78],[.82,.22],[.5,.85],[.15,.5]].map(([x,y])=>a.projectPoint([item.worldBounds.min[0]+item.worldBounds.size[0]*x,item.worldBounds.min[1]+item.worldBounds.size[1]*y,item.worldBounds.max[2]]));
@@ -83,7 +84,7 @@ exports.verifyMoveDimensions=async function(win,{directory}={}){
   for(const cancel of ['escape','pointercancel','lostpointercapture']){
    const p=await setup({kind:'mesh'}),end={x:p.x+40,y:p.y-30};await mouse('mouseMoved',p);await mouse('mousePressed',p);await mouse('mouseMoved',end);await live(cancel+' preview');
    if(cancel==='escape')await win.webContents.debugger.sendCommand('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
-   else await run(`a.view.canvas.dispatchEvent(new PointerEvent(${JSON.stringify(cancel)},{pointerId:1}));`);
+   else await run(`a.view.canvas.dispatchEvent(new PointerEvent(${jsLiteral(cancel)},{pointerId:1}));`);
    await mouse('mouseReleased',end);await proof(cancel+' restores matrices and leaves no overlay or Undo',`await a.settled();const b=window.moveBefore;check(a.serialize()===b.model&&a.undoDepth()===b.undo,'cancel changed model');check(!document.querySelector('.cad-move-dimensions').checkVisibility(),'cancel retained overlay');for(const old of b.matrices){const m=a.view.groups.bodies.children.find(m=>m.uuid===old.uuid);check(m&&m.matrix.toArray().every((v,k)=>v===old.matrix[k]),'cancel did not restore display');}`);
   }
   const p=await setup();await mouse('mouseMoved',p);await mouse('mousePressed',p);await mouse('mouseReleased',p);await proof('selection click without drag creates no movement or history',`await a.settled();check(a.serialize()===window.moveBefore.model&&a.undoDepth()===window.moveBefore.undo,'click history');check(!document.querySelector('.cad-move-dimensions').checkVisibility(),'click overlay');`);

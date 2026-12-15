@@ -4,6 +4,7 @@ import net from 'node:net';
 import {spawn} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {fileURLToPath,pathToFileURL} from 'node:url';
+import { jsLiteral } from '../backend/js-literal.cjs';
 
 const hash=file=>createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 export function workflowSampleStats(samples){if(!Array.isArray(samples)||!samples.length||samples.some(n=>!Number.isFinite(n)||n<0))throw Error('Invalid workflow samples');const sorted=samples.toSorted((a,b)=>a-b),n=sorted.length;return {count:n,medianMs:(sorted[Math.floor((n-1)/2)]+sorted[Math.ceil((n-1)/2)])/2,p95Ms:sorted[Math.ceil(n*.95)-1],minMs:sorted[0],maxMs:sorted.at(-1)};}
@@ -39,7 +40,7 @@ export async function runWorkflowProbe({exe,source=false,cwd=process.cwd(),direc
   let paused=await inspector.event('Debugger.paused'),frame=findEntry(paused);
   if(!frame){await inspector.send('Debugger.setBreakpointByUrl',{urlRegex:'(?:^|[/\\\\])electron\\.cjs$',lineNumber:0});for(let attempts=0;attempts<8&&!frame;attempts++){await inspector.send('Debugger.resume');paused=await inspector.event('Debugger.paused');frame=findEntry(paused);}}
   if(!frame)throw Error('Did not pause in the app CommonJS entry point');
-  const expression=`(()=>{const load=typeof require==='function'?require:module.require.bind(module);const target=load('./backend/modeling-verification.cjs'),probe=load(${JSON.stringify(probeFile)});if(typeof target.verifyModeling!=='function'||typeof probe.verifyModeling!=='function')throw Error('Unexpected verification module');target.verifyModeling=probe.verifyModeling;return {installed:target.verifyModeling===probe.verifyModeling,entry:${JSON.stringify(frameUrl(frame))},probeSha256:${JSON.stringify(probeSha256)}};})()`;
+  const expression=`(()=>{const load=typeof require==='function'?require:module.require.bind(module);const target=load('./backend/modeling-verification.cjs'),probe=load(${jsLiteral(probeFile)});if(typeof target.verifyModeling!=='function'||typeof probe.verifyModeling!=='function')throw Error('Unexpected verification module');target.verifyModeling=probe.verifyModeling;return {installed:target.verifyModeling===probe.verifyModeling,entry:${jsLiteral(frameUrl(frame))},probeSha256:${jsLiteral(probeSha256)}};})()`;
   const evaluated=await inspector.send('Debugger.evaluateOnCallFrame',{callFrameId:frame.callFrameId,expression,returnByValue:true});if(evaluated.exceptionDetails||!evaluated.result?.value?.installed)throw Error('Workflow harness injection failed: '+JSON.stringify(evaluated.exceptionDetails??evaluated.result));injection=evaluated.result.value;
   await inspector.send('Debugger.resume');await inspector.send('Debugger.disable');socket.close();socket=null;
   const exit=await deadline(completed,timeoutMs,'Workflow application');if(exit.code!==0||!fs.existsSync(resultFile))throw Error('Workflow app failed '+JSON.stringify(exit)+'; '+logFile);

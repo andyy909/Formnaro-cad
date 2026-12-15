@@ -1,3 +1,4 @@
+const { jsLiteral } = require('./js-literal.cjs');
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),crypto=require('node:crypto');
 
 // Synthetic mixed projects and file dialogs belong to an isolated test profile.
@@ -15,7 +16,7 @@ exports.verifyEasyAutoRepair=async function(win,{directory,files}){
  const state=()=>run('window.__cadTest.easyRepair.state()');
  const node=(project,id)=>project.nodes.find(n=>n.id===id);
  async function click(selector){
-  const point=await run(`(()=>{const e=document.querySelector(${JSON.stringify(selector)}),r=e?.getBoundingClientRect();if(!e||!r.width||!r.height||e.disabled)throw Error('Control unavailable: '+${JSON.stringify(selector)});return {x:Math.round(r.x+r.width/2),y:Math.round(r.y+r.height/2)};})()`);
+  const point=await run(`(()=>{const e=document.querySelector(${jsLiteral(selector)}),r=e?.getBoundingClientRect();if(!e||!r.width||!r.height||e.disabled)throw Error('Control unavailable: '+${jsLiteral(selector)});return {x:Math.round(r.x+r.width/2),y:Math.round(r.y+r.height/2)};})()`);
   for(const type of ['mouseMove','mouseDown','mouseUp'])win.webContents.sendInputEvent({type,...point,button:'left',clickCount:1});
   await pause();
  }
@@ -41,7 +42,7 @@ exports.verifyEasyAutoRepair=async function(win,{directory,files}){
   node(prepared,'locked').locked=true;node(prepared,'hidden').hidden=true;
   const protectedNode=node(prepared,'protected'),geometryDigest=crypto.createHash('sha256').update(JSON.stringify({verts:protectedNode.mesh.verts,triangles:protectedNode.mesh.triangles})).digest('hex');
   protectedNode.metadata.meshProtection={format:'FormnaroMeshProtection',version:1,regions:[{id:'contact',name:'Contact',purpose:'contact',geometryDigest,triangleIds:[0]}]};
-  await run(`window.__cadTest.mutate(draft=>{draft.nodes=${JSON.stringify(prepared.nodes)};},'Synthetic damaged meshes')`);await settled();
+  await run(`window.__cadTest.mutate(draft=>{draft.nodes=${jsLiteral(prepared.nodes)};},'Synthetic damaged meshes')`);await settled();
   const original=await model(),nativeId=original.nodes[0].id,originalBytes=await snapshot(),initialUndo=await run('window.__cadTest.undoDepth()');
   check(original.nodes[0].kind==='cad'&&original.nodes.length===8,'Synthetic mixed fixture keeps native CAD first and includes healthy, damaged, open, locked, hidden and protected meshes');
   await pause(750);await settled();
@@ -79,14 +80,14 @@ exports.verifyEasyAutoRepair=async function(win,{directory,files}){
   phase='damaged-stl-import';progress();
   const importedName='Automatisch-defekt.stl',rows=['solid damaged'];
   for(let i=0;i<node(original,'duplicate').mesh.triangles.length;i+=3){const face=node(original,'duplicate').mesh.triangles.slice(i,i+3);rows.push('facet normal 0 0 1','outer loop',...face.map(index=>'vertex '+node(original,'duplicate').mesh.verts.slice(index*3,index*3+3).join(' ')),'endloop','endfacet');}rows.push('endsolid damaged');
-  await run(`(()=>{const data=new DataTransfer();data.items.add(new File([${JSON.stringify(rows.join('\n'))}],${JSON.stringify(importedName)},{type:'model/stl'}));const input=document.getElementById('import-file');input.files=data.files;input.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+  await run(`(()=>{const data=new DataTransfer();data.items.add(new File([${jsLiteral(rows.join('\n'))}],${jsLiteral(importedName)},{type:'model/stl'}));const input=document.getElementById('import-file');input.files=data.files;input.dispatchEvent(new Event('change',{bubbles:true}));})()`);
   await until(`document.getElementById('modal').open&&!!document.getElementById('import-kind')`,'the ordinary STL import dialog');
   check(await run(`document.getElementById('import-kind').value==='mesh'&&document.querySelectorAll('#import-kind option').length===1`),'Real Easy Mesh STL import stays in the mesh domain');
   await run(`document.getElementById('import-auto-mesh-repair').checked=false;if(document.getElementById('import-auto-mesh-repair').checked)throw Error('Mesh import cleanup must be explicitly disabled');window.__autoRepairProof.importModalOpens=window.__autoRepairProof.modalOpens;`);
   await click('#import-confirm');await until(`!document.getElementById('modal').open`);await until(`window.__cadTest.easyRepair.state().repaired===3&&${idle}`,'automatic repair after the ordinary STL import');await settled();
   const imported=(await model()).nodes.find(n=>n.name===importedName);
   check(!!imported&&imported.meshSource?.sources?.[0]?.mesh.triangles.length===39&&await run(`window.__autoRepairProof.modalOpens===window.__autoRepairProof.importModalOpens&&!document.getElementById('modal').open`),'Damaged STL repairs automatically with import repair switched off and no extra prompt, retaining the imported triangles');
-  check(await run(`window.__cadTest.controller.inspectMeshSolid(window.__cadTest.getModel().nodes.find(n=>n.name===${JSON.stringify(importedName)})).then(result=>result.ok)`),'The automatically repaired imported STL is a proven closed body');
+  check(await run(`window.__cadTest.controller.inspectMeshSolid(window.__cadTest.getModel().nodes.find(n=>n.name===${jsLiteral(importedName)})).then(result=>result.ok)`),'The automatically repaired imported STL is a proven closed body');
 
   phase='mode-switch-cancels-pending-repair';progress();await click('[data-workbench-mode=normal]');
   await run(`(async()=>{const a=window.__cadTest;await a.controller.execute({type:'mesh-create',shape:'box',id:'delayed',name:'Delayed candidate',position:[65,55,7],size:[14,14,14]});await a.settled();await a.mutate(d=>{const n=d.nodes.find(n=>n.id==='delayed');n.mesh.triangles.push(...n.mesh.triangles.slice(0,3));});await a.settled();

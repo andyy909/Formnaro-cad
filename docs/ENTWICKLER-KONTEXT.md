@@ -1,8 +1,8 @@
 # Formnaro · Entwicklerkontext
 
 Dieser Überblick beschreibt den technischen Aufbau des Hauptprogramms.
-[PROJEKTKONTEXT.md](PROJEKTKONTEXT.md) enthält die Entwicklungshistorie
-und die Abnahmen einzelner Stände. [AGENTS.md](../AGENTS.md) beschreibt
+[PROJEKTKONTEXT.md](PROJEKTKONTEXT.md) fasst die geltenden technischen
+Verträge zusammen und verlinkt frühere Stände. [AGENTS.md](../AGENTS.md) beschreibt
 die Projektregeln und den direkten Modellierauftrag.
 
 ## Architektur

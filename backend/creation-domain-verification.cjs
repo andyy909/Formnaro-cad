@@ -1,3 +1,4 @@
+const { jsLiteral } = require('./js-literal.cjs');
 const fs=require('node:fs'),path=require('node:path');
 
 exports.verifyCreationDomain=async function(win,{directory}={}){
@@ -5,7 +6,7 @@ exports.verifyCreationDomain=async function(win,{directory}={}){
  const proof=async(name,code)=>{fs.writeFileSync(path.join(directory,'progress.json'),JSON.stringify({checks,pending:name}));const result=await run(`(async()=>{const a=window.__cadTest,s=window.__creation,check=(v,m)=>{if(!v)throw Error(m)};${code}})()`);checks.push(name);return result;};
  const pause=()=>new Promise(r=>setTimeout(r,120));
  async function shot(name){await run('window.__cadTest.view.renderReady()');await pause();fs.writeFileSync(path.join(directory,name+'.png'),(await win.webContents.capturePage()).toPNG());}
- async function click(selector){const p=await run(`(()=>{const e=document.querySelector(${JSON.stringify(selector)}),r=e.getBoundingClientRect();if(e.disabled||!r.width||!r.height)throw Error('Unavailable control');return {x:Math.round(r.x+r.width/2),y:Math.round(r.y+r.height/2)};})()`);for(const type of ['mouseMove','mouseDown','mouseUp'])win.webContents.sendInputEvent({type,...p,button:'left',clickCount:1});await pause();}
+ async function click(selector){const p=await run(`(()=>{const e=document.querySelector(${jsLiteral(selector)}),r=e.getBoundingClientRect();if(e.disabled||!r.width||!r.height)throw Error('Unavailable control');return {x:Math.round(r.x+r.width/2),y:Math.round(r.y+r.height/2)};})()`);for(const type of ['mouseMove','mouseDown','mouseUp'])win.webContents.sendInputEvent({type,...p,button:'left',clickCount:1});await pause();}
  const until=async code=>{for(let i=0;i<600;i++){if(await run(code))return;await pause();}throw Error('Timeout '+code+' '+await run("document.getElementById('toast').textContent"));};
  fs.mkdirSync(directory,{recursive:true});win.setSize(1500,950);
  try{

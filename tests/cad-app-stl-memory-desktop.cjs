@@ -1,4 +1,5 @@
 // Same isolated sequence for installed baseline and candidate; no user profile.
+const { jsLiteral } = require('../backend/js-literal.cjs');
 const {app,BrowserWindow,session}=require('electron');
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const output=path.resolve(process.env.FORMNARO_MEMORY_OUTPUT||'work/stl-memory/candidate');
@@ -23,7 +24,7 @@ app.whenReady().then(async()=>{
   await run('window.__cadTest.layoutUI.ready()');await pause(1000);
   async function imported(row,options={}){
    const bytes=fs.readFileSync(row.path).toString('base64');row={...row,name:path.basename(row.path)};
-   return run(`(async()=>{const a=window.__cadTest,bytes=Uint8Array.from(atob(${JSON.stringify(bytes)}),c=>c.charCodeAt(0));await a.resetProject();const start=performance.now();await a.importFile(new File([bytes],${JSON.stringify(row.name)}),${JSON.stringify({reconstruct:true,...options})});await a.settled();const node=a.getModel().nodes[0];return {ms:performance.now()-start,volume:node.stats.volume,brepBytes:node.brep.data.length,worker:a.controller.state().worker,metadata:node.metadata}})()`);
+   return run(`(async()=>{const a=window.__cadTest,bytes=Uint8Array.from(atob(${jsLiteral(bytes)}),c=>c.charCodeAt(0));await a.resetProject();const start=performance.now();await a.importFile(new File([bytes],${jsLiteral(row.name)}),${jsLiteral({reconstruct:true,...options})});await a.settled();const node=a.getModel().nodes[0];return {ms:performance.now()-start,volume:node.stats.volume,brepBytes:node.brep.data.length,worker:a.controller.state().worker,metadata:node.metadata}})()`);
   }
   phase='large-import';checks.push({name:phase,...await imported(corpus.results[24])});await pause(1500);
   phase='large-step';checks.push({name:phase,...await run(`(async()=>{const a=window.__cadTest,start=performance.now(),step=await a.controller.exportModel({format:'step'});return {ms:performance.now()-start,stepBytes:step.data.length}})()`)});await pause(1500);

@@ -1,3 +1,4 @@
+const { jsLiteral } = require('./js-literal.cjs');
 const fs=require('node:fs'),path=require('node:path'),zlib=require('node:zlib'),crypto=require('node:crypto');
 // Runs in the same isolated profile as the existing end-to-end sketch suite.
 exports.verifyNativeCore=async(win,{directory})=>{
@@ -14,7 +15,7 @@ exports.verifyNativeCore=async(win,{directory})=>{
   await a.resetProject();await a.addShape('box');await a.settled();const project=a.getModel(),n=project.nodes[0];
   project.version=9;n.source='step';delete n.recipe;
   const brepHash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(n.brep.data))),v=>v.toString(16).padStart(2,'0')).join('');
-  n.metadata={...n.metadata,parametricSource:{format:'FormnaroParametricSource',version:1,engine:'solidcraft',engineVersion:'0.16.2',compression:'gzip',designBase64:${JSON.stringify(data.toString('base64'))},designSha256:${JSON.stringify(sha(data))},brepSha256:brepHash}};
+  n.metadata={...n.metadata,parametricSource:{format:'FormnaroParametricSource',version:1,engine:'solidcraft',engineVersion:'0.16.2',compression:'gzip',designBase64:${jsLiteral(data.toString('base64'))},designSha256:${jsLiteral(sha(data))},brepSha256:brepHash}};
   await a.controller.open(project);await a.settled();window.legacyCoreBefore=a.serialize();window.legacyCoreSource=JSON.stringify(a.getModel().nodes[0].metadata.parametricSource);
   await a.controller.open(JSON.parse(window.legacyCoreBefore));await a.settled();check(a.getModel().version===9,'legacy format');check(a.serialize()===window.legacyCoreBefore,'legacy round trip changed');
  `);

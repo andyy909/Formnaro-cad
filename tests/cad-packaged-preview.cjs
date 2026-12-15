@@ -1,6 +1,7 @@
 // Run the installed main entrypoint and its real BrowserWindow, without verify
 // mode. The debugger redirects only appData/exe-derived DATA paths before boot;
 // no existing user profile, provider configuration or model is loaded.
+const { jsLiteral } = require('../backend/js-literal.cjs');
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),assert=require('node:assert/strict'),crypto=require('node:crypto'),{spawn}=require('node:child_process');
 const output=path.resolve(process.env.FORMNARO_PACKAGED_PROOF),exe=path.resolve(process.env.FORMNARO_PACKAGED_EXE),inputPath=path.resolve(process.env.FORMNARO_PACKAGED_REQUEST);
 fs.mkdirSync(output,{recursive:true});const isolated=fs.mkdtempSync(path.join(output,'isolated-'));fs.mkdirSync(path.join(isolated,'appData'),{recursive:true});
@@ -14,7 +15,7 @@ const expressionCode=fn=>'('+fn.toString()+')()';
 function call(method,params={}){return new Promise((resolve,reject)=>{const id=++sequence,timer=setTimeout(()=>{pending.delete(id);reject(Error('Inspector timeout: '+method));},30000);pending.set(id,{resolve:v=>{clearTimeout(timer);resolve(v);},reject:e=>{clearTimeout(timer);reject(e);}});socket.send(JSON.stringify({id,method,params}));});}
 async function evaluate(expression){const r=await call('Runtime.evaluate',{expression,awaitPromise:true,returnByValue:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description||r.exceptionDetails.text);return r.result?.value;}
 const windowExpression="process.mainModule.require('electron').BrowserWindow.getAllWindows()[0]";
-const renderer=expression=>evaluate(windowExpression+'.webContents.executeJavaScript('+JSON.stringify(expression)+')');
+const renderer=expression=>evaluate(windowExpression+'.webContents.executeJavaScript('+jsLiteral(expression)+')');
 async function waitFor(fn,budget=40000){const begin=Date.now();while(Date.now()-begin<budget){try{if(await fn())return;}catch{}if(closed)throw Error('Packaged app exited before readiness');await delay(80);}throw Error('Packaged app readiness timeout');}
 (async()=>{
  let result;
@@ -22,7 +23,7 @@ async function waitFor(fn,budget=40000){const begin=Date.now();while(Date.now()-
   await waitFor(()=>Promise.resolve(/Debugger listening on (ws:\/\/127\.0\.0\.1:\d+\/[^\s]+)/.test(stderr)),15000);const address=stderr.match(/Debugger listening on (ws:\/\/127\.0\.0\.1:\d+\/[^\s]+)/)[1];socket=new WebSocket(address);await new Promise((resolve,reject)=>{socket.addEventListener('open',resolve,{once:true});socket.addEventListener('error',reject,{once:true});});
   socket.addEventListener('message',event=>{const m=JSON.parse(String(event.data));if(m.id){const p=pending.get(m.id);if(p){pending.delete(m.id);m.error?p.reject(Error(m.error.message)):p.resolve(m.result);}}else{events.get(m.method)?.(m.params);}});
   const paused=new Promise(resolve=>events.set('Debugger.paused',resolve));await call('Debugger.enable');await call('Runtime.runIfWaitingForDebugger');const pause=await paused;
-  const setup=`(()=>{const app=require('electron').app,get=app.getPath.bind(app);process.setUncaughtExceptionCaptureCallback(error=>{require('node:fs').writeFileSync(${JSON.stringify(path.join(output,'uncaught-main.json'))},JSON.stringify({error:error.stack}));app.exit(71);});app.getPath=name=>name==='appData'?${JSON.stringify(path.join(isolated,'appData'))}:name==='exe'?${JSON.stringify(path.join(isolated,'Formnaro.exe'))}:get(name);return true;})()`;
+  const setup=`(()=>{const app=require('electron').app,get=app.getPath.bind(app);process.setUncaughtExceptionCaptureCallback(error=>{require('node:fs').writeFileSync(${jsLiteral(path.join(output,'uncaught-main.json'))},JSON.stringify({error:error.stack}));app.exit(71);});app.getPath=name=>name==='appData'?${jsLiteral(path.join(isolated,'appData'))}:name==='exe'?${jsLiteral(path.join(isolated,'Formnaro.exe'))}:get(name);return true;})()`;
   const injected=await call('Debugger.evaluateOnCallFrame',{callFrameId:pause.callFrames[0].callFrameId,expression:setup,returnByValue:true});if(injected.exceptionDetails)throw Error(injected.exceptionDetails.text);assert.equal(injected.result.value,true);
   await call('Debugger.resume');await call('Debugger.disable');
   await waitFor(()=>evaluate("(()=>{const e=process.mainModule.require('electron'),w=e.BrowserWindow.getAllWindows()[0];return e.app.isReady()&&w&&!w.webContents.isLoadingMainFrame();})()"));
