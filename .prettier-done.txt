@@ -76,7 +76,6 @@ src/cad-library-drag.js
 src/cad-native-memory.js
 src/cad-export-triangles.js
 src/cad-stl-input.js
-src/cad-speech-model.js
 src/cad-ai-lid-report.js
 src/cad-pattern-consumers-ui-data.js
 src/program-storage.js
