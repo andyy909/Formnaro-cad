@@ -47,6 +47,8 @@ import {
   parseCadProject,
 } from './cad-project.js';
 import { createCadTransactions } from './cad-transactions.js';
+import { CAD_EXCHANGE_IMPORT_EXTENSION } from './cad-exchange-package.js';
+import { CAD_EXCHANGE_PACKAGE_LIMITS, cadExchangeLimitText } from './cad-exchange-package-limits.js';
 import { createCadWorkerClient } from './cad-worker-client.js';
 import { decodeMeshProjectFile } from './mesh-engine/mesh-project-file.js';
 import { synchronizeMeshWorkplane, validateMeshWorkplaneReference } from './mesh-workplane.js';
@@ -189,8 +191,8 @@ export function createCadController({
       viewQueries.delete(project);
     }
   }
-  // Grouping changes the displayed roots, but neighboring parts retain their
-  // exact scene and tessellation. Compare complete roots, including sources.
+  // A group edit can change one subtree without changing its neighbours.
+  // Compare complete roots, including sources, visibility and placement.
   async function prepareGroupView(project, previous, quality, signal) {
     const baseline = previous.project,
       prior = previous.view;
@@ -346,6 +348,32 @@ export function createCadController({
             metadata: { freecadSource: imported.source, importedFile: { name: request.name, type: 'fcstd' } },
           },
         };
+      }
+      if (context.operation?.kind === 'importExchangePackage') {
+        const operation = context.operation,
+          options = operation.options;
+        if (
+          Object.keys(operation).some((key) => !['kind', 'bytes', 'options'].includes(key)) ||
+          !(operation.bytes instanceof Uint8Array) ||
+          !operation.bytes.length ||
+          !options ||
+          typeof options !== 'object' ||
+          Array.isArray(options) ||
+          Object.keys(options).some((key) => key !== 'name') ||
+          typeof options.name !== 'string' ||
+          !options.name.trim() ||
+          options.name.length > 200 ||
+          cadProjectRevision(project) !== store.revision()
+        )
+          throw Object.assign(
+            Error('Die CAD-Austauschübernahme benötigt den bestätigten Modellstand und ein geprüftes Paket.'),
+            { code: 'UNCONFIRMED_PROJECT' },
+          );
+        if (operation.bytes.length > CAD_EXCHANGE_PACKAGE_LIMITS.archiveBytes)
+          throw Object.assign(
+            Error(cadExchangeLimitText('Das CAD-Austauschpaket', CAD_EXCHANGE_PACKAGE_LIMITS.archiveBytes)),
+            { code: 'INVALID_COMMAND' },
+          );
       }
       if (context.operation?.kind === 'freecadDocumentEdit') {
         const op = context.operation;
@@ -1083,7 +1111,10 @@ export function createCadController({
         preparedQuality = { ...displayQuality };
       progress({ phase: 'prepare-preview' });
       const groupEdit =
-        context.operation?.kind === 'tool' && ['previewDissolve', 'previewGroup'].includes(context.operation.name);
+        (context.operation?.kind === 'tool' && ['previewDissolve', 'previewGroup'].includes(context.operation.name)) ||
+        (context.operation?.kind === 'batch' &&
+          context.operation.commands.every((command) => ['update', 'transform'].includes(command.op))) ||
+        (!context.operation && !context.replaceProject);
       const preparedView =
         groupEdit &&
         reuseTranslations &&
@@ -1350,6 +1381,7 @@ export function createCadController({
       ...(updateError ? { refresh: { status: 'failed', error: updateError } } : {}),
       aliases: proposal?.aliases ?? {},
       warnings: proposal?.warnings ?? [],
+      ...(proposal?.report ? { report: proposal.report } : {}),
       ...(proposal?.contourReport ? { contourReport: proposal.contourReport } : {}),
       ...(proposal?.drawingReport ? { drawingReport: proposal.drawingReport } : {}),
       ...(proposal?.selectedTargets ? { selectedTargets: proposal.selectedTargets } : {}),
@@ -1402,6 +1434,51 @@ export function createCadController({
         { ...request, kind: 'freecadImport' },
         { revision, label: 'Vorhandene FCStd-Konstruktion importieren' },
       );
+    } finally {
+      cleanup();
+    }
+  }
+  async function previewExchangePackage(
+    request,
+    { revision = store.revision(), signal, label = 'CAD-Austauschpaket importieren' } = {},
+  ) {
+    alive();
+    if (!request || typeof request !== 'object' || Array.isArray(request))
+      throw Object.assign(Error('Ungültiger CAD-Austauschimport.'), { code: 'INVALID_COMMAND' });
+    if (Object.keys(request).some((key) => key !== 'bytes' && key !== 'name'))
+      throw Object.assign(Error('Der CAD-Austauschimport nimmt nur Paketbytes und Dateinamen an.'), {
+        code: 'INVALID_COMMAND',
+      });
+    if (!(request.bytes instanceof Uint8Array) || !request.bytes.length)
+      throw Object.assign(Error('Ein nicht leeres CAD-Austauschpaket erforderlich.'), { code: 'INVALID_COMMAND' });
+    if (request.bytes.length > CAD_EXCHANGE_PACKAGE_LIMITS.archiveBytes)
+      throw Object.assign(
+        Error(cadExchangeLimitText('Das CAD-Austauschpaket', CAD_EXCHANGE_PACKAGE_LIMITS.archiveBytes)),
+        { code: 'INVALID_COMMAND' },
+      );
+    if (
+      typeof request.name !== 'string' ||
+      !request.name.trim() ||
+      request.name.length > 260 ||
+      /[\u0000-\u001f\u007f]/.test(request.name)
+    )
+      throw Object.assign(Error('Der CAD-Austauschimport benötigt einen gültigen Dateinamen.'), {
+        code: 'INVALID_EXCHANGE_NAME',
+      });
+    const name = request.name.split(/[\\/]/).pop();
+    if (!name || name.length > 200 || !name.toLowerCase().endsWith(CAD_EXCHANGE_IMPORT_EXTENSION))
+      throw Object.assign(
+        Error('Der CAD-Austauschimport benötigt eine Datei mit der Endung ' + CAD_EXCHANGE_IMPORT_EXTENSION + '.'),
+        { code: 'INVALID_EXCHANGE_NAME' },
+      );
+    if (signal?.aborted)
+      throw Object.assign(Error('CAD-Austauschimport abgebrochen.'), { name: 'AbortError', code: 'ABORTED' });
+    const cleanup = previewAbort(signal, revision),
+      // Copy before the first await, so a caller cannot change the checked
+      // archive while the native preview is running.
+      bytes = new Uint8Array(request.bytes);
+    try {
+      return await preview({ kind: 'importExchangePackage', bytes, options: { name } }, { revision, label });
     } finally {
       cleanup();
     }
@@ -2281,6 +2358,7 @@ export function createCadController({
     meshWorker,
     onBusy,
     progress,
+    resolveGeometry,
   });
   async function open(value, { label = 'CAD-Projekt öffnen', revision = store.revision() } = {}) {
     const prepared = await readProject(value);
@@ -2491,6 +2569,7 @@ export function createCadController({
     previewReferenceRebind,
     previewFreeCADDocument,
     previewFreeCADImport,
+    previewExchangePackage,
     previewFreeCADRerun,
     previewInspection,
     inspectionStatus: () => inspectionStatus(store.readSnapshot()),

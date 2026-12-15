@@ -5,6 +5,9 @@ import {createCadController} from '../src/cad-controller.js';
 import {resizeCadAtCorner,multiplyCadMatrices} from '../src/cad-affine.js';
 import {createCadDrawingSheet} from '../src/cad-drawing-data.js';
 import {createCadProjectParameters} from '../src/cad-project-parameters-data.js';
+import {loadCadKernel} from '../src/cad-kernel-loader.js';
+import {buildCadRecipe} from '../src/cad-recipes.js';
+import {exportCadExchangePackage} from '../src/cad-exchange-package.js';
 function fixture(options={}){let count=0;const cad=createCadController({...options,createWorker:()=>{count++;const native=new Worker(new URL('./fixtures/cad-node-worker.mjs',import.meta.url)),adapter={onmessage:null,onerror:null,postMessage:data=>native.postMessage(data),terminate:()=>native.terminate()};native.on('message',data=>adapter.onmessage?.({data}));native.on('error',error=>adapter.onerror?.(error));return adapter;}});return {cad,count:()=>count};}
 
 test('identical scene and display reads share native requests and recover after worker renewal',async()=>{
@@ -201,4 +204,135 @@ test('An unsuccessful saved edge edit reports the actual step through the native
   assert.equal(restoredPrefix.project.nodes[0].brep.data,prefix.brep.data);
   cad.discard(restoredPrefix.previewId);
   assert.deepEqual(state(),confirmed);
+});
+
+test('An exchange package becomes one project operation with one Undo, Redo and the F8 report',async()=>{
+  const oc=await loadCadKernel({print:()=>{},printErr:()=>{}}),
+    shape=buildCadRecipe(oc,{type:'box',size:[10,6,4]}),
+    catalog={definitions:[{id:'bearing-a',name:'L�ger'},{id:'bearing-b',name:'L�ger'}],occurrences:[
+      {id:'left',definitionId:'bearing-a',name:'Lager'},
+      {id:'right',definitionId:'bearing-a',name:'Lager'},
+      {id:'spare',definitionId:'bearing-b',name:'Lager'}
+    ]},
+    parts=[{occurrenceId:'right',shape,placement:{translation:[30,0,0]}},{occurrenceId:'spare',shape},{occurrenceId:'left',shape}],
+    assemblyTree={name:'Baugruppe',children:[{name:'Antrieb',children:[{partIndex:2},{partIndex:0}]},{partIndex:1}]},
+    sections={
+      sketches:[{id:'outline',definitionId:'bearing-a',plane:{origin:[0,0,0],xAxis:[1,0,0],yAxis:[0,1,0]},curves:[
+        {id:'bottom',type:'line',start:[0,0],end:[10,0]},
+        {id:'right',type:'line',start:[10,0],end:[10,6]},
+        {id:'top',type:'line',start:[10,6],end:[0,6]},
+        {id:'left',type:'line',start:[0,6],end:[0,0]}
+      ]}],
+      parameters:[{id:'thickness',name:'St�rke',value:4},{id:'bore',name:'Bohrung',value:3}],
+      features:[
+        {id:'body',definitionId:'bearing-a',type:'extrude',sketchId:'outline',profile:['bottom','right','top','left'],lengthParameterId:'thickness'},
+        {id:'hole',definitionId:'bearing-a',type:'hole',sketchId:'outline',position:[5,3],diameterParameterId:'bore',extent:'through'}
+      ],
+      joints:[{id:'hinge',name:'Drehgelenk',kind:'revolute',parentOccurrenceId:'left',childOccurrenceId:'right',
+        parentFrame:{origin:[0,0,0],xAxis:[1,0,0],yAxis:[0,1,0]},childFrame:{origin:[0,0,0],xAxis:[0,1,0],yAxis:[-1,0,0]},
+        limits:{min:-1,max:1}}]
+    };
+  let hugeShape;
+  try{
+    const archive=await exportCadExchangePackage(oc,catalog,parts,assemblyTree,sections),
+      {cad}=fixture();
+    try{
+      await cad.execute({kind:'create',recipe:{type:'box',size:[20,12,6]},options:{id:'existing',name:'Bestand'}});
+      const beforeImport=cad.serialize(),beforeRevision=cad.revision(),beforeUndo=cad.state().undo,
+        proposal=await cad.previewExchangePackage({bytes:archive,name:'Baugruppe.fnexchange'});
+
+      assert.equal(cad.serialize(),beforeImport);
+      assert.equal(cad.revision(),beforeRevision);
+      assert.equal(cad.state().undo,beforeUndo);
+      assert.equal(cad.snapshot().nodes.length,1);
+
+      // F8 report only: one row per STEP leaf, shared/separate definitions,
+      // manifest features and joints named as supplied data, no BRep or project.
+      assert.deepEqual([proposal.report.geometrySource,proposal.report.reconstruction,proposal.report.nativeEditability],['step',false,'not-checked']);
+      assert.deepEqual(proposal.report.parts.map(part=>[part.occurrenceId,part.name,part.status]),[
+        ['left','Lager','construction-features'],['right','Lager','construction-features'],['spare','Lager','step-geometry']
+      ]);
+      assert.deepEqual(proposal.report.parts[0].features.map(feature=>feature.id),['body','hole']);
+      assert.deepEqual(proposal.report.parts[0].joints.map(joint=>[joint.id,joint.role]),[['hinge','parent']]);
+      assert.deepEqual(proposal.report.parts[1].joints.map(joint=>[joint.id,joint.role]),[['hinge','child']]);
+      assert.deepEqual(proposal.report.parts.map(part=>[part.sketches.length,part.features.length,part.joints.length]),[[1,2,1],[1,2,1],[0,0,0]]);
+      const reportKeys=new Set();
+      (function walk(value){if(value&&typeof value==='object')for(const [key,child]of Object.entries(value)){reportKeys.add(key);walk(child);}})(proposal.report);
+      for(const forbidden of ['brep','stats','nodes','folders','project','data'])assert.equal(reportKeys.has(forbidden),false,forbidden);
+
+      // Tree, equal display names and exact placements on the private preview.
+      const preview=proposal.project,[top,root,drive]=preview.folders;
+      assert.deepEqual(preview.folders.map(folder=>folder.name),['Baugruppe.fnexchange','Baugruppe','Antrieb']);
+      assert.equal(root.parentId,top.id);assert.equal(drive.parentId,root.id);
+      assert.deepEqual(preview.nodes.slice(1).map(node=>node.name),['Lager','Lager','Lager']);
+      assert.deepEqual(preview.nodes.slice(1).map(node=>node.folderId),[drive.id,drive.id,root.id]);
+      assert.ok(Math.abs(preview.nodes[2].transform[12]-30)<1e-6);
+      assert.deepEqual(preview.nodes.slice(1).map(node=>node.transform[12]),[0,30,0]);
+      assert.equal(preview.nodes[1].brep.data,preview.nodes[2].brep.data);
+      assert.equal(preview.nodes[1].definitionId,preview.nodes[2].definitionId);
+      assert.notEqual(preview.nodes[1].definitionId,preview.nodes[3].definitionId);
+      assert.deepEqual(preview.componentDefinitions.definitions.map(definition=>definition.name),['L�ger','L�ger']);
+      assert.equal(preview.componentDefinitions.definitions.some(definition=>definition.id==='bearing-a'||definition.id==='bearing-b'),false);
+
+      const applied=cad.apply(proposal),savedIds=cad.snapshot().nodes.slice(1).map(node=>node.id);
+      assert.equal(applied.changed,true);
+      assert.deepEqual(applied.report,proposal.report);
+      assert.equal(cad.state().undo,beforeUndo+1);
+      assert.equal(cad.state().redo,0);
+      assert.equal(cad.snapshot().nodes.length,4);
+      assert.equal(new Set(savedIds).size,3);
+
+      cad.undo();
+      assert.equal(cad.serialize(),beforeImport);
+      assert.equal(cad.state().undo,beforeUndo);
+      assert.equal(cad.state().redo,1);
+      cad.redo();
+      assert.deepEqual(cad.snapshot().nodes.slice(1).map(node=>node.id),savedIds);
+      assert.equal(cad.state().undo,beforeUndo+1);
+
+      // A second import never reuses node or definition ids and keeps the first
+      // import's definitions and folders untouched.
+      const firstDefinitions=cad.snapshot().componentDefinitions.definitions,
+        second=await cad.previewExchangePackage({bytes:archive,name:'Zweite.fnexchange'});
+      assert.equal(cad.snapshot().nodes.length,4);
+      cad.apply(second);
+      const secondProject=cad.snapshot(),secondIds=secondProject.nodes.slice(4).map(node=>node.id);
+      assert.equal(secondProject.nodes.length,7);
+      assert.deepEqual(secondProject.nodes.slice(1,4).map(node=>node.id),savedIds);
+      assert.deepEqual(secondProject.componentDefinitions.definitions.slice(0,2),firstDefinitions);
+      assert.equal(secondProject.componentDefinitions.definitions.length,4);
+      assert.equal(new Set([...savedIds,...secondIds]).size,6);
+      assert.equal(secondProject.folders.filter(folder=>folder.name==='Zweite.fnexchange').length,1);
+      cad.undo();
+      assert.equal(cad.snapshot().nodes.length,4);
+
+      // Invalid archive and invalid Windows extension change nothing.
+      const stable=cad.serialize(),stableUndo=cad.state().undo,stableRevision=cad.revision();
+      await assert.rejects(cad.previewExchangePackage({bytes:new Uint8Array([0x50,0x4b,3,4]),name:'Kaputt.fnexchange'}),/ZIP|CAD-Austauschpaket/);
+      assert.equal(cad.serialize(),stable);assert.equal(cad.state().undo,stableUndo);assert.equal(cad.revision(),stableRevision);
+      await assert.rejects(cad.previewExchangePackage({bytes:archive,name:'Baugruppe.zip'}),{code:'INVALID_EXCHANGE_NAME'});
+      assert.equal(cad.serialize(),stable);assert.equal(cad.state().undo,stableUndo);
+
+      // A valid package whose rebuilt body exceeds the workspace limit fails
+      // during the build and publishes neither nodes nor history.
+      hugeShape=buildCadRecipe(oc,{type:'box',size:[12000,10,10]});
+      const hugeArchive=await exportCadExchangePackage(oc,
+        {definitions:[{id:'huge-d',name:'Riesig'}],occurrences:[{id:'huge',definitionId:'huge-d',name:'Riesig'}]},
+        [{occurrenceId:'huge',shape:hugeShape}],{name:'Riesig',children:[{partIndex:0}]});
+      await assert.rejects(cad.previewExchangePackage({bytes:hugeArchive,name:'Riesig.fnexchange'}),/Arbeitsbereich/);
+      assert.equal(cad.serialize(),stable);assert.equal(cad.state().undo,stableUndo);assert.equal(cad.revision(),stableRevision);
+
+      // A preview of an older confirmed revision is rejected on Apply.
+      const stale=await cad.previewExchangePackage({bytes:archive,name:'Alt.fnexchange'});
+      await cad.execute({kind:'create',recipe:{type:'box',size:[2,3,4]},options:{id:'after',name:'Neu'}});
+      const afterChange=cad.serialize(),afterUndo=cad.state().undo;
+      assert.throws(()=>cad.apply(stale),{code:'STALE_REVISION'});
+      assert.equal(cad.serialize(),afterChange);assert.equal(cad.state().undo,afterUndo);
+
+      // An aborted caller signal leaves the confirmed project and history fixed.
+      const abort=new AbortController();abort.abort();
+      await assert.rejects(cad.previewExchangePackage({bytes:archive,name:'Abbruch.fnexchange'},{signal:abort.signal}),{code:'ABORTED'});
+      assert.equal(cad.serialize(),afterChange);assert.equal(cad.state().undo,afterUndo);
+    }finally{cad.dispose();}
+  }finally{shape.delete();hugeShape?.delete();}
 });

@@ -15,8 +15,8 @@ test('Easy isolates exact root kinds while normal mode retains references and mi
 });
 test('imports choose the current type and reject unsupported cross-domain formats',()=>{
  for(const ext of ['STL','obj','.svg','3mf','glb','gltf'])assert.deepEqual(easyImportPolicy(ext,'mesh'),{asMesh:true,reconstruct:false});
- for(const ext of ['step','stp','svg','stl'])assert.deepEqual(easyImportPolicy(ext,'cad'),{asMesh:false,reconstruct:ext==='stl'});
- for(const ext of ['obj','3mf','glb','gltf'])assert.throws(()=>easyImportPolicy(ext,'cad'),/Netz-Bereich/);assert.throws(()=>easyImportPolicy('step','mesh'),/CAD-Bereich/);assert.equal(easyImportPolicy('any',null),null);
+ for(const ext of ['step','stp','svg','stl','fnexchange'])assert.deepEqual(easyImportPolicy(ext,'cad'),{asMesh:false,reconstruct:ext==='stl'});
+ for(const ext of ['obj','3mf','glb','gltf'])assert.throws(()=>easyImportPolicy(ext,'cad'),/Netz-Bereich/);assert.throws(()=>easyImportPolicy('step','mesh'),/CAD-Bereich/);assert.throws(()=>easyImportPolicy('fnexchange','mesh'),/CAD-Bereich/);assert.equal(easyImportPolicy('any',null),null);
 });
 test('exports are restricted by kind and persistent visibility, without modifying project or requested IDs',()=>{
  const project={layers:[{id:'hidden',hidden:true}],folders:[],nodes:[{id:'c',kind:'cad'},{id:'m',kind:'mesh'},{id:'h',kind:'mesh',hidden:true},{id:'l',kind:'mesh',layerId:'hidden'},{id:'r',kind:'referenceMesh'}]},before=structuredClone(project),ids=['m'];

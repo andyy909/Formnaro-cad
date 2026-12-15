@@ -103,7 +103,12 @@ export function createCadExchangeImportReport(manifest, tree) {
         joints: (joints.get(leaf.occurrenceId) ?? []).map((joint) => ({ ...joint })),
       };
     });
+  const occurrences = new Set(parts.map(({ occurrenceId }) => occurrenceId));
+  const groupJoints = (manifest.joints ?? []).filter(({ parentOccurrenceId, childOccurrenceId }) =>
+    !occurrences.has(parentOccurrenceId) && !occurrences.has(childOccurrenceId));
   return {
+    ...(groupJoints.length ? { groupJoints: groupJoints.map(({ id, name, kind, parentOccurrenceId, childOccurrenceId }) =>
+      ({ id, name, kind, parentOccurrenceId, childOccurrenceId })) } : {}),
     geometrySource: 'step',
     // F8 reads an exported package; it has not reconstructed anything. Whether
     // the part would be natively editable is not examined here, so the report
@@ -111,5 +116,43 @@ export function createCadExchangeImportReport(manifest, tree) {
     reconstruction: false,
     nativeEditability: 'not-checked',
     parts,
+  };
+}
+
+/** Count a checked report for a compact import summary. Report rows repeat the
+ * shared definitions, so definitions, sketches, features and joints are counted
+ * once by their IDs. The counts never turn supplied manifest data into native
+ * features or joints and are not a statement about native editability. */
+export function summarizeCadExchangeImportReport(report) {
+  if (!report || !Array.isArray(report.parts) || !report.parts.length)
+    throw Error('Der CAD-Austauschbericht enthält keine Teile.');
+  const definitions = new Set(),
+    sketches = new Set(),
+    features = new Set(),
+    joints = new Set((report.groupJoints ?? []).map(({ id }) => id));
+  let constructionFeatures = 0,
+    sketchesWithoutFeatures = 0,
+    stepGeometry = 0;
+  for (const part of report.parts) {
+    if (typeof part?.definitionId !== 'string' || !part.definitionId)
+      throw Error('Ein CAD-Austauschberichtsteil ohne Definitionskennung.');
+    definitions.add(part.definitionId);
+    for (const sketch of part.sketches ?? []) sketches.add(part.definitionId + '\u0000' + sketch.id);
+    for (const feature of part.features ?? []) features.add(part.definitionId + '\u0000' + feature.id);
+    for (const joint of part.joints ?? []) joints.add(joint.id);
+    if (part.status === CAD_EXCHANGE_REPORT_STATUS.CONSTRUCTION_FEATURES) constructionFeatures++;
+    else if (part.status === CAD_EXCHANGE_REPORT_STATUS.SKETCHES_WITHOUT_FEATURES) sketchesWithoutFeatures++;
+    else if (part.status === CAD_EXCHANGE_REPORT_STATUS.STEP_GEOMETRY) stepGeometry++;
+    else throw Error('Unbekannter Status im CAD-Austauschbericht (' + part.status + ').');
+  }
+  return {
+    parts: report.parts.length,
+    definitions: definitions.size,
+    sketches: sketches.size,
+    features: features.size,
+    joints: joints.size,
+    constructionFeatures,
+    sketchesWithoutFeatures,
+    stepGeometry,
   };
 }

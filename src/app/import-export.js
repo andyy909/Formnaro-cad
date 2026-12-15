@@ -10,6 +10,9 @@ import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
 import { SVGLoader } from 'three/addons/loaders/SVGLoader.js';
 import { CAD_PROJECT_LIMITS } from '../cad-project.js';
 import { MAX_STEP_BYTES } from '../cad-step-io.js';
+import { isCadExchangeImportName } from '../cad-exchange-package.js';
+import { CAD_EXCHANGE_PACKAGE_LIMITS, cadExchangeLimitText } from '../cad-exchange-package-limits.js';
+import { summarizeCadExchangeImportReport } from '../cad-exchange-import-report.js';
 import { readExchangeFile, exchangeImportSummary } from '../exchange-formats.js';
 import { cadMotionScene } from '../cad-motion-clips.js';
 import {
@@ -28,6 +31,32 @@ import { originalCadSubpath } from '../cad-original-contours.js';
 import { easyImportPolicy } from '../cad-easy-domain.js';
 import { cadDrawingSvg, cadDrawingDxf, cadDrawingViewSvg } from '../cad-drawing-export.js';
 import { cadDrawingPaperSize, cadDrawingSourceSignatures } from '../cad-drawing-data.js';
+
+// One checked package becomes one project operation. The summary repeats the
+// F8 report counts only: shared definitions are counted once, supplied manifest
+// sections stay named as data and are never presented as native features.
+function exchangePackageSummary(report) {
+  const summary = summarizeCadExchangeImportReport(report),
+    count = (value, one, many) => value.toLocaleString('de-DE') + ' ' + (value === 1 ? one : many),
+    supplied = [
+      summary.sketches ? count(summary.sketches, 'Skizze', 'Skizzen') : null,
+      summary.features ? count(summary.features, 'Merkmal', 'Merkmale') : null,
+      summary.joints ? count(summary.joints, 'Gelenk', 'Gelenke') : null,
+    ].filter(Boolean);
+  return (
+    '<p>' +
+    count(summary.parts, 'Teil', 'Teile') +
+    ' als exakte STEP-Körper in ' +
+    count(summary.definitions, 'Definition', 'Definitionen') +
+    ', mit Baugruppenordnern und den gespeicherten Platzierungen des Pakets.</p>' +
+    (supplied.length
+      ? '<p>Mitgelieferte Manifestdaten: ' +
+        supplied.join(', ') +
+        '. Sie bleiben ausgewiesene Daten und werden nicht als native Merkmale oder Gelenke rekonstruiert.</p>'
+      : '<p>Reine STEP-Geometrie ohne Manifestmerkmale und Gelenke.</p>') +
+    '<p>Ein Projektvorgang: einmal Rückgängig entfernt die gesamte Übernahme.</p>'
+  );
+}
 
 export function createImportExport({
   $,
@@ -80,6 +109,7 @@ export function createImportExport({
       dxfDocument,
       dxfUnit,
       preparedMesh,
+      preparedExchange,
       importSignal,
       forMeshHelp = false,
       autoMeshRepair = true,
@@ -99,7 +129,10 @@ export function createImportExport({
     const stepFile = /\.(step|stp)$/i.test(file.name);
     if (stepFile && file.size > MAX_STEP_BYTES)
       throw Error(`STEP-Import: maximal ${MAX_STEP_BYTES / (1024 * 1024)} MiB.`);
-    if (!stepFile && file.size > (rawStl ? MESH_IMPORT_LIMITS.bytes : CAD_PROJECT_LIMITS.bytes))
+    const packageFile = isCadExchangeImportName(file.name);
+    if (packageFile && file.size > CAD_EXCHANGE_PACKAGE_LIMITS.archiveBytes)
+      throw Error(cadExchangeLimitText('CAD-Austauschpaket', CAD_EXCHANGE_PACKAGE_LIMITS.archiveBytes));
+    if (!stepFile && !packageFile && file.size > (rawStl ? MESH_IMPORT_LIMITS.bytes : CAD_PROJECT_LIMITS.bytes))
       throw Error(rawStl ? 'STL-Import: maximal 256 MiB.' : 'Importdatei ist größer als 50 MB.');
     const importRevision = controller.revision(),
       checkImport = () => {
@@ -112,13 +145,17 @@ export function createImportExport({
           });
       };
     const ext = file.name.split('.').at(-1).toLowerCase(),
+      exchangePackage = isCadExchangeImportName(file.name),
       p = project(),
       options = {
         name: file.name,
         id: crypto.randomUUID(),
         layerId: p.activeLayerId,
         folderId: p.activeFolderId,
-        metadata: { importedFile: { name: file.name, type: ext } },
+        // The package is adopted from its exact STEP bodies, so the project's
+        // file vocabulary stays STEP. The full file name keeps the
+        // `.fnexchange` origin visible on every imported node.
+        metadata: { importedFile: { name: file.name, type: exchangePackage ? 'step' : ext } },
       };
     if (ext === 'dxf' || (ext === 'svg' && asSketch)) {
       if (file.size > 4 * 1024 * 1024) throw Error('Skizzenimport: maximal 4 MiB.');
@@ -181,6 +218,14 @@ export function createImportExport({
       }
 
       return placeImportedProposal(proposal, checkImport, options.metadata);
+    } else if (exchangePackage) {
+      proposal =
+        preparedExchange ??
+        (await controller.previewExchangePackage(
+          { bytes: new Uint8Array(await file.arrayBuffer()), name: file.name },
+          { revision: importRevision, signal: importSignal },
+        ));
+      checkImport();
     } else if (['step', 'stp'].includes(ext))
       proposal = await controller.preview(
         { kind: 'importStepAssembly', bytes: new Uint8Array(await file.arrayBuffer()), options },
@@ -368,7 +413,11 @@ export function createImportExport({
       }
     } else throw Error('Dateityp nicht unterstützt.');
 
-    return placeImportedProposal(proposal, checkImport, options.metadata);
+    return placeImportedProposal(proposal, checkImport, options.metadata, {
+      // The package carries its checked occurrence placements. A free import
+      // placement must not shift those stored coordinates.
+      keepCoordinates: exchangePackage,
+    });
   }
 
   async function importDialog(file, { files = [] } = {}) {
@@ -444,6 +493,112 @@ export function createImportExport({
         onApplied: (target) => select([target]),
       });
       $('freecad-import-close').onclick = () => $('modal').close();
+      return;
+    }
+
+    if (isCadExchangeImportName(file.name)) {
+      readyForFile();
+      if (aiUI.isBusy()) throw Error('Laufenden Auftrag zuerst abschließen.');
+      if (file.size > CAD_EXCHANGE_PACKAGE_LIMITS.archiveBytes)
+        throw Error(cadExchangeLimitText('CAD-Austauschpaket', CAD_EXCHANGE_PACKAGE_LIMITS.archiveBytes));
+      escape();
+      const revision = controller.revision(),
+        openedDomainRevision = state.easyDomainRevision,
+        importAbort = new AbortController();
+      // The normal import editor holds one checked package as a preview until
+      // the user takes it over. Its summary is the F8 report of that same
+      // check; cancelling discards the preview without touching the project.
+      modal(
+        'CAD-Austauschpaket importieren',
+        '<p id="exchange-package-summary">Paket wird geprüft …</p><p id="exchange-package-status" role="status"></p>' +
+          '<div class="modal-actions"><button id="exchange-package-cancel">Abbrechen</button>' +
+          '<button id="exchange-package-import" class="primary" disabled>Importieren</button></div>',
+      );
+      const dialog = $('modal'),
+        session = state.modalSequence;
+      let active = true,
+        proposal = null,
+        importing = false;
+      const ownsDialog = () => active && dialog.open && session === state.modalSequence;
+      const changed = () =>
+        !ownsDialog() || openedDomainRevision !== state.easyDomainRevision || controller.revision() !== revision;
+      const discard = () => {
+        if (proposal) controller.discard(proposal.previewId);
+        proposal = null;
+      };
+      const closed = () => {
+        if (dialog.open) return;
+        active = false;
+        importAbort.abort();
+        discard();
+        detach();
+      };
+      const packageSummary = $('exchange-package-summary');
+      const replaced = new MutationObserver(() => {
+        if (!packageSummary.isConnected) cancel();
+      });
+      const detach = () => {
+        dialog.removeEventListener('close', closed);
+        replaced.disconnect();
+      };
+      const cancel = () => {
+        const own = active && session === state.modalSequence;
+        active = false;
+        importAbort.abort();
+        discard();
+        detach();
+        if (own && importing) escape();
+      };
+      dialog.addEventListener('close', closed);
+      replaced.observe($('modal-body'), { childList: true });
+      $('exchange-package-cancel').onclick = () => {
+        cancel();
+        dialog.close();
+      };
+      $('exchange-package-import').onclick = () =>
+        safe(async () => {
+          if (!proposal || importing) return;
+          importing = true;
+          $('exchange-package-import').disabled = true;
+          try {
+            if (changed()) throw Error('Projekt oder Arbeitsbereich geändert. Bitte das Paket erneut öffnen.');
+            await importFile(file, {
+              preparedExchange: proposal,
+              importSignal: importAbort.signal,
+              current: () => !changed(),
+            });
+            proposal = null;
+            active = false;
+            detach();
+            if (session === state.modalSequence) dialog.close();
+          } catch (error) {
+            discard();
+            if (ownsDialog() && $('exchange-package-summary')?.isConnected) {
+              $('exchange-package-summary').textContent = error.message;
+              $('exchange-package-status').textContent = '';
+            }
+          } finally {
+            importing = false;
+          }
+        });
+      try {
+        proposal = await controller.previewExchangePackage(
+          { bytes: new Uint8Array(await file.arrayBuffer()), name: file.name },
+          { revision, signal: importAbort.signal },
+        );
+        if (changed()) throw new DOMException('Import abgebrochen oder Projekt geändert.', 'AbortError');
+        $('exchange-package-summary').innerHTML = exchangePackageSummary(proposal.report);
+        $('exchange-package-import').disabled = false;
+      } catch (error) {
+        active = false;
+        importAbort.abort();
+        discard();
+        detach();
+        if (dialog.open && session === state.modalSequence) {
+          $('exchange-package-summary').textContent = error.message;
+          $('exchange-package-status').textContent = '';
+        }
+      }
       return;
     }
 

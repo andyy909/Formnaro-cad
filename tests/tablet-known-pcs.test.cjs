@@ -158,6 +158,44 @@ test('Remembered devices reconnect to the same PC and current project after rest
     assert.deepEqual((await call('POST',returnRoute,resumed.value.token,direct)).value,{status:'applied'});
     assert.equal((await call('POST',returnRoute,resumed.value.token,{...direct,cut:{mode:'through'}})).status,409);
     assert.deepEqual(faceCuts,[{action:'tablet-face-cut',opening:target.id,frame,binding,originalSketch:sketch,sketch:edited,cut}]);
+    const side={...source,name:'Flansch · Fläche 2',frame:frame.with(12,7)};
+    const top={...source,name:'Deckel · Fläche 1',binding:{...binding,targetId:'lid'}};
+    assert.throws(()=>server.queueFaceSketches({
+      recipientId:recipient.recipientId,faces:[side,{...top,frame:[]}],
+    }),/Ungültige Flächenskizze/);
+    assert.deepEqual((await call('GET',faceRoute,resumed.value.token)).value,{delivery:null});
+    const batch=server.queueFaceSketches({recipientId:recipient.recipientId,faces:[source,side,top]});
+    assert.throws(()=>server.queueFaceSketch(source),/steht noch/);
+    assert.equal((await call('POST',faceRoute,resumed.value.token,batch)).status,409);
+    assert.deepEqual((await call('GET',faceRoute,third.token)).value,{delivery:null});
+    const delivered=[];
+    for(const face of [source,side,top]){
+      const {delivery}= (await call('GET',faceRoute,resumed.value.token)).value;
+      assert.deepEqual(delivery,{id:delivery.id,name:face.name,sketch});
+      delivered.push(delivery.id);
+      if(face===side){
+        const resumedBatch=await call('POST','/resume',first.deviceKey,{});
+        assert.equal(resumedBatch.status,200);
+        resumed.value.token=resumedBatch.value.token;
+        assert.deepEqual((await call('GET',faceRoute,resumed.value.token)).value,{delivery});
+      }
+      const ack={id:delivery.id};
+      assert.equal((await call('POST',faceRoute,resumed.value.token,ack)).status,200);
+      assert.equal((await call('POST',faceRoute,resumed.value.token,ack)).status,200);
+      assert.equal(server.faceSketchRecipients().find(item=>item.recipientId===recipient.recipientId).receipt,delivery.id);
+    }
+    assert.equal(new Set(delivered).size,3);
+    assert.equal(delivered.at(-1),batch.id);
+    assert.deepEqual((await call('GET',faceRoute,resumed.value.token)).value,{delivery:null});
+    for(const [index,face] of [source,side,top].entries()){
+      const id=delivered[index];
+      assert.deepEqual((await call('POST',returnRoute,resumed.value.token,{
+        id,returnId:randomUUID(),sketch:edited,
+      })).value,{status:'opened'});
+      assert.deepEqual(faceReturns.at(-1),{
+        action:'tablet-face-return',deliveryId:id,opening:target.id,name:face.name,frame:face.frame,sketch:edited,
+      });
+    }
     const requestId=randomUUID(), prompt='Kante prüfen';
     const send={action:'send',requestId,prompt};
     assert.equal((await call('POST',route,resumed.value.token,{...send,extra:true})).status,400);

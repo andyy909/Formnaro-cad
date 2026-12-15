@@ -56,5 +56,5 @@ button:focus-visible,.object-item:focus-visible,summary:focus-visible{outline:2p
 @media(max-width:1200px){body.fusion-workbench #tablet-face-controls{top:116px}}
 #tablet-face-controls select{max-width:140px}
 #tablet-face-sketch{min-height:42px;padding:8px 15px;font-weight:700;box-shadow:0 2px 7px #172d4240}
-#tablet-face-sketch[aria-pressed="true"]{outline:2px solid var(--accent);outline-offset:2px}
-#viewport:has(#tablet-face-sketch[aria-pressed="true"]) #canvas-host canvas{cursor:crosshair}
+#tablet-face-controls.picking #tablet-face-sketch{outline:2px solid var(--accent);outline-offset:2px}
+#viewport:has(#tablet-face-controls.picking) #canvas-host canvas{cursor:crosshair}

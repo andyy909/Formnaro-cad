@@ -31,3 +31,15 @@ test('Intact narrow slit (closed solid with narrow gap) produces zero defect gro
 test('Two separate bodies each with a defect stay strictly separated in two defect groups (different componentId); mesh unchanged',()=>{const v=[[0,0,0],[10,0,0],[10,10,0],[0,10,0],[50,0,0],[60,0,0],[60,10,0],[50,10,0]],t=[[0,1,2],[0,2,3],[4,5,6],[4,6,7]],m=mesh(v,t),before=structuredClone(m),r=inspect(m);assert.equal(r.componentCount,2);assert.equal(r.defectGroups.length,2);assert.equal(r.defectGroups[0].componentId,0);assert.equal(r.defectGroups[1].componentId,1);assert.notEqual(r.defectGroups[0].componentId,r.defectGroups[1].componentId);assert.deepEqual(r.defectGroups[0].bounds.min,[0,0,0]);assert.deepEqual(r.defectGroups[0].bounds.max,[10,10,0]);assert.deepEqual(r.defectGroups[1].bounds.min,[50,0,0]);assert.deepEqual(r.defectGroups[1].bounds.max,[60,10,0]);assert.deepEqual(m,before);});
 test('Group focus returns exact world-space endpoints of group edges without mutating node or mesh',()=>{const n=node(square);n.transform[12]=25;const before=structuredClone(n),r=inspect(square),points=meshInspectionFindingPoints(r,n,'group',0);assert.equal(points.length,4);assert.deepEqual(points.sort(),[[25,0,0],[25,10,0],[35,0,0],[35,10,0]]);assert.deepEqual(meshInspectionFindingPoints(r,n,'defectGroup',0).sort(),[[25,0,0],[25,10,0],[35,0,0],[35,10,0]]);assert.deepEqual(meshInspectionFindingPoints(r,n,'group',999),[]);assert.deepEqual(n,before);});
 test('Actual owned worker diagnoses original geometry and terminates safely on cancellation',async()=>{const url=new URL('../src/mesh-selection-worker.js',import.meta.url).href,code=`import {parentPort} from 'node:worker_threads';globalThis.self={postMessage:value=>parentPort.postMessage(value)};await import(${JSON.stringify(url)});parentPort.on('message',data=>self.onmessage({data}));`;let terminated=0;const s=createMeshSelectionService({workerFactory:()=>{const thread=new Worker(new URL('data:text/javascript,'+encodeURIComponent(code))),a={postMessage:x=>thread.postMessage(x),terminate(){terminated++;return thread.terminate();}};thread.on('message',data=>a.onmessage?.({data}));thread.on('error',e=>a.onerror?.({message:e.message}));return a;}});try{const r=await s.inspect(node(square),{});assert.equal(r.categories.boundary.count,4);assert.equal(r.objectId,'test');const c=new AbortController(),p=s.inspect(node(square),{},{signal:c.signal});c.abort();await assert.rejects(p,{name:'AbortError'});assert.equal(terminated,1);}finally{s.dispose();}});
+
+test('Active defect group renders both boundary lines and points',()=>{
+ const r=inspect(square),overlay=createMeshInspectionOverlay(r,node(square),{enabled:[],activeGroupIndex:0});
+ try{
+  const active=overlay.children.filter(c=>c.userData.meshInspection==='activeGroup');
+  const lines=active.find(c=>c.isLineSegments),points=active.find(c=>c.isPoints);
+  assert.ok(lines,'active boundary lines');
+  assert.ok(points,'active vertices');
+  assert.equal(lines.geometry.attributes.position.count,8);
+  assert.equal(points.geometry.attributes.position.count,4);
+ }finally{overlay.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});}
+});

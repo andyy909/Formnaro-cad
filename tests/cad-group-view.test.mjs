@@ -127,6 +127,15 @@ test('FNPACK group edits and history restore native-equivalent views with scoped
       [front.id, group, middle.id, tail.id],
     );
     await check(
+      {
+        kind: 'batch',
+        commands: [{ op: 'update', target: { rootId: group, path: [cutter.id] }, set: { pos: [1, 0, 0] } }],
+      },
+      [group],
+      [front.id, group, body.id, cutter.id, middle.id, unloaded.id, tail.id],
+      [front.id, group, middle.id, tail.id],
+    );
+    await check(
       { kind: 'tool', name: 'previewDissolve', options: { id: group } },
       [body.id, cutter.id],
       [front.id, body.id, cutter.id, middle.id, unloaded.id, tail.id],

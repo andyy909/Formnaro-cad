@@ -5,7 +5,9 @@ import {
   conversionControls,
   readConversionControls,
   conversionSummary,
-  createLocalStlConversion,
+  conversionPreviewNotice,
+  localStlEntryPlan,
+  createLocalStlEntryTask,
   createLocalStlAnalysis,
 } from './cad-stl-converter.js';
 import { createStlPreview } from './cad-stl-preview.js';
@@ -83,21 +85,14 @@ export function openStlWorkbench(
       .map(([key, name]) => `<option value="${key}">${name}</option>`)
       .join(
         '',
-      )}</select><button id="stl-set-type">Typ übernehmen</button><button id="stl-split">Teilen</button><button id="stl-merge">Zusammenführen</button><button id="stl-protect">Schützen</button><button id="stl-unprotect">Schutz lösen</button><button id="stl-undo">Rückgängig</button><button id="stl-redo">Wiederholen</button><button id="stl-save-edits">Korrektur speichern</button><button id="stl-load-edits">Korrektur laden</button><input id="stl-edit-file" type="file" accept=".json" hidden></div></details></div><p id="converter-status" role="status"></p><p id="converter-result" data-no-translate></p><p id="converter-project-info" hidden role="status"></p><div class="stl-output-actions"><button id="converter-report" disabled>Prüfbericht speichern</button><button id="stl-repaired-3mf" disabled>Reparierte 3MF speichern</button><button id="stl-repaired-stl" disabled>Reparierte STL speichern</button><button id="stl-preview-save" disabled>Ergebnisnetz speichern</button></div><div class="modal-actions"><button id="converter-cancel">Berechnung abbrechen</button><button id="stl-close">Schließen</button><button id="converter-mesh-help" hidden>Mit Netz-Hilfe weiter</button><button id="converter-import" disabled>CAD-Übernahme prüfen</button><button id="converter-apply" class="primary" hidden disabled>Übernehmen</button><button id="converter-discard" hidden>Vorschau verwerfen</button><button id="converter-run" class="primary">Konvertieren und STEP speichern</button></div></div>`,
+      )}</select><button id="stl-set-type">Typ übernehmen</button><button id="stl-split">Teilen</button><button id="stl-merge">Zusammenführen</button><button id="stl-protect">Schützen</button><button id="stl-unprotect">Schutz lösen</button><button id="stl-undo">Rückgängig</button><button id="stl-redo">Wiederholen</button><button id="stl-save-edits">Korrektur speichern</button><button id="stl-load-edits">Korrektur laden</button><input id="stl-edit-file" type="file" accept=".json" hidden></div></details></div><p id="converter-status" role="status"></p><p id="converter-result" data-no-translate></p><p id="converter-preview-notes" class="small-note" role="status" hidden></p><p id="converter-project-info" hidden role="status"></p><div class="stl-output-actions"><button id="converter-report" disabled>Prüfbericht speichern</button><button id="stl-repaired-3mf" disabled>Reparierte 3MF speichern</button><button id="stl-repaired-stl" disabled>Reparierte STL speichern</button><button id="stl-preview-save" disabled>Ergebnisnetz speichern</button></div><div class="modal-actions"><button id="converter-cancel">Berechnung abbrechen</button><button id="stl-close">Schließen</button><button id="converter-mesh-help" hidden>Mit Netz-Hilfe weiter</button><button id="converter-import" disabled>CAD-Übernahme prüfen</button><button id="converter-apply" class="primary" hidden disabled>Übernehmen</button><button id="converter-discard" hidden>Vorschau verwerfen</button><button id="converter-run" class="primary">Konvertieren und STEP speichern</button></div></div>`,
   );
   host = $('stl-workbench');
   const dialog = $('modal'),
     status = $('converter-status');
-  const defaults = workflowSettings?.get(),
-    localRepair = boundSource?.source?.localRepair ?? null,
-    settings = {
-      unit: defaults?.import.unit ?? 1,
-      tolerance: defaults?.conversion.tolerance ?? 0.15,
-      mode: defaults?.conversion.mode ?? 'auto',
-      fallback: defaults?.conversion.fallback ?? true,
-      repair: boundSource ? (defaults?.conversion.meshRepair ?? false) : (defaults?.conversion.repair ?? true),
-      ...initialOptions,
-    };
+  const entry = localStlEntryPlan({ boundSource, workflowSettings, initialOptions }),
+    localRepair = entry.proof,
+    settings = { ...entry.options };
   // A locally repaired mesh keeps its confirmed result: the converter must not
   // repair it a second time. Without that confirmation nothing changes.
   if (localRepair) settings.repair = false;
@@ -184,7 +179,7 @@ export function openStlWorkbench(
   };
   const options = () => ({
     ...readConversionControls('converter'),
-    unit: boundSource ? 1 : Number($('converter-unit').value),
+    unit: entry.intent === 'import' ? 1 : Number($('converter-unit').value),
     repair: localRepair ? false : $('converter-repair').checked,
   });
   const filtered = () => {
@@ -381,6 +376,8 @@ export function openStlWorkbench(
     meshHelpAvailable = false;
     preview.clearResult();
     $('converter-result').textContent = '';
+    $('converter-preview-notes').textContent = '';
+    $('converter-preview-notes').hidden = true;
     $('converter-run').textContent = projectOnly ? 'Lokal in CAD umwandeln' : 'Konvertieren und STEP speichern';
     controls();
   }
@@ -545,6 +542,9 @@ export function openStlWorkbench(
   function showResult(value, settings) {
     result = value;
     meshHelpAvailable = false;
+    const previewNotice = conversionPreviewNotice(value.report, value.deviation);
+    $('converter-preview-notes').hidden = !previewNotice;
+    $('converter-preview-notes').textContent = previewNotice;
     if (value.repairOnly) {
       $('converter-result').textContent =
         'Reparatur bestätigt, STEP-Aufbau fehlgeschlagen: ' +
@@ -597,7 +597,11 @@ export function openStlWorkbench(
         if (settings.mode !== 'auto') throw Error('Regionskorrekturen benötigen Automatisch erkennen.');
         settings.region_edits = analysis.state;
       }
-      const nativeTask = createLocalStlConversion({
+      const nativeTask = createLocalStlEntryTask({
+          file: selected,
+          options: settings,
+          source: boundSource?.source ?? null,
+          current: () => (!boundSource || boundSource.current()) && !sourceStale && alive(),
           onProgress: (message) => {
             if (alive()) status.textContent = message;
           },
@@ -605,7 +609,7 @@ export function openStlWorkbench(
         ticket = begin(nativeTask);
       status.textContent = 'STL wird als CAD-Körper rekonstruiert …';
       try {
-        const value = await nativeTask.run(selected, settings);
+        const value = await nativeTask.run();
         if (ticket !== sequence || !alive()) return;
         showResult(value, settings);
         if (value.repairOnly) {
@@ -620,8 +624,11 @@ export function openStlWorkbench(
         else await save();
       } catch (error) {
         if (ticket === sequence && alive()) {
-          meshHelpAvailable = !result && error.name !== 'AbortError' && error.code !== 'ABORTED';
+          if (error.code === 'STL_SOURCE_STALE') sourceStale = true;
+          meshHelpAvailable =
+            !result && error.name !== 'AbortError' && error.code !== 'ABORTED' && error.code !== 'STL_SOURCE_STALE';
           status.textContent = error.message;
+          controls();
         }
       } finally {
         finish(ticket);
@@ -780,10 +787,12 @@ export function openStlWorkbench(
   $('stl-close').onclick = () => dialog.close();
   $('stl-view').onchange = () => {
     preview.setMode($('stl-view').value);
+    const notice = result ? conversionPreviewNotice(result.report, result.deviation) : '';
     $('stl-legend').textContent =
-      $('stl-view').value === 'Abweichung'
+      ($('stl-view').value === 'Abweichung'
         ? `Blau → Rot: 0 → ${result?.report.options.tolerance ?? options().tolerance} mm. Abstand der dargestellten Ergebnis-Dreiecksmitten zur Originaloberfläche; diese Ansicht ersetzt die beidseitige STEP-Prüfung nicht.`
-        : 'Blau: Ebenen · Orange: Zylinder · Grün: Kegel · Rosa: Freiform · Türkis: Drehflächen · Violett: Facetten. Erkennungsvorschläge.';
+        : 'Blau: Ebenen · Orange: Zylinder · Grün: Kegel · Rosa: Freiform · Türkis: Drehflächen · Violett: Facetten. Erkennungsvorschläge.') +
+      (notice ? ' ' + notice : '');
   };
   $('stl-pick').onchange = () => preview.setPickMode($('stl-pick').value);
   $('stl-fit').onclick = preview.fit;
@@ -977,7 +986,11 @@ export function openStlWorkbench(
       };
     },
     convert: (settings) => {
-      const native = createLocalStlConversion({
+      const native = createLocalStlEntryTask({
+        file: selected,
+        options: settings,
+        source: boundSource?.source ?? null,
+        current: () => (!boundSource || boundSource.current()) && !sourceStale && !autoCancelled,
         onProgress: (message) => {
           if (alive()) status.textContent = message;
         },
@@ -987,7 +1000,7 @@ export function openStlWorkbench(
           stopping = Promise.resolve(native.cancel()).catch(() => {});
           return stopping;
         },
-        run: () => native.run(selected, settings),
+        run: () => native.run(),
       };
     },
     onBaseline: (value, settings) => {
@@ -1060,12 +1073,14 @@ export function openStlWorkbench(
       else status.textContent = message + ' Ergebnis vergleichen oder STEP speichern.';
     } catch (error) {
       if (alive()) {
-        if (!autoCancelled && !result) meshHelpAvailable = true;
+        if (error.code === 'STL_SOURCE_STALE') sourceStale = true;
+        if (!autoCancelled && !result && error.code !== 'STL_SOURCE_STALE') meshHelpAvailable = true;
         status.textContent =
           autoCancelled && result
             ? 'KI-Korrektur abgebrochen. Die lokale Vorschau bleibt erhalten.'
             : error.message +
               (analysis || autoCancelled ? '' : ' Für eine gezielte Korrektur Flächen analysieren und markieren.');
+        controls();
       }
     } finally {
       autoBusy = false;

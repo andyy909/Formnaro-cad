@@ -18,7 +18,7 @@ import { createScaleDimensions } from './cad-scale-dimensions.js';
 import { createMoveDimensions } from './cad-move-dimensions.js';
 import { createCadRotationHandles } from './cad-rotation-handles.js';
 import { cadAdaptiveBedSize, cadBedGrid, workplaneOnGround } from './cad-bed-grid.js';
-import { marqueeIntersectsMesh } from './cad-marquee-selection.js';
+import { createMarqueeMeshTest } from './cad-marquee-selection.js';
 import { cadEdgeRenderBuffers } from './cad-edge-rendering.js';
 import {
   cadDisplayGeometry as buildGeometry,
@@ -696,7 +696,6 @@ export function createCadRenderer({
     return { bytes: stagedDisplay.nextBytes, maxBytes: 128 * 1024 * 1024 };
   }
   function setDisplay(result, project = getProject()) {
-    clearCornerPreview();
     const prepared = stagedDisplay?.result === result ? stagedDisplay : prepareDisplay(result, project);
     if (prepared === stagedDisplay) stagedDisplay = null;
     else dropStage();
@@ -753,8 +752,10 @@ export function createCadRenderer({
   }
   function projected(pointValue) {
     camera.updateMatrixWorld(true);
-    const projected = point(pointValue).project(camera),
-      rect = renderer.domElement.getBoundingClientRect();
+    return projectToCanvas(pointValue, renderer.domElement.getBoundingClientRect());
+  }
+  function projectToCanvas(pointValue, rect) {
+    const projected = point(pointValue).project(camera);
     return {
       x: rect.left + ((projected.x + 1) * rect.width) / 2,
       y: rect.top + ((1 - projected.y) * rect.height) / 2,
@@ -769,7 +770,6 @@ export function createCadRenderer({
   viewport.append(scalePreviewStatus);
   let cornerDimensions = null,
     cornerClick = null,
-    cornerPreview = null,
     pendingScale = null;
   function setCornerDimensions(data) {
     cornerDimensions = data;
@@ -783,18 +783,11 @@ export function createCadRenderer({
     else scaleDimensions.hide();
     invalidate('corner-dimensions');
   }
-  function scalePreviewVisible(visible, ready = false) {
+  function scalePreviewVisible(visible) {
     scalePreviewStatus.hidden = !visible;
     if (visible) {
-      const english = getPreferences().language === 'en';
-      const text = ready
-        ? english
-          ? 'Preview ready'
-          : 'Vorschau bereit'
-        : english
-          ? 'Preview – calculating'
-          : 'Vorschau – wird berechnet';
-      if (scalePreviewStatus.textContent !== text) scalePreviewStatus.textContent = text;
+      scalePreviewStatus.textContent =
+        getPreferences().language === 'en' ? 'Preview – calculating' : 'Vorschau – wird berechnet';
     }
   }
   function drawCornerPreview(data, { showDimensions = true } = {}) {
@@ -810,7 +803,6 @@ export function createCadRenderer({
         bounds: data.item.localBounds,
         worldMatrix: next,
         sizes,
-        controls: data === cornerPreview ? cornerDimensions?.controls : undefined,
       });
     for (const [mesh, original] of data.matrices) {
       mesh.matrix.copy(delta).multiply(original);
@@ -820,29 +812,6 @@ export function createCadRenderer({
       if (handle.userData.local) handle.position.copy(point(cadPoint(next, handle.userData.local)));
     clear(outlines);
     scalePreviewVisible(true);
-  }
-  function clearCornerPreview() {
-    if (!cornerPreview) return;
-    for (const [mesh, original] of cornerPreview.matrices) {
-      mesh.matrix.copy(original);
-      mesh.matrixWorldNeedsUpdate = true;
-    }
-    cornerPreview = null;
-    setCornerDimensions(cornerDimensions);
-    scalePreviewVisible(false);
-    setSelection(getSelection(), getScene());
-    invalidate('scale-preview-clear');
-  }
-  function previewCornerSize({ item, corner, size }) {
-    if (!cornerPreview)
-      cornerPreview = {
-        item,
-        corner,
-        source: { kind: 'cad', transform: item.transform, stats: { bounds: item.localBounds } },
-        matrices: gestureMeshes().map((mesh) => [mesh, mesh.matrix.clone()]),
-      };
-    cornerPreview.latest = size;
-    invalidate('scale-preview');
   }
   const moveDimensions = createMoveDimensions({
     viewport,
@@ -1300,11 +1269,12 @@ export function createCadRenderer({
     camera.updateMatrixWorld(true);
     scene.updateMatrixWorld(true);
     const cameraMatrix = new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
-      chosen = [];
+      chosen = [],
+      projectCorner = (corner) => projectToCanvas(corner, canvas);
     for (const item of getScene()?.objects ?? []) {
       if (item.target.path.length || item.hidden || !allows(item.target.rootId)) continue;
       const bounds = item.worldBounds,
-        points = bounds ? localCorners(bounds).map(projected) : [];
+        points = bounds ? localCorners(bounds).map(projectCorner) : [];
       if (
         points.length &&
         points.every((p) => p.z >= -1 && p.z <= 1) &&
@@ -1318,12 +1288,7 @@ export function createCadRenderer({
       // their display. A marquee returns to selecting whole, visible parts.
       if (
         (records.get(item.id) ?? []).some((mesh) =>
-          marqueeIntersectsMesh(
-            mesh.geometry.attributes.position.array,
-            mesh.geometry.index?.array,
-            cameraMatrix.clone().multiply(mesh.matrixWorld).elements,
-            clipRect,
-          ),
+          start.intersects(mesh, cameraMatrix.clone().multiply(mesh.matrixWorld).elements, clipRect),
         )
       )
         chosen.push(item.target);
@@ -1331,7 +1296,7 @@ export function createCadRenderer({
     for (const proxy of assemblyBoxes.proxies) {
       if (!proxy.visible) continue;
       const box = new THREE.Box3().setFromObject(proxy),
-        points = localCorners({ min: box.min.toArray(), max: box.max.toArray() }).map(projected);
+        points = localCorners({ min: box.min.toArray(), max: box.max.toArray() }).map(projectCorner);
       if (
         points.some((p) => p.z >= -1 && p.z <= 1) &&
         !points.every((p) => p.x < rect.left) &&
@@ -1464,6 +1429,7 @@ export function createCadRenderer({
           x: event.clientX,
           y: event.clientY,
           append: event.shiftKey,
+          intersects: createMarqueeMeshTest(),
           base: structuredClone(selection),
         };
         if (!event.shiftKey) select([]);
@@ -1620,7 +1586,6 @@ export function createCadRenderer({
   });
   function cancel() {
     cornerClick = null;
-    clearCornerPreview();
     if (pendingScale) {
       if (pendingScale.revision === getScene()?.revision)
         for (const [mesh, original] of pendingScale.matrices) {
@@ -1673,7 +1638,7 @@ export function createCadRenderer({
   renderer.domElement.addEventListener('lostpointercapture', () => {
     if (gesture || handleDrag || marquee || interactionDrag) cancel();
   });
-  function fit(items, { includePreview = false } = {}) {
+  function fit(items, { includePreview = false, tight = false } = {}) {
     const targets =
         items ??
         getScene()
@@ -1685,13 +1650,15 @@ export function createCadRenderer({
         .filter((item) => item?.worldBounds && allows(item.target.rootId));
     if (!values.length && !includePreview) return;
     const box = new THREE.Box3(),
-      jointMotion = jointView?.state().active;
+      jointMotion = jointView?.state().active,
+      displayedRoots = new Set();
     if (explosionView?.state().active || jointMotion) {
       const chosen = new Set(targets.map((t) => t.rootId));
       for (const mesh of bodies.children)
         if (mesh.visible && (!chosen.size || chosen.has(mesh.userData.rootId))) {
           mesh.updateMatrixWorld(true);
           box.union(mesh.geometry.boundingBox.clone().applyMatrix4(mesh.matrixWorld));
+          displayedRoots.add(mesh.userData.rootId);
         }
     }
     if (includePreview)
@@ -1700,7 +1667,7 @@ export function createCadRenderer({
         box.union(mesh.geometry.boundingBox.clone().applyMatrix4(mesh.matrixWorld));
       }
     for (const item of values) {
-      if (jointMotion) continue;
+      if (jointMotion || (tight && displayedRoots.has(item.target.rootId))) continue;
       const proposed = preview.children.filter(
         (mesh) =>
           mesh.visible &&
@@ -1721,17 +1688,46 @@ export function createCadRenderer({
     const center = box.getCenter(new THREE.Vector3()),
       size = box.getSize(new THREE.Vector3()).length(),
       direction = camera.position.clone().sub(orbit.target).normalize();
+    let distance = Math.max(40, size * 1.8);
+    const aspect = -orthographic.left / orthographic.top;
+    let extent = Math.max(1, (size * 0.575) / Math.min(1, aspect));
+    if (tight) {
+      const inverseRotation = camera.quaternion.clone().invert();
+      const corners = localCorners({ min: box.min.toArray(), max: box.max.toArray() });
+      const fill = 0.9;
+      if (camera.isOrthographicCamera) {
+        extent = Math.max(
+          0.001,
+          ...corners.map((corner) => {
+            const { x, y } = point(corner).sub(center).applyQuaternion(inverseRotation);
+            return Math.max(Math.abs(x) / aspect, Math.abs(y)) / fill;
+          }),
+        );
+      } else {
+        const halfHeight = Math.tan(THREE.MathUtils.degToRad(camera.getEffectiveFOV() / 2)) * fill;
+        const halfWidth = halfHeight * camera.aspect;
+        distance = Math.max(
+          ...corners.map((corner) => {
+            const { x, y, z } = point(corner).sub(center).applyQuaternion(inverseRotation);
+            return z + Math.max(Math.abs(x) / halfWidth, Math.abs(y) / halfHeight, camera.near * 2);
+          }),
+        );
+      }
+    }
     orbit.target.copy(center);
-    camera.position.copy(center).addScaledVector(direction, Math.max(40, size * 1.8));
+    camera.position.copy(center).addScaledVector(direction, distance);
     if (camera.isOrthographicCamera) {
-      const aspect = host.clientWidth / Math.max(1, host.clientHeight),
-        extent = Math.max(1, (size * 0.575) / Math.min(1, aspect));
       camera.zoom = camera.top / extent;
       camera.updateProjectionMatrix();
     }
     orbit.update();
     camera.updateMatrixWorld(true);
     invalidate('view');
+  }
+  function fitSelection() {
+    const targets = getSelection();
+    if (targets.length) fit(targets, { tight: true });
+    else fit();
   }
   function setView(name) {
     const distance = Math.max(40, camera.position.distanceTo(orbit.target)),
@@ -1848,7 +1844,7 @@ export function createCadRenderer({
       marker.visible =
         current() && allows(rootId) && bodies.children.some((body) => body.visible && body.userData.rootId === rootId);
     }
-    const scale = cornerPreview ?? (handleDrag?.moved && !handleDrag.lift ? handleDrag : pendingScale);
+    const scale = handleDrag?.moved && !handleDrag.lift ? handleDrag : pendingScale;
     if (scale && (scale !== pendingScale || scale.revision === getScene()?.revision))
       drawCornerPreview(scale, { showDimensions: scale !== pendingScale });
     updateMeshNotice();
@@ -2003,6 +1999,7 @@ export function createCadRenderer({
     setDisplay,
     setSelection,
     fit,
+    fitSelection,
     setView,
     setNavigationProfile,
     cancel,
@@ -2026,11 +2023,6 @@ export function createCadRenderer({
     },
     isScalePending: () => !!(pendingScale || (handleDrag?.moved && !handleDrag.lift)),
     setCornerDimensions,
-    previewCornerSize,
-    clearCornerPreview,
-    markCornerPreviewReady: () => {
-      if (cornerPreview) scalePreviewVisible(true, true);
-    },
     viewState,
     restoreView,
     getMode: () => mode,

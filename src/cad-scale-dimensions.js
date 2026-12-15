@@ -24,8 +24,11 @@ export function createScaleDimensions({ viewport, projectPoint, getPreferences }
   viewport.append(overlay);
   let state = null,
     lastDraw = null,
-    editor = null;
+    editor = null,
+    applyTimer = null;
   function closeEditor() {
+    clearTimeout(applyTimer);
+    applyTimer = null;
     if (!editor) return;
     const { axis, input } = editor;
     editor = null;
@@ -39,7 +42,10 @@ export function createScaleDimensions({ viewport, projectPoint, getPreferences }
     return /^(?:\d+(?:\.\d*)?|\.\d+)$/.test(text) && value >= 0.01 && value <= 10000 ? value : null;
   }
   function commit() {
+    clearTimeout(applyTimer);
+    applyTimer = null;
     if (!editor || !state?.controls) return false;
+    if (state.controls.isApplying()) return true;
     const { axis, input } = editor,
       value = readValue(input);
     if (value === null) {
@@ -48,18 +54,16 @@ export function createScaleDimensions({ viewport, projectPoint, getPreferences }
       input.select();
       return true;
     }
-    const { apply } = state.controls;
-    closeEditor();
-    apply(axis, value);
+    input.readOnly = true;
+    void Promise.resolve(state.controls.apply(axis, value)).finally(() => {
+      input.readOnly = false;
+    });
     return true;
   }
   function edit(axis) {
     if (!state?.controls || state.controls.isApplying()) return;
     if (editor?.axis === axis) return editor.input.focus();
-    if (editor) {
-      closeEditor();
-      state.controls.preview(axis, null);
-    }
+    closeEditor();
     const { label } = rows[axis],
       input = document.createElement('input');
     input.type = 'text';
@@ -67,15 +71,18 @@ export function createScaleDimensions({ viewport, projectPoint, getPreferences }
     input.className = 'cad-scale-dimension cad-scale-input';
     input.dataset.axis = String(axis);
     input.setAttribute('aria-label', label.textContent);
+    input.title = label.textContent;
     input.value = formatUiNumber(state.sizes[axis], getPreferences().language);
     input.style.left = label.style.left;
     input.style.top = label.style.top;
     label.style.visibility = 'hidden';
     overlay.append(input);
     editor = { axis, input };
-    input.addEventListener('input', () => {
+    input.addEventListener('input', (event) => {
+      clearTimeout(applyTimer);
       input.removeAttribute('aria-invalid');
-      state?.controls?.preview(axis, readValue(input));
+      if (!event.isComposing && !/[.,]$/.test(input.value.trim()) && readValue(input) !== null)
+        applyTimer = setTimeout(commit, 300);
     });
     input.addEventListener('keydown', (event) => {
       if (event.isComposing || (event.key !== 'Enter' && event.key !== 'Escape')) return;
@@ -218,6 +225,7 @@ export function createScaleDimensions({ viewport, projectPoint, getPreferences }
       overlay.hidden = true;
     },
     dispose() {
+      closeEditor();
       overlay.remove();
     },
   };

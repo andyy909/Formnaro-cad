@@ -19,7 +19,7 @@ Matt · Sand|Matte · Sand
 Graphit · Hell umrandet|Graphite · Light edges
 Fusion-inspiriert|Fusion-inspired
 SolidWorks-inspiriert|SolidWorks-inspired
-Exportiert werden dauerhaft sichtbare Teile. STL und OBJ enthalten CAD-Körper und Netzteile. 3MF, GLB und glTF enthalten zusätzlich Ansichtsvorlagen. STEP enthält native CAD-Körper. Lose Lochteile werden ausgelassen. Die Auswahlisolation begrenzt nur die Ansicht.|Exports include permanently visible parts. STL and OBJ include CAD solids and mesh parts. 3MF, GLB and glTF also include view presets. STEP includes native CAD solids. Standalone hole objects are omitted. Selection isolation only limits the view.
+Exportiert werden dauerhaft sichtbare Teile. STL und OBJ enthalten CAD-Körper und Netzteile. 3MF, GLB und glTF enthalten zusätzlich Ansichtsvorlagen. STEP enthält native CAD-Körper. Das Formnaro-Austauschpaket enthält STEP-Geometrie mit Manifest für Fusion. Lose Lochteile werden ausgelassen. Die Auswahlisolation begrenzt nur die Ansicht.|Exports include permanently visible parts. STL and OBJ include CAD solids and mesh parts. 3MF, GLB and glTF also include view presets. STEP includes native CAD solids. The Formnaro exchange package includes STEP geometry and a manifest for Fusion. Standalone hole objects are omitted. Selection isolation only limits the view.
 STL · 3D-Druck|STL · 3D printing
 STEP · CAD-Körper|STEP · CAD solids
 3MF · Farben|3MF · Colors
@@ -62,6 +62,10 @@ Mitwachsende Bohrung|Associative hole
 Bohrung bearbeiten|Edit hole
 Die Bohrungen werden aus der erhaltenen Originalquelle berechnet. „Gruppe auflösen“ würde die Bohrungen entfernen. Nutze „Bohrung bearbeiten“ für Maße und Muster.|The holes are calculated from the retained original source. Ungrouping would remove the holes. Use “Edit hole” to change dimensions and patterns.
 Diese mitwachsende Bohrung lässt sich nicht mit „Gruppe auflösen“ zerlegen: Dabei gingen die berechneten Bohrungen verloren. Über „Bohrung bearbeiten“ kannst du Maße und Muster ändern.|This associative hole cannot be ungrouped because that would lose the calculated holes. Use “Edit hole” to change dimensions and patterns.
+Ansichten anordnen|Arrange views
+Ordnet die drei berechneten Standardansichten vor dem Bemaßen an und verkleinert bei Bedarf den Papiermaßstab.|Arranges the three calculated standard views before dimensioning and reduces the paper scale if needed.
+Für diese Ansichten reicht der Platz auf dem Blatt nicht aus.|There is not enough room on this sheet for these views.
+Ansichten angeordnet. Mit „Blatt übernehmen“ speichern.|Views arranged. Save with “Apply sheet”.
 Automatische Bemaßung|Automatic dimensioning
 Grundbemaßung|Basic dimensions
 Detaillierte Bemaßung|Detailed dimensions
@@ -76,7 +80,7 @@ Zwei Maßpunkte derselben Ansicht anklicken. Bei Geraden wird der nächste Endpu
 Zweiten Maßpunkt derselben Ansicht anklicken.|Click the second measurement point in the same view.
 Beide Maßpunkte in derselben Ansicht auswählen.|Select both measurement points in the same view.
 Zuerst „Blatt aktualisieren“ ausführen.|Use “Update sheet” first.
-Ansichten mit Spline-Konturen erhalten keine automatischen Gesamt- oder Positionsmaße.|Views containing spline curves do not receive automatic overall or position dimensions.
+Bei ungesicherten Kurvenextrema entfallen automatische Gesamt- und Positionsmaße.|Overall and position dimensions are omitted where curve extents cannot be verified.
 Für einige Maße fehlt freier Platz. Ansichten verschieben oder den Papiermaßstab verkleinern und erneut bemaßen.|Some dimensions have no free space. Move views or reduce the paper scale and run dimensioning again.
 Die Maßgrenze wurde erreicht. Weitere Maße bei Bedarf manuell ergänzen.|The dimension limit was reached. Add further dimensions manually if needed.
 CAD-Bearbeitung ändern …|Edit CAD feature …
@@ -775,9 +779,30 @@ Modell exportieren|Export model
 SVG · Schnittkontur 1:1|SVG · 1:1 cut profile
 DXF · Schnittkontur 1:1|DXF · 1:1 cut profile
 STEP · Baugruppenbaum|STEP · assembly tree
+fnexchange · Formnaro-Austauschpaket|fnexchange · Formnaro exchange package
 DXF · Geschlossene Polylinien 1:1|DXF · 1:1 closed polylines
 Konturquelle|Profile source
 Ebene CAD-Fläche anklicken|Pick a planar CAD face
+Tablet für Flächenskizze|Tablet for face sketches
+Tablet koppeln|Pair tablet
+QR-Code auf dem PC anzeigen|Show QR code on the PC
+Öffne ein Modell mit einer sichtbaren CAD-Fläche.|Open a model with a visible CAD face.
+Flächen ans Tablet|Faces to tablet
+Flächen anklicken|Pick faces
+1 Fläche senden|Send 1 face
+Flächen senden|Send faces
+Ebene CAD-Flächen anklicken. Ein zweiter Klick entfernt die Fläche aus der Auswahl.|Click planar CAD faces. Click a selected face again to remove it.
+Ebene CAD-Flächen als bearbeitbare Skizzen ans Tablet senden|Send planar CAD faces to the tablet as editable sketches
+Bitte eine sichtbare ebene CAD-Fläche anklicken.|Click a visible planar CAD face.
+Keine CAD-Fläche getroffen.|No CAD face hit.
+Das Modell wurde geändert. Flächen erneut auswählen.|The model has changed. Select the faces again.
+Zwischen 1 und 32 Flächen pro Sendevorgang auswählen.|Select between 1 and 32 faces per transfer.
+Flächenskizze wartet auf das Tablet …|Face sketch waiting for the tablet…
+Flächenskizzen warten auf das Tablet …|Face sketches waiting for the tablet…
+Flächenskizze ist auf dem Tablet angekommen.|Face sketch received by the tablet.
+Alle gesendeten Flächenskizzen sind auf dem Tablet angekommen.|All sent face sketches were received by the tablet.
+Das Tablet hat den Empfang der Flächenskizze nicht bestätigt.|The tablet did not confirm receipt of the face sketch.
+Das Tablet hat den Empfang der Auswahl nicht vollständig bestätigt.|The tablet did not confirm receipt of the full selection.
 Ausgewählte Skizze|Selected sketch
 Fläche wählen|Pick face
 Schnittkontur 1:1|1:1 cut profile

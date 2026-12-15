@@ -111,8 +111,9 @@ check:
   entries and 12 levels. Nothing is returned partially.
 
 The reader is the preview entry point and returns the import report described
-below. Project adoption, a new file or export dialog and add-ins remain
-follow-up work.
+below. F9 adopts the checked tree through the normal CAD transaction; the
+desktop import dialog is integrated, while add-ins remain separate follow-up
+work.
 
 ## Import report
 
@@ -161,8 +162,66 @@ The top-level `reconstruction: false` states that F8 reads an exported package
 and has not reconstructed anything. `nativeEditability: "not-checked"` leaves
 native editability explicitly open: the report neither confirms nor denies it,
 because F8 does not examine that question. Those fields and the per-row status
-describe the package content; they are not a promise about later project
-adoption, which remains F9 work.
+describe the package content; F9 adopts the STEP geometry as exact imported
+bodies and keeps this report as supplied design data. They are not a promise of
+native editability.
+
+## Project adoption (F9)
+
+The desktop import uses the Windows file extension `.fnexchange`
+(`CAD_EXCHANGE_IMPORT_EXTENSION` in `src/cad-exchange-package.js`). The
+controller entry point is:
+
+```js
+cad.previewExchangePackage(
+  { bytes, name }, // Uint8Array of the archive and the .fnexchange file name
+  { revision, signal, label }, // existing CAD preview options
+);
+```
+
+`bytes` is copied before the first await, so the caller cannot change the
+checked archive while the native preview runs. `revision` must be the confirmed
+project revision. The same operation is available through the existing CAD
+command router as `{kind: 'importExchangePackage', bytes, options: {name}}` on
+the private project draft. `src/cad-exchange-package-adopt.js` runs the F7/F8
+reader and `importStepProject` on that draft, then the existing native rebuild
+validates the result.
+
+- The assembly tree becomes project folders. Each leaf becomes exactly one CAD
+  body per occurrence with the checked STEP BRep and world placement. Equal
+  display names stay separate occurrences.
+- Shared reader definitions become one project definition with fresh `step-…`
+  IDs. Existing project definitions are kept and never matched by name or equal
+  geometry, so a second import receives its own IDs.
+- The returned `report` is the F8 report of the same checked package. It
+  contains no project nodes, folders, BRep or statistics, so the preview's
+  project is the only copy of the adopted geometry.
+- A valid package is one preview and one Apply. The existing project transaction
+  records all new bodies and folders as one Undo entry; one Redo restores them.
+- Manifest sketches, parameters, features and joints remain supplied data in the
+  report (`reconstruction: false`, `nativeEditability: "not-checked"`). They are
+  not rebuilt as native features or joints.
+- An invalid package, a failed build, an aborted signal and a stale preview
+  leave the confirmed project and its history unchanged. The controller and
+  router reject the operation unless it starts from the confirmed revision.
+
+### Normal desktop import
+
+File selection and drag-and-drop recognise the package by
+`isCadExchangeImportName` in `src/cad-exchange-package.js`; `exchangeMainFile`
+in `src/exchange-formats.js` and the `#import-file` accept list include the
+suffix. The normal import dialog shows one summary of the F8 report before the
+take-over: parts, definitions and the supplied manifest data (sketches,
+features, joints) as counts, explicitly as supplied data without a claim of
+native editability. "Importieren" takes over the checked preview as one project
+operation and "Abbrechen" discards it, so neither path needs a second dialog.
+
+`placeImportedProposal` applies the usual import bookkeeping but keeps the
+checked package coordinates: a free import placement does not shift the stored
+occurrence placements. Imported nodes carry the full `.fnexchange` file name in
+`metadata.importedFile` and the project's STEP file type, because the project
+metadata vocabulary describes the adopted geometry. The Easy workspace rejects
+the package in the mesh domain like every other CAD-only format.
 
 ## Definitions and occurrences
 

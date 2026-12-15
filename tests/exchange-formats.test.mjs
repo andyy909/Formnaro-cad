@@ -43,7 +43,7 @@ test('glTF rejects bad GLB chunks, unsafe accessors, missing nodes, cycles and c
  const b=gltfToGlb(JSON.stringify(sampleGltf()));new DataView(b.buffer).setUint32(12,b.length,true);await assert.rejects(()=>parseGltf(b,{binary:true}),/Blockgröße/);
 });
 test('file selection identifies one model and its optional binary companions',()=>{
- const f={name:'model.gltf'},bin={name:'model.bin'};assert.equal(exchangeMainFile([bin,f]),f);assert.throws(()=>exchangeMainFile([f,{name:'second.3mf'}]));assert.throws(()=>exchangeMainFile([bin]));assert.equal(EXCHANGE_LIMITS.parts,500);
+ const f={name:'model.gltf'},bin={name:'model.bin'},exchange={name:'Baugruppe.FNEXCHANGE'};assert.equal(exchangeMainFile([bin,f]),f);assert.equal(exchangeMainFile([exchange]),exchange);assert.throws(()=>exchangeMainFile([f,{name:'second.3mf'}]));assert.throws(()=>exchangeMainFile([bin]));assert.throws(()=>exchangeMainFile([f,exchange]));assert.equal(EXCHANGE_LIMITS.parts,500);
 });
 test('3MF: every core unit and off-diagonal transforms are interpreted exactly',()=>{
  const p=boxPart('unit','#77a8b5',[0,0,0],[1,2,3]);for(const [unit,factor]of Object.entries({micron:.001,millimeter:1,centimeter:10,meter:1000,inch:25.4,foot:304.8})){

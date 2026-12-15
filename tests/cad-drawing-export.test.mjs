@@ -241,3 +241,16 @@ test('Sheet SVG names its visible groups and standalone view SVG keeps the chose
  assert.ok(!standalone.includes('id="formnaro-title-block"'));
  assert.throws(()=>cadDrawingViewSvg(s,'missing'),/Zeichnungsansicht/);
 });
+
+test('Nearly coincident centerline centers are rejected with a drawing error at 1:10',()=>{
+ const makeSheet=scale=>{
+  const s=sheet(scale),v=s.views[0];
+  v.projection.curves=[0,5e-10].map((x,i)=>({id:'c'+i,kind:'circle',hidden:false,center:[x,0],radius:4+i}));
+  s.annotations=[{id:'cl',kind:'centerline',viewId:v.id,curveIds:['c0','c1'],position:[60,50]}];
+  return s;
+ };
+ for(const render of [cadDrawingSvg,cadDrawingDxf]){
+  assert.throws(()=>render(makeSheet(.1)),{message:'Mittellinie benötigt zwei unterschiedliche Mitten.'});
+  assert.ok(render(makeSheet(1)).length>0);
+ }
+});

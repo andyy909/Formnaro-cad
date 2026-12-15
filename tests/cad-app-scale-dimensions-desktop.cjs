@@ -12,7 +12,7 @@ app.whenReady().then(async()=>{
  win.webContents.on('console-message',d=>{if(d.level==='error')errors.push(d.message);});win.webContents.debugger.attach('1.3');let pressed=false;
  async function mouse(type,p){if(type==='mousePressed')pressed=true;if(type==='mouseReleased')pressed=false;await win.webContents.debugger.sendCommand('Input.dispatchMouseEvent',{type,x:Math.round(p.x),y:Math.round(p.y),button:pressed||type==='mouseReleased'?'left':'none',buttons:pressed?1:0,clickCount:1});}
  async function checkLive(){return run(`(async()=>{const a=window.__cadTest;await a.view.renderReady();const b=window.scaleBefore,o=document.querySelector('.cad-scale-dimensions'),labels=[...o.querySelectorAll('.cad-scale-dimension')];if(!o.checkVisibility()||labels.length!==3||labels.some(e=>!e.checkVisibility()||!e.textContent.includes('mm')))throw Error('Live dimensions missing');if(a.serialize()!==b.model||a.undoDepth()!==b.undo)throw Error('Pointer preview changed CAD/history');const rect=a.view.canvas.getBoundingClientRect(),rs=labels.map(e=>e.getBoundingClientRect());if(rs.some(r=>r.left<rect.left||r.right>rect.right||r.top<rect.top||r.bottom>rect.bottom))throw Error('Dimension label outside viewport');if(rs.some((r,i)=>rs.some((s,j)=>i!==j&&r.left<s.right&&r.right>s.left&&r.top<s.bottom&&r.bottom>s.top)))throw Error('Dimension labels overlap '+JSON.stringify(labels.map((e,i)=>({text:e.textContent,rect:rs[i].toJSON()}))));return labels.map(e=>Number(e.dataset.value));})()`);}
- async function setup(kind,axis=null,sign=1){return run(`(async()=>{const a=window.__cadTest;await a.resetProject();let target;if(${JSON.stringify(kind)}==='source'){await a.loadDemo();const root=a.getModel().nodes[0],hole=root.children.find(n=>!n.solid);target={rootId:root.id,path:[hole.id]};}else{const id=await a.addShape('box');target={rootId:id,path:[]};if(${JSON.stringify(kind)}==='affine')await a.mutate(p=>{const n=p.nodes.find(n=>n.id===id);n.transform[0]=-1.2;n.transform[4]=.35;n.transform[9]=.2;});}a.select([target]);await a.settled();a.view.setView(${JSON.stringify(kind)}==='box'?'iso':'top');a.view.fit();await new Promise(r=>setTimeout(r,100));const item=a.getScene().objects.find(n=>n.id===(target.path.at(-1)||target.rootId));window.scaleBefore={model:a.serialize(),undo:a.undoDepth(),revision:a.controller.revision(),target};const axis=${JSON.stringify(axis)},sign=${JSON.stringify(sign)},handle=axis===2?a.getHeightHandle():axis===null?a.getHandles().find(h=>h.kind==='corner'&&h.corner[0]===1&&h.corner[1]===1):a.getHandles().find(h=>h.kind==='side'&&h.axes[0]===axis&&h.corner[axis]===sign);if(!handle)throw Error('Separate scale grip missing');window.scaleBefore.corner=handle.corner;window.scaleBefore.matrix=item.worldMatrix;window.scaleBefore.bounds=item.localBounds;const p=a.projectPoint(handle.point),q=axis===null?p:a.projectPoint(handle.point.map((v,k)=>v+item.worldMatrix[axis*4+k]*item.localBounds.size[axis]*.3*sign));return {p,delta:axis===null?null:Math.hypot(q.x-p.x,q.y-p.y)>4?{x:q.x-p.x,y:q.y-p.y}:{x:0,y:-36},sizes:item.localBounds.size.map((v,k)=>v*Math.hypot(item.transform[k*4],item.transform[k*4+1],item.transform[k*4+2]))};})()`);}
+ async function setup(kind,axis=null,sign=1){return run(`(async()=>{const a=window.__cadTest;await a.resetProject();let target;if(${JSON.stringify(kind)}==='source'){await a.loadDemo();const root=a.getModel().nodes[0],hole=root.children.find(n=>!n.solid);target={rootId:root.id,path:[hole.id]};}else{const id=${JSON.stringify(kind)}==='small-mesh'?await (async()=>{const id=crypto.randomUUID();await a.execute({type:'mesh-create',id,shape:'box',name:'Kleines Netzteil',size:[3.4,3.6,9.3],position:[0,0,4.65],segments:64});return id;})():${JSON.stringify(kind)}==='small-cylinder'?(await a.execute({kind:'batch',commands:[{op:'create',type:'cylinder',size:[3.4,3.6,9.3],pos:[0,0,4.65],as:'small'}]})).aliases.small:await a.addShape('box');target={rootId:id,path:[]};if(${JSON.stringify(kind)}==='affine')await a.mutate(p=>{const n=p.nodes.find(n=>n.id===id);n.transform[0]=-1.2;n.transform[4]=.35;n.transform[9]=.2;});}a.select([target]);await a.settled();a.view.setView(${JSON.stringify(kind)}==='box'?'iso':'top');a.view.fit();await new Promise(r=>setTimeout(r,100));const item=a.getScene().objects.find(n=>n.id===(target.path.at(-1)||target.rootId));window.scaleBefore={model:a.serialize(),undo:a.undoDepth(),revision:a.controller.revision(),target};const axis=${JSON.stringify(axis)},sign=${JSON.stringify(sign)},handle=axis===2?a.getHeightHandle():axis===null?a.getHandles().find(h=>h.kind==='corner'&&h.corner[0]===1&&h.corner[1]===1):a.getHandles().find(h=>h.kind==='side'&&h.axes[0]===axis&&h.corner[axis]===sign);if(!handle)throw Error('Separate scale grip missing');window.scaleBefore.corner=handle.corner;window.scaleBefore.matrix=item.worldMatrix;window.scaleBefore.bounds=item.localBounds;const p=a.projectPoint(handle.point),q=axis===null?p:a.projectPoint(handle.point.map((v,k)=>v+item.worldMatrix[axis*4+k]*item.localBounds.size[axis]*.3*sign));return {p,delta:axis===null?null:Math.hypot(q.x-p.x,q.y-p.y)>4?{x:q.x-p.x,y:q.y-p.y}:{x:0,y:-36},sizes:item.localBounds.size.map((v,k)=>v*Math.hypot(item.transform[k*4],item.transform[k*4+1],item.transform[k*4+2]))};})()`);}
  try{
   await win.loadFile(path.resolve(process.env.FORMNARO_SCALE_APP_ENTRY||path.join(__dirname,'../work/cad-v011/native-app/index.html')),{query:{test:'1'}});
   await run(`new Promise((resolve,reject)=>{let n=0;const t=setInterval(()=>{if(window.__cadTest){clearInterval(t);resolve();}else if(window.__cadError||n++>3000){clearInterval(t);reject(Error(window.__cadError||'Start timeout'));}},20);})`);
@@ -52,7 +52,7 @@ app.whenReady().then(async()=>{
    for(const type of ['keyDown','keyUp'])
     await win.webContents.debugger.sendCommand('Input.dispatchKeyEvent',{type,key,code,windowsVirtualKeyCode});
   }
-  async function startInline({p}) {
+  async function startInline({p},axis=0) {
    await click(p);
    const label=await run(`(()=>{
     const overlay=document.querySelector('.cad-scale-dimensions'),modal=document.getElementById('modal');
@@ -60,19 +60,19 @@ app.whenReady().then(async()=>{
     if(modal.open||document.getElementById('corner-size-0'))throw Error('A grip click opened the old dimension dialog');
     if(!overlay.checkVisibility()||labels.length!==3||labels.some(item=>item.disabled||!item.checkVisibility()))
      throw Error('A grip click did not leave three clickable model dimensions');
-    const label=labels.find(item=>item.dataset.axis==='0');
+    const label=labels.find(item=>item.dataset.axis===${JSON.stringify(String(axis))});
     const rect=label.getBoundingClientRect();
     const point={x:Math.round(rect.x+rect.width/2),y:Math.round(rect.y+rect.height/2)};
     if(!label.contains(document.elementFromPoint(point.x,point.y)))throw Error('Model dimension is covered');
     return point;
    })()`);
    await click(label);
-   if(!await run(`document.activeElement.matches(${JSON.stringify(selectAxis)})`))
+   if(!await run(`document.activeElement.matches('.cad-scale-input[data-axis="${axis}"]')`))
     throw Error('The clicked model dimension did not focus its own inline input');
   }
-  async function typeInline(value) {
+  async function typeInline(value,axis=0) {
    await run(`(()=>{
-    const input=document.querySelector(${JSON.stringify(selectAxis)});
+    const input=document.querySelector('.cad-scale-input[data-axis="${axis}"]');
     if(input!==document.activeElement)throw Error('Inline input lost focus before typing');
     input.select();
    })()`);
@@ -95,7 +95,7 @@ app.whenReady().then(async()=>{
     return a.serialize()===b.model&&a.undoDepth()===b.undo;
    })()`);
   }
-  async function waitForCommit(sizes,expected,expectedPreviews=null) {
+  async function waitForCommit(expected) {
    return run(`(async()=>{
     const a=window.__cadTest,b=window.scaleBefore,start=performance.now();
     while(a.controller.revision()===b.revision){
@@ -105,12 +105,10 @@ app.whenReady().then(async()=>{
     await a.settled();
     const item=a.getScene().objects.find(o=>o.id===b.target.rootId);
     const dimensions=item.localBounds.size.map((v,k)=>v*Math.hypot(...item.transform.slice(k*4,k*4+3)));
-    if(dimensions.some((v,k)=>Math.abs(v-${JSON.stringify([expected,...sizes.slice(1)])}[k])>1e-7)
+    if(dimensions.some((v,k)=>Math.abs(v-${JSON.stringify(expected)}[k])>1e-7)
        ||a.undoDepth()!==b.undo+1)throw Error('Inline dimension changed the wrong axis or Undo depth');
     if(document.querySelector('.cad-scale-dimensions').checkVisibility()
        ||!document.querySelector('.cad-scale-preview-status').hidden)throw Error('Inline editor or preview remained after applying');
-    if(${expectedPreviews}!==null&&window.scalePreviewProbe.calls.length!==${expectedPreviews})
-     throw Error('Apply rebuilt the already prepared native preview');
     await a.actions.undo();
     if(a.serialize()!==b.model||a.undoDepth()!==b.undo)throw Error('Inline dimension Undo differs');
    })()`);
@@ -131,94 +129,31 @@ app.whenReady().then(async()=>{
   const enterValue=direct.sizes[0]+7.25;
   await typeInline(String(enterValue).replace('.',','));
   await key('Enter','Enter',13);
-  await waitForCommit(direct.sizes,enterValue);
+  await waitForCommit([enterValue,...direct.sizes.slice(1)]);
 
-  const editable=await setup('box');
-  await startInline(editable);
-  await run(`(async()=>{
-   const a=window.__cadTest,b=window.scaleBefore,input=document.querySelector(${JSON.stringify(selectAxis)}),
-      notice=document.querySelector('.cad-scale-preview-status'),original=a.controller.preview;
-   const calls=[],matrix=()=>JSON.stringify(a.view.groups.bodies.children.map(mesh=>mesh.matrix.toArray())),before=matrix();
-   let release;
-   const restore=()=>{release?.();a.controller.preview=original;delete window.scalePreviewProbe;};
-   window.scalePreviewProbe={calls,restore};
-   a.controller.preview=async(...args)=>{
-    calls.push(args);
-    const result=await original(...args);
-    if(calls.length===1)await new Promise(resolve=>release=resolve);
-    return result;
-   };
-   const set=value=>{input.value=String(value);input.dispatchEvent(new Event('input',{bubbles:true}));};
-   const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-   try{
-    for(let i=1;i<=5;i++)set(${editable.sizes[0]}+i);
-    if(calls.length)throw Error('Typing started native preview before debounce');
-    await a.view.renderReady();
-    if(notice.hidden||matrix()===before||a.serialize()!==b.model||a.undoDepth()!==b.undo)
-     throw Error('Typing did not produce a visual and provisional scale preview');
-    for(let i=0;i<150&&!release;i++)await wait(20);
-    if(calls.length!==1||!release)throw Error('Settled inline input did not start one native preview');
-    const camera=a.view.viewState().position;
-    document.querySelector('[data-view="front"]').click();
-    if(a.view.viewState().position.every((value,k)=>value===camera[k]))throw Error('Camera action was blocked by inline preview');
-    document.querySelector('[data-action="sketch-on-part"]').click();
-    if(a.sketchUI.state())throw Error('Surface action used the provisional display');
-    for(let i=6;i<=9;i++)set(${editable.sizes[0]}+i);
-    await wait(220);
-    if(calls.length!==1)throw Error('Queued inputs started parallel native previews');
-    release();
-    for(let i=0;i<150&&(calls.length<2||notice.textContent!=='Vorschau bereit');i++)await wait(20);
-    if(calls.length!==2||notice.textContent!=='Vorschau bereit'||a.serialize()!==b.model||a.undoDepth()!==b.undo)
-     throw Error('Latest native preview was not ready without committing');
-   }catch(error){restore();throw error;}
-  })()`);
-  try {
-   await click(await freeCanvasPoint());
-   await waitForCommit(editable.sizes,editable.sizes[0]+9,2);
-  } finally {
-   await run('window.scalePreviewProbe?.restore()');
+  for(const kind of ['small-cylinder','small-mesh']){
+   const grip=await setup(kind,1);
+   if(Math.abs(grip.sizes[1]-3.6)>1e-6)throw Error('Depth fixture must start at 3.6 mm');
+   await startInline(grip,1);
+   await typeInline('4,',1);
+   await new Promise(resolve=>setTimeout(resolve,420));
+   if(!await unchanged())throw Error('Incomplete decimal was applied');
+   if(await run("!document.querySelector('.cad-scale-preview-status').hidden"))throw Error('Typing opened a preview');
+   await typeInline('4',1);
+   await waitForCommit([grip.sizes[0],4,grip.sizes[2]]);
+
+   await startInline(grip,1);
+   await typeInline('5',1);
+   await key('Escape','Escape',27);
+   await new Promise(resolve=>setTimeout(resolve,420));
+   if(!await unchanged()||await run("document.querySelector('.cad-scale-dimensions').checkVisibility()"))
+    throw Error('A cancelled automatic dimension edit changed the model');
   }
-  for(const interrupt of ['undo','project','escape']){
-   const next=await setup('box');
-   await startInline(next);
-   try {
-    await run(`(async()=>{
-     const a=window.__cadTest,original=a.controller.preview,paint=a.view.setPreview;
-     const state={published:0,restore(){state.release?.();a.controller.preview=original;a.view.setPreview=paint;delete window.inlineStaleProbe;}};
-     window.inlineStaleProbe=state;
-     a.controller.preview=async(...args)=>{
-      const proposal=await original(...args);
-      await new Promise(resolve=>state.release=resolve);
-      return proposal;
-     };
-     a.view.setPreview=(...args)=>{state.published++;return paint(...args);};
-     const input=document.querySelector(${JSON.stringify(selectAxis)});
-     input.value=String(${next.sizes[0]+5});
-     input.dispatchEvent(new Event('input',{bubbles:true}));
-     for(let i=0;i<150&&!state.release;i++)await new Promise(resolve=>setTimeout(resolve,20));
-     if(!state.release)throw Error('No delayed native inline preview');
-    })()`);
-    if(interrupt==='escape')await key('Escape','Escape',27);
-    else if(interrupt==='undo')await run('window.__cadTest.actions.undo()');
-    else await run('window.__cadTest.resetProject()');
-    await run(`(async()=>{
-     const a=window.__cadTest,state=window.inlineStaleProbe;
-     const visible=()=>document.querySelector('.cad-scale-dimensions').checkVisibility();
-     for(let i=0;i<100&&visible();i++)await new Promise(resolve=>setTimeout(resolve,20));
-     if(visible())throw Error('Inline controls survived '+${JSON.stringify(interrupt)});
-     const revision=a.controller.revision(),model=a.serialize(),depth=a.undoDepth();
-     state.release();
-     await new Promise(resolve=>setTimeout(resolve,180));
-     await a.settled();
-     await a.view.renderReady();
-     if(state.published||!document.querySelector('.cad-scale-preview-status').hidden
-        ||a.controller.revision()!==revision||a.serialize()!==model||a.undoDepth()!==depth)
-      throw Error('Stale inline preview survived '+${JSON.stringify(interrupt)});
-    })()`);
-   } finally {
-    await run('window.inlineStaleProbe?.restore()');
-   }
-  }
-  if(errors.length||external.length)throw Error(JSON.stringify({errors,external}));const result={ok:true,cases,escape:true,pointercancel:true,clickDimensions:true,directModelDimension:true,inlineCanvasApply:true,inlineEnterApply:true,inlineInvalidRetained:true,inlineEscape:true,inlineStale:true,errors,external};fs.writeFileSync(path.join(output,'result.json'),JSON.stringify(result,null,2));console.log(JSON.stringify(result));app.exit(0);
+  const canvasEdit=await setup('box');
+  await startInline(canvasEdit);
+  await typeInline(String(canvasEdit.sizes[0]+5));
+  await click(await freeCanvasPoint());
+  await waitForCommit([canvasEdit.sizes[0]+5,...canvasEdit.sizes.slice(1)]);
+  if(errors.length||external.length)throw Error(JSON.stringify({errors,external}));const result={ok:true,cases,escape:true,pointercancel:true,clickDimensions:true,directModelDimension:true,inlineCanvasApply:true,inlineEnterApply:true,inlineDepthAutoApply:true,inlineInvalidRetained:true,inlineEscape:true,errors,external};fs.writeFileSync(path.join(output,'result.json'),JSON.stringify(result,null,2));console.log(JSON.stringify(result));app.exit(0);
  }catch(error){fs.writeFileSync(path.join(output,'result.json'),JSON.stringify({ok:false,error:error.message,errors,external},null,2));console.error(error.stack);app.exit(1);}
 });

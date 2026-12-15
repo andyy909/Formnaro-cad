@@ -7,6 +7,7 @@ const {join} = require('node:path');
 const {createIdentity} = require('./tablet-certificate.cjs');
 const limit = 8 * 1024 * 1024;
 const faceSketchLimit = 64 * 1024;
+const faceSketchSourceLimit = 32;
 const faceSketchLifetime = 5 * 60 * 1000;
 const faceSketchId = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;
 const hex256 = /^[a-f0-9]{64}$/;
@@ -160,12 +161,7 @@ async function startTabletTransfer({bind,identity,directory,getTarget,confirmPai
       session.faceSketchSeen>now-8000)
       .map(({recipientId,name,faceSketchReceipt})=>({recipientId,name,receipt:faceSketchReceipt}));
   }
-  function queueFaceSketch({recipientId,name,sketch,opening,frame,binding}={}){
-    const session=[...sessions.values()].find(candidate=>candidate.recipientId===recipientId);
-    if(!session||!faceSketchRecipients().some(item=>item.recipientId===recipientId))
-      throw Error('Das ausgewählte Tablet ist nicht mehr empfangsbereit.');
-    if(session.faceSketch?.expires>Date.now())
-      throw Error('Auf diesem Tablet steht noch eine Flächenskizze zur Übernahme aus.');
+  function prepareFaceSketch({name,sketch,opening,frame,binding}={}){
     if(typeof opening!=='string'||!opening||opening.length>200||
       !Array.isArray(frame)||frame.length!==16||!frame.every(Number.isFinite)||
       typeof name!=='string'||!name.trim()||name.length>200||sketch?.version!==2||sketch.kind!=='profile'||
@@ -175,11 +171,28 @@ async function startTabletTransfer({bind,identity,directory,getTarget,confirmPai
     const delivery={id:randomUUID(),name,sketch};
     if(Buffer.byteLength(JSON.stringify(delivery))>faceSketchLimit)
       throw Error('Die Flächenskizze ist für die Übertragung zu groß.');
-    session.faceSketch={delivery,expires:Date.now()+faceSketchLifetime};
+    return {delivery,source:{opening,frame,name,originalSketch:sketch,binding}};
+  }
+  function queueFaceSketches({recipientId,faces}={}){
+    const session=[...sessions.values()].find(candidate=>candidate.recipientId===recipientId);
+    if(!session||!faceSketchRecipients().some(item=>item.recipientId===recipientId))
+      throw Error('Das ausgewählte Tablet ist nicht mehr empfangsbereit.');
+    if(session.faceSketch?.expires>Date.now())
+      throw Error('Auf diesem Tablet steht noch eine Flächenskizze zur Übernahme aus.');
+    if(!Array.isArray(faces)||!faces.length||faces.length>faceSketchSourceLimit)
+      throw Error('Zwischen 1 und 32 Flächen pro Sendevorgang auswählen.');
+    const entries=Array.from(faces,prepareFaceSketch);
+    const deliveries=entries.map(({delivery})=>delivery);
+    session.faceSketch={deliveries,expires:Date.now()+faceSketchLifetime};
     const sources=session.faceSketchSources;
-    if(sources.size>=32)sources.delete(sources.keys().next().value);
-    sources.set(delivery.id,{opening,frame,name,originalSketch:sketch,binding});
-    return {id:delivery.id};
+    for(const {delivery,source} of entries){
+      if(sources.size>=faceSketchSourceLimit)sources.delete(sources.keys().next().value);
+      sources.set(delivery.id,source);
+    }
+    return {id:deliveries.at(-1).id};
+  }
+  function queueFaceSketch({recipientId,...face}={}){
+    return queueFaceSketches({recipientId,faces:[face]});
   }
   function revoke(deviceId){
     if(!peerStore?.revoke(deviceId))return false;
@@ -255,20 +268,22 @@ async function startTabletTransfer({bind,identity,directory,getTarget,confirmPai
       }
       if(req.url==='/tablet/v1/face-sketch'){
         if(!session.live)throw error('Flächenskizzen sind für diese Verbindung nicht freigegeben.',403);
-        if(session.faceSketch?.expires<=Date.now())session.faceSketch=null;
         if(req.method==='GET'){
+          if(session.faceSketch?.expires<=Date.now())session.faceSketch=null;
           session.faceSketchSeen=Date.now();
-          reply(200,{delivery:session.faceSketch?.delivery??null});
+          reply(200,{delivery:session.faceSketch?.deliveries[0]??null});
           return;
         }
         if(req.method!=='POST')throw error('Unbekannter Tablet-Befehl.',404);
         const {id}=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await body(req,96)))??{};
         requireAccess();
-        if(typeof id!=='string'||!id||
-          (id!==session.faceSketch?.delivery.id&&id!==session.faceSketchReceipt))
+        if(session.faceSketch?.expires<=Date.now())session.faceSketch=null;
+        const deliveries=session.faceSketch?.deliveries;
+        if(typeof id!=='string'||!id||(id!==deliveries?.[0].id&&id!==session.faceSketchReceipt))
           throw error('Diese Flächenskizze ist nicht mehr zur Übernahme vorgemerkt.',409);
-        if(id===session.faceSketch?.delivery.id){
-          session.faceSketch=null;
+        if(id===deliveries?.[0].id){
+          deliveries.shift();
+          if(!deliveries.length)session.faceSketch=null;
           session.faceSketchReceipt=id;
         }
         reply(200,{received:true});
@@ -523,7 +538,7 @@ async function startTabletTransfer({bind,identity,directory,getTarget,confirmPai
   }
   try{
     const first=peerStore?{}:await invite();
-    return {...first,bind,port,invite,revoke,close,isOpen:()=>!closed&&Date.now()<end,faceSketchRecipients,queueFaceSketch};
+    return {...first,bind,port,invite,revoke,close,isOpen:()=>!closed&&Date.now()<end,faceSketchRecipients,queueFaceSketch,queueFaceSketches};
   }catch(error){await close();throw error;}
 }
 
@@ -597,6 +612,10 @@ function installTabletTransfer(win,{ipcMain,dialog,shell,clipboard,directory,pee
     queueFaceSketch:value=>{
       if(!active)throw Error('Kein Tablet verbunden.');
       return active.queueFaceSketch(value);
+    },
+    queueFaceSketches:value=>{
+      if(!active)throw Error('Kein Tablet verbunden.');
+      return active.queueFaceSketches(value);
     },
     known:()=>({available:!!peers,enabled:!!peers?.network(),host:active?.known?active.bind:null,
       devices:peers?.list()??[],error:listenError}),

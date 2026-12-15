@@ -1,5 +1,5 @@
-const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
-async function verifyConverterWorkspace(win,app,{directory,converter,fixtures,files}){
+const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),assert=require('node:assert/strict');
+async function verifyConverterWorkspace(win,app,{directory,converter,fixtures,files,runtime}){
  const meshHelpFixture=process.env.FORMNARO_VERIFY_MESH_HELP_STL;
  if(meshHelpFixture)return require("./stl-mesh-help-verification.cjs").verifyStlMeshHelp(win,meshHelpFixture,directory);
  fixtures=path.join(__dirname,'../converter/examples');
@@ -29,7 +29,10 @@ async function verifyConverterWorkspace(win,app,{directory,converter,fixtures,fi
   await js('document.getElementById("converter-import").click()');await until('window.__cadTest.functionsUI.state()?.projectPreview&&!window.__cadTest.functionsUI.state()?.busy');
   await js('window.__cadTest.view.renderReady()');fs.writeFileSync(path.join(directory,'shared-transfer-preview.png'),(await win.webContents.capturePage()).toPNG());
  };
- const verified=await require('./stl-integration-verification.cjs').verify(win,app,{reportPath:path.join(directory,'converter-core.json'),converter,fixtures,prepareProject,normalFileInput:true,syntheticOnly:true,exercisePreview});
+ // The isolated acceptance entry sets the runtime explicitly. Keep the
+ // production resolver untouched outside this check.
+ const stlConverter=require('./stl-converter.cjs'),productionRuntime=stlConverter.runtimeDirectory;if(runtime)stlConverter.runtimeDirectory=options=>options?.packaged?productionRuntime(options):runtime;
+ let verified;try{verified=await require('./stl-integration-verification.cjs').verify(win,app,{reportPath:path.join(directory,'converter-core.json'),converter,fixtures,prepareProject,normalFileInput:true,syntheticOnly:true,exercisePreview});}finally{if(runtime)stlConverter.runtimeDirectory=productionRuntime;}
  checks.push(...verified.checks);
  // Reload deliberately loses ephemeral test globals: use the confirmed project
  // written before reload as the authoritative original fixture for this check.
@@ -47,7 +50,7 @@ async function verifyConverterWorkspace(win,app,{directory,converter,fixtures,fi
  await js(`document.querySelector('[data-action="help"]').click()`);await waitFor('window.__cadTest.functionsUI.state()?.disposed');
  assert(await js('document.getElementById("modal").matches(":modal")&&!document.getElementById("modal").classList.contains("stl-project-preview")'));checks.push('Another app dialog replaces modeless transfer confirmation as a normal modal');
  assert(await js('window.__cadTest.serialize()===window.__modalReplacementBefore&&window.__cadTest.undoDepth()===window.__modalReplacementUndo&&!window.__cadTest.view.groups.preview.children.length'));checks.push('Replacing the workbench discards its native proposal and preserves the confirmed project');await js('document.getElementById("modal-close").click()');
- return {...verified,checks:[...checks],isolatedProfile:true,package9:true,screenshot:path.join(directory,'shared-transfer-preview.png')};
+ const converterPath=runtime?path.join(runtime,'Formnaro-Konverter.exe'):null;return {...verified,checks:[...checks],isolatedProfile:true,package9:true,runtime:runtime||null,converterPath,converterSha256:converterPath?crypto.createHash('sha256').update(fs.readFileSync(converterPath)).digest('hex'):verified.converterSha256,screenshot:path.join(directory,'shared-transfer-preview.png')};
 }
 function verificationDialogs(directory){const d=require('./mixed-project-verification.cjs').verificationDialogs(directory),base=d.exportDialog;return {...d,exportDialog:{...base,showSaveDialog:async(...args)=>globalThis.__cancelStlVerificationSave?{canceled:true}:base.showSaveDialog(...args)}};}
 module.exports={verifyConverterWorkspace,verificationDialogs};

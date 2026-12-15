@@ -10,9 +10,9 @@ import {isSimplifiedCadDisplay} from './cad-quality.js';
 import {cadConstructionStretch} from './cad-construction-scale.js';
 import {createCadAnnotationValidator} from './cad-annotations-native.js';
 import {buildCadRecipe,constructionTolerance,cadRecipeMinimumFeature,CAD_CONSTRUCTION_TOLERANCE} from './cad-recipes.js';
-import {cadAffineVolume,cadBoolean,cadCutMany,cadFuseMany,cadBounds,validateCadSolid,writeCadBrep,readCadBrep,readValidatedCadBrep,transformCad,cadDisplayMesh,cadExportMesh} from './cad-native-kernel.js';
+import {cadAffineVolume,cadBoolean,cadCutMany,cadFuseMany,createCadGroupFusion,cadBounds,validateCadSolid,writeCadBrep,readCadBrep,readValidatedCadBrep,transformCad,cadDisplayMesh,cadExportMesh} from './cad-native-kernel.js';
 import {cadKernelFailure} from './cad-kernel-fatal.js';
-import {cadProjectSnapshot,validateAffineMatrix} from './cad-project.js';
+import {cadProjectSnapshot,isCadProjectReadView,validateAffineMatrix} from './cad-project.js';
 import {cadIdentity,multiplyCadMatrices,inverseCadMatrix,cadPoint} from './cad-affine.js';
 import {createCadCache} from './cad-worker-client.js';
 import {importCadStep,importCadStepAssembly,exportCadStep} from './cad-step-io.js';
@@ -38,6 +38,7 @@ import { exportCadExchangeProject } from './cad-exchange-project-export.js';
 // construction or transformation fails instead of entering a mesh code path.
 export function createCadService({oc,maxEntries=128,maxBytes=64*1024*1024,finish,onConstruct}={}){
   if(!oc)throw new TypeError('OpenCascade-Modul fehlt.');
+  const groupFusion=createCadGroupFusion(oc,{maxEntries,maxBytes});
   const annotationValidator=createCadAnnotationValidator(oc),displayEnvelope=createCadDisplayEncoder();
   const utf8=new TextEncoder(),cache=createCadCache({maxEntries,maxBytes,dispose:entry=>entry.shape.delete()}),displayCache=createCadCache({maxEntries,maxBytes}),inspectionCache=createCadCache({maxEntries,maxBytes}),colorRegionCache=createCadCache({maxEntries,maxBytes}),exportMeshCache=createCadCache({maxEntries,maxBytes}),sourceProofs=createCadCache({maxEntries:5000,maxBytes:4*1024*1024}),constructions=new Map();let disposed=false;
   function alive(signal){if(disposed)throw Error('CAD-Dienst geschlossen.');if(signal?.aborted){const error=Error('CAD-Berechnung abgebrochen.');error.name='AbortError';throw error;}}
@@ -88,7 +89,7 @@ export function createCadService({oc,maxEntries=128,maxBytes=64*1024*1024,finish
           if(operands.length===1)shape=operands.shift();
           else if(node.operation==='intersection'){
             shape=operands.shift();for(const operand of operands){const combined=cadBoolean(oc,'intersection',shape,operand);shape.delete();shape=combined;}
-          }else shape=cadFuseMany(oc,operands,{balanced:true});
+          }else shape=groupFusion.fuse(operands);
         }finally{operands.forEach(operand=>operand.delete());}
         const cutters=[];
         try{
@@ -305,7 +306,7 @@ export function createCadService({oc,maxEntries=128,maxBytes=64*1024*1024,finish
     return checkAttachedSketchFace(rebindCadWorkplaneNative(oc,draft,{baseline:before}),before);
   }
   function display(project,quality={deflection:.02,angleDegrees:8},{colored=false,knownMeshes,ids,timings}={}){
-    alive();cadNativeMemory(oc).check('display');const draft=cadProjectSnapshot(project),result=[];
+    alive();cadNativeMemory(oc).check('display');const draft=isCadProjectReadView(project)?project:cadProjectSnapshot(project),result=[];
     if(knownMeshes!==undefined&&(!Array.isArray(knownMeshes)||knownMeshes.length>128||knownMeshes.some(t=>typeof t!=='string'||!/^cad-mesh-[1-9]\d{0,15}$/.test(t))))throw Error('Ungültige CAD-Anzeigeverweise.');
     if(ids!==undefined&&(!Array.isArray(ids)||ids.length>500||new Set(ids).size!==ids.length||ids.some(id=>typeof id!=='string'||!draft.nodes.some(n=>n.id===id))))throw Error('Ungültige Teilauswahl für die Darstellung.');
     const mark=()=>timings?performance.now():0;
@@ -450,5 +451,5 @@ export function createCadService({oc,maxEntries=128,maxBytes=64*1024*1024,finish
     }
     return {data:encodeCadMeshes(parts,format,{roundingBudget:quality.deflection/2}),extension:format==='obj'?'zip':format,mime:{stl:'model/stl',obj:'application/zip','3mf':'model/3mf',gltf:'model/gltf+json',glb:'model/gltf-binary'}[format]};
   }
-  return {kernel:oc,exportProofs:()=>structuredClone(sourceProofs.entries()),restoreProofs:records=>{if(!Array.isArray(records)||records.length>5000||JSON.stringify(records).length>4*1024*1024)throw Error('Ungültiger interner Geometrienachweis.');for(const [key,proof] of records){if(typeof key!=='string'||typeof proof?.brepDigest!=='string'||!proof.stats)throw Error('Ungültiger interner Geometrienachweis.');sourceProofs.set(key,structuredClone(proof),utf8.encode(key+JSON.stringify(proof)).length);}},nativeNode,stepNode,stepAssembly,stlHousingNode,rebuild,rebuildSubset,display,inspect,worldShape,productionNodes,exportMeshes,exportStep,exportExchange,exportModel,validateReferenceBounds:node=>{alive();referenceBounds(node);return true;},constructionState:()=>({total:[...constructions.values()].reduce((a,b)=>a+b,0),counts:Object.fromEntries(constructions)}),resetConstructionState:()=>constructions.clear(),releaseCaches:()=>{cache.clear();displayCache.clear();inspectionCache.clear();colorRegionCache.clear();exportMeshCache.clear();cadNativeMemory(oc).sample('caches-released');},memorySample:phase=>cadNativeMemory(oc).sample(phase),memoryState:()=>cadNativeMemory(oc).state(),cacheState:()=>cache.state(),sourceProofState:()=>sourceProofs.state(),displayCacheState:()=>displayCache.state(),inspectionCacheState:()=>inspectionCache.state(),colorRegionCacheState:()=>colorRegionCache.state(),exportMeshCacheState:()=>exportMeshCache.state(),dispose:()=>{disposed=true;annotationValidator.dispose();cache.clear();sourceProofs.clear();displayCache.clear();inspectionCache.clear();colorRegionCache.clear();exportMeshCache.clear();}};
+  return {kernel:oc,exportProofs:()=>structuredClone(sourceProofs.entries()),restoreProofs:records=>{if(!Array.isArray(records)||records.length>5000||JSON.stringify(records).length>4*1024*1024)throw Error('Ungültiger interner Geometrienachweis.');for(const [key,proof] of records){if(typeof key!=='string'||typeof proof?.brepDigest!=='string'||!proof.stats)throw Error('Ungültiger interner Geometrienachweis.');sourceProofs.set(key,structuredClone(proof),utf8.encode(key+JSON.stringify(proof)).length);}},nativeNode,stepNode,stepAssembly,stlHousingNode,rebuild,rebuildSubset,display,inspect,worldShape,productionNodes,exportMeshes,exportStep,exportExchange,exportModel,validateReferenceBounds:node=>{alive();referenceBounds(node);return true;},constructionState:()=>({total:[...constructions.values()].reduce((a,b)=>a+b,0),counts:Object.fromEntries(constructions)}),resetConstructionState:()=>constructions.clear(),releaseCaches:()=>{groupFusion.clear();cache.clear();displayCache.clear();inspectionCache.clear();colorRegionCache.clear();exportMeshCache.clear();cadNativeMemory(oc).sample('caches-released');},memorySample:phase=>cadNativeMemory(oc).sample(phase),memoryState:()=>cadNativeMemory(oc).state(),cacheState:()=>cache.state(),sourceProofState:()=>sourceProofs.state(),displayCacheState:()=>displayCache.state(),inspectionCacheState:()=>inspectionCache.state(),colorRegionCacheState:()=>colorRegionCache.state(),exportMeshCacheState:()=>exportMeshCache.state(),dispose:()=>{disposed=true;groupFusion.clear();annotationValidator.dispose();cache.clear();sourceProofs.clear();displayCache.clear();inspectionCache.clear();colorRegionCache.clear();exportMeshCache.clear();}};
 }

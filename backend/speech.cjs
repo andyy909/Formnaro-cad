@@ -32,7 +32,7 @@ function installSpeech(win,{settingsDirectory,online,service,ipcMain=require('el
  const handle=(name,fn)=>ipcMain.handle(name,async(event,args)=>{if(event.sender!==win.webContents||event.senderFrame!==win.webContents.mainFrame)throw Error('Invalid speech window.');try{return {ok:true,value:await fn(args)};}catch(e){return {ok:false,error:e.message};}});
  handle('cad-speech:transcribe',args=>service.transcribe(args));handle('cad-speech:cancel',args=>service.cancel(args?.requestId));
  handle('cad-speech:online-status',()=>online?.status()??{configured:false,canRemember:false});handle('cad-speech:online-save',args=>{if(!online)throw Error('Online-Sprache ist nicht verfügbar.');return online.save(args);});
- win.on('closed',()=>service.dispose());win.webContents.on('render-process-gone',()=>service.dispose());win.webContents.on('did-start-navigation',(_e,_url,_inPlace,isMain)=>{if(isMain)service.dispose();});
+ require('./app-window.cjs').onWindowClosed(win,()=>service.dispose());win.webContents.on('render-process-gone',()=>service.dispose());win.webContents.on('did-start-navigation',(_e,_url,_inPlace,isMain)=>{if(isMain)service.dispose();});
  return service;
 }
 module.exports={MAX_SECONDS,MAX_BYTES,validateAudio,createSpeechService,installSpeech};

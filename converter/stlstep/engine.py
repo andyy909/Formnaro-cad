@@ -813,7 +813,162 @@ def convert_part(mesh, options, progress, attempts, disabled_stages=()):
     return candidate
 
 
-def _roundtrip_candidates(candidates, reference, options, step_file, progress):
+def _admitted_outer_skin_evidence(repairs):
+    """Return the decisive outer-skin proof of the repair gate, or ``None``.
+
+    Only an accepted, actually repaired candidate whose decisive measurement was
+    ``outer-skin-v1`` may pass its proven exclusions to the STEP comparison. A
+    missing, inconsistent or unproven field yields ``None`` so the unchanged raw
+    comparison keeps deciding.
+    """
+    admission = repairs.get("admission")
+    if not isinstance(admission, dict) or admission.get("accepted") is not True:
+        return None
+    if admission.get("kind") != "repaired":
+        return None
+    measurement = admission.get("measurement")
+    if not isinstance(measurement, dict) or measurement.get("decided_by") != "outer-skin":
+        return None
+    summary = measurement.get("outer_skin")
+    if not isinstance(summary, dict):
+        return None
+    from .outer_skin import OUTER_SKIN_METHOD
+    ids = summary.get("excluded_face_ids")
+    if (summary.get("method") != OUTER_SKIN_METHOD or summary.get("proven") is not True
+            or not isinstance(ids, (list, tuple)) or not ids):
+        return None
+    maximum = measurement.get("max_mm")
+    area = summary.get("excluded_area_mm2")
+    neighbourhood = summary.get("excluded_neighbourhood_mm")
+    if not all(isinstance(value, (int, float)) and math.isfinite(float(value))
+               for value in (maximum, area, neighbourhood)):
+        return None
+    if float(neighbourhood) < 0:
+        return None
+    return {
+        "method": OUTER_SKIN_METHOD,
+        "measurement_max_mm": float(maximum),
+        "excluded_face_ids": [int(value) for value in ids],
+        "excluded_area_mm2": float(area),
+        "excluded_neighbourhood_mm": float(neighbourhood),
+    }
+
+
+def _repair_budget_record(repairs, options):
+    """Repair deviation and the decisive CAD residual budget for the report.
+
+    A proven outer-skin repair is judged by its decisive comparison, not by the
+    raw interior deviation that the admitted exclusion already explains. The raw
+    measurement stays in the record and the raw comparison decides when no valid
+    proof exists.
+    """
+    raw = float(repairs.get("deviation", {}).get("sampled_max_mm", 0.0))
+    evidence = _admitted_outer_skin_evidence(repairs) if options.repair else None
+    decided = evidence["measurement_max_mm"] if evidence is not None else raw
+    return {
+        "decided_by": "outer-skin" if evidence is not None else "raw",
+        "raw_max_mm": raw,
+        "decided_max_mm": decided,
+        "remaining_cad_budget_mm": options.tolerance - decided,
+        "outer_skin": (None if evidence is None else {
+            "method": evidence["method"],
+            "excluded_faces": len(evidence["excluded_face_ids"]),
+            "excluded_area_mm2": evidence["excluded_area_mm2"],
+            "excluded_neighbourhood_mm": evidence["excluded_neighbourhood_mm"],
+            "measurement_max_mm": evidence["measurement_max_mm"],
+        }),
+    }
+
+
+def _compare_step_outer_skin(reference, reimport_mesh, options, evidence, raw_error, margin):
+    """Compare the reimported STEP with the exclusions proven on the original.
+
+    The recorded proof is reproduced on the original reference first. It is used
+    only when the same faces and the same excluded area result; otherwise the
+    caller keeps the unchanged raw comparison. Both directions of the admitted
+    outer-skin rule are measured, so a shifted surface or a defect outside the
+    proven region stays visible. ``raw_error`` and the tessellation allowance
+    remain in the returned record. Returns ``None`` for an unreproducible proof.
+    """
+    from .outer_skin import (OUTER_SKIN_METHOD, build_outer_skin_reference,
+                             create_excluded_neighbourhood, measure_surface_deviation)
+
+    built = build_outer_skin_reference(reference, {"budget": float(options.tolerance)})
+    report = built["report"]
+    admitted = evidence["excluded_face_ids"]
+    measured_ids = [int(value) for value in report.get("excluded_face_ids") or []]
+    if (report.get("method") != OUTER_SKIN_METHOD or report.get("proven") is not True
+            or measured_ids != admitted):
+        return None
+    area = float(report.get("excluded_area_mm2") or 0.0)
+    tolerance = max(1e-6, abs(evidence["excluded_area_mm2"]) * 1e-6)
+    if abs(area - evidence["excluded_area_mm2"]) > tolerance:
+        return None
+    neighbourhood = evidence["excluded_neighbourhood_mm"]
+    scope = create_excluded_neighbourhood(reference, admitted, neighbourhood)
+    measurement = measure_surface_deviation(
+        reference=built["reference"], candidate=reimport_mesh,
+        samples=int(options.samples), skip_inside_material=True, inside_scope=scope)
+    first = measurement["reference_to_candidate"]
+    second = measurement["candidate_to_reference"]
+    skin_max = max(float(first["maximum"]), float(second["maximum"]))
+    return {
+        "method": OUTER_SKIN_METHOD,
+        "decided_by": "outer-skin",
+        "proven": True,
+        "budget_mm": float(options.tolerance),
+        "excluded_faces": len(admitted),
+        "excluded_face_ids": admitted,
+        "excluded_area_mm2": area,
+        "excluded_neighbourhood_mm": float(neighbourhood),
+        "samples_per_direction": int(options.samples),
+        "skin_max_mm": skin_max,
+        "skin_reference_to_candidate_mm": float(first["maximum"]),
+        "skin_candidate_to_reference_mm": float(second["maximum"]),
+        "skipped_inside_material": int(second.get("skipped_inside_material", 0)),
+        "raw_max_mm": float(raw_error["sampled_max_mm"]),
+        "tessellation_allowance_mm": float(margin),
+        "admitted_mm": skin_max + float(margin),
+        "reference_faces": int(len(built["reference"].faces)),
+    }
+
+
+def _check_step_surface(reference, reimport_mesh, options, margin, outer_skin, raw_error):
+    """Decide the final STEP surface and always keep the raw measurement.
+
+    With a reproducible outer-skin proof the same admitted exclusions and the
+    tessellation allowance decide; any missing or invalid proof falls back to the
+    unchanged raw comparison. Returns the accepted deviation record.
+    """
+    if outer_skin is not None:
+        try:
+            comparison = _compare_step_outer_skin(reference, reimport_mesh, options,
+                                                  outer_skin, raw_error, margin)
+        except Exception as exc:  # A broken proof must never widen the admission.
+            comparison = None
+            raw_error["outer_skin"] = {"decided_by": "raw", "proven": False,
+                                       "reason": str(exc)[:300]}
+        if comparison is None:
+            raw_error.setdefault("outer_skin", {
+                "decided_by": "raw", "proven": False,
+                "reason": "Der Außenhautnachweis ließ sich am STEP nicht reproduzieren."})
+        else:
+            raw_error["outer_skin"] = comparison
+            if comparison["admitted_mm"] > options.tolerance + 1e-9:
+                raise ConversionError(
+                    "Die zurückgelesene STEP verändert die Oberfläche außerhalb der belegten "
+                    f"Außenhaut über das Abweichungsbudget hinaus (Außenhaut "
+                    f"{comparison['skin_max_mm']:.6g} mm + Vernetzungszuschlag "
+                    f"{comparison['tessellation_allowance_mm']:.6g} mm, Rohmessung "
+                    f"{comparison['raw_max_mm']:.6g} mm, Schwelle "
+                    f"{options.tolerance:.6g} mm).")
+            return raw_error
+    if raw_error["sampled_max_mm"] + margin > options.tolerance:
+        raise ConversionError("Die zurückgelesene STEP überschreitet das Abweichungsbudget.")
+    return raw_error
+
+
+def _roundtrip_candidates(candidates, reference, options, step_file, progress, outer_skin=None):
     """Verify the actual STEP before accepting a reconstruction strategy."""
     result = cq.Compound.makeCompound([c.shape for c in candidates])
     if not result.isValid() or len(result.Solids()) != len(candidates):
@@ -872,8 +1027,7 @@ def _roundtrip_candidates(candidates, reference, options, step_file, progress):
     _notify(progress, "Vergleiche die STEP-Oberfläche in beiden Richtungen mit der Original-STL …")
     error = compare_meshes(reference, reimport_mesh, options.samples)
     error["tessellated_mesh_watertight_after_coordinate_weld"] = bool(reimport_mesh.is_watertight)
-    if error["sampled_max_mm"] + margin > options.tolerance:
-        raise ConversionError("Die zurückgelesene STEP überschreitet das Abweichungsbudget.")
+    error = _check_step_surface(reference, reimport_mesh, options, margin, outer_skin, error)
     return imported, reimport_mesh, volume_error, error, margin
 
 
@@ -892,10 +1046,13 @@ def _publish_repair_only(*, source, destination, report_path, repaired_path, rep
     if not overwrite and any(p.exists() for p in guarded):
         return None
     unit = "mm"
+    repair_budget = _repair_budget_record(repairs, options)
     report = {
         "version": __version__, "input": str(source), "output": None,
         "status": "repair_only", "valid": False, "repair_valid": True,
         "options": asdict(options),
+        "remaining_cad_budget_mm": repair_budget["remaining_cad_budget_mm"],
+        "repair_budget": repair_budget,
         "input_triangles": repairs["original_triangles"],
         "input_bounds_mm": reference.bounds.tolist(),
         "original": {
@@ -1009,8 +1166,12 @@ def convert(input_path: str | Path, output_path: str | Path, options: Options | 
         return StepConversionError(str(exc), report) if report is not None else exc
 
     candidates, attempts = [], []
-    repair_error = float(repairs.get("deviation", {}).get("sampled_max_mm", 0.0))
-    remaining_budget = options.tolerance - repair_error
+    repair_budget = _repair_budget_record(repairs, options)
+    # A proven outer-skin repair is judged by its decisive comparison, not by the
+    # raw interior deviation that the admitted exclusion already explains.
+    outer_skin_evidence = (_admitted_outer_skin_evidence(repairs)
+                           if options.repair else None)
+    remaining_budget = repair_budget["remaining_cad_budget_mm"]
     if remaining_budget < 0.0001:
         raise keep_repair(ConversionError(
             "Die Netzreparatur verbraucht bereits das Abweichungsbudget. "
@@ -1033,7 +1194,8 @@ def convert(input_path: str | Path, output_path: str | Path, options: Options | 
             while True:
                 try:
                     result = _roundtrip_candidates(
-                        candidates, reference, options, step_file, progress)
+                        candidates, reference, options, step_file, progress,
+                        outer_skin=outer_skin_evidence)
                     break
                 except OSError:
                     raise  # Another geometry strategy cannot fix a filesystem error.
@@ -1128,6 +1290,7 @@ def convert(input_path: str | Path, output_path: str | Path, options: Options | 
                   "surface_types": types, "valid": True, "repairs": repairs,
                   "step": {"status": "succeeded", "message": None},
                   "remaining_cad_budget_mm": remaining_budget,
+                  "repair_budget": repair_budget,
                   "input_bounds_mm": reference.bounds.tolist(),
                   "output_bounds_mm": reimport_mesh.bounds.tolist(),
                   "input_volume_mm3": float(reference.volume) if repairs["original_volume_valid"] else None,

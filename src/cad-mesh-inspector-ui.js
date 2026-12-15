@@ -159,6 +159,7 @@ export function createCadMeshInspectorUI({
       }
       s.result = result;
       s.focusIndex = 0;
+      s.activeGroupIndex = null;
       message(
         Object.values(result.categories).some((v) => v.count)
           ? 'Auffälligkeiten gefunden. Kategorien einblenden und Fundstellen ansehen. Offene Ränder können beabsichtigt sein.'
@@ -192,7 +193,12 @@ export function createCadMeshInspectorUI({
     if (kind === 'defectGroup') {
       const groups = session.result.defectGroups;
       if (!groups?.length) return false;
-      const nextIdx = ((session.activeGroupIndex ?? -1) + step + groups.length) % groups.length;
+      const nextIdx =
+        session.activeGroupIndex === null
+          ? step < 0
+            ? groups.length - 1
+            : 0
+          : (session.activeGroupIndex + step + groups.length) % groups.length;
       return focusGroup(nextIdx);
     }
     const c = session.result.categories[kind];

@@ -46,7 +46,8 @@ app.whenReady().then(async () => {
     await waitFor("document.querySelector('#export-confirm')?.textContent === 'Export'");
     assert.equal(await label('#export-format option[value="stl"]'), 'STL · 3D printing');
     assert.equal(await label('#export-format option[value="step"]'), 'STEP · CAD solids');
-    assert.match(await label('#modal-body > p'), /^Exports include permanently visible parts\./);
+    assert.match(await label('#modal-body > p'), /^Exports include permanently visible parts\..*STEP geometry and a manifest for Fusion\./);
+    assert.equal(await label('#export-format option[value="fnexchange"]'), 'fnexchange · Formnaro exchange package');
     await js("document.querySelector('#modal-close').click(); document.querySelector('#settings-open').click()");
     await chooseLanguage('de');
     await waitFor("document.documentElement.lang === 'de'");

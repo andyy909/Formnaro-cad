@@ -9,6 +9,22 @@ export const CAD_EXCHANGE_ARCHIVE_FILES = Object.freeze({
   manifest: 'manifest.json',
   geometry: 'geometry.step',
 });
+// The desktop import uses this Windows file-name extension. The package format
+// itself is the ZIP archive above, so callers that work with bytes do not need
+// the suffix.
+export const CAD_EXCHANGE_IMPORT_EXTENSION = '.fnexchange';
+
+/** Detect the exchange package by its Windows file name, so file selection and
+ * drag-and-drop choose the same package operation as a direct call. The name
+ * may carry a path; a suffix alone without a file name is not a package. */
+export function isCadExchangeImportName(name) {
+  if (typeof name !== 'string') return false;
+  const base = name.split(/[\\/]/).pop() ?? '';
+  return (
+    base.length > CAD_EXCHANGE_IMPORT_EXTENSION.length && base.toLowerCase().endsWith(CAD_EXCHANGE_IMPORT_EXTENSION)
+  );
+}
+
 const OPTIONAL_SECTIONS = Object.freeze([
   'version',
   'sketches',

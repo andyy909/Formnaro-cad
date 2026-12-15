@@ -22,6 +22,7 @@ const MAX_TREE_ENTRIES = 1000,
   MAX_TREE_LEVELS = 12,
   MAX_NAME_LENGTH = 200,
   MAX_OCCURRENCE_SEGMENTS = 12,
+  OCCURRENCE_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,95}$/,
   LEAF_FIELDS = [
     'name',
     'brep',
@@ -30,10 +31,11 @@ const MAX_TREE_ENTRIES = 1000,
     'faceColors',
     'definitionId',
     'definitionName',
+    'occurrenceId',
     'occurrencePath',
     'worldTransform',
   ],
-  NEW_CONTRACT_FIELDS = ['worldTransform', 'occurrencePath', 'definitionId', 'definitionName'],
+  NEW_CONTRACT_FIELDS = ['worldTransform', 'occurrencePath', 'definitionId', 'definitionName', 'occurrenceId'],
   // Assembly entries are organization only. The native reader attaches an empty
   // `appearance` to them; it never describes a body.
   ASSEMBLY_FIELDS = ['name', 'children', 'appearance'];
@@ -83,6 +85,15 @@ function occurrencePath(value) {
   const segments = value.split('/');
   if (segments.length > MAX_OCCURRENCE_SEGMENTS || segments.some((segment) => !segment || /\s/.test(segment)))
     invalid('Ungültiger STEP-Vorkommenspfad im Leserbaum.');
+}
+
+// The v1 exchange manifest owns occurrence IDs. F7 adds the same validated ID
+// to every checked leaf, so the project import accepts and checks it even
+// though the project keeps its own collision-free node IDs.
+function occurrenceId(value) {
+  if (typeof value !== 'string' || !OCCURRENCE_ID.test(value))
+    invalid('Ungültige STEP-Vorkommenskennung im Leserbaum.');
+  return value;
 }
 
 // Per-file import identity. The reader only knows file-local definition ids;
@@ -149,6 +160,7 @@ function leafFrame(item) {
   if (item.definitionName !== undefined && definitionId === null)
     invalid('Ein STEP-Definitionsname benötigt eine Definitionskennung.');
   const definitionName = optionalName(item.definitionName, 'Ungültiger STEP-Definitionsname im Leserbaum.');
+  if (Object.hasOwn(item, 'occurrenceId')) occurrenceId(item.occurrenceId);
   if (Object.hasOwn(item, 'occurrencePath')) occurrencePath(item.occurrencePath);
   const worldTransform = Object.hasOwn(item, 'worldTransform')
     ? validateAffineMatrix(item.worldTransform, 'STEP-weltTransform')

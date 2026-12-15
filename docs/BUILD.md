@@ -1,5 +1,25 @@
 # Aktuelle Windows-Ausgabe bauen
 
+## Windows 0.158.1-r1
+
+Dieses Windows-Paket basiert auf dem veröffentlichten Windows-Tag
+`v0.157.1-r5`. Der Versionszweig enthält den dazugehörigen Quellstand.
+Spätere Änderungen am Hauptzweig können davon abweichen.
+
+Für die Weboberfläche und die Worker im ausgecheckten Tag `npm ci` und
+`npm run build` ausführen. Die Ausgabe liegt in `dist/`. Die portable
+Windows-Ausgabe nutzt die vorhandene Electron-Laufzeit. Der Standardablauf
+für neue Pakete ist unten beschrieben.
+
+Die mitgelieferte Konverter-EXE stammt aus dem Konverter-Build 0.157.2-r4.
+Ihr SHA-256-Wert und die 37 Quellprüfsummen stehen im entpackten Paket
+unter `Programmdateien/resources/converter/provenance.json`. Für diesen
+Konverter gelten die Quellen im Tag und der Build-Einstieg
+`converter/.venv/Scripts/python.exe -B scripts/verify-stl-automation.py build`.
+Der Modus `corpus` verwendet zusätzlich den Vergleichskonverter aus
+`FORMNARO_STL_R4_CONVERTER`. Die ältere Standardkonfiguration in
+`converter/provenance.json` beschreibt einen anderen Konverter-Build.
+
 Die Standardbefehle verwenden die Version aus package.json:
 
 Die folgenden Befehle dienen der großen Release-/Abschlussabnahme. Sie werden

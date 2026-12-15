@@ -2,6 +2,10 @@ const {app,BrowserWindow,session}=require('electron'),fs=require('node:fs'),path
 const output=path.resolve(process.env.FORMNARO_PROJECTS_OUTPUT||'work/projects-ui'),profile=fs.mkdtempSync((fs.mkdirSync(output,{recursive:true}),path.join(output,'profile-')));
 app.setPath('userData',profile);app.setPath('sessionData',profile);
 app.whenReady().then(async()=>{
+ // No paired tablet or online speech provider in this isolated desktop fixture.
+ const {ipcMain}=require('electron');
+ ipcMain.handle('cad-tablet:faceSketchRecipients',()=>({ok:true,value:[]}));
+ ipcMain.handle('cad-speech:online-status',()=>({ok:true,value:{configured:false,canRemember:false}}));
  const appRoot=path.resolve(process.env.FORMNARO_PROJECTS_APP||'.'),backend=path.join(appRoot,'backend'),directory=path.join(profile,'Projekte'),projectFile=path.join(directory,'Gehäuse ä.ocad'),checks=[],errors=[],external=[];let canceled=true,saveDialogs=0,openDialogs=0;const push=checks.push.bind(checks);checks.push=value=>{console.log(value);return push(value);};
  session.defaultSession.webRequest.onBeforeRequest((d,cb)=>{if(/^https?:/i.test(d.url))external.push(d.url);cb({cancel:/^https?:/i.test(d.url)});});
  const win=new BrowserWindow({show:false,width:1500,height:950,webPreferences:{offscreen:true,contextIsolation:true,sandbox:true,backgroundThrottling:false,preload:path.join(appRoot,'preload.cjs'),additionalArguments:['--formnaro-portable-data']}}),run=code=>win.webContents.executeJavaScript(code);
@@ -22,7 +26,7 @@ app.whenReady().then(async()=>{
   await run(`window.__cadTest.mutate(p=>{p.name='Noch nicht gespeichert';})`);await click('[data-action="new"]');await until('!!document.getElementById("project-change-cancel")');await click('#project-change-cancel');assert.equal(await run('window.__cadTest.getModel().name'),'Noch nicht gespeichert');await click('[data-action="new"]');await until('!!document.getElementById("project-change-discard")');await click('#project-change-discard');await until('window.__cadTest.getModel().nodes.length===0');checks.push('Project switching offers Save/Discard/Cancel and cancel preserves current work');
   await click('[data-action="projects"]');await until('!!document.querySelector("#projects-recent .project-file")');await click('#projects-recent .project-file');await until('!document.getElementById("modal").open&&window.__cadTest.getModel().nodes.length===1');await run('window.__cadTest.settled()');
   const restored=await run('window.__cadTest.workspace()');assert.equal(restored.mode,'scale');assert.deepEqual(restored.selection,saved.workspace.selection);assert.deepEqual(restored.layout,saved.workspace.layout);assert.equal(restored.view.projection,'orthographic');assert.ok(Math.abs(restored.view.zoom-saved.workspace.view.zoom)<1e-10);assert.ok(restored.view.position.every((v,k)=>Math.abs(v-saved.workspace.view.position[k])<1e-8));assert.deepEqual(restored.quality,saved.workspace.quality);assert.equal(openDialogs,0);checks.push('Clicking a recent file restores exact saved view and full source selection without another chooser');
-  await pause(1200);assert.equal(await run('document.getElementById("save-state").textContent'),'Gespeichert · lokal');
+  await until('document.getElementById("save-state").textContent==="Gespeichert · lokal"');
   const modelBeforeWorkspace=await run('window.__cadTest.serialize()'),revisionBeforeWorkspace=await run('window.__cadTest.controller.revision()'),undoBeforeWorkspace=await run('window.__cadTest.undoDepth()');
   const workspaceChanges=[
    ['view',`a.view.restoreView({...before.view,position:before.view.position.map((v,k)=>k===0?v+5:v)});`],
@@ -72,7 +76,7 @@ app.whenReady().then(async()=>{
   await restartEmpty();
   await until('!document.querySelector("[data-restore-autosave]").hidden');
   await click('[data-restore-autosave]');
-  await until('window.__cadTest.getModel().name==="Nur aus der Autosicherung"');
+  await until('window.__cadTest.getModel().name==="Nur aus der Autosicherung"&&!document.querySelector("[data-restore-autosave]").disabled');
   assert.equal(await run('window.__cadTest.view.viewState().projection'),'orthographic');
   checks.push('The explicit autosave action restores the unsaved model and its view');
   await click('#modal-close');await run(`(async()=>{const a=window.__cadTest,p=a.getModel();delete p.workspace;await a.openFile(new File([JSON.stringify(p)],'existing.ocad'));await a.settled();})()`);checks.push('Existing format-5 projects without workspace still open');

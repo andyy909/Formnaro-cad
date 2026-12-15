@@ -1,5 +1,9 @@
 # Lokaler STL-Konverter in Formnaro
 
+Die Hinweise zum Konverter der Windows-Ausgabe 0.158.1-r1 stehen in
+[BUILD.md](../docs/BUILD.md). Die folgende Beschreibung betrifft den
+ursprünglichen Konverter.
+
 Der eigenständige, geprüfte Konverter 0.10.0 läuft in einem getrennten nativen
 Prozess. Die unveränderten Enginequellen stammen aus dem abgenommenen
 Quellcodearchiv; SHA256-Pins und Herkunft stehen in provenance.json.

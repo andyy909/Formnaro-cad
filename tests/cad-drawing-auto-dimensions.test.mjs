@@ -59,3 +59,41 @@ test('boundaries and label avoidance are checked on A4/A3 and both orientations 
 test('bounded requests return explicit limits and invalid IDs fail without changing the input',()=>{
  const sheet=plate(),out=autoDimensionCadDrawing(sheet,{maxNew:1});assert.equal(out.report.added,1);assert(out.report.limited>0);assert.throws(()=>autoDimensionCadDrawing(sheet,{makeId:()=>sheet.id}),/eindeutig/);assert.throws(()=>autoDimensionCadDrawing(sheet,{mode:'all'}));assert.equal(sheet.annotations.length,0);
 });
+
+test('positive rational Béziers strictly contained by analytic witnesses allow exact dimensions at both scales',()=>{
+ for(const scale of [0.5,1]){
+  const sheet=plate();sheet.scale=scale;
+  const curves=sheet.views[0].projection.curves;
+  curves.push({id:'spline',kind:'bezier',hidden:false,poles:[[0,0],[40,30],[11,4]],weights:[1,0.3,1]});
+  const result=autoDimensionCadDrawing(sheet);
+  assert.equal(result.report.unsupportedViews,0);
+  assert.deepEqual(values(result.sheet).map(d=>d.value),[40,30,5,5,5,5]);
+  assert.ok(result.sheet.annotations.every(a=>!a.curveIds.includes('spline')));
+  curves.at(-1).poles[1][0]+=1e-10;
+  const unsafe=autoDimensionCadDrawing(sheet);
+  assert.equal(unsafe.report.unsupportedViews,1);
+  assert.ok(!unsafe.sheet.annotations.some(a=>a.kind==='distance'));
+ }
+});
+
+test('detail labels stay on their finite dimension lines and no witness or angle arc leaves the frame',()=>{
+ const sheet=plate(),view=sheet.views[0];
+ view.position=[17,46];
+ view.projection.curves.push(line('chamfer',[0,0],[1,1]),line('small',[39,30],[40,29]));
+ const result=autoDimensionCadDrawing(sheet,{mode:'detailed'}).sheet;
+ const inside=([x,y])=>x>=10&&y>=10&&x<=287&&y<=200;
+ assert.ok(result.annotations.length);
+ for (const a of result.annotations){
+   const {lines,arcs}=cadDrawingAnnotationGeometry(result,a);
+   assert.ok(lines.every(line=>line.every(inside)));
+   for(const arc of arcs){
+     const {min,max}=cadDrawingCurveBounds({...arc,kind:'arc'});
+     assert.ok(inside(min)&&inside(max));
+   }
+   if(a.kind==='length'){
+      const [p,q]=lines[2];
+      const dot=(p,q)=>p.reduce((sum,v,k)=>sum+(a.position[k]-v)*(q[k]-v),0);
+      assert.ok(dot(p,q)>=-1e-7&&dot(q,p)>=-1e-7);
+   }
+ }
+});

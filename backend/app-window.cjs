@@ -24,4 +24,26 @@ function installAppWindow(win,{entry,query}={}){
   });
   installNavigationGuard(win,{entry,query});
 }
-module.exports={installAppWindow};
+// Each window owns one queue for its long-lived services. Register once,
+// preserve installation order and let later services finish even on failure.
+const cleanupByWindow = new WeakMap();
+function onWindowClosed(win, cleanup) {
+  let queue = cleanupByWindow.get(win);
+  if (!queue) {
+    queue = [];
+    cleanupByWindow.set(win, queue);
+    win.once('closed', () => {
+      cleanupByWindow.delete(win);
+      const report = error => console.error('Fehler beim Schließen des Fensters:', error);
+      for (const dispose of queue) {
+        try {
+          Promise.resolve(dispose()).catch(report);
+        } catch (error) {
+          report(error);
+        }
+      }
+    });
+  }
+  queue.push(cleanup);
+}
+module.exports={installAppWindow,onWindowClosed};

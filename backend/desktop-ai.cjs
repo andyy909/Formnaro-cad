@@ -231,7 +231,7 @@ function installDesktopAI(win,{settingsFile=path.join(app.getPath('userData'),'a
  win.webContents.on('did-start-navigation',(_event,_url,inPlace,mainFrame)=>{if(mainFrame&&!inPlace)releaseTaskLeases();});
  // One owner for AI shutdown: keep cancellation/disposal together instead of
  // consuming three BrowserWindow close listeners for the same subsystem.
- win.on('closed',()=>{diagnostics.cancel();freecadController?.abort();releaseTaskLeases();try{taskStore?.close();}catch{}chatgpt.dispose();mistral.dispose();mcpAgent.dispose();controller?.abort();for(const item of pending.values()){clearTimeout(item.timer);item.reject(Error('CAD window closed.'));}pending.clear();bridge?.close().catch(()=>{});});
+ require('./app-window.cjs').onWindowClosed(win,()=>{diagnostics.cancel();freecadController?.abort();releaseTaskLeases();try{taskStore?.close();}catch{}chatgpt.dispose();mistral.dispose();mcpAgent.dispose();controller?.abort();for(const item of pending.values()){clearTimeout(item.timer);item.reject(Error('CAD window closed.'));}pending.clear();bridge?.close().catch(()=>{});});
  function tabletProviderDescriptor(config=profiles.active().config){
   const provider=providerId(config),model=config.model;
   if(!model?.trim())throw Object.assign(Error('Am PC zuerst ein KI-Modell wählen.'),{status:409});

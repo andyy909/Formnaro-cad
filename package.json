@@ -1,7 +1,7 @@
 {
   "name": "formnaro",
   "productName": "Formnaro",
-  "version": "0.157.1",
+  "version": "0.158.1",
   "private": true,
   "author": "Andreas Klisch",
   "license": "MIT",
@@ -115,7 +115,7 @@
     "test:tool-parity": "node --test tests/tool-parity.test.mjs tests/tool-parity-controller.test.mjs tests/cad-function-plugins.test.mjs",
     "test:tool-parity-ui": "electron tests/tool-parity-desktop.cjs",
     "test:converter-workspace": "node --test tests/converter-workspace.test.mjs tests/stl-converter.test.cjs",
-    "test:converter-workspace-ui": "electron tests/converter-workspace-desktop.cjs",
+    "test:converter-workspace-ui": "node tests/converter-workspace-desktop.cjs",
     "test:shared-ai": "node --test tests/shared-ai.test.mjs tests/shared-ai-service.test.cjs",
     "test:shared-ai-ui": "electron . --verify-shared-ai",
     "test:cad-mesh-copy": "node --test --test-concurrency=1 tests/cad-mesh-copy.test.mjs",

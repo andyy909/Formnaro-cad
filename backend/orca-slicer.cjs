@@ -450,7 +450,7 @@ function installOrcaSlicer(window, { ipcMain, dialog, dataDirectory, profileDire
     try { return { ok: true, value: await service.desktopRequest(args) }; }
     catch (error) { return { ok: false, error: error.message, code: error.code }; }
   });
-  window.once('closed', () => {
+  require('./app-window.cjs').onWindowClosed(window, () => {
     ipcMain.removeHandler('cad-orca:request');
     unregister();
     service.dispose();

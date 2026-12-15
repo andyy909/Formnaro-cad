@@ -148,7 +148,7 @@ function installDevelopmentEvidence(win,directory,ipcMain=require('electron').ip
    throw Error('Unbekannte Laboraktion.');
   }catch(error){return {ok:false,error:error.message};}
  });
- win.once('closed',()=>ipcMain.removeHandler('cad-ai:development-evidence'));
+ require('./app-window.cjs').onWindowClosed(win,()=>ipcMain.removeHandler('cad-ai:development-evidence'));
 }
 
 module.exports={createDevelopmentEvidence,installDevelopmentEvidence};

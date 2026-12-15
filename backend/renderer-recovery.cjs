@@ -14,7 +14,7 @@ function installRendererRecovery(win,{dialog=require('electron').dialog,reload=(
   }catch(error){onIncident({recoveryError:String(error?.message||error)});}finally{recovering=false;}
  };
  contents.on('render-process-gone',lost);
- win.once('closed',()=>{disposed=true;contents.removeListener('render-process-gone',lost);});
+ require('./app-window.cjs').onWindowClosed(win,()=>{disposed=true;contents.removeListener('render-process-gone',lost);});
  return {dispose(){disposed=true;contents.removeListener('render-process-gone',lost);}};
 }
 module.exports={installRendererRecovery};

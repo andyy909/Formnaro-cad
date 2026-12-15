@@ -5,6 +5,10 @@ fs.mkdirSync(root,{recursive:true});
 const profile=fs.mkdtempSync(path.join(root,'profile-'));
 app.setPath('userData',profile);app.setPath('sessionData',profile);
 app.whenReady().then(async()=>{
+ // No paired tablet or online speech provider in this isolated desktop fixture.
+ const {ipcMain}=require('electron');
+ ipcMain.handle('cad-tablet:faceSketchRecipients',()=>({ok:true,value:[]}));
+ ipcMain.handle('cad-speech:online-status',()=>({ok:true,value:{configured:false,canRemember:false}}));
  const requests=[],checks=[],errors=[],hits=[];
  const mock=http.createServer(async(req,res)=>{
   res.setHeader('Content-Type','application/json');
@@ -15,7 +19,10 @@ app.whenReady().then(async()=>{
    const user=Array.isArray(body.input)?body.input.at(-1).content[0].text:body.input;
    const scene=JSON.parse(user.split('Current scene (data):\n')[1].split('\nUser task:\n')[0]);
    const contractText=body.instructions.split('Contract:\n')[1].split('\n')[0];
-   const contract=JSON.parse(contractText),ref=contract.featureScope?.references?.[0];
+   const contract=JSON.parse(contractText);
+   const state=require('../backend/ai-provider-context.cjs').applicationStateFrom(user);
+   assert.equal(contract.featureScope?.references,undefined);
+   const ref=state?.featureScope?.references?.[0];
    assert.deepEqual(ref?.fields,[{field:'diameter',value:5,unit:'mm'}]);
    assert.equal(ref.surface.center[1],-14);
    assert.match(contract.featureScope.rule,/minBottom only for a known blind bore/);

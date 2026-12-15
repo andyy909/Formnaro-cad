@@ -3,14 +3,18 @@ import { createHash } from 'node:crypto';
 import test from 'node:test';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { createCadExchangeManifest, validateCadExchangeManifest } from '../src/cad-exchange-manifest.js';
-import { createCadExchangeArchive, exportCadExchangePackage } from '../src/cad-exchange-package.js';
+import { createCadExchangeArchive, exportCadExchangePackage, isCadExchangeImportName } from '../src/cad-exchange-package.js';
 import { CAD_EXCHANGE_PACKAGE_LIMITS } from '../src/cad-exchange-package-limits.js';
 import {
   CAD_EXCHANGE_PACKAGE_LIMITS as READER_CAD_EXCHANGE_PACKAGE_LIMITS,
   importCadExchangePackage,
 } from '../src/cad-exchange-package-read.js';
 import { exportCadExchangeStep, importCadExchangeStep } from '../src/cad-exchange-package-step.js';
-import { CAD_EXCHANGE_REPORT_STATUS, createCadExchangeImportReport } from '../src/cad-exchange-import-report.js';
+import {
+  CAD_EXCHANGE_REPORT_STATUS,
+  createCadExchangeImportReport,
+  summarizeCadExchangeImportReport,
+} from '../src/cad-exchange-import-report.js';
 import { loadCadKernel } from '../src/cad-kernel-loader.js';
 import { buildCadRecipe } from '../src/cad-recipes.js';
 
@@ -2098,4 +2102,56 @@ test('The shared package reader rejects invalid group anchors and duplicate path
   } finally {
     shape.delete();
   }
+});
+
+test('the desktop import detects .fnexchange and counts its report once per definition', () => {
+  for (const name of [
+    'Baugruppe.fnexchange',
+    'ZWEITE.FNEXCHANGE',
+    'C:\\Pfad\\Teil.FnExchange',
+    'ordner/baugruppe.fnexchange',
+  ])
+    assert.equal(isCadExchangeImportName(name), true, name);
+  for (const name of ['Baugruppe.zip', 'Baugruppe.fnexchange.zip', '.fnexchange', 'fnexchange', '', null, undefined])
+    assert.equal(isCadExchangeImportName(name), false, String(name));
+
+  const part = (definitionId, status, sketches = [], features = [], joints = []) => ({
+    definitionId,
+    status,
+    sketches,
+    features,
+    joints,
+  });
+  const report = {
+    parts: [
+      part('a', CAD_EXCHANGE_REPORT_STATUS.CONSTRUCTION_FEATURES, [{ id: 's' }], [{ id: 'f' }], [{ id: 'j' }, { id: 'k' }]),
+      part('a', CAD_EXCHANGE_REPORT_STATUS.CONSTRUCTION_FEATURES, [{ id: 's' }], [{ id: 'f' }], [{ id: 'j' }, { id: 'l' }]),
+      part('b', CAD_EXCHANGE_REPORT_STATUS.SKETCHES_WITHOUT_FEATURES, [{ id: 't' }], [], [{ id: 'l' }]),
+      part('c', CAD_EXCHANGE_REPORT_STATUS.STEP_GEOMETRY),
+    ],
+  };
+  assert.deepEqual(summarizeCadExchangeImportReport(report), {
+    parts: 4,
+    definitions: 3,
+    sketches: 2,
+    features: 1,
+    joints: 3,
+    constructionFeatures: 2,
+    sketchesWithoutFeatures: 1,
+    stepGeometry: 1,
+  });
+  assert.throws(() => summarizeCadExchangeImportReport({ parts: [] }), /keine Teile/);
+  assert.throws(() => summarizeCadExchangeImportReport({ parts: [part('a', 'other')] }), /Status/);
+  assert.throws(() => summarizeCadExchangeImportReport({ parts: [{ status: 'step-geometry' }] }), /Definitionskennung/);
+});
+
+
+test('An exchange report counts joints supplied between two registered groups', () => {
+  const joint = { id: 'hinge', name: 'Drehgelenk', kind: 'revolute', parentOccurrenceId: 'frame', childOccurrenceId: 'lid' };
+  const report = createCadExchangeImportReport({ version: 2, groups: [{id: 'frame'}, {id: 'lid'}], joints: [joint] }, [
+    { children: [{occurrenceId: 'a', definitionId: 'A'}] },
+    { children: [{occurrenceId: 'b', definitionId: 'B'}] },
+  ]);
+  assert.deepEqual(report.groupJoints, [joint]);
+  assert.equal(summarizeCadExchangeImportReport(report).joints, 1);
 });

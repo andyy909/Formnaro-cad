@@ -243,7 +243,7 @@ export function cadDrawingAnnotationGeometry(sheet, a, options) {
       dx = center2[0] - center1[0],
       dy = center2[1] - center1[1],
       distance = Math.hypot(dx, dy);
-    if (distance < 1e-10) fail('Mittellinie benötigt zwei unterschiedliche Mitten.');
+    if (distance < 1e-10) throw Error('Mittellinie benötigt zwei unterschiedliche Mitten.');
     const dir = [dx / distance, dy / distance];
     const overhangStart = Number.isFinite(a.extensionStart)
       ? a.extensionStart

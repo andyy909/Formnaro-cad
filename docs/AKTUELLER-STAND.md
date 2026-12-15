@@ -1,23 +1,34 @@
-# Öffentliche Windows-Ausgabe / Public Windows release
+# Öffentliche Windows-Ausgaben / Public Windows releases
 
-## Formnaro 0.157.0-r2
+| Ausgabe / Release | Download und Prüfung / Download and verification |
+| --- | --- |
+| **0.158.1-r1** · Regulär / Stable | [Windows x64 ZIP](https://github.com/andyy909/Formnaro-cad/releases/download/v0.158.1-r1/Formnaro-v0.158.1-r1-Windows.zip) · [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v0.158.1-r1/SHA256SUMS.txt) · [Versionshinweise / Release notes](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.158.1-r1) |
+| **0.157.1-r5** · Vorgänger / Previous release | [Windows x64 ZIP](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r5/Formnaro-v0.157.1-r5-Windows.zip) · [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r5/SHA256SUMS.txt) · [Abnahme / Validation](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r5/Abnahmebericht.md) · [Versionshinweise / Release notes](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.1-r5) |
 
-[GitHub Release](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.0-r2) · [Windows x64 ZIP](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.0-r2/Formnaro-v0.157.0-r2-Windows.zip) · [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.0-r2/SHA256SUMS.txt) · [Abnahme / Validation](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.0-r2/Abnahmebericht.md)
+## Deutsch
 
-### Deutsch
+Windows x64, portabel und unsigniert. Das ZIP vollständig in einen beschreibbaren Ordner entpacken und **Formnaro starten** öffnen. FreeCAD und Python sind enthalten.
 
-Formnaro kann STEP-Baugruppen mit Struktur und wiederverwendeten Teilen importieren und exportieren. Die vereinfachte CAD-Anzeige erleichtert die Arbeit an großen Baugruppen. Exakte Geometrie, Gewinde und Teilnamen bleiben im Projekt erhalten. Beim Umgruppieren schützt Formnaro vorhandene Gelenkbezüge. Der direkte STL-Import und das Schließen nach manueller Projektspeicherung wurden korrigiert.
+- Die Rechteckauswahl und die Aktualisierung großer Baugruppen verwenden bereits berechnete Daten weiter.
+- **Ansichten anordnen** verteilt die drei Standardansichten vor dem Bemaßen auf dem Blatt und passt bei Bedarf den Papiermaßstab an. Die automatische Bemaßung meldet Platzmangel.
+- Korrekturen betreffen unter anderem die Skizzenbearbeitung, die Netzprüfung und das Schließen des Fensters.
 
-Der portable KI-Erststart unterstützt ein lokales Qwen-Modell, eigene GGUF-Textmodelle, die Browseranmeldung und den Betrieb ohne KI. Das KI-Labor wertet eigene Benchmark-Läufe aus.
+Bei der lokalen Windows-Prüfung blieben drei Baugruppen nach Speichern und Wiederöffnen identisch zum Modellstand vor dem Speichern. Ein A3-Blatt behielt nach dem Neustart alle drei Ansichten und 54 Maße. Bei älteren Projekten können beim ersten Öffnen neu berechnete Gruppenkörper geringfügig abweichen. Vor dem Überschreiben wichtiger Projekte eine Kopie behalten.
 
-Das vollständige Windows-ZIP in einen beschreibbaren Ordner entpacken und **Formnaro starten** öffnen. FreeCAD, Python und der STL-Konverter sind enthalten. Die Windows-EXE ist unsigniert.
+## English
 
-### English
+Portable, unsigned Windows x64 build. Extract the complete ZIP to a writable folder and open **Formnaro starten**. FreeCAD and Python are bundled.
 
-Formnaro can import and export structured STEP assemblies with shared components. A simplified CAD display helps when working on large assemblies. The project retains exact geometry, threads and part names. Regrouping protects existing joint references. Direct STL import and closing after a manual project save received fixes.
+- Rectangle selection and large assembly updates reuse previously computed data.
+- **Arrange views** positions the three standard views before dimensioning and adjusts the sheet scale when needed. Automatic dimensioning reports insufficient space.
+- Fixes cover sketch editing, mesh inspection and window shutdown.
 
-The portable AI setup supports a local Qwen model, your own GGUF text models, browser sign-in and working without AI. AI Lab evaluates benchmark results from your own runs.
+In local Windows checks, three assemblies matched their pre-save model state after reopening. An A3 drawing retained all three views and 54 dimensions across a restart. Rebuilding groups when first opening older projects can introduce small differences. Keep a copy before overwriting important projects.
 
-Extract the complete Windows ZIP to a writable folder and open **Formnaro starten**. FreeCAD, Python and the STL converter are included. The Windows executable is unsigned.
+[Quellstand / Source](https://github.com/andyy909/Formnaro-cad/tree/v0.158.1-r1) · [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v0.158.1-r1/SHA256SUMS.txt) · [Vorherige Ausgabe / Previous release](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.1-r5)
 
-[Formnaro-Quellcode / Application source](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.0-r2/Formnaro-Quellcode-v0.157.0-r2.zip) · [CAD-Kern / CAD kernel](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.0-r2/Formnaro-CAD-Quellen.zip) · [FreeCAD 1.1.4](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.0-r2/Formnaro-FreeCAD-Quellen-1.1.4.zip) · [Frühere Ausgaben / Previous releases](https://github.com/andyy909/Formnaro-cad/releases)
+## Quellen für r1 / r1 sources
+
+[Formnaro](https://github.com/andyy909/Formnaro-cad/releases/download/v0.158.1-r1/Formnaro-Quellcode-v0.158.1-r1.zip) · [CAD-Kern / CAD kernel](https://github.com/andyy909/Formnaro-cad/releases/download/v0.158.1-r1/Formnaro-CAD-Quellen.zip) · [FreeCAD 1.1.4](https://github.com/andyy909/Formnaro-cad/releases/download/v0.158.1-r1/Formnaro-FreeCAD-Quellen-1.1.4.zip) · [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v0.158.1-r1/SHA256SUMS.txt)
+
+[Frühere Ausgaben / Previous releases](https://github.com/andyy909/Formnaro-cad/releases)

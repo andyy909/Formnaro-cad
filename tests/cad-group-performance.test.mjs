@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {loadCadKernel} from '../src/cad-kernel-loader.js';
+import {cadColorPartsNative} from '../src/cad-analysis-native.js';
+import {createCadCache} from '../src/cad-worker-client.js';
 import {createCadService} from '../src/cad-service.js';
 import {createCadTransactions} from '../src/cad-transactions.js';
 import {createCadToolsNative} from '../src/cad-tools-native.js';
@@ -69,5 +71,126 @@ test('Failed balanced calculation falls back; persistent failures leave the conf
   try{oc.BRepAlgoAPI_Fuse.prototype.Build=function(){throw Error('Persistent group failure');};await assert.rejects(failedTools.previewGroup({ids:p.nodes.map(n=>n.id),id:'g',revision:failedStore.revision()}),/Persistent group failure/);assert.equal(failedStore.serialize(),before);assert.equal(failedStore.state().undo,0);assert.equal(failedStore.state().busy,false);}
   finally{oc.BRepAlgoAPI_Fuse.prototype.Build=original;fresh.dispose();}
   assert.equal(store.serialize(),before);assert.equal(store.state().undo,0);assert.equal(store.state().busy,false);store.apply(await tools.previewGroup({ids:p.nodes.map(n=>n.id),id:'g',revision:store.revision()}));near(store.snapshot().nodes[0].stats.volume,352);
+ }finally{service.dispose();}
+});
+
+test('Editing one child reuses only identical balanced subtrees and matches a full native rebuild',async()=>{
+ const service=createCadService({oc});
+ const proto=oc.BRepAlgoAPI_Fuse.prototype,original=proto.Build;
+ let calls=0;
+ try{
+  proto.Build=function(...args){calls++;return original.apply(this,args);};
+  for(const affine of [false,true]){
+   const children=fixture(service,{affine}).nodes;
+   const group={...children[0],source:'group',operation:'union',children,id:'root',transform:cadIdentity()};
+   delete group.recipe;
+   const initial=createCadProject({nodes:[group]});
+   calls=0;
+   const before=await service.rebuild(initial),fullCalls=calls;
+   const originalText=serializeCadProject(before);
+   assert.equal(fullCalls,children.length-1);
+   for(const [index,dx] of [[0,.22],[6,-.13],[2,.19]]){
+    const draft=structuredClone(before);
+    draft.nodes[0].children[index].transform[12]+=dx;
+    calls=0;
+    const updated=await service.rebuild(draft,{baseline:before});
+    assert.ok(calls>0&&calls<fullCalls,`expected fewer than ${fullCalls} Fuse builds, got ${calls}`);
+    const changed=updated.nodes[0],parts=changed.children.map(service.worldShape);
+    let reference,actual;
+    try{
+     reference=cadFuseMany(oc,parts,{balanced:true});
+     assert.equal(changed.brep.data,writeCadBrep(oc,reference));
+     actual=service.worldShape(changed);
+     const proof=validateCadSolid(oc,reference);
+     assert.equal(changed.stats.solids,proof.solids);
+     near(changed.stats.volume,proof.volume);
+     assert.deepEqual(changed.stats.bounds,{min:proof.bounds.min,max:proof.bounds.max});
+     for(const [a,b] of [[actual,reference],[reference,actual]]){
+      const diff=cadBoolean(oc,'difference',a,b,{allowEmpty:true});
+      try{assert.ok(!diff||Math.abs(cadVolume(oc,diff))<1e-7);}
+      finally{diff?.delete();}
+     }
+    }finally{actual?.delete();reference?.delete();parts.forEach(p=>p.delete());}
+    assert.equal(serializeCadProject(before),originalText);
+   }
+   service.releaseCaches();
+   const fresh=structuredClone(before);
+   fresh.nodes[0].children[0].transform[12]+=.11;
+   calls=0;await service.rebuild(fresh);
+   assert.equal(calls,fullCalls);
+  }
+ }finally{proto.Build=original;service.dispose();}
+});
+
+test('Curved group edits match a fresh service through cache eviction, disconnection and rejoining',async()=>{
+ const service=createCadService({oc,maxEntries:3});
+ try{
+  const children=Array.from({length:8},(_,i)=>{
+   const transform=cadIdentity();transform[12]=i*3;
+   return service.nativeNode({type:i%2?'cylinder':'box',size:[4,4,4]},{id:'c'+i,transform});
+  });
+  const group={...children[0],source:'group',id:'g',operation:'union',children};
+  delete group.recipe;
+  const initial=createCadProject({nodes:[group]});
+  for(const [index,x] of [[0,0],[0,.25],[7,28],[7,21],[4,12.25]]){
+   initial.nodes[0].children[index].transform[12]=x;
+   const built=await service.rebuild(initial);
+   const cold=createCadService({oc,maxBytes:1});
+   try{
+    const reference=await cold.rebuild(initial);
+    assert.equal(built.nodes[0].stats.solids,x===28?2:1);
+    assert.ok(serializeCadProject(built)===serializeCadProject(reference),'source, BRep or placement differs');
+   }finally{cold.dispose();}
+  }
+ }finally{service.dispose();}
+});
+
+test('Display reuses the remaining native color regions only with identical geometry and source order',async()=>{
+ const service=createCadService({oc});
+ try{
+  const children=Array.from({length:8},(_,i)=>{
+   const transform=cadIdentity(); transform[12]=i*8;
+   return service.nativeNode({type:'box',size:[4,4,4]},{id:'color'+i,name:'Part '+i,transform,color:i%2?'#ff7700':'#3366aa'});
+  });
+  const group={...children[0],source:'group',operation:'union',children,id:'root',multicolor:true,transform:cadIdentity()};
+  delete group.recipe;
+  const before=await service.rebuild(createCadProject({nodes:[group]}));
+  const cache=createCadCache();
+  let hits=0,displayHits=0;
+  const regionCache={set:cache.set,get(key){
+   const value=cache.get(key);
+   if(value && key.startsWith('["display-remainder",')) hits++;
+   if(value && key.startsWith('display:')) displayHits++;
+   return value;
+  }};
+  function parts(root,options){
+   const result=cadColorPartsNative(oc,root,options);
+   try{return result.map(({shape,name,color,opacity,displayBrep})=>({name,color,opacity,brep:displayBrep??writeCadBrep(oc,shape),volume:cadVolume(oc,shape)}));}
+   finally{result.forEach(p=>p.shape.delete());}
+  }
+  const warm=project=>parts(project.nodes[0],{display:true,regionCache});
+  const fresh=project=>parts(project.nodes[0],{display:true});
+  assert.deepEqual(warm(before),fresh(before));
+  const draft=structuredClone(before);
+  draft.nodes[0].children[1].transform[12]+=0.5;
+  Object.assign(draft.nodes[0].children[6],{name:'Updated',color:'#abcdef',opacity:0.6});
+  const moved=await service.rebuild(draft,{baseline:before});
+  assert.deepEqual(warm(moved),fresh(moved));
+  assert.equal(hits,1);
+  assert.deepEqual(warm(moved),fresh(moved));
+  assert.equal(displayHits,1,'an identical display can reuse the complete partition');
+  assert.deepEqual(parts(moved.nodes[0],{regionCache}),parts(moved.nodes[0],{}));
+  assert.equal(hits,1,'export never consumes a display remainder');
+  assert.equal(displayHits,1,'export never consumes a display-only partition');
+  const reordered=structuredClone(moved),sources=reordered.nodes[0].children;
+  [sources[6],sources[7]]=[sources[7],sources[6]];
+  const changed=await service.rebuild(reordered,{baseline:moved});
+  assert.deepEqual(warm(changed),fresh(changed));
+  assert.equal(hits,1,'ordered input must match');
+  const cut=structuredClone(before);
+  cut.nodes[0].children.push({...structuredClone(children[7]),id:'cutter',solid:false});
+  const drilled=await service.rebuild(cut,{baseline:before});
+  assert.deepEqual(warm(drilled),fresh(drilled));
+  assert.equal(hits,1,'a different remaining body invalidates the reuse');
  }finally{service.dispose();}
 });

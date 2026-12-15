@@ -22,9 +22,16 @@ import trimesh
 
 ROOT = Path(__file__).parents[1]
 sys.path.insert(0, str(ROOT / "converter"))
+sys.path.insert(0, str(ROOT))
 
 import stlstep.engine as engine  # noqa: E402
+import stlstep.repair as repair_module  # noqa: E402
 from stlstep.engine import ConversionError, Options, StepConversionError  # noqa: E402
+from stlstep.outer_skin import OUTER_SKIN_BUDGET_MM  # noqa: E402
+from tests.test_stl_automation_budget import (  # noqa: E402
+    _outer_hull,
+    write_outer_skin_case,
+)
 
 CORE_NS = "http://schemas.microsoft.com/3dmanufacturing/core/2015/02"
 
@@ -156,6 +163,55 @@ class StepFailureKeepsRepairTest(unittest.TestCase):
                 self.convert(source, destination)
             self.assertNotIsInstance(caught.exception, StepConversionError)
             self.assertEqual(sorted(p.name for p in directory.iterdir()), ["loch.stl"])
+
+    def test_outer_skin_repair_keeps_its_decisive_budget_on_step_failure(self):
+        """N04-B bleibt für den belegten Außenhautfall erhalten.
+
+        Die Reparatur ist gültig zugelassen, der STEP-Aufbau scheitert
+        nachweislich. Der Bericht hält den reparierten Stand, die Rohmessung und
+        das aus der entscheidenden Außenhautmessung abgeleitete Restbudget fest.
+        """
+        with tempfile.TemporaryDirectory() as directory:
+            directory = Path(directory)
+            source = write_outer_skin_case(directory / "wand.stl")
+            destination = directory / "wand.step"
+            outer_skin = _outer_hull()
+            with mock.patch.object(engine, "_roundtrip_candidates",
+                                   side_effect=ConversionError("STEP-Testfehler")), \
+                    mock.patch.object(repair_module, "_windows_available",
+                                      return_value=False), \
+                    mock.patch.object(repair_module, "_meshfix_candidate",
+                                      side_effect=lambda part, pymeshfix, method:
+                                      outer_skin.copy()), \
+                    mock.patch.dict(sys.modules,
+                                    {"pymeshfix": mock.Mock(__version__="stub")}):
+                with self.assertRaises(StepConversionError) as caught:
+                    engine.convert(source, destination, Options(
+                        mode="exact", tolerance=OUTER_SKIN_BUDGET_MM,
+                        repair=True, samples=600))
+            self.assertIn("STEP-Testfehler", str(caught.exception))
+            report = caught.exception.report
+            self.assertEqual(report["status"], "repair_only")
+            self.assertFalse(report["valid"])
+            self.assertTrue(report["repair_valid"])
+            self.assertEqual(report["step"]["status"], "failed")
+            self.assertTrue(report["repair"]["accepted"])
+            self.assertAlmostEqual(report["repair"]["deviation"]["sampled_max_mm"],
+                                   10.0, places=6)
+            budget = report["repair_budget"]
+            self.assertEqual(budget["decided_by"], "outer-skin")
+            self.assertAlmostEqual(budget["raw_max_mm"], 10.0, places=6)
+            self.assertLessEqual(budget["decided_max_mm"], OUTER_SKIN_BUDGET_MM)
+            self.assertGreater(budget["remaining_cad_budget_mm"],
+                               OUTER_SKIN_BUDGET_MM - 1e-3)
+            self.assertAlmostEqual(report["remaining_cad_budget_mm"],
+                                   budget["remaining_cad_budget_mm"], places=12)
+            # Geprüfte Reparaturdateien bleiben erhalten, kein STEP.
+            self.assertEqual(
+                sorted(p.name for p in directory.iterdir()),
+                ["wand.bericht.json", "wand.repariert.3mf",
+                 "wand.repariert.stl", "wand.stl"])
+            self.assertFalse(destination.exists())
 
 
 if __name__ == "__main__":

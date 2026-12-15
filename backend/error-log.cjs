@@ -51,7 +51,7 @@ function installErrorLog(win,{directory,version,ipcMain=require('electron').ipcM
  const loadFailed=(_event,code,description,_url,main)=>{if(main&&code!==-3)log.append({source:'page-load',code:String(code),message:description});};
  const fatal=error=>log.append({source:'main-process',name:error.name,code:error.code,message:error.message,stack:error.stack},{critical:true});
  win.webContents.on('console-message',consoleError);win.webContents.on('render-process-gone',rendererGone);win.webContents.on('did-fail-load',loadFailed);processEvents.on('uncaughtExceptionMonitor',fatal);
- win.on('closed',()=>{processEvents.removeListener('uncaughtExceptionMonitor',fatal);});
+ require('./app-window.cjs').onWindowClosed(win,()=>{processEvents.removeListener('uncaughtExceptionMonitor',fatal);});
  return log;
 }
 module.exports={createErrorLog,installErrorLog,redact};

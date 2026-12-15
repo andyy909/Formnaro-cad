@@ -1,6 +1,7 @@
 // CAD-only operations shared by the new model service and independent proofs.
 // The caller owns the OCCT module and every returned TopoDS_Shape. This module
 // never imports Manifold, creates CAD from a mesh, or treats a mesh as evidence.
+import { createCadCache } from './cad-worker-client.js';
 import { validateAffineMatrix } from './cad-project.js';
 import { cadCleanExportTriangles } from './cad-export-triangles.js';
 import { assertCadKernelUsable, cadKernelFailure } from './cad-kernel-fatal.js';
@@ -342,11 +343,76 @@ export function cadCutMany(oc, left, tools, { allowEmpty = false } = {}) {
   }
 }
 
+// A service owns a small, bounded set of intermediate native results.
+// Retain the original handle: serializing and reading back can normalize axes
+// and change the topology bytes. Never put these handles in project history.
+export function createCadGroupFusion(oc, { maxEntries = 64, maxBytes = 8 * 1024 ** 2 } = {}) {
+  const cache = createCadCache({
+    maxEntries: Math.min(64, maxEntries),
+    maxBytes: Math.min(8 * 1024 ** 2, maxBytes),
+    dispose: ({ shape }) => shape.delete(),
+  });
+  return {
+    fuse: (shapes) => fuseMany(oc, shapes, true, cache),
+    clear: cache.clear,
+  };
+}
+
+function groupSubtrees(oc, list, cache) {
+  // Use only actual placed solids in their original reduction order, after
+  // compound expansion and clustering. Never bypass an exact recovery retry.
+  if (!cache || list.length < 4 || exactUnions.get(oc)?.size || !cadNativeCapabilities(oc).directWriteNoTriangles)
+    return null;
+  const inputs = [];
+  let remaining = cache.state().maxBytes;
+  for (const { shape } of list) {
+    const data = volumeFingerprint(oc, shape);
+    remaining -= data.length * 2;
+    if (remaining < 0) return null;
+    inputs.push(data);
+  }
+  return {
+    key(start, end) {
+      if (end - start === list.length || end - start > 32) return;
+      const leaves = inputs.slice(start, end);
+      if (leaves.reduce((size, data) => size + data.length, 0) <= 512 * 1024) return JSON.stringify(leaves);
+    },
+    restore(key) {
+      const saved = cache.get(key);
+      if (!saved) return;
+      // Non-destructive Boolean operations may still share subshapes. Check
+      // current bytes before using a proof. A clone owns its own reference
+      // even if the cache evicts this entry while building the other branch.
+      if (volumeFingerprint(oc, saved.shape) !== saved.brep) {
+        cache.delete(key);
+        return;
+      }
+      return { shape: saved.shape.clone(), proof: saved.proof, owned: true };
+    },
+    remember(key, unit) {
+      const brep = volumeFingerprint(oc, unit.shape);
+      const cost = (key.length + brep.length) * 2 + 512;
+      if (cost > cache.state().maxBytes) return;
+      const shape = unit.shape.clone();
+      try {
+        cache.set(key, { shape, brep, proof: unit.proof }, cost);
+      } catch (error) {
+        shape.delete();
+        throw error;
+      }
+    },
+  };
+}
+
 /** Fast native Fuse for strictly separated bodies. Only full native bounds
  * establish separation; touching/overlapping bodies use inclusion-exclusion.
  * Group construction can balance those proven two-operand operations.
  * A failed batch leaves its operands available for the sequential fallback. */
 export function cadFuseMany(oc, shapes, { balanced = false } = {}) {
+  return fuseMany(oc, shapes, balanced);
+}
+
+function fuseMany(oc, shapes, balanced, cache) {
   assertCadKernelUsable(oc);
   if (!Array.isArray(shapes) || !shapes.length) throw Error('CAD-Vereinigung benötigt Körper.');
   noteCadOperandFaces(oc, cadOperandFaces(oc, shapes));
@@ -445,8 +511,12 @@ export function cadFuseMany(oc, shapes, { balanced = false } = {}) {
   // Returns the separate single-solid bodies of one interacting cluster.
   function fuseCluster(list) {
     if (balanced && list.length > 2) {
+      const subtrees = groupSubtrees(oc, list, cache);
       function combine(start, end) {
         if (end - start === 1) return [borrowed(list[start])];
+        const key = subtrees?.key(start, end);
+        const reused = key && subtrees.restore(key);
+        if (reused) return [reused];
         const middle = start + Math.floor((end - start) / 2);
         let left = combine(start, middle),
           right;
@@ -462,6 +532,14 @@ export function cadFuseMany(oc, shapes, { balanced = false } = {}) {
             left = join(left, unit);
           } catch (error) {
             release(right);
+            throw error;
+          }
+        }
+        if (key && left.length === 1 && left[0].owned) {
+          try {
+            subtrees.remember(key, left[0]);
+          } catch (error) {
+            release(left);
             throw error;
           }
         }
@@ -780,7 +858,9 @@ export function cadBoolean(oc, operation, left, right, { allowEmpty = false } = 
       result.delete();
       return null;
     }
-    if (volumetric && !solidProofStore(oc).items.has(volumeFingerprint(oc, result))) {
+    // A union goes directly through proveUnion -> validateCadSolid, including
+    // the same native analyzer. Do not run that analyzer twice on a cold body.
+    if (volumetric && operation !== 'union' && !solidProofStore(oc).items.has(volumeFingerprint(oc, result))) {
       const topology = new oc.BRepCheck_Analyzer(result);
       try {
         if (!topology.IsValid()) {
@@ -802,6 +882,7 @@ export function cadBoolean(oc, operation, left, right, { allowEmpty = false } = 
         // The former inclusion/exclusion volume needed a second full boolean
         // (Common), which doubles peak kernel memory. Integrate the result.
         proveUnion(oc, result, leftProof, rightProof);
+        return result;
       } else {
         const common = cadBoolean(oc, 'intersection', left, right, { allowEmpty: true });
         let cv, recoveredCommon;

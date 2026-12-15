@@ -5,10 +5,10 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.0-r2/Formnaro-v0.157.0-r2-Windows.zip"><img src="https://img.shields.io/badge/Download_for_Windows-0.157.0--r2-C8892B?style=for-the-badge&logo=windows&logoColor=white&labelColor=1D2329" alt="Download Formnaro 0.157.0-r2 for Windows"></a>
+  <a href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.158.1-r1/Formnaro-v0.158.1-r1-Windows.zip"><img src="https://img.shields.io/badge/Download_for_Windows-0.158.1--r1-C8892B?style=for-the-badge&logo=windows&logoColor=white&labelColor=1D2329" alt="Download Formnaro 0.158.1-r1 for Windows"></a>
   <a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.1-r12"><img src="https://img.shields.io/badge/Linux_pre--release-Build_12-3B6C5B?style=for-the-badge&logo=linux&logoColor=white&labelColor=1D2329" alt="Formnaro Linux Build 12 pre-release"></a>
-  <a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.1-macos-r3"><img src="https://img.shields.io/badge/macOS_pre--release-0.157.1--r3-505C78?style=for-the-badge&logo=apple&logoColor=white&labelColor=1D2329" alt="Formnaro macOS pre-release for Apple Silicon"></a>
-  <a href="https://github.com/andyy909/Formnaro-Android/releases/tag/v0.6.0-r4"><img src="https://img.shields.io/badge/Android_tablet-0.6.0--r4-2F5D8C?style=for-the-badge&logo=android&logoColor=white&labelColor=1D2329" alt="Formnaro CAD 0.6.0-r4 for Android"></a>
+  <a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.1-macos-r9103-r9202-test"><img src="https://img.shields.io/badge/macOS_test_builds-ARM64%20%7C%20Intel-505C78?style=for-the-badge&logo=apple&logoColor=white&labelColor=1D2329" alt="Formnaro macOS test builds for Apple Silicon and Intel"></a>
+  <a href="https://github.com/andyy909/Formnaro-Android/releases/tag/v0.7.0"><img src="https://img.shields.io/badge/Android_tablet-0.7.0-2F5D8C?style=for-the-badge&logo=android&logoColor=white&labelColor=1D2329" alt="Formnaro CAD 0.7.0 for Android"></a>
 </p>
 
 <p align="center">
@@ -37,31 +37,43 @@
 
 ## Download
 
-Formnaro is available as a portable app for **Windows x64** and as a pre-release for **Linux x64** and **macOS on Apple silicon**. FreeCAD is included. Modelling works offline and requires no account.
+Formnaro is available as a portable app for **Windows x64** and as a pre-release for **Linux x64** and **macOS on Apple Silicon and Intel**. FreeCAD is included. Modelling works offline and requires no account.
 
 | Build | Highlights | Download |
 | --- | --- | --- |
-| **0.157.0-r2** · stable | STEP assemblies, faster CAD display and portable AI setup | **[Windows x64 ZIP](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.0-r2/Formnaro-v0.157.0-r2-Windows.zip)** · [Release notes](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.0-r2) · [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.0-r2/SHA256SUMS.txt) |
+| **0.158.1-r1** · stable | Faster selection and assembly updates, drawing layout and dimensioning | **[Windows x64 ZIP](https://github.com/andyy909/Formnaro-cad/releases/download/v0.158.1-r1/Formnaro-v0.158.1-r1-Windows.zip)** · [Release notes](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.158.1-r1) · [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v0.158.1-r1/SHA256SUMS.txt) |
 | **0.157.1 · Linux Build 12** · pre-release | Debian 13 (x86-64), improved project recovery and faster STEP export for the gearbox drive shaft | **[Linux x64 .tar.gz](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r12/Formnaro-v0.157.1-r12-Linux-x64.tar.gz)** · [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r12/Formnaro-v0.157.1-r12-Linux-x64.tar.gz.sha256) · [Debian 13 quick-start guide (German)](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r12/Formnaro-Linux-Build-12-Start-Debian-13.md) · [Release notes](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.1-r12) |
-| **0.157.1 · macOS Build r3** · pre-release | Apple silicon (ARM64), corrected OBJ export and STEP assembly export | **[macOS ARM64 ZIP](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-macos-r3/Formnaro-v0.157.1-r3-macOS-arm64.zip)** · [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-macos-r3/Formnaro-v0.157.1-r3-macOS-arm64.zip.sha256) · [Quick-start guide (German)](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-macos-r3/Startanleitung-macOS-Apple-Silicon.txt) · [Release notes](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.1-macos-r3) |
-| **Android 0.6.0-r4** · new signing key | Shared agent chat with Formnaro for Windows; dark mode on fresh installs | [Release notes and download](https://github.com/andyy909/Formnaro-Android/releases/tag/v0.6.0-r4) |
+| **0.157.1 · macOS r9103/r9202** · test build | Apple Silicon (ARM64), Intel (x64) | [Choose Mac download](#macos) |
+| **Android 0.7.0** | S Pen slot recognition, dimension display controls and STL import with a model corner at the origin | **[APK](https://github.com/andyy909/Formnaro-Android/releases/download/v0.7.0/Formnaro-CAD-0.7.0-GitHub.apk)** · [Release notes](https://github.com/andyy909/Formnaro-Android/releases/tag/v0.7.0) |
 
-**Android updates:** 0.6.0-r4 is signed with a new key. For migration from an earlier installation on Android 13 or later, the [release notes](https://github.com/andyy909/Formnaro-Android/releases/tag/v0.6.0-r4) specify a separate migration APK; the regular r4 APK is not that bridge.
+**Android updates:** An in-place update requires a compatible signing certificate. See the [Android 0.7.0 update notes](https://github.com/andyy909/Formnaro-Android/releases/tag/v0.7.0) and, for installations using the older key, the [signing-key migration notes](https://github.com/andyy909/Formnaro-Android/releases/tag/v0.6.0-r4).
 
 Extract the whole Windows ZIP into a writable folder and open **Formnaro starten**. [All releases](https://github.com/andyy909/Formnaro-cad/releases) · [Releases and verification](docs/AKTUELLER-STAND.md) · [Packaging policy](docs/PORTABLE-PAKETE.md)
 
 **Linux test status:** tested on the Dell and in a Debian 13 VM. Testing on the Acer is still pending.
 
-**Quick start on Apple silicon.** Download the ZIP and its checksum to the same folder and run `shasum -a 256 -c Formnaro-v0.157.1-r3-macOS-arm64.zip.sha256` in that folder. Extract the ZIP and open `Formnaro.app` in Finder. The build is unsigned and unnotarized. See the [quick-start guide](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-macos-r3/Startanleitung-macOS-Apple-Silicon.txt) if macOS blocks the first launch.
+### macOS
 
-**macOS test status.** Tested on a macOS 15 GitHub Actions runner. Testing on a physical Mac is still pending.
+<details>
+<summary><strong>Choose macOS download</strong></summary>
+
+| Version | Download | Checksum |
+| --- | --- | --- |
+| **Apple Silicon (ARM64) · r9103** | [ZIP download](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-macos-r9103-r9202-test/Formnaro-v0.157.1-r9103-macOS-arm64-mit-Test.zip) | [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-macos-r9103-r9202-test/Formnaro-v0.157.1-r9103-macOS-arm64-mit-Test.zip.sha256) |
+| **Intel (x64) · r9202** | [ZIP download](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-macos-r9103-r9202-test/Formnaro-v0.157.1-r9202-macOS-x64-mit-Test.zip) | [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-macos-r9103-r9202-test/Formnaro-v0.157.1-r9202-macOS-x64-mit-Test.zip.sha256) |
+
+Each ZIP includes the app, the test launcher and a GIF guide. Extract the entire ZIP and open Formnaro.app in Finder. The apps are not Developer ID signed or notarized. After per-app macOS approval on an M4 Mac mini, r9103 launched natively and r9202 under Rosetta. Both displayed all 10 objects in the sample gearbox. Native Intel testing is still pending.
+
+</details>
+
+[GitHub pre-release and notes](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.1-macos-r9103-r9202-test)
 
 <details>
 <summary><b>Source archives</b></summary>
 
 | Version | Formnaro | FreeCAD | CAD kernel |
 | --- | --- | --- | --- |
-| **0.157.0-r2** | [Formnaro](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.0-r2/Formnaro-Quellcode-v0.157.0-r2.zip) | [FreeCAD](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.0-r2/Formnaro-FreeCAD-Quellen-1.1.4.zip) | [CAD kernel](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.0-r2/Formnaro-CAD-Quellen.zip) |
+| **0.158.1-r1** | [Formnaro](https://github.com/andyy909/Formnaro-cad/releases/download/v0.158.1-r1/Formnaro-Quellcode-v0.158.1-r1.zip) | [FreeCAD](https://github.com/andyy909/Formnaro-cad/releases/download/v0.158.1-r1/Formnaro-FreeCAD-Quellen-1.1.4.zip) | [CAD kernel](https://github.com/andyy909/Formnaro-cad/releases/download/v0.158.1-r1/Formnaro-CAD-Quellen.zip) |
 
 </details>
 
@@ -143,7 +155,7 @@ An open gearbox concept, for example for a slow rotary table. Only the input sha
 
 | | |
 | --- | --- |
-| **Public releases** | Formnaro 0.157.0-r2 for Windows x64 · Linux Build 12 pre-release · Android 0.6.0-r4 (see update note above) |
+| **Public releases** | Formnaro 0.158.1-r1 for Windows x64 · Linux Build 12 pre-release · Android 0.7.0 (see update note above) |
 | **Installation** | None. Portable ZIP for Windows or portable `.tar.gz` for Linux. |
 | **Internet** | Not needed for modelling; only for optional cloud AI |
 | **Price** | Free and open source (MIT), no account |
@@ -172,11 +184,13 @@ Some detailed reference material is available in German.
 | Development | [Build instructions](docs/BUILD.md) · [Architecture](docs/ARCHITECTURE.md) · [Contributing](CONTRIBUTING.md) |
 
 <!-- formnaro-development-status:start -->
-## What's new in 0.157.0-r2
+## What's new in Windows 0.158.1-r1
 
-This release adds STEP assembly exchange, a simplified CAD view and portable AI setup. It also improves FNPACK loading and protects joint references when regrouping parts.
+- Rectangle selection and large assembly updates reuse previously computed data.
+- **Arrange views** positions the three standard views before dimensioning and adjusts the sheet scale when needed. Automatic dimensioning reports insufficient space.
+- Fixes cover sketch editing, mesh inspection and window shutdown.
 
-[Release notes](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.0-r2) · [Source tag](https://github.com/andyy909/Formnaro-cad/tree/v0.157.0-r2) · [Releases and verification](docs/AKTUELLER-STAND.md)
+[Release notes](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.158.1-r1) · [Source tag](https://github.com/andyy909/Formnaro-cad/tree/v0.158.1-r1) · [Releases and verification](docs/AKTUELLER-STAND.md) · [Previous release r5](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.1-r5)
 
 <!-- formnaro-development-status:end -->
 

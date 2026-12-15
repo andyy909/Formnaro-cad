@@ -27,8 +27,8 @@ const detail = {
     'Anordnen → Absetzen',
   ],
   fit: [
-    'Nur die Ansicht so zoomen, dass die sichtbaren Teile gut im Fenster liegen. Einpassen verändert keine Modellkoordinaten und ersetzt weder Zur Mitte noch Ausrichten.',
-    'Sichtbare Geometrie; keine Auswahl erforderlich.',
+    'Die ausgewählten Teile groß im Ansichtsfenster zeigen. Ohne Auswahl passt der Befehl alle sichtbaren Teile ein.',
+    'Sichtbare Geometrie, optional eine Teileauswahl.',
     'Ansicht & Prüfen → Einpassen',
   ],
   sketch: [

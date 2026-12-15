@@ -24,3 +24,23 @@ test('Real geometry changes clear stale report and overlays; pose/style and inhe
 test('Hidden/deleted source and changed object selection remove ephemeral diagnostic marks',async()=>{for(const change of [h=>{h.node.hidden=true;},h=>{h.project.nodes=[];},h=>{h.select([]);h.ui.selectionChanged();}]){const h=harness();await h.ui.open();change(h);await h.ui.sync();assert.equal(h.ui.state(),null);assert.equal(h.overlay,null);h.ui.dispose();}});
 test('Invalid threshold preserves the previous report; explicit zero recalculates without changing geometry',async()=>{const h=harness(),before=structuredClone(h.node.mesh);await h.ui.open();const result=h.ui.state().result;h.controls.get('mesh-inspector-threshold').value='-1';assert.equal(await h.ui.calculate(),false);assert.deepEqual(h.ui.state().result,result);h.controls.get('mesh-inspector-threshold').value='0';await h.ui.calculate();assert.equal(h.ui.state().result.smallTriangleLimit,0);assert.deepEqual(h.node.mesh,before);h.ui.dispose();});
 test('Finding navigation uses current world points, wraps safely, and depth visibility remains opt-in',async()=>{const h=harness();await h.ui.open();h.controls.get('mesh-inspector-focus-kind').value='boundary';h.ui.focus(0);assert.equal(h.focus.length,2);h.ui.focus(-1);assert.equal(h.ui.state().focusIndex,2);assert.equal(h.options.through,false);h.controls.get('mesh-inspector-through').checked=true;h.controls.get('mesh-inspector-through').onchange();assert.equal(h.options.through,true);h.ui.dispose();});
+
+test('Switching to defect groups focuses the first group, then next and previous',async()=>{
+ const h=harness();
+ h.node.mesh={verts:[0,0,0,10,0,0,0,10,0,50,0,0,60,0,0,50,10,0],triangles:[0,1,2,3,4,5]};
+ try{
+  await h.ui.open();
+  assert.equal(h.ui.state().result.defectGroups.length,2);
+  const kind=h.controls.get('mesh-inspector-focus-kind');
+  kind.value='defectGroup';
+  kind.onchange();
+  assert.equal(h.options.activeGroupIndex,0);
+  assert.ok(h.focus.every(p=>p[0]<20));
+  h.controls.get('mesh-inspector-next').onclick();
+  assert.equal(h.options.activeGroupIndex,1);
+  assert.ok(h.focus.every(p=>p[0]>=50));
+  h.controls.get('mesh-inspector-previous').onclick();
+  assert.equal(h.options.activeGroupIndex,0);
+  assert.ok(h.focus.every(p=>p[0]<20));
+ }finally{h.ui.dispose();}
+});

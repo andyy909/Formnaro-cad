@@ -1025,11 +1025,16 @@ export function createCadSketchUI({
         alignmentSource = undefined;
         if (result.sketch.version >= 3) {
           const anchor = movementAnchor(source);
-          if (!(await constraintsUI.solve({ draft: result.sketch }))) {
+          const expected = draftView.read(result.sketch);
+          const accepted = await constraintsUI.solve({
+            draft: result.sketch,
+            validate: (solved) => assertSketchScaleMaintained(expected, draftView.read(solved)),
+          });
+          if (!accepted) {
             alignHint.textContent = t('Ausrichtung passt nicht zu den vorhandenen Skizzenbedingungen.');
             return;
           }
-          if (state === s && tool === 'align') finishSolvedMovement(anchor);
+          if (state === s && tool === 'align') finishMoveReadout(movementDelta(anchor, result.delta));
         } else {
           s.sketch = result.sketch;
           fields();

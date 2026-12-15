@@ -146,21 +146,50 @@ export function cadColorPartsNative(oc, node, { display = false, regionCache } =
             sources.map(({ source, matrix }) => [source.brep.data, matrix]),
           ])
         : null,
-      cached = key && regionCache.get(key);
-    if (cached) {
-      for (const region of cached)
+      cached = key && (regionCache.get(key) ?? (display ? regionCache.get('display:' + key) : undefined));
+    function restoreRegions(records) {
+      for (const region of records)
         output.push({
           shape: readCadBrep(oc, region.brep),
           displayBrep: region.brep,
           ...(region.sourceIndex < 0 ? rootStyle : sources[region.sourceIndex].style),
         });
+    }
+    if (cached) {
+      restoreRegions(cached);
       return output;
     }
     remainder = placed(oc, node);
-    const regions = [];
+    // Moving a source may leave exactly the same material after it has
+    // been subtracted. Only the display can resume from such a remainder.
+    // Probe at most three times and charge the entries to the existing LRU.
+    const regions = [],
+      checkpoints = [],
+      stride = Math.max(4, Math.ceil(sources.length / 4));
+    let reused;
+    function rememberRegions(cacheKey, records) {
+      const bytes = new TextEncoder().encode(cacheKey).length + records.reduce((sum, r) => sum + r.brep.length * 2 + 32, 0);
+      regionCache.set(cacheKey, records, Math.max(1, bytes));
+    }
     for (let sourceIndex = 0; sourceIndex < sources.length; sourceIndex++) {
       const { source, matrix, style } = sources[sourceIndex];
       if (!remainder) break;
+      if (display && regionCache && sourceIndex > 0 && sourceIndex % stride === 0 && sources.length - sourceIndex >= 4) {
+        // The entire triangulation-free native remainder, exact transforms,
+        // source order and any analytic sketch input must agree. Style is
+        // resolved anew, never taken from an earlier assembly.
+        const tailKey = JSON.stringify([
+          'display-remainder',
+          sourceIndex,
+          writeCadBrep(oc, remainder),
+          sources.slice(sourceIndex).map(({ source, matrix }) => [
+            source.brep.data, matrix, source.source === 'native' && source.recipe?.type === 'sketch' ? source.recipe : null,
+          ]),
+        ]);
+        reused = regionCache.get(tailKey);
+        if (reused) break;
+        checkpoints.push({ tailKey, start: regions.length });
+      }
       let body, part, next;
       try {
         body = placed(oc, source, matrix);
@@ -179,18 +208,26 @@ export function cadColorPartsNative(oc, node, { display = false, regionCache } =
         body?.delete();
       }
     }
-    if (remainder) {
+    if (remainder && !reused) {
       output.push({ shape: remainder, ...rootStyle });
       regions.push({ shape: remainder, sourceIndex: -1 });
       remainder = null;
     }
     if (regionCache) {
-      const records = regions.map(({ shape, sourceIndex }) => ({ brep: writeCadBrep(oc, shape), sourceIndex })),
-        bytes = new TextEncoder().encode(key).length + records.reduce((sum, r) => sum + r.brep.length * 2 + 32, 0);
-      regionCache.set(key, records, Math.max(1, bytes));
+      const records = regions.map(({ shape, sourceIndex }) => ({ brep: writeCadBrep(oc, shape), sourceIndex }));
       output.forEach((part, index) => {
         part.displayBrep = records[index].brep;
       });
+      if (reused) {
+        restoreRegions(reused);
+        // Keep the entire display partition for Undo or a later quality change,
+        // even after its triangulation has left the separate mesh cache.
+        rememberRegions('display:' + key, records.concat(reused));
+      } else {
+        for (const { tailKey, start } of checkpoints) rememberRegions(tailKey, records.slice(start));
+        // Production export may reuse only a complete native partition.
+        rememberRegions(key, records);
+      }
     }
     return output;
   } catch (error) {

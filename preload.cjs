@@ -36,6 +36,7 @@ contextBridge.exposeInMainWorld('offlinecadDesktop',{
  ...(!process.argv.includes('--formnaro-practice')?{tabletAddresses:()=>invoke('cad-tablet:addresses'),
   tabletFaceSketchRecipients:()=>invoke('cad-tablet:faceSketchRecipients'),
   queueTabletFaceSketch:value=>invoke('cad-tablet:queueFaceSketch',value),
+  queueTabletFaceSketches:value=>invoke('cad-tablet:queueFaceSketches',value),
   tabletKnown:()=>invoke('cad-tablet:known'),revokeTablet:value=>invoke('cad-tablet:revoke',value),
   beginTabletTransfer:value=>invoke('cad-tablet:begin',value),copyTabletTransferCode:()=>invoke('cad-tablet:copy'),
   stopTabletTransfer:()=>invoke('cad-tablet:stop'),openTabletInbox:()=>invoke('cad-tablet:inbox')}:{}),

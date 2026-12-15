@@ -34,6 +34,7 @@ import { buildMeshSelectionTopology, meshSelectionGeometryDigest, queryMeshSelec
 import { OUTER_SKIN_BUDGET_MM, OUTER_SKIN_METHOD, evaluateOuterSkin } from './mesh-outer-skin.js';
 import { meshProtectionRegions } from './mesh-protection.js';
 import { inspectMeshTopology } from './mesh-inspector.js';
+import { unionStlExportMeshes } from './cad-stl-export-union.js';
 import * as THREE from 'three';
 import {
   setKernel,
@@ -2414,12 +2415,37 @@ export function createMeshEngineAdapter({ kernel } = {}) {
     draft.nodes.splice(insertion, 0, ...outputs);
     return { project: cadProjectSnapshot(draft), selectedIds: outputs.map((n) => n.id), report };
   }
+  function exportStlUnion(request) {
+    const { parts } = request ?? {};
+    if (!Array.isArray(parts) || parts.length < 2)
+      throw Error('Die STL-Druckvereinigung benötigt mindestens zwei Netzteile.');
+    for (let i = 0; i < parts.length; i++) {
+      const part = parts[i];
+      if (!part || typeof part !== 'object')
+        throw Error(`Netzteil ${i}: Objekt mit id, name und mesh erforderlich.`);
+      if (!part.mesh || typeof part.mesh !== 'object')
+        throw Error(`Netzteil ${part.id ?? i}: mesh erforderlich.`);
+      const { vertices, triangles } = part.mesh;
+      if (!Array.isArray(vertices) || vertices.length % 3 !== 0 || vertices.length < 9)
+        throw Error(`Netzteil ${part.id ?? i}: vertices muss ein Array mit 3n endlichen Koordinaten enthalten.`);
+      if (!Array.isArray(triangles) || triangles.length % 3 !== 0 || triangles.length < 3)
+        throw Error(`Netzteil ${part.id ?? i}: triangles muss ein Array mit 3n Indizes enthalten.`);
+      if (!vertices.every((value) => Number.isFinite(value)))
+        throw Error(`Netzteil ${part.id ?? i}: alle Koordinaten müssen endliche Zahlen in Millimetern sein.`);
+      const vertexCount = vertices.length / 3;
+      if (!triangles.every((index) => Number.isInteger(index) && index >= 0 && index < vertexCount))
+        throw Error(`Netzteil ${part.id ?? i}: alle Triangle-Indizes müssen nullbasiert und im Vertexbereich liegen.`);
+    }
+    return { mesh: unionStlExportMeshes(kernel, parts) };
+  }
+
   return {
     importLegacy,
     inspectSolid,
     analyzeEdges,
     toolsQuery,
     edit,
+    exportStlUnion,
     verifyProject: (project) => cadProjectSnapshot(project),
   };
 }

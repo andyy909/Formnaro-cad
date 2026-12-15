@@ -4,6 +4,7 @@ import {
   cadDrawingDimension,
   cadDrawingBalloon,
   cadDrawingPaperSize,
+  cadDrawingPartsListSize,
   cadDrawingId,
   cadDrawingViewScale,
   CAD_DRAWING_LIMITS,
@@ -98,6 +99,44 @@ function boundsWitnesses(curves) {
   }
   return result;
 }
+// Positive rational Bézier curves stay in the convex hull of their poles.
+// Only analytic curves may supply the actual points of a dimension.
+function withinAnalyticBounds(curve, bounds) {
+  return (
+    curve.kind === 'bezier' &&
+    bounds &&
+    curve.poles.every(
+      ([x, y]) => x >= bounds.minX.value && x <= bounds.maxX.value && y >= bounds.minY.value && y <= bounds.maxY.value,
+    )
+  );
+}
+const arcBounds = (arc) => cadDrawingCurveBounds({ ...arc, kind: 'arc' });
+
+// Extension lines may share a datum. Avoid crossing existing dimensions
+// with optional detail leaders, especially on dense assemblies.
+function crossesLine([a, b], [c, d]) {
+  const side = (a, b, p) => (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]);
+  return side(a, b, c) * side(a, b, d) < -EPS && side(c, d, a) * side(c, d, b) < -EPS;
+}
+
+function labelTouchesMeasure(kind, p, geometry) {
+  if (kind === 'length') {
+    // Orthogonal projection of the label must land on the finite dimension line.
+    const [a, b] = geometry.lines[2],
+      dot = (a, b) => (p[0] - a[0]) * (b[0] - a[0]) + (p[1] - a[1]) * (b[1] - a[1]);
+    return dot(a, b) >= -EPS && dot(b, a) >= -EPS;
+  }
+  if (kind !== 'angle') return true;
+  const arc = geometry.arcs[0];
+  if (!arc) return false;
+  const [x, y] = p.map((v, k) => v - arc.center[k]),
+    delta = Math.atan2(y, x) - arc.startAngle,
+    turn = Math.atan2(Math.sin(delta), Math.cos(delta)),
+    span = arc.endAngle - arc.startAngle;
+  return (
+    Math.abs(Math.hypot(x, y) - arc.radius) <= 1 && turn * Math.sign(span) >= 0 && Math.abs(turn) <= Math.abs(span)
+  );
+}
 function attach(view, a) {
   a.sourceSignatures = clone(view.projection.sourceSignatures);
   const curves = a.curveIds.map((id) => view.projection.curves.find((c) => c.id === id));
@@ -131,23 +170,26 @@ export function autoDimensionCadDrawing(
     else report.limited++;
   };
   // Two passes give overall dimensions and diameters precedence over detail.
+  const isAnalytic = (c) => ['line', 'circle', 'arc', 'ellipse'].includes(c.kind);
   const contexts = sheet.views.map((view) => {
     const visible = view.projection.curves.filter((c) => !c.hidden),
-      analytic = visible.filter((c) => ['line', 'circle', 'arc', 'ellipse'].includes(c.kind)),
-      complete = analytic.length === visible.length,
-      extrema = analytic.length ? boundsWitnesses(analytic) : null;
+      analytic = visible.filter(isAnalytic),
+      extrema = analytic.length ? boundsWitnesses(analytic) : null,
+      complete = visible.every((c) => isAnalytic(c) || withinAnalyticBounds(c, extrema));
     if (!complete) {
       report.unsupportedViews++;
-      warnings.add('Ansichten mit Spline-Konturen erhalten keine automatischen Gesamt- oder Positionsmaße.');
+      warnings.add('Bei ungesicherten Kurvenextrema entfallen automatische Gesamt- und Positionsmaße.');
     }
-    return { view, visible, analytic, complete, extrema };
+    return { view, analytic, complete, extrema, onlyAnalytic: visible.length === analytic.length };
   });
-  for (const { view, analytic, complete, extrema } of contexts) {
+  for (const { view, analytic, complete, extrema, onlyAnalytic } of contexts) {
     if (complete && extrema) {
-      const concentric = analytic.every(
-        (c) =>
-          c.kind === 'circle' && near(c.center[0], analytic[0].center[0]) && near(c.center[1], analytic[0].center[1]),
-      );
+      const concentric =
+        onlyAnalytic &&
+        analytic.every(
+          (c) =>
+            c.kind === 'circle' && near(c.center[0], analytic[0].center[0]) && near(c.center[1], analytic[0].center[1]),
+        );
       if (!concentric)
         for (const [axis, lo, hi] of [
           ['x', 'minX', 'maxX'],
@@ -201,6 +243,11 @@ export function autoDimensionCadDrawing(
   const [width, height] = cadDrawingPaperSize(sheet),
     obstacles = sheet.views.map((v) => viewBox(sheet, v));
   obstacles.push({ min: [width - 10 - Math.min(180, width - 20), height - 40], max: [width - 10, height - 10] });
+  if (sheet.partsList) {
+    const [w, h] = cadDrawingPartsListSize(sheet.partsList),
+      [x, y] = sheet.partsList.position;
+    obstacles.push({ min: [x, y - h], max: [x + w, y] });
+  }
   const occupied = sheet.annotations.map((a) => {
       try {
         const text =
@@ -222,7 +269,13 @@ export function autoDimensionCadDrawing(
       ...sheet.views.flatMap((v) => v.sourceIds),
     ]);
   const viewById = new Map(sheet.views.map((v) => [v.id, v]));
-  const segments = sheet.annotations.flatMap((a) => cadDrawingAnnotationGeometry(sheet, a).lines);
+  const segments = [];
+  function reserve(geometry) {
+    segments.push(...geometry.lines);
+    occupied.push(...geometry.arcs.map(arcBounds));
+  }
+  for (const a of sheet.annotations) reserve(cadDrawingAnnotationGeometry(sheet, a));
+  const inside = ([x, y]) => x >= 11 && x <= width - 11 && y >= 11 && y <= height - 11;
   for (const candidate of candidates) {
     const view = viewById.get(candidate.viewId),
       a = { ...candidate, position: [0, 0] },
@@ -279,7 +332,24 @@ export function autoDimensionCadDrawing(
         for (const y of [mid[1], mid[1] + lane * 7, mid[1] - lane * 7])
           positions.push([bounds.max[0] + 8 + labelWidth / 2, y], [bounds.min[0] - 8 - labelWidth / 2, y]);
     }
+    if (!axis) {
+      const center = paper(sheet, view, measured.points[0]);
+      for (const shift of [0, 7, -7, 14, -14, 21, -21])
+        if (center[0] + shift >= bounds.min[0] && center[0] + shift <= bounds.max[0])
+          positions.push([center[0] + shift, bounds.min[1] - 8], [center[0] + shift, bounds.max[1] + 8]);
+      // Prefer side labels when distances are comparable to leave space for
+      // horizontal coordinates above and below the part.
+      const cost = (p) =>
+        Math.hypot(p[0] - center[0], p[1] - center[1]) +
+        (p[0] >= bounds.min[0] && p[0] <= bounds.max[0] ? labelWidth : 0);
+      positions.sort((p, q) => cost(p) - cost(q));
+    } else if (a.kind === 'length') {
+      const cost = (p) => Math.hypot(p[0] - mid[0], p[1] - mid[1]);
+      positions.sort((p, q) => cost(p) - cost(q));
+    }
     const barriers = obstacles.filter((_, i) => i >= sheet.views.length || sheet.views[i].id !== view.id);
+    const blocked = [...occupied, ...barriers];
+    const detail = ['angle', 'radius', 'length'].includes(a.kind);
     const position = positions.find((p) => {
       const box = textBox(measured.text, p);
       if (
@@ -290,7 +360,24 @@ export function autoDimensionCadDrawing(
       )
         return false;
       const geometry = cadDrawingAnnotationGeometry(sheet, { ...a, position: p });
-      return !geometry.lines.some((line) => [...occupied, ...barriers].some((box) => crossesBox(line, box)));
+      return (
+        labelTouchesMeasure(a.kind, p, geometry) &&
+        geometry.lines.every(
+          (line) =>
+            line.every(inside) &&
+            !blocked.some((box) => crossesBox(line, box)) &&
+            (!detail || !segments.some((other) => crossesLine(line, other))),
+        ) &&
+        geometry.arcs
+          .map(arcBounds)
+          .every(
+            (arc) =>
+              inside(arc.min) &&
+              inside(arc.max) &&
+              !blocked.some((box) => overlaps(arc, box)) &&
+              !segments.some((line) => crossesBox(line, arc)),
+          )
+      );
     });
     if (!position) {
       report.noSpace++;
@@ -304,7 +391,7 @@ export function autoDimensionCadDrawing(
     attach(view, a);
     sheet.annotations.push(a);
     occupied.push(textBox(measured.text, position));
-    segments.push(...cadDrawingAnnotationGeometry(sheet, a).lines);
+    reserve(cadDrawingAnnotationGeometry(sheet, a));
     report.added++;
   }
   if (report.noSpace)

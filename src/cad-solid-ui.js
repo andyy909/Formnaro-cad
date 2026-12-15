@@ -193,7 +193,7 @@ export function createCadSolidUI({
     }
     popup.append(
       button(word('Einpassen · F', 'Zoom to fit · F'), () => {
-        view.fit();
+        view.fitSelection();
         closePopup();
       }),
     );
@@ -608,7 +608,7 @@ export function createCadSolidUI({
     event.preventDefault();
     event.stopImmediatePropagation();
     if (action.view) view.setView(action.view);
-    else if (action.fit) view.fit();
+    else if (action.fit) view.fitSelection();
     else if (action.orientation) orientation();
     else if (action.shortcuts) shortcutBar();
   }

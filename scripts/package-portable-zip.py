@@ -37,6 +37,9 @@ for file in sorted(runtime.rglob('*')):
     if not file.is_file():
         continue
     relative = file.relative_to(runtime)
+    # OrcaSlicer is installed on demand and keeps a personal profile here.
+    if relative.as_posix().lower().startswith('tools/orca-slicer/'):
+        continue
     parts = {p.lower() for p in relative.parts}
     # License provenance can include upstream src/Tests directory names. These
     # are license notices, not bundled application source/test trees.

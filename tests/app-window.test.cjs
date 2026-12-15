@@ -125,3 +125,29 @@ test('Vor dem Installierer gebundener Recovery-Reload bleibt der ursprüngliche 
  win.reload();assert.equal(win.contents.flushes.length,1);win.contents.flushes[0].resolve(true);await settle();
  assert.equal(win.originalReloads,2);
 });
+
+test('Window services share one close listener, preserving order and window isolation',()=>{
+ const {onWindowClosed}=require('../backend/app-window.cjs');
+ const first=new EventEmitter(),second=new EventEmitter(),calls=[];
+ for(let i=0;i<16;i++)onWindowClosed(first,()=>calls.push(i));
+ onWindowClosed(second,()=>calls.push('second'));
+ assert.equal(first.listenerCount('closed'),1);
+ assert.equal(first.getMaxListeners(),EventEmitter.defaultMaxListeners);
+ second.emit('closed');first.emit('closed');first.emit('closed');
+ assert.deepEqual(calls,['second',...Array.from({length:16},(_,i)=>i)]);
+ assert.equal(first.listenerCount('closed'),0);
+});
+
+test('Failed cleanup cannot interrupt other services or produce an unhandled rejection',async t=>{
+ const {onWindowClosed}=require('../backend/app-window.cjs');
+ const win=new EventEmitter(),messages=[];
+ t.mock.method(console,'error',(_prefix,err)=>messages.push(err.message));
+ let done=0;
+ onWindowClosed(win,()=>{throw Error('sync');});
+ onWindowClosed(win,async()=>{throw Error('async');});
+ onWindowClosed(win,()=>done++);
+ win.emit('closed');
+ await settle();
+ assert.equal(done,1);
+ assert.deepEqual(messages,['sync','async']);
+});

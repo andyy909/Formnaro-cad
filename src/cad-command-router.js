@@ -41,7 +41,7 @@ import {
   reparentCadProjectParameterReferences,
 } from './cad-project-parameters-references.js';
 import { Euler, Matrix4, Quaternion, Vector3 } from 'three';
-import { cadProjectSnapshot, cadProjectRevision, validateAffineMatrix } from './cad-project.js';
+import { cadProjectSnapshot, cadProjectRevision, isCadProjectReadView, validateAffineMatrix } from './cad-project.js';
 import {
   cadIdentity,
   cadPoint,
@@ -61,6 +61,7 @@ import { readStlReconstructionMesh } from './cad-stl-input.js';
 import { cadSketchRecipe } from './cad-sketch.js';
 import { validateCadModelingOperation } from './cad-modeling-data.js';
 import { cadSourceGeometryDigest } from './cad-geometry-digest.js';
+import { adoptCadExchangePackage } from './cad-exchange-package-adopt.js';
 import {
   assertCadContourTargetChanges,
   copyCadContourLinks,
@@ -1582,6 +1583,45 @@ export function createCadCommandRouter({
         fields(operation, ['kind', 'bytes', 'options']);
         service.stepAssembly(project, operation.bytes, operation.options);
         break;
+      case 'importExchangePackage': {
+        // One checked package becomes one project tree on the private draft.
+        // The F7 reader validates archive, manifest, digest and STEP aliases;
+        // importStepProject maps that same checked tree into the project and
+        // keeps existing definitions. The F8 report travels back unchanged and
+        // never repeats project nodes, folders or BRep bytes.
+        fields(operation, ['kind', 'bytes', 'options']);
+        if (!(operation.bytes instanceof Uint8Array) || !operation.bytes.length)
+          fail('INVALID_COMMAND', 'Ein nicht leeres CAD-Austauschpaket erforderlich.');
+        if (operation.options !== undefined) {
+          const options = operation.options;
+          if (
+            !options ||
+            typeof options !== 'object' ||
+            Array.isArray(options) ||
+            Object.keys(options).some((key) => key !== 'name') ||
+            (options.name !== undefined &&
+              (typeof options.name !== 'string' ||
+                !options.name.trim() ||
+                options.name.length > 200 ||
+                /[\u0000-\u001f\u007f]/.test(options.name)))
+          )
+            fail('INVALID_COMMAND', 'Ungültige CAD-Austauschimportoptionen.');
+        }
+        if (cadProjectRevision(project) !== cadProjectRevision(baseline))
+          fail('UNCONFIRMED_PROJECT', 'Die Paketübernahme benötigt den bestätigten Modellstand.');
+        const { report } = await adoptCadExchangePackage(oc, project, {
+          bytes: operation.bytes,
+          name: operation.options?.name,
+          layerId: project.activeLayerId,
+          folderId: project.activeFolderId,
+        });
+        return {
+          project: await service.rebuild(project, { baseline, progress }),
+          report,
+          changes: [{ op: 'importExchangePackage', label: 'CAD-Austauschpaket übernehmen' }],
+          warnings: [],
+        };
+      }
       case 'freecadImportStep': {
         fields(operation, ['kind', 'bytes', 'options']);
         if (cadProjectRevision(project) !== cadProjectRevision(baseline))
@@ -2091,7 +2131,7 @@ export function createCadCommandRouter({
     return { project: rebuilt };
   }
   function scene(input, selection = [], rootIds = null) {
-    const project = cadProjectSnapshot(input),
+    const project = isCadProjectReadView(input) ? input : cadProjectSnapshot(input),
       objects = [];
     function visit(node, parentWorld, rootId, path, inherited) {
       const world = multiplyCadMatrices(parentWorld, node.transform),

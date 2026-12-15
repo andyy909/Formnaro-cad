@@ -188,6 +188,223 @@ def _components(mesh):
     return [mesh.submesh([indices], append=True, repair=False) for indices in groups]
 
 
+def _component_count(mesh):
+    """Count edge-connected face groups without copying submeshes."""
+    edge_ids = mesh.edges_unique_inverse
+    owners = np.repeat(np.arange(len(mesh.faces)), 3)
+    order = np.argsort(edge_ids, kind="stable")
+    same = edge_ids[order[1:]] == edge_ids[order[:-1]]
+    connections = np.column_stack((owners[order[:-1]][same], owners[order[1:]][same]))
+    groups = trimesh.graph.connected_components(connections, nodes=np.arange(len(mesh.faces)))
+    return len(groups)
+
+
+def _boundary_loop_info(mesh):
+    """Boundary loops with edge count and enclosed area where that is defined.
+
+    The seam repair may only remove zero-area collinear cycles. Genuine
+    openings keep their enclosed area even when their boundary is subdivided.
+    A branch or otherwise non-simple boundary component gets ``area_mm2=None``
+    and is treated conservatively by :func:`verify_seam_intermediate`.
+    """
+    counts = np.bincount(mesh.edges_unique_inverse, minlength=len(mesh.edges_unique))
+    boundary = mesh.edges_unique[counts == 1]
+    adjacency = {}
+    for first, second in boundary:
+        adjacency.setdefault(int(first), set()).add(int(second))
+        adjacency.setdefault(int(second), set()).add(int(first))
+    seen = set()
+    loops = []
+    for start in sorted(adjacency):
+        if start in seen:
+            continue
+        component = []
+        todo = [start]
+        seen.add(start)
+        while todo:
+            vertex = todo.pop()
+            component.append(vertex)
+            for other in adjacency[vertex]:
+                if other not in seen:
+                    seen.add(other)
+                    todo.append(other)
+        edge_count = sum(len(adjacency[vertex]) for vertex in component) // 2
+        ordered = _ordered_boundary_cycle(component, adjacency)
+        area = None
+        if ordered is not None and len(ordered) >= 3:
+            points = np.asarray(mesh.vertices)[ordered]
+            vector = np.cross(points, np.roll(points, -1, axis=0)).sum(axis=0)
+            area = float(np.linalg.norm(vector) / 2.0)
+        loops.append({"vertices": len(component), "boundary_edges": int(edge_count),
+                      "area_mm2": area, "simple": ordered is not None})
+    return loops
+
+
+def _ordered_boundary_cycle(component, adjacency):
+    """Order a simple degree-two boundary component, else return ``None``."""
+    if len(component) < 3 or any(len(adjacency[vertex]) != 2 for vertex in component):
+        return None
+    start = min(component)
+    ordered = [start]
+    previous, current = start, min(adjacency[start])
+    while current != start:
+        if current in ordered or len(ordered) > len(component):
+            return None
+        ordered.append(current)
+        following = next(other for other in adjacency[current] if other != previous)
+        previous, current = current, following
+    return ordered if len(ordered) == len(component) else None
+
+
+def verify_seam_intermediate(reference, candidate, *, seam_splits=None):
+    """Prove that *candidate* is only an exact seam subdivision of *reference*.
+
+    The check is local: it never requires the mesh to be closed. A partial
+    result is usable as an internal working copy only when it moves no point,
+    adds no surface, keeps every edge-connected body and measurably reduces
+    open boundary without removing a genuine opening. The original reference
+    remains the geometric contract; the candidate is never admitted here.
+    """
+    if (not isinstance(reference, trimesh.Trimesh) or not len(reference.faces)
+            or not isinstance(candidate, trimesh.Trimesh) or not len(candidate.faces)
+            or not np.isfinite(reference.vertices).all()
+            or not np.isfinite(candidate.vertices).all()):
+        raise RepairError("Für die Nahtprüfung sind zwei verwendbare Dreiecksnetze erforderlich.")
+    before_coordinates = np.unique(np.asarray(reference.vertices, dtype=np.float64), axis=0)
+    after_coordinates = np.unique(np.asarray(candidate.vertices, dtype=np.float64), axis=0)
+    coordinates_unchanged = bool(
+        before_coordinates.shape == after_coordinates.shape
+        and np.array_equal(before_coordinates, after_coordinates))
+    bounds_unchanged = bool(np.array_equal(np.asarray(reference.bounds),
+                                           np.asarray(candidate.bounds)))
+    area_before = float(reference.area)
+    area_after = float(candidate.area)
+    area_change = area_after - area_before
+    area_tolerance = 1e-9 * max(1.0, abs(area_before), abs(area_after))
+    new_surface_added = bool(abs(area_change) > area_tolerance)
+    components_before = _component_count(reference)
+    components_after = _component_count(candidate)
+    components_unchanged = bool(components_after == components_before)
+    counts_before = np.bincount(reference.edges_unique_inverse,
+                                minlength=len(reference.edges_unique))
+    counts_after = np.bincount(candidate.edges_unique_inverse,
+                               minlength=len(candidate.edges_unique))
+    boundary_before = int(np.count_nonzero(counts_before == 1))
+    boundary_after = int(np.count_nonzero(counts_after == 1))
+    nonmanifold_before = int(np.count_nonzero(counts_before > 2))
+    nonmanifold_after = int(np.count_nonzero(counts_after > 2))
+    loops_before = _boundary_loop_info(reference)
+    loops_after = _boundary_loop_info(candidate)
+
+    def genuine(loops):
+        return [loop for loop in loops if loop["area_mm2"] is None or loop["area_mm2"] > 1e-9]
+
+    genuine_before = genuine(loops_before)
+    genuine_after = genuine(loops_after)
+    genuine_openings_preserved = bool(
+        len(genuine_after) == len(genuine_before)
+        and all(not loop["simple"] for loop in genuine_after) ==
+        all(not loop["simple"] for loop in genuine_before))
+    area_before_openings = sum(loop["area_mm2"] or 0.0 for loop in genuine_before)
+    area_after_openings = sum(loop["area_mm2"] or 0.0 for loop in genuine_after)
+    opening_area_tolerance = 1e-9 * max(1.0, area_before_openings, area_after_openings)
+    openings_area_preserved = bool(
+        abs(area_after_openings - area_before_openings) <= opening_area_tolerance)
+    boundary_length_before = float(np.linalg.norm(
+        reference.vertices[reference.edges_unique[counts_before == 1][:, 0]]
+        - reference.vertices[reference.edges_unique[counts_before == 1][:, 1]], axis=1).sum())
+    boundary_length_after = float(np.linalg.norm(
+        candidate.vertices[candidate.edges_unique[counts_after == 1][:, 0]]
+        - candidate.vertices[candidate.edges_unique[counts_after == 1][:, 1]], axis=1).sum())
+    boundary_reduced = bool(boundary_after < boundary_before
+                            and boundary_length_after < boundary_length_before)
+    local_topology_improved = bool(boundary_reduced and nonmanifold_after <= nonmanifold_before)
+    triangles_added = int(len(candidate.faces) - len(reference.faces))
+    split_count_matches = (True if seam_splits is None
+                           else bool(triangles_added == int(seam_splits)))
+
+    failures = []
+    if not coordinates_unchanged or not bounds_unchanged:
+        failures.append("Punkte oder Begrenzung wurden verschoben")
+    if new_surface_added:
+        failures.append("neue Oberfläche wurde eingezogen")
+    if not components_unchanged:
+        failures.append("getrennte Körper wurden verbunden oder verloren")
+    if not (boundary_reduced and nonmanifold_after <= nonmanifold_before):
+        failures.append("die lokale Topologie wurde nicht messbar verbessert")
+    if not (genuine_openings_preserved and openings_area_preserved):
+        failures.append("eine echte Öffnung wurde verändert oder geschlossen")
+    if triangles_added <= 0 or not split_count_matches:
+        failures.append("die Zahl der geteilten Dreiecke passt nicht zur Nahtkorrektur")
+    if failures:
+        raise RepairError("Die Nahtkorrektur ist nicht als Zwischenstand verwendbar: "
+                          + "; ".join(failures) + ".")
+
+    return {
+        "method": "local.split_collinear_seams_intermediate",
+        "checked_against": "original",
+        "seam_splits": (int(seam_splits) if seam_splits is not None else triangles_added),
+        "triangles_added": triangles_added,
+        "coordinates_unchanged": coordinates_unchanged,
+        "bounds_unchanged": bounds_unchanged,
+        "surface_area_before_mm2": area_before,
+        "surface_area_after_mm2": area_after,
+        "surface_area_change_mm2": area_change,
+        "new_surface_added": new_surface_added,
+        "components_before": components_before,
+        "components_after": components_after,
+        "components_unchanged": components_unchanged,
+        "boundary_edges_before": boundary_before,
+        "boundary_edges_after": boundary_after,
+        "boundary_edges_reduced": boundary_before - boundary_after,
+        "boundary_length_before_mm": boundary_length_before,
+        "boundary_length_after_mm": boundary_length_after,
+        "nonmanifold_edges_before": nonmanifold_before,
+        "nonmanifold_edges_after": nonmanifold_after,
+        "genuine_openings_before": len(genuine_before),
+        "genuine_openings_after": len(genuine_after),
+        "genuine_openings_area_before_mm2": area_before_openings,
+        "genuine_openings_area_after_mm2": area_after_openings,
+        "genuine_openings_preserved": genuine_openings_preserved,
+        "local_topology_improved": local_topology_improved,
+    }
+
+
+def _repair_error(message, report):
+    """Attach the internal report so a refusal can still document the chain."""
+    error = RepairError(message)
+    error.report = report
+    return error
+
+
+def _closed_opening_count(mesh):
+    """Simple closed boundary loops with positive enclosed area.
+
+    Open boundary paths and branched artefacts are not openings. The rule is
+    used only to decide whether a backend closed a genuine opening beyond the
+    already proven exact seam correction.
+    """
+    return sum(1 for loop in _boundary_loop_info(mesh)
+               if loop["simple"] and loop["area_mm2"] is not None
+               and loop["area_mm2"] > 1e-9)
+
+
+def _handoff_target(handoff_attempts, backend_attempts, backend_methods):
+    """Name the existing step that actually receives the partial seam copy.
+
+    Orientation-only repair is tried first but it does not close a remaining
+    opening. Prefer an accepted backend, then the first matching backend that
+    was attempted, and only then the orientation step.
+    """
+    accepted = sorted(method for method in backend_methods
+                      if method.startswith("pymeshfix") or method.startswith("Windows"))
+    if accepted:
+        return accepted[0]
+    if backend_attempts:
+        return backend_attempts[0]
+    return handoff_attempts[0] if handoff_attempts else None
+
+
 def _topology(mesh):
     counts = np.bincount(mesh.edges_unique_inverse, minlength=len(mesh.edges_unique))
     vertex_links = manifold_vertex_links(mesh)
@@ -210,6 +427,20 @@ def _topology(mesh):
 def _closed(topology):
     return (topology["all_edges_have_two_faces"] and topology["watertight"]
             and topology["winding_consistent"] and topology["vertex_links_manifold"])
+
+
+def _remove_proven_inside_faces(part, budget_mm):
+    """Use the original triangles of the proven outer-skin reference."""
+    from .outer_skin import build_outer_skin_reference
+
+    built = build_outer_skin_reference(part, {"budget": budget_mm})
+    excluded = built["report"]["excluded_faces"]
+    if not excluded:
+        return None, 0
+    candidate = built["reference"]
+    candidate.remove_unreferenced_vertices()
+    candidate.fix_normals(multibody=True)
+    return candidate, excluded
 
 
 def _zero_deviation():
@@ -372,6 +603,12 @@ def repair_mesh(mesh, *, budget_mm, samples=6000):
     Intact disconnected solids are copied without MeshFix. Each damaged surface
     component is repaired separately, so a smaller genuine solid cannot be
     removed by the backend's largest-component policy.
+
+    An exact, locally proven seam subdivision is kept as ``working`` when a
+    different defect blocks the global admission. It is never returned as the
+    accepted repair; only the following existing step receives it internally.
+    The original mesh stays the geometric reference for the final mesh and the
+    STEP checks. A refusal carries the internal report as ``RepairError.report``.
     """
     if not math.isfinite(budget_mm) or budget_mm <= 0:
         raise RepairError("Das Reparaturbudget muss eine positive Zahl in mm sein.")
@@ -392,6 +629,7 @@ def repair_mesh(mesh, *, budget_mm, samples=6000):
         "after": dict(before),
         "preserved_closed_components": before["components"] if _closed(before) else 0,
         "component_operations": [],
+        "partial_repairs": [],
         "geometry_changed": False,
         "deviation": _zero_deviation(),
         "bounds_change_max_mm": 0.0,
@@ -407,63 +645,98 @@ def repair_mesh(mesh, *, budget_mm, samples=6000):
 
     # Formnaro's exact neighbor subdivision also works after degenerate STL
     # helper triangles have been removed. Try it before geometric backends.
+    # When another defect still blocks the global admission, the locally
+    # proven seam subdivision is retained only as an internal working copy and
+    # handed to the next existing repair step that matches the rest finding.
     from .seams import split_collinear_seams
+    working = original
+    seam_intermediate = None
     seamed, seam_count = (split_collinear_seams(original)
                          if before["boundary_edges"] else (None, 0))
     if seam_count:
         seamed.fix_normals(multibody=True)
         seamed, seam_fans = split_vertex_fans(seamed)
         try:
-            checked = validate_repair_candidate(original, seamed,
-                                                budget_mm=budget_mm, samples=samples)
+            local_seam = verify_seam_intermediate(original, seamed, seam_splits=seam_count)
         except RepairError as exc:
-            # A partially closed seam must never bypass full repair validation.
             report["local_seam_rejection"] = str(exc)
         else:
-            operations = [{"method": "local.split_collinear_seams",
-                           "split_neighbor_faces": seam_count,
-                           "seam_subdivisions": seam_count, "added_triangles": seam_count,
-                           "coordinates_moved": False, "new_surface_added": False}]
-            if seam_fans["added_vertices"]:
-                operations.append(_fan_summary(seam_fans))
-            admission = _admit(original, seamed, budget_mm, samples,
-                               adds_new_surface=False, deviation=checked["deviation"],
-                               outer_skin_result=checked["outer_skin"])
+            try:
+                checked = validate_repair_candidate(original, seamed,
+                                                    budget_mm=budget_mm, samples=samples)
+            except RepairError as exc:
+                # The seam part is exact and locally proven; another defect
+                # prevents the global admission. Keep it as an internal copy.
+                seam_intermediate = dict(local_seam)
+                seam_intermediate.update({
+                    "global_admission": "pending_remaining_defect",
+                    "global_rejection": str(exc),
+                    "handed_to": None,
+                    "handoff_attempts": [],
+                    "final_outcome": None,
+                })
+                if seam_fans["added_vertices"]:
+                    seam_intermediate["vertex_fan_split"] = _fan_summary(seam_fans)
+                report["partial_repairs"].append(seam_intermediate)
+                report["local_seam_rejection"] = str(exc)
+                report["notes"].append(
+                    "Die exakte, lokal geprüfte Nahtkorrektur bleibt als interner "
+                    "Zwischenstand erhalten; der verbleibende Defekt entscheidet "
+                    "über die nächste vorhandene Reparaturstufe.")
+                working = seamed
+            else:
+                operations = [{"method": "local.split_collinear_seams",
+                               "split_neighbor_faces": seam_count,
+                               "seam_subdivisions": seam_count, "added_triangles": seam_count,
+                               "coordinates_moved": False, "new_surface_added": False}]
+                if seam_fans["added_vertices"]:
+                    operations.append(_fan_summary(seam_fans))
+                admission = _admit(original, seamed, budget_mm, samples,
+                                   adds_new_surface=False, deviation=checked["deviation"],
+                                   outer_skin_result=checked["outer_skin"])
+                report.update({
+                    "applied": True, "backend": "local.split_collinear_seams",
+                    "backend_version": "2", "after": checked["after"],
+                    "deviation": checked["deviation"],
+                    "bounds_change_max_mm": checked["bounds_change_max_mm"],
+                    "component_operations": operations,
+                    "admission": admission, "repair_fassung": admission["fassung"],
+                })
+                report["partial_repairs"] = [dict(local_seam, global_admission="accepted",
+                                                  handed_to=None, final_outcome="admitted")]
+                report["notes"].append("Exakt kollineare T-Verbindungen wurden durch Teilung "
+                                       "vorhandener Dreiecke geschlossen; keine Punkte verschoben "
+                                       "und keine neue Oberfläche ergänzt.")
+                return seamed, report
+
+    if working is original:
+        # A pinched closed vertex needs only distinct IDs for its separate fans.
+        # This stage changes topology with exactly zero triangle displacement.
+        split_mesh, split_report = split_vertex_fans(original)
+        if split_report["added_vertices"] and _closed(_topology(split_mesh)):
+            try:
+                topology, deviation, bounds_change, outer_skin_result = _validate_result(
+                    original, split_mesh, budget_mm, samples)
+                admission = _admit(original, split_mesh, budget_mm, samples,
+                                   adds_new_surface=False, deviation=deviation,
+                                   outer_skin_result=outer_skin_result)
+            except RepairError as exc:
+                raise _repair_error(str(exc), report) from exc
             report.update({
-                "applied": True, "backend": "local.split_collinear_seams",
-                "backend_version": "2", "after": checked["after"],
-                "deviation": checked["deviation"],
-                "bounds_change_max_mm": checked["bounds_change_max_mm"],
-                "component_operations": operations,
+                "applied": True, "backend": "local.split_vertex_fans", "backend_version": "1",
+                "after": topology, "deviation": deviation,
+                "bounds_change_max_mm": bounds_change,
+                "preserved_closed_components": len(_components(original)),
+                "component_operations": [_fan_summary(split_report)],
                 "admission": admission, "repair_fassung": admission["fassung"],
             })
-            report["notes"].append("Exakt kollineare T-Verbindungen wurden durch Teilung "
-                                   "vorhandener Dreiecke geschlossen; keine Punkte verschoben "
-                                   "und keine neue Oberfläche ergänzt.")
-            return seamed, report
+            return split_mesh, report
 
-    # A pinched closed vertex needs only distinct IDs for its separate fans.
-    # This stage changes topology with exactly zero triangle displacement.
-    split_mesh, split_report = split_vertex_fans(original)
-    if split_report["added_vertices"] and _closed(_topology(split_mesh)):
-        topology, deviation, bounds_change, outer_skin_result = _validate_result(
-            original, split_mesh, budget_mm, samples)
-        admission = _admit(original, split_mesh, budget_mm, samples,
-                           adds_new_surface=False, deviation=deviation,
-                           outer_skin_result=outer_skin_result)
-        report.update({
-            "applied": True, "backend": "local.split_vertex_fans", "backend_version": "1",
-            "after": topology, "deviation": deviation,
-            "bounds_change_max_mm": bounds_change,
-            "preserved_closed_components": len(_components(original)),
-            "component_operations": [_fan_summary(split_report)],
-            "admission": admission, "repair_fassung": admission["fassung"],
-        })
-        return split_mesh, report
-
-    components = _components(original)
+    components = _components(working)
     repaired_parts = []
     backend_methods = set()
+    handoff_attempts = []
+    backend_attempts = []
     pymeshfix = None
     windows_version = None
     for number, part in enumerate(components, start=1):
@@ -476,14 +749,18 @@ def repair_mesh(mesh, *, budget_mm, samples=6000):
             continue
 
         # A winding error alone needs no geometric repair or hole fill.
+        handoff_attempts.append("trimesh.fix_normals")
         oriented = part.copy()
         oriented.fix_normals(multibody=True)
         if _closed(_topology(oriented)):
-            topology, deviation, _, outer_skin_result = _validate_result(
-                part, oriented, budget_mm, samples)
-            admission = _admit(part, oriented, budget_mm, samples,
-                               adds_new_surface=False, deviation=deviation,
-                               outer_skin_result=outer_skin_result)
+            try:
+                topology, deviation, _, outer_skin_result = _validate_result(
+                    part, oriented, budget_mm, samples)
+                admission = _admit(part, oriented, budget_mm, samples,
+                                   adds_new_surface=False, deviation=deviation,
+                                   outer_skin_result=outer_skin_result)
+            except RepairError as exc:
+                raise _repair_error(str(exc), report) from exc
             repaired_parts.append(oriented)
             backend_methods.add("trimesh.fix_normals")
             report["component_operations"].append({"component": number, "method": "trimesh.fix_normals",
@@ -492,13 +769,43 @@ def repair_mesh(mesh, *, budget_mm, samples=6000):
             continue
 
         attempts = []
+        if part_before["nonmanifold_edges"] and not part_before["boundary_edges"]:
+            method = "local.remove_proven_inside_faces"
+            handoff_attempts.append(method)
+            backend_attempts.append(method)
+            try:
+                candidate, excluded = _remove_proven_inside_faces(part, budget_mm)
+                if candidate is not None:
+                    checked = validate_repair_candidate(part, candidate, budget_mm=budget_mm, samples=samples)
+                    if checked["after"]["components"] != part_before["components"]:
+                        raise RepairError("Die Innenflächenentfernung würde die Hülle trennen.")
+                    admission = _admit(part, candidate, budget_mm, samples,
+                                       adds_new_surface=False, deviation=checked["deviation"],
+                                       outer_skin_result=checked["outer_skin"])
+                    repaired_parts.append(candidate)
+                    backend_methods.add(method)
+                    report["component_operations"].append({
+                        "component": number, "method": method, "removed_inside_faces": excluded,
+                        "before": part_before, "after": checked["after"],
+                        "deviation": checked["deviation"], "admission": admission,
+                    })
+                    continue
+            except ValueError as exc:
+                attempts.append({"method": method, "rejection": str(exc)})
         if _windows_available():
+            handoff_attempts.append("Windows.Printing3D.RepairAsync")
+            backend_attempts.append("Windows.Printing3D.RepairAsync")
             try:
                 raw, provider = _windows_candidate(part)
                 candidate, fan_report = split_vertex_fans(raw)
                 checked = validate_repair_candidate(part, candidate, budget_mm=budget_mm, samples=samples)
+                adds_surface = True
+                if seam_intermediate is not None:
+                    adds_surface = bool(_closed_opening_count(candidate)
+                                        < _closed_opening_count(part))
                 admission = _admit(part, candidate, budget_mm, samples,
-                                   adds_new_surface=True, deviation=checked["deviation"],
+                                   adds_new_surface=adds_surface,
+                                   deviation=checked["deviation"],
                                    outer_skin_result=checked["outer_skin"])
                 # Windows's explicit indices can represent coincident geometric
                 # contacts. Preserve them through indexed CAD construction.
@@ -525,17 +832,24 @@ def repair_mesh(mesh, *, budget_mm, samples=6000):
                 import pymeshfix as meshfix_module
             except ImportError as exc:
                 reasons = " ".join(attempt["rejection"] for attempt in attempts)
-                raise RepairError("Das optionale Netzreparatur-Modul PyMeshFix ist nicht installiert. "
-                                  + reasons) from exc
+                raise _repair_error(
+                    "Das optionale Netzreparatur-Modul PyMeshFix ist nicht installiert. "
+                    + reasons, report) from exc
             pymeshfix = meshfix_module
 
         for method in ("fill", "connectivity_and_fill", "repair"):
+            handoff_attempts.append(f"pymeshfix.{method}")
+            backend_attempts.append(f"pymeshfix.{method}")
             try:
                 candidate = _meshfix_candidate(part, pymeshfix, method)
                 topology, deviation, _, outer_skin_result = _validate_result(
                     part, candidate, budget_mm, samples)
+                adds_surface = True
+                if seam_intermediate is not None:
+                    adds_surface = bool(_closed_opening_count(candidate)
+                                        < _closed_opening_count(part))
                 admission = _admit(part, candidate, budget_mm, samples,
-                                   adds_new_surface=True, deviation=deviation,
+                                   adds_new_surface=adds_surface, deviation=deviation,
                                    outer_skin_result=outer_skin_result)
             except Exception as exc:
                 # Native process failures are handled by the caller's worker.
@@ -550,22 +864,59 @@ def repair_mesh(mesh, *, budget_mm, samples=6000):
             break
         else:
             reasons = " ".join(f"{attempt['method']}: {attempt['rejection']}" for attempt in attempts)
-            raise RepairError(f"Hülle {number} konnte innerhalb des Reparaturbudgets nicht sicher repariert werden. {reasons}")
+            if seam_intermediate is not None:
+                seam_intermediate["handed_to"] = _handoff_target(
+                    handoff_attempts, backend_attempts, backend_methods)
+                seam_intermediate["handoff_attempts"] = list(handoff_attempts)
+                seam_intermediate["final_outcome"] = "refused"
+            hint = (" Die exakte Nahtkorrektur bleibt interner Zwischenstand; eine "
+                    "verbleibende Öffnung wird nicht still geschlossen."
+                    if seam_intermediate is not None else "")
+            raise _repair_error(
+                f"Hülle {number} konnte innerhalb des Reparaturbudgets nicht sicher repariert "
+                f"werden. {reasons}{hint}", report)
 
     # Each original edge-connected component contributed a checked result;
     # no component was silently discarded or joined with its neighbour.
     repaired = trimesh.util.concatenate(repaired_parts)
     if any(part.metadata.get("preserve_vertex_identity") for part in repaired_parts):
         repaired.metadata["preserve_vertex_identity"] = True
-    after, deviation, bounds_change, outer_skin_result = _validate_result(
-        original, repaired, budget_mm, samples)
-    if after["components"] < before["components"]:
-        raise RepairError("Die Netzreparatur würde getrennte Hüllen verlieren; Ergebnis verworfen.")
-    adds_surface = any(method.startswith("pymeshfix") or method == "Windows.Printing3D.RepairAsync"
-                       for method in backend_methods)
-    admission = _admit(original, repaired, budget_mm, samples,
-                       adds_new_surface=adds_surface, deviation=deviation,
-                       outer_skin_result=outer_skin_result)
+    if seam_intermediate is not None:
+        seam_intermediate["handed_to"] = _handoff_target(
+            handoff_attempts, backend_attempts, backend_methods)
+        seam_intermediate["handoff_attempts"] = list(handoff_attempts)
+    try:
+        after, deviation, bounds_change, outer_skin_result = _validate_result(
+            original, repaired, budget_mm, samples)
+        if after["components"] < before["components"]:
+            raise RepairError("Die Netzreparatur würde getrennte Hüllen verlieren; "
+                              "Ergebnis verworfen.")
+        adds_surface = any(method.startswith("pymeshfix")
+                           or method == "Windows.Printing3D.RepairAsync"
+                           for method in backend_methods)
+        if seam_intermediate is not None:
+            # The exact seam closure was already proven locally to add no
+            # surface. Only closing a further *simple closed* opening can count
+            # as a bridged opening. Removing a coplanar helper patch or a
+            # duplicated face does not. The original stays the reference for
+            # deviation, bounds, region and component checks.
+            adds_surface = bool(adds_surface and _closed_opening_count(repaired)
+                                < _closed_opening_count(working))
+        admission = _admit(original, repaired, budget_mm, samples,
+                           adds_new_surface=adds_surface, deviation=deviation,
+                           outer_skin_result=outer_skin_result)
+    except RepairError as exc:
+        if seam_intermediate is not None:
+            seam_intermediate["final_outcome"] = "refused"
+        raise _repair_error(str(exc), report) from exc
+    if seam_intermediate is not None:
+        seam_intermediate["global_admission"] = "accepted_after_handoff"
+        seam_intermediate["additional_surface_closure"] = bool(adds_surface)
+        seam_intermediate["final_outcome"] = "admitted"
+        report["notes"].append(
+            "Die lokal geprüfte Nahtkorrektur wurde intern weiterverwendet. "
+            "Die Öffnungsbilanz enthält die exakt geschlossene Nahtschleife; "
+            "als überbrückt gilt nur eine zusätzliche echte geschlossene Öffnung.")
     report.update({
         "applied": True,
         "backend": ", ".join(sorted(backend_methods)),

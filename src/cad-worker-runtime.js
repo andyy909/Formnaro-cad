@@ -11,7 +11,7 @@ import {faceSketchNative} from './cad-face-sketch-native.js';
 import {aiFeedback} from './ai-feedback.js';
 import {checkCadAIResultNative} from './cad-ai-result-checks-native.js';
 import {createCadService} from './cad-service.js';
-import {cadProjectSnapshot,cadProjectRevision} from './cad-project.js';
+import {cadProjectSnapshot,cadProjectRevision,cadProjectReadView} from './cad-project.js';
 import {createCadFinishNative} from './cad-finish-native.js';
 import {createCadToolsNative} from './cad-tools-native.js';
 import {createCadTransactions} from './cad-transactions.js';
@@ -51,7 +51,11 @@ export function createCadWorkerRuntime({createKernel,postMessage,makeRecipe=nati
       assertCadKernelUsable(kernel);
       setCadExactUnions(kernel,message.exactUnions??[]);cadNativeMemory(kernel).check('request-'+message.request?.job);if((kernel?.wasmMemory?.buffer?.byteLength??0)>=memoryPolicy.stopBytes)throw Object.assign(Error('CAD-Speicherbudget erreicht.'),{code:'CAD_MEMORY_BUDGET'});
       const started=message.measureTiming===true?performance.now():null;
-      const request=message.request,readOnly=['display','query','exportMeshes','exportStep','exportModel'].includes(request.job),project=cadProjectSnapshot(request.project);
+      const request=message.request,readOnly=['display','query','exportMeshes','exportStep','exportModel'].includes(request.job);
+      // The scene and display readers can share this fully validated immutable
+      // snapshot and its revision. Never trust a caller-owned frozen object.
+      const viewRead=request.job==='display'||(request.job==='query'&&request.query?.kind==='scene');
+      const project=viewRead?cadProjectReadView(request.project):cadProjectSnapshot(request.project);
       // Read-only requests without a separate baseline have exactly one input.
       // Validate and hash it once; editing jobs still own independent copies.
       const baseline=readOnly&&request.baseline==null?project:cadProjectSnapshot(request.baseline??request.project),baselineRevision=cadProjectRevision(baseline);

@@ -59,6 +59,14 @@ export function createMeshInspectionOverlay(
       if (!Number.isSafeInteger(id) || id < 0 || id >= verts.length / 3) throw Error('Veraltete Punktmarkierung.');
       return verts.slice(id * 3, id * 3 + 3);
     };
+  const geometry = (values) => {
+    if (values.some((v) => !Number.isFinite(Math.fround(v))))
+      throw Error('Diagnosekoordinaten können nicht dargestellt werden.');
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(values, 3));
+    g.computeBoundingSphere();
+    return g;
+  };
   let count = 0;
   for (const kind of enabled) {
     const c = result.categories[kind];
@@ -84,14 +92,6 @@ export function createMeshInspectionOverlay(
       }
       for (const edge of c.edges) lines.push(...point(edge.vertices[0]), ...point(edge.vertices[1]));
       for (const id of c.vertexIds) dots.push(...point(id));
-      const geometry = (values) => {
-        if (values.some((v) => !Number.isFinite(Math.fround(v))))
-          throw Error('Diagnosekoordinaten können nicht dargestellt werden.');
-        const g = new THREE.BufferGeometry();
-        g.setAttribute('position', new THREE.Float32BufferAttribute(values, 3));
-        g.computeBoundingSphere();
-        return g;
-      };
       const add = (object) => {
         object.userData.meshInspection = kind;
         object.renderOrder = 48;

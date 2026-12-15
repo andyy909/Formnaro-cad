@@ -14,6 +14,37 @@ app.whenReady().then(async()=>{
   // These gestures use the whole canvas, including the chat's screen area.
   // Minimize it through its normal control before exercising CAD selection.
   await run(`(()=>{document.getElementById('ai-chat-toggle').click();if(!document.getElementById('ai-chat-body').hidden)throw Error('Chat did not minimize');})()`);
+  for (const projection of ['perspective', 'ortho']) {
+   await setup(projection);
+   const hit = await point([-20, 0, 10]);
+   await mouse('mouseMoved', hit);
+   await mouse('mousePressed', hit);
+   await mouse('mouseReleased', hit);
+   await run(`(()=>{
+    const a=window.__cadTest;
+    const fit=document.querySelector('[data-action="fit"]');
+    if(a.selection()[0]?.rootId!==a.getModel().nodes[0].id)throw Error('Left part was not selected');
+    const coverage=(minX,maxX)=>{
+     const rect=a.view.canvas.getBoundingClientRect();
+     const points=[minX,maxX].flatMap(x=>[-10,10].flatMap(y=>[0,10].map(z=>a.projectPoint([x,y,z]))));
+     return Math.max(...points.flatMap(({x,y})=>[
+      Math.abs((x-rect.left)/rect.width-.5)*2,
+      Math.abs((y-rect.top)/rect.height-.5)*2,
+     ]));
+    };
+    fit.click();
+    const selected=coverage(-30,-10);
+    if(selected<.85||selected>.98||coverage(10,30)<=1)throw Error('Selected fit coverage: '+selected);
+    a.view.fit();
+    a.view.canvas.dispatchEvent(new KeyboardEvent('keydown',{key:'f',bubbles:true}));
+    if(Math.abs(coverage(-30,-10)-selected)>.001)throw Error('F did not fit the selection');
+    a.select([]);
+    fit.click();
+    if(coverage(-30,30)>1)throw Error('Whole scene does not fit after clearing selection');
+    if(a.serialize()!==window.before.model||a.undoDepth()!==window.before.undo)throw Error('Fit changed the model or undo history');
+   })()`);
+   checks.push(projection+' selected fit and whole scene fallback');
+  }
   for(const projection of ['perspective','ortho']){
    await setup(projection);await drag([-35,-14,10],[11,-9,10]);checks.push(projection+' partial two parts');
    await run('window.__cadTest.select([])');await drag([35,-14,10],[-11,-9,10]);checks.push(projection+' reverse direction');

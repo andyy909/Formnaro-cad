@@ -11,7 +11,9 @@ import {meshSignedVolume} from '../src/cad-mesh-copy-data.js';
 import {projectObjectGeometryDigest} from '../src/project-objects.js';
 import {createCadConverterImport} from '../src/cad-converter-import.js';
 const {createStlConverter,runtimeDirectory}=createRequire(import.meta.url)('../backend/stl-converter.cjs');
-const converterExe=path.join(runtimeDirectory(),'Formnaro-Konverter.exe');
+// Only this test accepts an explicit isolated runtime; without the option the
+// checked-in runtime directory stays the default.
+const converterExe=process.env.FORMNARO_STL_AUTOMATION_CONVERTER||path.join(runtimeDirectory(),'Formnaro-Konverter.exe');
 const factory=()=>{const w=new Worker(new URL('./fixtures/cad-node-worker.mjs',import.meta.url)),a={postMessage:m=>w.postMessage(m),terminate:()=>w.terminate()};w.on('message',data=>a.onmessage?.({data}));w.on('error',e=>a.onerror?.(e));return a;};
 const identity=[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1],target={rootId:'mesh',path:[]};
 const tetra={verts:[.1234567890123,0,0,10,0,0,0,10,0,0,0,10],triangles:[0,2,1,0,1,3,1,2,3,2,0,3]};

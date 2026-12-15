@@ -2,7 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {solveSketchConstraints,sketchConstraintResiduals,sketchQR} from '../src/sketch-constraints-solver.js';
 import {validateSketchConstraints,upgradeSketchConstraints} from '../src/sketch-constraints-data.js';
-import {resolveCadSketch} from '../src/cad-sketch.js';
+import {alignSketchPoints,sketchContourHandles} from '../src/sketch-align.js';
+import {assertSketchScaleMaintained} from '../src/sketch-scale-target.js';
+import {createSketchViewCache} from '../src/sketch-view-cache.js';
+import {cadSketchExpression,resolveCadSketch} from '../src/cad-sketch.js';
 import {resolveSketch} from '../src/mesh-engine/mesh-sketch.js';
 import {profilePrimitive} from '../src/sketch-profile.js';
 import {createCadProject,serializeCadProject,parseCadProject} from '../src/cad-project.js';
@@ -26,3 +29,27 @@ test('line/circle and external/internal circle tangents; extensions are not acce
 test('arc equal radius and dimensional radius use actual circumcircle',()=>{const arc={id:'a',type:'arc',start:[5,0],through:[0,5],end:[-5,0],construction:true};solved(draft([arc,circle('b',[0,20],8)],[c('equalRadius',[ref('a'),ref('b')]),c('radius',[ref('a')],'6')]));});
 test('strict v3 limits and foreign fields reject; max iterations cannot exceed 80',()=>{const s=draft([line('a')]);for(const change of [x=>x.foreign=true,x=>x.constraints=Array.from({length:257},(_,i)=>({...c('horizontal',[ref('a')]),id:String(i)})),x=>x.elements=Array.from({length:129},(_,i)=>line(String(i))),x=>x.constraints=[c('horizontal',[{element:'a',point:'start'}])]]){const copy=structuredClone(s);change(copy);assert.throws(()=>validateSketchConstraints(copy));}const r=solveSketchConstraints(draft([line('a')],[c('horizontal',[ref('a')])]),{maxIterations:0});assert.equal(r.ok,false);assert.equal(r.iterations,0);});
 test('closed profile upgrade saves explicit joins, native and mesh consumers agree, false old version rejects',()=>{const elements=profilePrimitive('rectangle',[0,0],[20,10]),v2={...draft(elements),version:2,loops:[{id:'outer',role:'outer',elements:elements.map(e=>e.id)}]};delete v2.constraints;const v3=upgradeSketchConstraints(v2);assert.equal(v3.constraints.length,4);const r=solved(v3),native=resolveCadSketch(r.sketch),mesh=resolveSketch(r.sketch);near(native.area,200);near(mesh.area,200);assert.equal(native.sketch.version,3);const node={id:'mesh',kind:'mesh',name:'x',mesh:{verts:[0,0,0,1,0,0,0,1,0],triangles:[0,1,2]},transform:[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1],color:'#ffaa00',hidden:false,locked:false,layerId:'default',folderId:null};const empty=createCadProject();assert.equal(parseCadProject(serializeCadProject(empty)).version,5);assert.throws(()=>resolveCadSketch({...r.sketch,version:2}),/Felder/);});
+
+test('Alignment preserves the full rectangle or rejects a conflicting fixed corner before commit',()=>{
+ for(const fixed of [false,true])for(const axes of ['x','y','xy']){
+  const elements=profilePrimitive('rectangle',[4,3],[24,13]);
+  const sketch=upgradeSketchConstraints({version:2,kind:'profile',variables:[],dimensions:{height:'3'},elements,
+   loops:[{id:'outer',role:'outer',elements:elements.map(e=>e.id)}]});
+  if(fixed)sketch.constraints.push({id:'f',type:'fixed',refs:[ref(elements[0].id,'start')],value:[4,3]});
+  const view=createSketchViewCache({resolve:resolveCadSketch,expression:cadSketchExpression});
+  const handles=view.read(sketch).handles,points=handles.map(h=>h.point),before=structuredClone(sketch);
+  const alignment=alignSketchPoints(sketch,{points,source:0,target:[0,0],axes,
+   selected:sketchContourHandles(sketch,handles,0)},cadSketchExpression);
+  const proposed=view.read(alignment.sketch);
+  const result=solveSketchConstraints(alignment.sketch,{affected:elements.map(e=>e.id)});
+  assert.equal(result.ok,true);
+  const validate=()=>assertSketchScaleMaintained(proposed,view.read(result.sketch));
+  if(fixed)assert.throws(validate,/Skizzenbedingungen/);
+  else{
+   validate();
+   near(resolveCadSketch(result.sketch).area,200);
+   assert.deepEqual(alignment.delta,[axes.includes('x')?-4:0,axes.includes('y')?-3:0]);
+  }
+  assert.deepEqual(sketch,before);
+ }
+});

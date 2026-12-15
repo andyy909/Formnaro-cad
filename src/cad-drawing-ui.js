@@ -27,6 +27,9 @@ import {
   cadDrawingUpdatedPosition,
   cadDrawingRescaledPosition,
   cadDrawingNewViewPosition,
+  CAD_DRAWING_SCALES,
+  canArrangeCadDrawing,
+  arrangeCadDrawing,
 } from './cad-drawing-layout.js';
 import { autoDimensionCadDrawing } from './cad-drawing-auto-dimensions.js';
 import { CAD_DRAWING_POINT_ROLES, cadDrawingCurvePoint } from './cad-drawing-measure.js';
@@ -196,6 +199,8 @@ export function createCadDrawingUI({
         active.running ||
         (element.matches('[data-drawing-auto]') && stale) ||
         (element.matches('[data-drawing-export]') && (stale || pending));
+    const arrange = q('[data-drawing-arrange]');
+    if (arrange) arrange.disabled = active.running || stale || !canArrangeCadDrawing(sheet());
     const cancel = q('[data-drawing-stop]');
     if (cancel) {
       cancel.hidden = !active.running;
@@ -223,6 +228,10 @@ export function createCadDrawingUI({
     if (!raw || !Number.isFinite(value) || value < min || value > max)
       throw Error('Bitte einen gültigen Wert im angegebenen Bereich eingeben.');
     return value;
+  }
+  function arrangeNewSheet(value) {
+    if (!active.autoLayout.has(value.id)) return;
+    arrangeCadDrawing(value, cadDrawingPaperSize(value), active.autoLayout.get(value.id));
   }
   function resizePaper() {
     const s = active,
@@ -328,6 +337,8 @@ export function createCadDrawingUI({
     if (remove) remove.disabled = s.running || !s.annotationId;
     const zoom = q('[data-drawing-zoom-value]');
     if (zoom) zoom.textContent = Math.round(s.zoom * 100) + ' %';
+    const arrange = q('[data-drawing-arrange]');
+    if (arrange) arrange.disabled = s.running || stale.length > 0 || !canArrangeCadDrawing(value);
     const autoButton = q('[data-drawing-auto]');
     if (autoButton) autoButton.disabled = s.running || stale.length > 0;
     const autoReport = q('[data-drawing-auto-report]');
@@ -352,6 +363,19 @@ export function createCadDrawingUI({
       .join(
         '',
       )}</select><button data-drawing-add-view data-drawing-edit>${t('Hinzufügen')}</button></div><div class="drawing-row"><button data-drawing-sources data-drawing-edit>${t('Auswahl verwenden')}</button><button data-drawing-remove-view data-drawing-edit>${t('Ansicht löschen')}</button></div><p data-drawing-source-list class="small-note"></p><div data-drawing-section-controls><div class="drawing-row"><label>${t('Schnittachse')}<select data-drawing-section-axis data-drawing-edit><option value="0">X</option><option value="1">Y</option><option value="2">Z</option></select></label><label>${t('Schnittlage (mm)')}<input data-drawing-section-offset data-drawing-edit inputmode="decimal"></label></div></div><div data-drawing-detail-controls hidden><p class="small-note">${t('Detailansicht: Ausschnitt in Modellkoordinaten der Quellansicht. Der Detailmaßstab gilt nur für dieses Detail; die Modellmaße und die DXF-Ausgabe bleiben 1:1.')}</p><div class="drawing-row"><label>${t('Ausschnitt X (mm)')}<input data-drawing-detail-x data-drawing-edit inputmode="decimal"></label><label>${t('Ausschnitt Y (mm)')}<input data-drawing-detail-y data-drawing-edit inputmode="decimal"></label></div><div class="drawing-row"><label>${t('Ausschnittradius (mm)')}<input data-drawing-detail-radius data-drawing-edit inputmode="decimal"></label><label>${t('Detailmaßstab')}<select data-drawing-detail-scale data-drawing-edit></select></label></div></div><hr><label>${t('Blattwerkzeug')}<select data-drawing-tool><option value="move">${t('Ansichten und Maßtexte verschieben')}</option><option value="length">${t('Längenmaß · Linie anklicken')}</option><option value="angle">${t('Winkelmaß · zwei Linien anklicken')}</option><option value="radius">${t('Radiusmaß · Kreis oder Bogen anklicken')}</option><option value="diameter">${t('Durchmesser · Kreis oder Bogen anklicken')}</option><option value="centermark">${t('Mittelpunktmarke · Kreis oder Bogen anklicken')}</option><option value="centerline">${t('Mittellinie · zwei Kreise oder Bögen anklicken')}</option><option value="balloon">${t('Positionsballon · Bauteilkante anklicken')}</option><option value="label">${t('Beschriftung · Blatt anklicken')}</option></select></label><label data-drawing-label-control hidden>${t('Beschriftung')}<input data-drawing-label maxlength="500"></label><label data-drawing-centerline-control hidden>${t('Überstand (mm)')}<input data-drawing-overhang type="number" min="0" max="100" step="1" inputmode="decimal"></label><div data-drawing-tolerance-control hidden><label>${t('Toleranzanzeige')}<select data-drawing-tolerance-mode data-drawing-edit><option value="none">${t('Keine Toleranz')}</option><option value="deviation">${t('Abweichung (+/−)')}</option><option value="limits">${t('Grenzmaße')}</option></select></label><div data-drawing-tolerance-inputs class="drawing-row" hidden><label>${t('Obere Abweichung (mm)')}<input data-drawing-tolerance-upper type="number" step="0.01" inputmode="decimal"></label><label>${t('Untere Abweichung (mm)')}<input data-drawing-tolerance-lower type="number" step="0.01" inputmode="decimal"></label></div></div><button data-drawing-remove-annotation data-drawing-edit disabled>${t('Gewählte Beschriftung löschen')}</button><p class="small-note" data-drawing-tool-hint></p></aside><main class="drawing-workspace"><div class="drawing-toolbar"><button data-drawing-zoom-out aria-label="${t('Verkleinern')}">−</button><span data-drawing-zoom-value></span><button data-drawing-zoom-in aria-label="${t('Vergrößern')}">+</button><button data-drawing-fit>${t('Blatt einpassen')}</button><span data-drawing-freshness role="status"></span></div><div class="drawing-viewport" data-drawing-viewport tabindex="0" aria-label="${t('Zeichnungsblatt')} "><div class="drawing-paper" data-drawing-paper></div></div></main></div><footer class="drawing-footer"><p data-drawing-status role="status" aria-live="polite"></p><div class="drawing-actions"><button data-drawing-update>${t('Blatt aktualisieren')}</button><button data-drawing-stop hidden>${t('Berechnung abbrechen')}</button><button data-drawing-export="pdf">PDF</button><button data-drawing-export="svg">SVG</button><button data-drawing-export="svg-view">${t('SVG-Ansicht')}</button><button data-drawing-export="dxf">DXF 1:1</button><button data-drawing-apply class="primary">${t('Blatt übernehmen')}</button><button data-drawing-cancel>${t('Abbrechen')}</button></div></footer>`;
+    const arrange = document.createElement('button');
+    arrange.dataset.drawingArrange = '';
+    arrange.textContent = t('Ansichten anordnen');
+    arrange.title = t('Ordnet die drei berechneten Standardansichten vor dem Bemaßen an und verkleinert bei Bedarf den Papiermaßstab.');
+    q('[data-drawing-scale]').parentElement.after(arrange);
+    arrange.onclick = () =>
+      run(() => {
+        if (s.running || problems(value).length) return;
+        if (!arrangeCadDrawing(value, cadDrawingPaperSize(value)))
+          throw Error('Für diese Ansichten reicht der Platz auf dem Blatt nicht aus.');
+        scale.value = String(value.scale);
+        edited('Ansichten angeordnet. Mit „Blatt übernehmen“ speichern.');
+      });
     const autoControls = document.createElement('div');
     autoControls.className = 'drawing-auto-controls';
     autoControls.innerHTML = `<label>${t('Automatische Bemaßung')}<select data-drawing-auto-mode data-drawing-edit><option value="basic">${t('Grundbemaßung')}</option><option value="detailed">${t('Detaillierte Bemaßung')}</option></select></label><button data-drawing-auto>${t('Automatisch bemaßen')}</button><p class="small-note">${t('Ergänzt Maße auf dem ganzen Blatt. Vorhandene Maße bleiben erhalten. Vorschläge lassen sich verschieben, löschen und ergänzen.')}</p><p class="small-note" data-drawing-auto-report role="status" hidden></p>`;
@@ -428,6 +452,7 @@ export function createCadDrawingUI({
           name: 'Zeichnungsblatt ' + (s.drawings.sheets.length + 1),
         });
         s.drawings.sheets.push(item);
+        s.autoLayout.set(item.id, 1);
         s.sheetId = item.id;
         s.viewId = item.views[0]?.id;
         s.changed = true;
@@ -437,6 +462,7 @@ export function createCadDrawingUI({
     q('[data-drawing-delete-sheet]').onclick = () =>
       run(() => {
         if (s.drawings.sheets.length === 1) throw Error('Mindestens ein Blatt behalten.');
+        s.autoLayout.delete(value.id);
         s.drawings.sheets = s.drawings.sheets.filter((item) => item.id !== value.id);
         s.sheetId = s.drawings.sheets[0].id;
         s.viewId = sheet().views[0]?.id;
@@ -455,6 +481,10 @@ export function createCadDrawingUI({
         run(() => {
           if (key === 'name' && !input.value.trim()) throw Error('Ein Blattname wird benötigt.');
           value[key] = input.value;
+          if (key !== 'name') {
+            arrangeNewSheet(value);
+            scale.value = String(value.scale);
+          }
           edited();
           if (key !== 'name') fit();
           else sheets.selectedOptions[0].textContent = value.name;
@@ -463,7 +493,7 @@ export function createCadDrawingUI({
     const scale = q('[data-drawing-scale]'),
       scaleLabel = (n) => (n >= 1 ? String(n) + ':1' : '1:' + String(Number((1 / n).toPrecision(8))));
     scale.replaceChildren();
-    for (const n of [0.001, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000]) {
+    for (const n of CAD_DRAWING_SCALES) {
       const option = document.createElement('option');
       option.value = String(n);
       option.textContent = scaleLabel(n);
@@ -478,6 +508,8 @@ export function createCadDrawingUI({
     scale.value = String(value.scale);
     scale.onchange = () => {
       const next = Number(scale.value);
+      if (s.autoLayout.has(value.id) && !value.views.some((v) => v.projection)) s.autoLayout.set(value.id, next);
+      else s.autoLayout.delete(value.id);
       for (const item of value.views)
         if (item.scale === undefined)
           item.position = cadDrawingRescaledPosition(item.position, item.projection, value.scale, next);
@@ -1104,6 +1136,7 @@ export function createCadDrawingUI({
         ? value.annotations.find((a) => a.id === drag.annotationId)
         : value.views.find((v) => v.id === drag.viewId);
     if (!target) return;
+    if (!drag.annotationId) s.autoLayout.delete(value.id);
     target.position = drag.position.map((v, k) => Math.max(-100000, Math.min(100000, v + point[k] - drag.start[k])));
     s.changed = true;
     const attribute = drag.annotationId ? 'data-drawing-annotation' : 'data-drawing-view',
@@ -1177,6 +1210,7 @@ export function createCadDrawingUI({
           return;
         }
         const checked = validateCadDrawings(proposal.project.drawings);
+        arrangeNewSheet(checked.sheets.find((item) => item.id === value.id));
         s.drawings = checked;
         s.proposal = proposal;
         s.combined = true;
@@ -1217,6 +1251,7 @@ export function createCadDrawingUI({
       // or missing curves stay visibly unresolved until explicitly picked/deleted.
       const drawings = copy(s.drawings),
         index = drawings.sheets.findIndex((v) => v.id === draft.id);
+      arrangeNewSheet(draft);
       drawings.sheets[index] = draft;
       const checked = validateCadDrawings(drawings);
       if (!current(s) || ticket !== s.ticket) return;
@@ -1343,6 +1378,8 @@ export function createCadDrawingUI({
     } else sheetId ??= drawings.sheets[0].id;
     active = {
       drawings,
+      // Only new drafts follow paper format changes. Never repack saved or dragged views.
+      autoLayout: new Map(confirmed.sheets.length ? [] : [[sheetId, 1]]),
       baseDrawings: JSON.stringify(confirmed),
       sheetId,
       viewId: drawings.sheets.find((item) => item.id === sheetId).views[0]?.id,
