@@ -1,6 +1,6 @@
 {
   "id": "formnaro-practice-core",
-  "version": "1.0.33",
+  "version": "1.0.34",
   "knownDevelopmentTasks": true,
   "limits": {
     "seconds": 360,
@@ -98,7 +98,7 @@
     },
     {
       "path": "src/cad-service.js",
-      "sha256": "d3651247a6f2208169f77bcd277950c97e9b983540ecbdbce94bcd872c9e75fe"
+      "sha256": "ffb7bb23c5b8f82408ce002e1816eb316eda33f3d09c987557094a2bc1d71c9a"
     },
     {
       "path": "src/cad-drill-stock-native.js",
@@ -142,7 +142,7 @@
     },
     {
       "path": "backend/desktop-ai.cjs",
-      "sha256": "4461381d819830de1fdcb483f608af6704a362dd033c29be497f04a1506e2ccd"
+      "sha256": "b9cbf8bff82ab0ff981223a009559c34d457423e0c7dcd8417b2ebe4dfd2e18d"
     },
     {
       "path": "backend/ai-lab-storage.cjs",
@@ -177,5 +177,5 @@
       "sha256": "6f5021d8c0879156ca11022879c222248496a0b681322b8fb86199563833f038"
     }
   ],
-  "revisionReason": "Rebind suites after merging main into the STEP exchange branch"
+  "revisionReason": "Group fusion cache and shared window cleanup changed. Benchmark tasks, scoring, limits and calibration inputs are unchanged."
 }

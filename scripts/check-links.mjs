@@ -1,3 +1,4 @@
+import { isEntryPoint } from './is-entry-point.mjs';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { dirname, posix, resolve } from 'node:path';
@@ -290,7 +291,7 @@ function parseArgs(argv) {
   return options;
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (isEntryPoint(import.meta.url)) {
   const options = parseArgs(process.argv.slice(2));
   const root = options.root;
   const reports = checkLinks(root);

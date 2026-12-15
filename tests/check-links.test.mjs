@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -170,4 +170,16 @@ test('erfasst die README- und docs-Dateien des Repos ohne Absturz', () => {
     }
   }
   assert.match(renderReport(reports), /\d+ Dokumente geprüft, \d+ kaputte relative Linkziele\./);
+});
+
+test('CLI checks the project even through a Windows junction or directory symlink', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'formnaro-link-cli-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const linked = join(dir, 'scripts');
+  symlinkSync(join(repoRoot, 'scripts'), linked, process.platform === 'win32' ? 'junction' : 'dir');
+  const output = execFileSync(process.execPath, [join(linked, 'check-links.mjs'), '--json'], {
+    cwd: repoRoot,
+    encoding: 'utf8',
+  });
+  assert.ok(JSON.parse(output).length > 0);
 });

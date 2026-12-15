@@ -472,9 +472,9 @@
       "id": "tool:fit",
       "key": "fit",
       "label": "Einpassen",
-      "requirement": "Sichtbare Geometrie; keine Auswahl erforderlich.",
+      "requirement": "Sichtbare Geometrie, optional eine Teileauswahl.",
       "path": "Ansicht & Prüfen → Einpassen",
-      "description": "Nur die Ansicht so zoomen, dass die sichtbaren Teile gut im Fenster liegen. Einpassen verändert keine Modellkoordinaten und ersetzt weder Zur Mitte noch Ausrichten.",
+      "description": "Die ausgewählten Teile groß im Ansichtsfenster zeigen. Ohne Auswahl passt der Befehl alle sichtbaren Teile ein.",
       "click": false
     },
     {

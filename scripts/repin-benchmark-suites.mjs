@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { isEntryPoint } from './is-entry-point.mjs';
 // Bindet die Benchmark-Suiten nach einer Änderung an einer gepinnten Datei neu.
 //
 // Die Basis-, Aufbau- und Vormachen-Manifeste halten unter
@@ -94,4 +95,4 @@ function main() {
   for (const s of verifySuites(root)) console.log('Geprüft: ' + s.suiteId + ' ' + s.suiteVersion);
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();
+if (isEntryPoint(import.meta.url)) main();

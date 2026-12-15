@@ -1,7 +1,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os'),http=require('node:http');
 const {loadDesktopTestModules}=require('./fixtures/load-desktop-test-modules.cjs');
 test('The desktop service shares one profile across CAD and converter and cancellation belongs to its requester',async t=>{
-  const handlers=new Map(),webContents={on(){},send(){}},win={webContents,on(){},isDestroyed:()=>false},received=[];let release;
+  const handlers=new Map(),webContents={on(){},send(){}},win=Object.assign(new (require('node:events').EventEmitter)(),{webContents,isDestroyed:()=>false}),received=[];let release;
   const directory=fs.mkdtempSync(path.join(os.tmpdir(),'formnaro-shared-ai-service-'));
   const electron={app:{getPath:()=>directory},ipcMain:{handle:(name,fn)=>handlers.set(name,fn),on(){}},safeStorage:{isEncryptionAvailable:()=>false}};
   t.mock.method(require('../backend/ai-provider.cjs'),'generate',async(config,key,args,signal)=>{

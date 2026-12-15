@@ -2,7 +2,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const {loadDesktopTestModules}=require('./fixtures/load-desktop-test-modules.cjs');
 test('HTTP Apply timeout returns a known receipt or explicitly unknown status; mismatched receipts are ignored',async t=>{
  const fixture=fs.mkdtempSync(path.join(os.tmpdir(),'formnaro-apply-timeout-')),handlers=new Map(),mainListeners=new Map(),rendererListeners=new Map(),frame={};let desktop;
- const webContents={mainFrame:frame,send:(name,value)=>rendererListeners.get(name)?.({},value),on:()=>{}},win={webContents,isDestroyed:()=>false,on:()=>{}};
+ const webContents={mainFrame:frame,send:(name,value)=>rendererListeners.get(name)?.({},value),on:()=>{}},win=Object.assign(new (require('node:events').EventEmitter)(),{webContents,isDestroyed:()=>false});
  const electron={app:{getPath:()=>fixture},safeStorage:{isEncryptionAvailable:()=>false},ipcMain:{handle:(name,fn)=>handlers.set(name,fn),on:(name,fn)=>mainListeners.set(name,fn)},ipcRenderer:{on:(name,fn)=>rendererListeners.set(name,fn),removeListener:()=>{},send:(name,value)=>mainListeners.get(name)?.({sender:webContents,senderFrame:frame},value)},contextBridge:{exposeInMainWorld:(name,value)=>{if(name==='offlinecadDesktop')desktop=value;}}};
  const hostSetTimeout=globalThis.setTimeout;
  t.mock.method(globalThis,'setTimeout',(fn,ms,...args)=>hostSetTimeout(fn,ms===45000?20:ms,...args));

@@ -1,8 +1,8 @@
+import { isEntryPoint } from './is-entry-point.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
-import {fileURLToPath} from 'node:url';
 import {inspectUnsignedPE,assertSigningPreservesPE} from './windows-signing-integrity.mjs';
 
 const sha=file=>createHash('sha256').update(fs.readFileSync(file)).digest('hex');
@@ -82,7 +82,7 @@ export function signWindowsRuntime(runtime,profileFile,{destination,inPlace=fals
  const report={ok:true,version:1,signed:true,runtime:target,signature,identity,originalExeSha256:createHash('sha256').update(originalExe).digest('hex'),exeSha256:sha(exe),asarSha256:sha(path.join(target,'resources/app.asar')),files:signedFiles,scope:'Only Formnaro.exe signed. Vendor signatures, ASAR and all other runtime bytes preserved. Successful Authenticode verification on this Windows host with RFC3161 timestamp; no SmartScreen-reputation guarantee. Application/release acceptance remains a separate required step.'};
  if(reportFile){fs.mkdirSync(path.dirname(path.resolve(reportFile)),{recursive:true});fs.writeFileSync(reportFile,JSON.stringify(report,null,2));}return report;
 }
-if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
+if(isEntryPoint(import.meta.url)){
  try{const [command,runtime,...flags]=process.argv.slice(2),options={};for(let i=0;i<flags.length;i+=2){if(!['--profile','--report','--destination'].includes(flags[i])||!flags[i+1])fail('Aufruf: preflight|sign-copy|sign-in-place PROGRAMMORDNER --profile DATEI --report DATEI [--destination NEUER_ORDNER]');options[flags[i].slice(2)]=flags[i+1];}if(!runtime)fail('Programmordner angeben.');
   const result=command==='preflight'?inspectSigning(runtime,options.profile):['sign-copy','sign-in-place'].includes(command)?signWindowsRuntime(runtime,options.profile,{destination:options.destination,inPlace:command==='sign-in-place',reportFile:options.report}):fail('Unbekannter Befehl.');
   if(command==='preflight'&&options.report){fs.mkdirSync(path.dirname(path.resolve(options.report)),{recursive:true});fs.writeFileSync(options.report,JSON.stringify(result,null,2));}console.log(JSON.stringify(command==='preflight'?result:{ok:result.ok,signed:result.signed,runtime:result.runtime,exeSha256:result.exeSha256,signature:result.signature},null,2));

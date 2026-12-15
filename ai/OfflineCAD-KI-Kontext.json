@@ -446,8 +446,8 @@
         "id": "tool:fit",
         "label": "Einpassen",
         "path": "Ansicht & Prüfen → Einpassen",
-        "description": "Nur die Ansicht so zoomen, dass die sichtbaren Teile gut im Fenster liegen. Einpassen verändert keine Modellkoordinaten und ersetzt weder Zur Mitte noch Ausrichten.",
-        "requirement": "Sichtbare Geometrie; keine Auswahl erforderlich.",
+        "description": "Die ausgewählten Teile groß im Ansichtsfenster zeigen. Ohne Auswahl passt der Befehl alle sichtbaren Teile ein.",
+        "requirement": "Sichtbare Geometrie, optional eine Teileauswahl.",
         "click": false
       },
       {
@@ -1082,7 +1082,7 @@
     ]
   },
   "application": "Formnaro",
-  "version": "0.157.1",
+  "version": "0.158.1",
   "apiVersion": 1,
   "projectVersion": 42,
   "supportedProjectVersions": [
@@ -5325,8 +5325,8 @@
         "label": "Einpassen",
         "click": false,
         "path": "Ansicht & Prüfen → Einpassen",
-        "description": "Nur die Ansicht so zoomen, dass die sichtbaren Teile gut im Fenster liegen. Einpassen verändert keine Modellkoordinaten und ersetzt weder Zur Mitte noch Ausrichten.",
-        "requirement": "Sichtbare Geometrie; keine Auswahl erforderlich."
+        "description": "Die ausgewählten Teile groß im Ansichtsfenster zeigen. Ohne Auswahl passt der Befehl alle sichtbaren Teile ein.",
+        "requirement": "Sichtbare Geometrie, optional eine Teileauswahl."
       },
       {
         "id": "tool:view-iso",

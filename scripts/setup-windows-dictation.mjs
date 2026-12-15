@@ -1,3 +1,4 @@
+import { isEntryPoint } from './is-entry-point.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
@@ -18,4 +19,4 @@ export function buildWindowsDictation(root=path.resolve(path.dirname(fileURLToPa
  fs.writeFileSync(path.join(root,'backend/windows-dictation-pin.json'),JSON.stringify(pin,null,2)+'\n');
  return {supported:true,...pin};
 }
-if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url))console.log(JSON.stringify(buildWindowsDictation()));
+if(isEntryPoint(import.meta.url))console.log(JSON.stringify(buildWindowsDictation()));

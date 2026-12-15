@@ -1,3 +1,4 @@
+import { isEntryPoint } from './is-entry-point.mjs';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { posix, resolve } from 'node:path';
@@ -122,4 +123,4 @@ export function writeGraph(root = scriptRoot) {
   return graph;
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) writeGraph();
+if (isEntryPoint(import.meta.url)) writeGraph();
