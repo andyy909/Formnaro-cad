@@ -14,10 +14,10 @@ Stand: 11.10.2026
 
 Produktives Inventar:
   Three.js 0.186.1: Darstellung, Maussteuerung und Dateiformat-Lader; MIT.
-  fflate 0.8.3: lokale ZIP-/3MF-/OBJ-Archive; MIT.
+  fflate 0.8.4: lokale ZIP-/3MF-/OBJ-Archive; MIT.
   Helvetiker Regular/Bold und Optimer Regular: originale Magenta-Fontdaten.
   Gemeinsamer nativer Replicad/OpenCascade.js/OCCT-8.0.1-Kern mit Formnaro-Bridge.
-  Electron 44.7.0/Chromium: eigenständige Desktoplaufzeit.
+  Electron 44.10.0/Chromium: eigenständige Desktoplaufzeit.
 
 Der CAD-Kern ist eine gesonderte neu gebaute JS/WASM-Kombination aus den in
 licenses/CAD-Quellen-und-Build.txt beschriebenen entsprechenden Quellen.
@@ -67,7 +67,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 
-========== fflate 0.8.3 — node_modules/fflate/LICENSE ==========
+========== fflate 0.8.4 — node_modules/fflate/LICENSE ==========
 
 MIT License
 
@@ -119,7 +119,7 @@ The Font Software may be sold as part of a larger software package but no copy o
 
 THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL MAGENTA OR PERSONS OR BODIES IN CHARGE OF ADMINISTRATION AND MAINTENANCE OF THE FONT SOFTWARE BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM OTHER DEALINGS IN THE FONT SOFTWARE.
 
-========== Electron 44.7.0 — node_modules/electron/LICENSE ==========
+========== Electron 44.10.0 — node_modules/electron/LICENSE ==========
 
 Copyright (c) Electron contributors
 Copyright (c) 2013-2020 GitHub Inc.

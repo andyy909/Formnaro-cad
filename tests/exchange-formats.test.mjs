@@ -1,3 +1,4 @@
+import { zipSync, unzipSync } from 'fflate';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DOMParser} from '@xmldom/xmldom';
@@ -50,8 +51,22 @@ test('3MF: every core unit and off-diagonal transforms are interpreted exactly',
   const xml=modelXml(`<object id="2">${meshXml(p)}</object>`,'<item objectid="2" transform="0 1 0 -1 0 0 0.25 0 1 10 20 30"/>',`unit="${unit}"`),part=parseThreeMF(package3mf(xml)).parts[0];near(bounds(part).center,[10,20,30].map(v=>v*factor));near(bounds(part).size,[2.75,1,3].map(v=>v*factor));
  }
 });
-test('3MF preflights oversized ZIP entries before decompression',()=>{
- const b=sample3mf(),v=new DataView(b.buffer,b.byteOffset,b.byteLength);for(let i=0;i<b.length-24;i++)if(v.getUint32(i,true)===0x02014b50){v.setUint32(i+24,EXCHANGE_LIMITS.expandedBytes+1,true);break;}assert.throws(()=>parseThreeMF(b),/groß|Paketgröße/);
+function oversizedEntry(bytes) {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  for (let i = 0; i < bytes.length - 28; i++) {
+    if (view.getUint32(i, true) !== 0x02014b50) continue;
+    view.setUint32(i + 24, EXCHANGE_LIMITS.expandedBytes + 1, true);
+    return bytes;
+  }
+  assert.fail('Missing ZIP directory');
+}
+test('3MF rejects inconsistent compressed sizes before reading the model', () => {
+  assert.throws(() => parseThreeMF(oversizedEntry(sample3mf())), /invalid zip data/);
+});
+test('3MF preflights oversized ZIP entries before decompression', () => {
+  // Stored entries reach the CAD size filter independently of the library's deflate checks.
+  const stored = zipSync(unzipSync(sample3mf()), { level: 0 });
+  assert.throws(() => parseThreeMF(oversizedEntry(stored)), /groß|Paketgröße/);
 });
 test('glTF: interleaved and sparse positions retain the same assembly',async()=>{
  const g=sampleGltf(),expected=(await parseGltf(JSON.stringify(g))).parts;

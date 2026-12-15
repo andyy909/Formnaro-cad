@@ -162,7 +162,7 @@
     "module:graph": "node scripts/module-graph.mjs"
   },
   "dependencies": {
-    "fflate": "0.8.3",
+    "fflate": "0.8.4",
     "opentype.js": "2.0.0",
     "qrcode-generator": "2.0.4",
     "selfsigned": "5.5.0",
