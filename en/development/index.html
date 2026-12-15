@@ -32,8 +32,13 @@
     <div class="channels">
     <section class="release-current" id="current-release" aria-labelledby="current">
       <p class="channel"><span class="chip stable">Stable</span> <span>0.158.3-r1</span> <time datetime="2026-12-15">15 Dec 2026</time></p>
-      <h2 id="current">Precision vise with a spindle drive</h2>
-      <p>Open the precision vise from the welcome screen to explore 34 joints and a Tr12 × 3 spindle drive. Save changes to your own copy.</p>
+      <h2 id="current">Faster assembly updates</h2>
+      <p>When you edit an assembly, Formnaro can reuse previous calculations for unchanged parts. In a lathe assembly with 165 elements, moving a support foot triggered a full model update that took <strong>1.58 seconds instead of 2.26 seconds</strong>. That cut the wait by <strong>30%</strong>.</p>
+      <ul>
+        <li>Recalculating the lathe bed alone took <strong>662 ms instead of 759 ms</strong> (13% less time).</li>
+        <li>As we dragged a selection rectangle, Formnaro took <strong>69 ms instead of 229 ms</strong> to identify the selected parts (70% less processing time).</li>
+      </ul>
+      <p>During development of the 0.158 series for Windows, we measured each operation before and after its respective optimization. The figures are medians of five model edits or three rectangle selections per test. Times vary by assembly and computer.</p>
       <p id="windows-test">The portable Windows x64 package includes FreeCAD and Python. Keep a copy of older projects before saving. Recalculated group solids can differ slightly from the saved version.</p>
       <p class="release-links"><a href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.158.3-r1/Formnaro-v0.158.3-r1-Windows.zip" data-download-event="download-windows">Windows x64 ZIP ↗</a><a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.158.3-r1">Release notes ↗</a><a href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.158.3-r1/SHA256SUMS.txt">SHA-256 checksums ↗</a></p>
       <p class="release-links"><a href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.158.3-r1/Formnaro-Quellcode-v0.158.3-r1.zip">Formnaro sources ↗</a><a href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.158.3-r1/Formnaro-FreeCAD-Quellen-1.1.4.zip">FreeCAD sources ↗</a><a href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.158.3-r1/Formnaro-CAD-Quellen.zip">CAD kernel sources ↗</a></p>

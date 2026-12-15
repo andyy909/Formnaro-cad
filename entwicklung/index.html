@@ -32,8 +32,13 @@
     <div class="channels">
     <section class="release-current" id="current-release" aria-labelledby="current">
       <p class="channel"><span class="chip stable">Stabil</span> <span>0.158.3-r1</span> <time datetime="2026-12-15">15.12.2026</time></p>
-      <h2 id="current">Präzisionsschraubstock mit Spindelantrieb</h2>
-      <p>Die Startkarte „Schraubstock“ öffnet die vollständige Baugruppe mit 34 Gelenken und einer Tr12 × 3-Spindel. Änderungen lassen sich als eigenes Projekt speichern.</p>
+      <h2 id="current">Kürzere Berechnungszeiten bei Baugruppen</h2>
+      <p>Nach einer Änderung kann Formnaro bereits berechnete Ergebnisse für unveränderte Teile weiterverwenden. Bei einer Drehbank mit 165 Elementen dauerte es nach dem Verschieben eines Standfußes <strong>1,58 statt 2,26 Sekunden</strong>, bis das gesamte Modell wieder aktuell war. Das sind <strong>30 % weniger Wartezeit</strong>.</p>
+      <ul>
+        <li>Die Neuberechnung des Maschinenbetts allein dauerte <strong>662 statt 759 ms</strong> (13 % weniger Rechenzeit).</li>
+        <li>Beim Aufziehen eines Auswahlrechtecks brauchte Formnaro <strong>69 statt 229 ms</strong>, um die erfassten Teile zu bestimmen (70 % weniger Rechenzeit).</li>
+      </ul>
+      <p>Für die Windows-Reihe 0.158 haben wir jeden Vorgang vor und nach der jeweiligen Optimierung gemessen. Die Werte sind Mediane aus je fünf Modelländerungen bzw. drei Rechteckauswahlen. Je nach Baugruppe und Rechner können die Zeiten abweichen.</p>
       <p id="windows-test">Das portable Windows-x64-Paket enthält FreeCAD und Python. Ältere Projekte vor dem ersten Speichern kopieren. Neu berechnete Gruppenkörper können geringfügig vom gespeicherten Stand abweichen.</p>
       <p class="release-links"><a href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.158.3-r1/Formnaro-v0.158.3-r1-Windows.zip" data-download-event="download-windows">Windows-x64-ZIP ↗</a><a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.158.3-r1">Versionshinweise ↗</a><a href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.158.3-r1/SHA256SUMS.txt">SHA-256-Prüfsummen ↗</a></p>
       <p class="release-links"><a href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.158.3-r1/Formnaro-Quellcode-v0.158.3-r1.zip">Formnaro-Quellen ↗</a><a href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.158.3-r1/Formnaro-FreeCAD-Quellen-1.1.4.zip">FreeCAD-Quellen ↗</a><a href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.158.3-r1/Formnaro-CAD-Quellen.zip">CAD-Kern-Quellen ↗</a></p>
