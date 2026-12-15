@@ -306,11 +306,17 @@ export function createWorkspaceIO({
     if (activeEasyKind()) runtime.workbenchUI.setMode('normal');
     runtime.fileBusy = true;
     try {
-      const response = await fetch(example.url);
-      if (!response.ok) throw Error('Beispielprojekt konnte nicht geladen werden.');
-      const encoded = await response.text();
-      await openEncoded(encoded);
-      runtime.preferredProjectFormat = 'ocad';
+      const pack = example.id === 'vise' ? await window.offlinecadDesktop?.openProject?.({ example: 'vise' }) : null;
+      if (pack?.opened) {
+        packFiles.register(pack.fnpack);
+        await openEncoded(pack.project, null, { allowCatalog: true });
+        runtime.preferredProjectFormat = 'fnpack';
+      } else {
+        const response = await fetch(example.url);
+        if (!response.ok) throw Error('Beispielprojekt konnte nicht geladen werden.');
+        await openEncoded(await response.text());
+        runtime.preferredProjectFormat = 'ocad';
+      }
       runtime.view.fit();
       toast('Beispiel geladen. Änderungen als eigenes Projekt speichern.');
       return true;

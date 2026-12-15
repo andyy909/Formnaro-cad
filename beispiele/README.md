@@ -1,6 +1,6 @@
 # Formnaro example projects
 
-Download an `.ocad` file, choose **Open** in Formnaro and select the downloaded file. Use **Save As** to create your own copy. In the model tree, expand a part to inspect its native geometry and editable construction sources.
+Download an `.ocad` or `.fnpack` file, choose **Open** in Formnaro and select the downloaded file. Use **Save As** to create your own copy. In the model tree, expand a part to inspect its native geometry and editable construction sources.
 
 | Project | What it shows |
 | --- | --- |
@@ -9,7 +9,7 @@ Download an `.ocad` file, choose **Open** in Formnaro and select the downloaded 
 | [Gear study](getriebestudie.ocad) | Parametric 24- and 42-tooth gears with two independent revolute joints |
 | [ATLAS-5](../packaging/examples/atlas-5.ocad) | Five-axis gantry mill with a coupled A-axis drive |
 | [6:1 helical gearbox](../packaging/examples/schraeggetriebe-6zu1.ocad) | Four helical gears and coupled shafts |
-| [Precision vise](../packaging/examples/solid-schraubstock.ocad) | Solid-mode modelling example |
+| [Precision vise](../packaging/examples/solid-schraubstock.fnpack) | 34 joints and a Tr12 × 3 spindle drive |
 
 The enclosure, bracket and gear study were made with Formnaro 0.114.0-r7. To move the gear study, open **Assembly → Joints** in Solid mode. Adjust each joint independently using its value field or slider. You can reset the motion or apply the final position in one Undo step. For an example with a saved gear coupling, use the 6:1 helical gearbox.
 

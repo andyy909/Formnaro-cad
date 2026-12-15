@@ -30,7 +30,14 @@ exports.verifyMaintenance=async(win,{directory,dataPath,startupWriteFailed})=>{
  fs.writeFileSync(path.join(directory,'maintenance-system-light.png'),(await win.webContents.capturePage()).toPNG());
  if(process.env.FORMNARO_VERIFY_PORTABLE_EXAMPLES==='1'){
   const base=path.join(path.dirname(process.execPath),'Projekte','Beispiele');
-  for(const name of ['atlas-5','schraeggetriebe-6zu1','solid-schraubstock']){
+  const vise=await require('./fnpack.cjs').openFnpack(path.join(base,'solid-schraubstock.fnpack'));
+  try{
+   const {project,blocks}=vise.index;
+   check(project.nodes.length===38&&project.joints.joints.length===34&&project.joints.drives.length===1,'Precision vise assembly and drive');
+   for(const block of blocks)await vise.read(block.sha256);
+   check(blocks.length===119,'All precision vise geometry blocks verified');
+  }finally{await vise.close();}
+  for(const name of ['atlas-5','schraeggetriebe-6zu1']){
    const file=path.join(base,name+'.ocad'),bytes=fs.readFileSync(file),project=JSON.parse(bytes);
    await run('window.__cadTest.controller.open('+JSON.stringify(project)+')');await run('window.__cadTest.settled()');
    check(await run('window.__cadTest.getModel().nodes.length')===project.nodes.length,name+': actual packaged example opens with every root');

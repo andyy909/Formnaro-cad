@@ -1,8 +1,8 @@
 # Aktuelle Windows-Ausgabe bauen
 
-## Windows 0.158.2-r1
+## Windows 0.158.3-r1
 
-Für diese Ausgabe den Tag `v0.158.2-r1` verwenden. Die Änderungen an Skizzen, Fusion und dem KI-Labor sind zusammengeführt.
+Für diese Ausgabe den Tag `v0.158.3-r1` verwenden. Die Windows-Startkarte lädt den Präzisionsschraubstock aus dem mitgelieferten FNPACK.
 
 Für die Weboberfläche und die Worker im ausgecheckten Tag `npm ci` und
 `npm run build` ausführen. Die Ausgabe liegt in `dist/`. Die portable
@@ -155,7 +155,7 @@ zur SHA256-Prüfung zurück. Lizenzverzeichnisse behalten ihre Upstream-Pfade.
 Der Paketlauf verwendet dafür den eingebetteten Python-Interpreter; dieses
 Buildskript und seine Linkvorlagen werden nicht in die Anwendung kopiert.
 
-Die drei ausdrücklich gewählten Endnutzerbeispiele liegen versioniert unter `packaging/examples`: gekoppelte ATLAS-5-Fräse, großes 6:1-Schräggetriebe und Präzisionsschraubstock. Der ZIP-Schritt prüft ihre Manifest-SHAs und legt sie unter `Projekte/Beispiele` ab. Sie gehören nicht zu den entfernten Entwickler-Testdaten. Die Python-Buildwerkzeuge werden mit `-B`/`PYTHONDONTWRITEBYTECODE=1` gestartet, damit sie keine Bytecode-Caches in der fertig zusammengestellten Laufzeit erzeugen.
+Die drei ausdrücklich gewählten Endnutzerbeispiele liegen versioniert unter `packaging/examples`: gekoppelte ATLAS-5-Fräse, großes 6:1-Schräggetriebe und Präzisionsschraubstock. Der ZIP-Schritt prüft die Dateigrößen, die Manifest-SHAs und alle FNPACK-Geometrieblöcke und legt sie unter `Projekte/Beispiele` ab. Sie gehören nicht zu den entfernten Entwickler-Testdaten. Die Python-Buildwerkzeuge werden mit `-B`/`PYTHONDONTWRITEBYTECODE=1` gestartet, damit sie keine Bytecode-Caches in der fertig zusammengestellten Laufzeit erzeugen.
 
 
 ## Vertieftes Laufzeitprofil ab 0.122.0

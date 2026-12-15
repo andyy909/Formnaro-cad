@@ -6,7 +6,7 @@ const MAX_BYTES=50*1024*1024,MAX_RECENT=20;
 const digest=bytes=>crypto.createHash('sha256').update(bytes).digest('hex');
 const projectId=file=>digest(process.platform==='win32'?file.toLowerCase():file);
 function projectDirectory(app,{verificationPath}={}){return verificationPath?path.join(path.dirname(verificationPath),'Projekte'):path.join(app.isPackaged?path.dirname(app.getPath('exe')):path.resolve(__dirname,'..'),'Projekte');}
-function createProjectFiles({directory,cacheDirectory=path.join(path.dirname(directory),'Daten','Vorschaubilder'),win,dialog,shell,write=writeAtomic,onPackRead=()=>{}}={}){
+function createProjectFiles({directory,exampleDirectory=path.join(directory,'Beispiele'),cacheDirectory=path.join(path.dirname(directory),'Daten','Vorschaubilder'),win,dialog,shell,write=writeAtomic,onPackRead=()=>{}}={}){
   directory=path.resolve(directory);cacheDirectory=path.resolve(cacheDirectory);const index=path.join(directory,'.letzte-projekte.json'),allowed=new Map(),opened=new Map(),packs=createFnpackStore({recoveryFile:path.join(path.dirname(cacheDirectory),'Paket-Autosicherung.fnpack'),onRead:onPackRead});let active=false;
   let recentQueue=Promise.resolve();
   function recentAccess(fn){const result=recentQueue.then(fn);recentQueue=result.catch(()=>{});return result;}
@@ -32,6 +32,12 @@ function createProjectFiles({directory,cacheDirectory=path.join(path.dirname(dir
   async function open(args={}){
     if(active)throw Error('Eine Projektauswahl ist bereits geöffnet.');active=true;
     try{await fs.mkdir(directory,{recursive:true});let file;
+      if(args.example!==undefined){
+        if(args.example!=='vise')throw Error('Unbekanntes Beispielprojekt.');
+        // A template supplies geometry only. Do not register a save target or a recent file.
+        try{return {opened:true,...await packs.open(path.join(exampleDirectory,'solid-schraubstock.fnpack'))};}
+        catch(error){if(error.code==='ENOENT')return {opened:false};throw error;}
+      }
       if(args.id!==undefined){file=allowed.get(args.id);if(!file)throw Error('Projekt zuerst in der Übersicht auswählen.');}
       else{const result=await dialog.showOpenDialog(win,{title:args.language==='en'?'Open project':'Projekt öffnen',defaultPath:directory,properties:['openFile'],filters:[{name:args.language==='en'?'Formnaro project':'Formnaro-Projekt',extensions:['ocad','fnpack']}]});if(result.canceled||!result.filePaths?.[0])return {opened:false};file=path.resolve(result.filePaths[0]);}
       if(!projectExtension(file))throw Error('Eine .ocad- oder .fnpack-Projektdatei auswählen.');if(path.extname(file).toLowerCase()==='.fnpack'){const result=await packs.open(file),id=allow(file);opened.set(id,{fnpack:result.fnpack.sourceId});const warning=await remember(file);return {opened:true,...result,file:await metadata(file),warning};}const handle=await fs.open(file,'r');let bytes;
@@ -92,6 +98,8 @@ function createProjectFiles({directory,cacheDirectory=path.join(path.dirname(dir
 }
 function installProjects(win,{directory,ipcMain,dialog,shell,onPackRead}={}){
   if(!ipcMain||!dialog||!shell){const electron=require('electron');ipcMain||=electron.ipcMain;dialog||=electron.dialog;shell||=electron.shell;}
-  const store=createProjectFiles({directory,win,dialog,shell,onPackRead});win.on?.('closed',()=>{void store.close();});for(const name of ['list','open','save','folder','thumbnail','cacheThumbnail','readBlock','openPackRecovery','savePackRecovery'])ipcMain.handle('cad-project:'+name,async(event,args)=>{if(event.sender!==win.webContents||event.senderFrame!==win.webContents.mainFrame)return {ok:false,error:'Invalid window.'};try{return {ok:true,value:await store[name](args)};}catch(e){return {ok:false,error:e.message,...(e.code?{code:e.code}:{})};}});return store;
+  const exampleDirectory=process.versions.electron&&!require('electron').app.isPackaged&&directory===path.resolve(__dirname,'..','Projekte')
+    ?path.resolve(__dirname,'..','packaging','examples'):undefined;
+  const store=createProjectFiles({directory,exampleDirectory,win,dialog,shell,onPackRead});win.on?.('closed',()=>{void store.close();});for(const name of ['list','open','save','folder','thumbnail','cacheThumbnail','readBlock','openPackRecovery','savePackRecovery'])ipcMain.handle('cad-project:'+name,async(event,args)=>{if(event.sender!==win.webContents||event.senderFrame!==win.webContents.mainFrame)return {ok:false,error:'Invalid window.'};try{return {ok:true,value:await store[name](args)};}catch(e){return {ok:false,error:e.message,...(e.code?{code:e.code}:{})};}});return store;
 }
 module.exports={projectDirectory,createProjectFiles,installProjects};

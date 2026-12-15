@@ -7,6 +7,15 @@ app.whenReady().then(async()=>{
  const run=code=>win.webContents.executeJavaScript(code),pause=ms=>new Promise(r=>setTimeout(r,ms));
  require(path.join(root,'backend/program-storage.cjs')).installProgramStorage(win,{directory:path.join(profile,'Daten'),cadOnly:true});
  require(path.join(root,'backend/layouts.cjs')).installLayouts(win,{directory:path.join(profile,'Layouts')});
+ const directory=path.join(profile,'Projekte'),template=process.env.FORMNARO_WELCOME_VISE_PACK||path.join(root,'packaging/examples/solid-schraubstock.fnpack');
+ const projects=require(path.join(root,'backend/projects.cjs')).installProjects(win,{directory});
+ let expectedVise;
+ if(kind==='vise'){
+  const file=path.join(directory,'Beispiele','solid-schraubstock.fnpack');
+  fs.mkdirSync(path.dirname(file),{recursive:true});fs.copyFileSync(template,file);
+  const reader=await require(path.join(root,'backend/fnpack.cjs')).openFnpack(file);
+  try{expectedVise=reader.index.project;assert.equal(expectedVise.nodes.length,38);assert.equal(expectedVise.joints.joints.length,34);assert.equal(expectedVise.joints.drives.length,1);}finally{await reader.close();}
+ }
  require(path.join(root,'backend/desktop-ai.cjs')).installDesktopAI(win,{settingsFile:path.join(profile,'Daten/ai-settings.json')});
  win.webContents.on('console-message',d=>{if(d.level==='error')errors.push(d.message);});
  session.defaultSession.webRequest.onBeforeRequest((d,cb)=>{if(/^https?:/i.test(d.url))external.push(d.url);cb({cancel:/^https?:/i.test(d.url)});});
@@ -28,9 +37,16 @@ app.whenReady().then(async()=>{
    await run('window.__cadTest.controller.undo()');await run('window.__cadTest.controller.undo()');await run('window.__cadTest.settled()');assert(await run('window.__cadTest.getModel().nodes.length===0&&document.getElementById("empty-hint").hidden'));checks.push('Undo back to initial empty model does not restore greeting');
    await click('[data-workbench-mode="easy"]');assert(await run('document.getElementById("empty-hint").hidden'));checks.push('Mode change does not restore greeting');
   }else{
-   const expected={atlas:144,vise:2,gears:10}[kind];assert(expected);
+   const expected={atlas:144,vise:38,gears:10}[kind];assert(expected);
    await click('[data-example="'+kind+'"]');await until('window.__cadTest.getModel().nodes.length==='+expected);await run('window.__cadTest.settled()');
    assert(await run('document.getElementById("empty-hint").hidden'));assert.equal(await run('window.__cadTest.activeProjectFile()'),null);checks.push('Actual card click opens complete '+kind+' model as separate unsaved example');
+   if(expectedVise){
+    assert.deepEqual(await run('window.__cadTest.getModel().nodes.map(n=>n.id)'),expectedVise.nodes.map(n=>n.id));
+    assert.deepEqual(await run('window.__cadTest.getModel().joints'),expectedVise.joints);
+    assert.deepEqual((await projects.list()).recent,[]);
+    assert(fs.readFileSync(template).equals(fs.readFileSync(path.join(directory,'Beispiele','solid-schraubstock.fnpack'))));
+    checks.push('Vise assembly, joints and drives preserved without modifying the template or recent files');
+   }
    fs.writeFileSync(path.join(out,'loaded.png'),(await win.webContents.capturePage()).toPNG());
   }
   assert.deepEqual(external,[]);assert.deepEqual(errors,[]);checks.push('No external requests or renderer errors');result={ok:true,kind,checks,sizes};

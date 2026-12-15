@@ -6,6 +6,7 @@ import hashlib
 import json
 import re
 import zipfile
+import subprocess
 from pathlib import Path
 
 parser = argparse.ArgumentParser()
@@ -60,13 +61,17 @@ for name in ['Formnaro starten.lnk', 'Projekte.lnk', 'Bibliothek und Einstellung
     rows.append({'source': str(file), 'name': name, 'bytes': file.stat().st_size, 'sha256': digest(file)})
 examples = Path(__file__).resolve().parents[1] / 'packaging/examples'
 example_manifest = json.loads((examples / 'manifest.json').read_text(encoding='utf-8'))
-allowed_examples = {'atlas-5.ocad', 'schraeggetriebe-6zu1.ocad', 'solid-schraubstock.ocad'}
+allowed_examples = {'atlas-5.ocad', 'schraeggetriebe-6zu1.ocad', 'solid-schraubstock.fnpack'}
 assert {row['file'] for row in example_manifest['examples']} == allowed_examples
 for example in example_manifest['examples']:
     file = examples / example['file']
     assert file.is_file() and not file.is_symlink() and digest(file) == example['sha256']
-    project = json.loads(file.read_text(encoding='utf-8-sig'))
-    assert isinstance(project.get('nodes'), list) and project['nodes']
+    assert file.stat().st_size == example['bytes']
+    if file.suffix == '.fnpack':
+        subprocess.run(['node', str(Path(__file__).with_name('verify-vise-example.mjs'))], check=True)
+    else:
+        project = json.loads(file.read_text(encoding='utf-8-sig'))
+        assert len(project['nodes']) == example['nodes']
     rows.append({'source': str(file), 'name': 'Programmdateien/Projekte/Beispiele/' + file.name,
                  'bytes': file.stat().st_size, 'sha256': example['sha256']})
 readme = (
@@ -76,7 +81,7 @@ readme = (
     'Danach „Formnaro starten“ öffnen. FreeCAD, Python und die Anwendungs-\n'
     'laufzeit sind enthalten; keine zusätzliche Installation erforderlich.\n\n'
     'Beispiele unter Projekte/Beispiele: ATLAS-5-Fräse, großes 6:1-\n'
-    'Schräggetriebe und Schraubstock. Die Vorlagen am besten als Kopie speichern.\n\n'
+    'Schräggetriebe und Präzisionsschraubstock mit Spindelantrieb. Die Vorlagen am besten als Kopie speichern.\n\n'
     'Eigene Daten und Projekte gehören in die portablen Daten-/Projektordner.\n'
     'Die zugehörigen FreeCAD-Quellen werden separat neben dem Windows-Paket\n'
     'angeboten; zum Ausführen sind sie nicht erforderlich.\n'
