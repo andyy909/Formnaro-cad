@@ -87,11 +87,11 @@ Jede ZIP enthält das Programm, den Teststarter und eine GIF-Anleitung. Vollstä
 
 ## Am Tablet zeichnen, am PC weiterbauen
 
-Auf dem Tablet entsteht eine Skizze für eine Platte mit fünf Bohrungen. Das fertige 3D-Teil geht über das lokale Netzwerk an Formnaro unter Windows – ohne Cloud. Die Aufnahme zeigt einen Entwicklungsbuild der Android-App.
+Am PC sendest du die Oberseite des eingespannten Werkstücks als 2D-Skizze ans Tablet. Dort zeichnest du einen Kreis und schickst die Skizze über dein lokales Netzwerk zurück. Am PC entsteht daraus ein Durchbruch im Werkstück. Das Video zeigt Entwicklungsstände von Formnaro für Windows und Android.
 
-[![Eine Platte mit fünf Bohrungen kommt als CAD-Teil von der Tablet-Skizze auf den PC](https://formnaro.de/tablet-an-pc.webp)](https://formnaro.de/#tablet)
+[![Vom Kreis auf dem Tablet zum Durchbruch im Werkstück am PC](https://formnaro.de/tablet-an-pc-echt-de.webp)](https://formnaro.de/#tablet)
 
-[Video ansehen](https://formnaro.de/#tablet) · [Videodatei auf GitHub](https://github.com/andyy909/Formnaro-cad/blob/gh-pages/tablet-an-pc.webm)
+[Video ansehen](https://formnaro.de/#tablet) · [Videodatei auf GitHub](https://github.com/andyy909/Formnaro-cad/blob/gh-pages/tablet-an-pc-echt-de.webm)
 
 ## Welcher Modus passt zu dir?
 
