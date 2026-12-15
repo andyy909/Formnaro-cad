@@ -2421,10 +2421,8 @@ export function createMeshEngineAdapter({ kernel } = {}) {
       throw Error('Die STL-Druckvereinigung benötigt mindestens zwei Netzteile.');
     for (let i = 0; i < parts.length; i++) {
       const part = parts[i];
-      if (!part || typeof part !== 'object')
-        throw Error(`Netzteil ${i}: Objekt mit id, name und mesh erforderlich.`);
-      if (!part.mesh || typeof part.mesh !== 'object')
-        throw Error(`Netzteil ${part.id ?? i}: mesh erforderlich.`);
+      if (!part || typeof part !== 'object') throw Error(`Netzteil ${i}: Objekt mit id, name und mesh erforderlich.`);
+      if (!part.mesh || typeof part.mesh !== 'object') throw Error(`Netzteil ${part.id ?? i}: mesh erforderlich.`);
       const { vertices, triangles } = part.mesh;
       if (!Array.isArray(vertices) || vertices.length % 3 !== 0 || vertices.length < 9)
         throw Error(`Netzteil ${part.id ?? i}: vertices muss ein Array mit 3n endlichen Koordinaten enthalten.`);

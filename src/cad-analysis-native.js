@@ -168,13 +168,20 @@ export function cadColorPartsNative(oc, node, { display = false, regionCache } =
       stride = Math.max(4, Math.ceil(sources.length / 4));
     let reused;
     function rememberRegions(cacheKey, records) {
-      const bytes = new TextEncoder().encode(cacheKey).length + records.reduce((sum, r) => sum + r.brep.length * 2 + 32, 0);
+      const bytes =
+        new TextEncoder().encode(cacheKey).length + records.reduce((sum, r) => sum + r.brep.length * 2 + 32, 0);
       regionCache.set(cacheKey, records, Math.max(1, bytes));
     }
     for (let sourceIndex = 0; sourceIndex < sources.length; sourceIndex++) {
       const { source, matrix, style } = sources[sourceIndex];
       if (!remainder) break;
-      if (display && regionCache && sourceIndex > 0 && sourceIndex % stride === 0 && sources.length - sourceIndex >= 4) {
+      if (
+        display &&
+        regionCache &&
+        sourceIndex > 0 &&
+        sourceIndex % stride === 0 &&
+        sources.length - sourceIndex >= 4
+      ) {
         // The entire triangulation-free native remainder, exact transforms,
         // source order and any analytic sketch input must agree. Style is
         // resolved anew, never taken from an earlier assembly.
@@ -182,9 +189,13 @@ export function cadColorPartsNative(oc, node, { display = false, regionCache } =
           'display-remainder',
           sourceIndex,
           writeCadBrep(oc, remainder),
-          sources.slice(sourceIndex).map(({ source, matrix }) => [
-            source.brep.data, matrix, source.source === 'native' && source.recipe?.type === 'sketch' ? source.recipe : null,
-          ]),
+          sources
+            .slice(sourceIndex)
+            .map(({ source, matrix }) => [
+              source.brep.data,
+              matrix,
+              source.source === 'native' && source.recipe?.type === 'sketch' ? source.recipe : null,
+            ]),
         ]);
         reused = regionCache.get(tailKey);
         if (reused) break;

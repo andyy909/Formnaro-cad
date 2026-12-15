@@ -131,9 +131,7 @@ export function createCadExportWorkflow({
               ? selected({ roots: true }).map((value) => value.node.id)
               : undefined;
           const stlOptions =
-            $('export-format').value === 'stl' &&
-            $('export-scope').value === 'selection' &&
-            unionBox.checked
+            $('export-format').value === 'stl' && $('export-scope').value === 'selection' && unionBox.checked
               ? { stlMode: 'union-selected-meshes' }
               : {};
           const result = await exportModel($('export-format').value, {
@@ -158,9 +156,11 @@ export function createCadExportWorkflow({
             return;
           }
           if (result?.warnings?.length) {
-            status.textContent = 'STL gespeichert. ' + result.warnings
-              .map((w) => `${w.partName}: ${w.count} Netzproblem${w.count !== 1 ? 'e' : ''}`)
-              .join(' · ');
+            status.textContent =
+              'STL gespeichert. ' +
+              result.warnings
+                .map((w) => `${w.partName}: ${w.count} Netzproblem${w.count !== 1 ? 'e' : ''}`)
+                .join(' · ');
             return;
           }
           if (current()) dialog.close();

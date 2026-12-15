@@ -12,13 +12,20 @@ import { isGeometryRef } from './cad-geometry-ref.js';
 
 export function createCadControllerExport({ alive, store, worker, meshWorker, onBusy, progress, resolveGeometry }) {
   async function meshPartsForExport(project, ids) {
-    const selected = project.nodes.filter((node) =>
-      node.kind === 'mesh' && node.meshRole !== 'hole' && !flags(node, project).hidden && (!ids || ids.includes(node.id)),
+    const selected = project.nodes.filter(
+      (node) =>
+        node.kind === 'mesh' &&
+        node.meshRole !== 'hole' &&
+        !flags(node, project).hidden &&
+        (!ids || ids.includes(node.id)),
     );
     const referenced = selected.filter((node) => isGeometryRef(node.mesh));
     let hydratedById;
     if (referenced.length) {
-      const hydrated = await resolveGeometry(project, referenced.map(({ id }) => id));
+      const hydrated = await resolveGeometry(
+        project,
+        referenced.map(({ id }) => id),
+      );
       hydratedById = new Map(hydrated.nodes.map((node) => [node.id, node]));
     }
     const parts = [];
@@ -30,9 +37,7 @@ export function createCadControllerExport({ alive, store, worker, meshWorker, on
       const triangles = [...n.mesh.triangles];
       const m = n.transform;
       const det =
-        m[0] * (m[5] * m[10] - m[9] * m[6]) -
-        m[4] * (m[1] * m[10] - m[9] * m[2]) +
-        m[8] * (m[1] * m[6] - m[5] * m[2]);
+        m[0] * (m[5] * m[10] - m[9] * m[6]) - m[4] * (m[1] * m[10] - m[9] * m[2]) + m[8] * (m[1] * m[6] - m[5] * m[2]);
       if (det < 0)
         for (let i = 0; i < triangles.length; i += 3)
           [triangles[i + 1], triangles[i + 2]] = [triangles[i + 2], triangles[i + 1]];
@@ -56,10 +61,9 @@ export function createCadControllerExport({ alive, store, worker, meshWorker, on
           });
         const parts = await meshPartsForExport(project, options.ids);
         if (parts.length < 2)
-          throw Object.assign(
-            Error('Druckmodus benötigt mindestens zwei sichtbare materielle Netzteile.'),
-            { code: 'STL_PRINT_SELECTION_REQUIRED' },
-          );
+          throw Object.assign(Error('Druckmodus benötigt mindestens zwei sichtbare materielle Netzteile.'), {
+            code: 'STL_PRINT_SELECTION_REQUIRED',
+          });
         if (store.revision() !== revision)
           throw Object.assign(Error('Projekt während des Exports geändert.'), { code: 'STALE_REVISION' });
         const union = await meshWorker.run({ job: 'exportStlUnion', parts }, { revision, progress });
@@ -68,9 +72,7 @@ export function createCadControllerExport({ alive, store, worker, meshWorker, on
             code: 'STALE_REVISION',
           });
         const warnings = parts.map(({ name, mesh }) => stlMeshWarning(name, mesh)).filter(Boolean);
-        const data = new TextEncoder().encode(
-          cadStlAscii([{ name: project.name, mesh: union.mesh }]),
-        );
+        const data = new TextEncoder().encode(cadStlAscii([{ name: project.name, mesh: union.mesh }]));
         return { data, extension: 'stl', mime: 'model/stl', warnings };
       }
       let meshColorParts;

@@ -366,7 +366,9 @@ export function createCadDrawingUI({
     const arrange = document.createElement('button');
     arrange.dataset.drawingArrange = '';
     arrange.textContent = t('Ansichten anordnen');
-    arrange.title = t('Ordnet die drei berechneten Standardansichten vor dem Bemaßen an und verkleinert bei Bedarf den Papiermaßstab.');
+    arrange.title = t(
+      'Ordnet die drei berechneten Standardansichten vor dem Bemaßen an und verkleinert bei Bedarf den Papiermaßstab.',
+    );
     q('[data-drawing-scale]').parentElement.after(arrange);
     arrange.onclick = () =>
       run(() => {
