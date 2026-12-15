@@ -6,10 +6,14 @@ body:
     attributes:
       label: Formnaro version / Formnaro-Version
       description: Use the full build label shown in the app / Vollständige Buildkennung aus dem Programm
+    validations:
+      required: true
   - type: input
-    id: windows-and-mode
+    id: platform-and-mode
     attributes:
-      label: Windows and mode / Windows und Arbeitsmodus
+      label: OS, architecture and mode / Betriebssystem, Architektur und Arbeitsmodus
+    validations:
+      required: true
   - type: textarea
     id: reproduction
     attributes:

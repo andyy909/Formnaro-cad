@@ -22,6 +22,14 @@ Beschriftungen durch Eingabe und Klick auf das Papier ergänzen. Maßtexte und
 Beschriftungen sind verschiebbar. Die Auswahlliste erlaubt auch das Löschen eines
 Maßes, dessen geometrischer Bezug inzwischen verloren ist.
 
+**Drei Ansichten auf einem Blatt anordnen**
+
+1. Zum Beispiel A3 quer mit Vorderansicht, Draufsicht und Seitenansicht wählen. **Blatt aktualisieren** berechnet die Konturen.
+2. Vor dem ersten Maß **Ansichten anordnen** wählen. Formnaro verteilt die drei Ansichten neu und verkleinert bei Bedarf den Papiermaßstab. Die Modellmaße bleiben erhalten. Wer die Ansichten bereits von Hand platziert hat und ihre Positionen behalten möchte, überspringt diesen Schritt.
+3. Den Abstand zum Rahmen und zum Schriftfeld kontrollieren. Danach bemaßen und bei Platzmangel einen kleineren Blattmaßstab oder ein größeres Blatt wählen.
+
+Der Knopf bleibt deaktiviert, solange die Projektionen fehlen, veraltet sind oder berechnet werden. Er setzt genau diese drei Ansichten ohne eigene Ansichtsmaßstäbe voraus. Maße, Beschriftungen oder eine Stückliste verhindern das automatische Umordnen. In diesem Fall lassen sich die Ansichten von Hand verschieben.
+
 Nach **Blatt aktualisieren** unter **Automatische Bemaßung** einen Modus wählen
 und **Automatisch bemaßen** anklicken. Die Vorschläge ergänzen das ganze aktuelle
 Blatt, ohne vorhandene Maße oder deren manuelle Platzierung zu ersetzen:

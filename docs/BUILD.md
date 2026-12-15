@@ -1,10 +1,8 @@
 # Aktuelle Windows-Ausgabe bauen
 
-## Windows 0.158.1-r1
+## Windows 0.158.2-r1
 
-Dieses Windows-Paket basiert auf dem veröffentlichten Windows-Tag
-`v0.157.1-r5`. Der Versionszweig enthält den dazugehörigen Quellstand.
-Spätere Änderungen am Hauptzweig können davon abweichen.
+Für diese Ausgabe den Tag `v0.158.2-r1` verwenden. Die Änderungen an Skizzen, Fusion und dem KI-Labor sind zusammengeführt.
 
 Für die Weboberfläche und die Worker im ausgecheckten Tag `npm ci` und
 `npm run build` ausführen. Die Ausgabe liegt in `dist/`. Die portable

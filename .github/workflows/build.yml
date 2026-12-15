@@ -14,6 +14,30 @@ permissions:
   contents: read
 
 jobs:
+  release-checks:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - run: node scripts/check-windows-release.mjs
+      - run: node scripts/repin-benchmark-suites.mjs --check
+      - name: Check formatting of completed files
+        run: |
+          $files = @(Get-Content .prettier-done.txt | ForEach-Object { $_.Trim() } | Where-Object { $_ -and -not $_.StartsWith('#') })
+          if ($files.Count -eq 0) { throw 'No files listed for formatting' }
+          for ($i = 0; $i -lt $files.Count; $i += 64) {
+            $chunk = $files[$i..([Math]::Min($i + 63, $files.Count - 1))]
+            npm run format:check -- @chunk
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+
   windows-source-tests:
     runs-on: windows-latest
     timeout-minutes: 35
@@ -44,16 +68,6 @@ jobs:
         run: npm run lint
       - name: Record tested commit and tree
         run: git log -1 --format="%H %T %P"
-      - name: Check formatting of completed files
-        if: matrix.shard == 1
-        run: |
-          $files = @(Get-Content .prettier-done.txt | ForEach-Object { $_.Trim() } | Where-Object { $_ -and -not $_.StartsWith('#') })
-          if ($files.Count -eq 0) { throw 'No files listed for formatting' }
-          for ($i = 0; $i -lt $files.Count; $i += 64) {
-            $chunk = $files[$i..([Math]::Min($i + 63, $files.Count - 1))]
-            npm run format:check -- @chunk
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          }
       - if: matrix.shard == 1
         run: node cad-kernel-build/verify-runtime.mjs
       - if: matrix.shard == 1
@@ -76,19 +90,20 @@ jobs:
 
   windows-source:
     name: ${{ github.event_name == 'pull_request' && 'windows-source' || 'windows-source [push]' }}
-    needs: windows-source-tests
+    needs: [windows-source-tests, release-checks]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Require both Windows shards
         env:
+          RELEASE_RESULT: ${{ needs.release-checks.result }}
           WINDOWS_RESULT: ${{ needs.windows-source-tests.result }}
           SHARD_1: ${{ needs.windows-source-tests.outputs.shard-1 }}
           SHARD_2: ${{ needs.windows-source-tests.outputs.shard-2 }}
         run: |
           printf '### Windows source checks\n\nShard 1: **%s**. Shard 2: **%s**.\n' "${SHARD_1:-incomplete}" "${SHARD_2:-incomplete}" >> "$GITHUB_STEP_SUMMARY"
-          test "$WINDOWS_RESULT" = success && test "$SHARD_1" = passed && test "$SHARD_2" = passed
+          test "$RELEASE_RESULT" = success && test "$WINDOWS_RESULT" = success && test "$SHARD_1" = passed && test "$SHARD_2" = passed
 
   linux-node-tests:
     name: linux-node-tests (${{ matrix.shard }})${{ github.event_name == 'push' && ' [push]' || '' }}

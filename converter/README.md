@@ -1,6 +1,6 @@
 # Lokaler STL-Konverter in Formnaro
 
-Die Hinweise zum Konverter der Windows-Ausgabe 0.158.1-r1 stehen in
+Die Hinweise zum Konverter der Windows-Ausgabe 0.158.2-r1 stehen in
 [BUILD.md](../docs/BUILD.md). Die folgende Beschreibung betrifft den
 ursprünglichen Konverter.
 

@@ -115,8 +115,8 @@ Die [CI](../.github/workflows/build.yml) läuft bei Pull Requests zu allen
 Zielbranches sowie bei Pushes auf `main` oder Tags. Windows und Linux
 verwenden je zwei nach Laufzeiten verteilte Testgruppen. Jede Gruppe prüft
 die tatsächlich erfolgreich ausgeführten Dateien. Der erste Windows-Job
-prüft zusätzlich Links, Formatliste, Lint, Kernel-Runtime, Build und
-Standardtests. Die Mini-Teilprojekte haben eigene bestehende Jobs.
+prüft zusätzlich Links, Lint, Kernel-Runtime, Build und
+Standardtests. Der eigene Job `release-checks` prüft Formatliste, Benchmark-Bindungen und Versionsangaben. Vor der Veröffentlichung prüft `node scripts/check-windows-release.mjs <Pages-Verzeichnis> <Download-Verzeichnis>` auch die öffentlichen Windows-Links und Dateien. Die Mini-Teilprojekte haben eigene bestehende Jobs.
 [Wartbarkeit Phase 3](WARTBARKEIT-PHASE3.md) dokumentiert die CI-Befehle
 und die sechs Formatausnahmen.
 

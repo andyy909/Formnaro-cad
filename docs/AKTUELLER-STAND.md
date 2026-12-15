@@ -2,37 +2,33 @@
 
 | Ausgabe / Release | Download und Prüfung / Download and verification |
 | --- | --- |
-| **0.158.1-r1** · Regulär / Stable | [Windows x64 ZIP](https://github.com/andyy909/Formnaro-cad/releases/download/v0.158.1-r1/Formnaro-v0.158.1-r1-Windows.zip) · [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v0.158.1-r1/SHA256SUMS.txt) · [Versionshinweise / Release notes](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.158.1-r1) |
-| **0.157.1-r5** · Vorgänger / Previous release | [Windows x64 ZIP](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r5/Formnaro-v0.157.1-r5-Windows.zip) · [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r5/SHA256SUMS.txt) · [Versionshinweise / Release notes](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.1-r5) |
+| **0.158.2-r1** · Regulär / Stable | [Windows x64 ZIP](https://github.com/andyy909/Formnaro-cad/releases/download/v0.158.2-r1/Formnaro-v0.158.2-r1-Windows.zip) · [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v0.158.2-r1/SHA256SUMS.txt) · [Versionshinweise / Release notes](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.158.2-r1) |
+| **0.158.1-r1** · Vorgänger / Previous release | [Windows x64 ZIP](https://github.com/andyy909/Formnaro-cad/releases/download/v0.158.1-r1/Formnaro-v0.158.1-r1-Windows.zip) · [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v0.158.1-r1/SHA256SUMS.txt) · [Versionshinweise / Release notes](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.158.1-r1) |
 
 ## Deutsch
 
-Windows x64, portabel und unsigniert. Das ZIP vollständig in einen beschreibbaren Ordner entpacken und **Formnaro starten** öffnen. FreeCAD und Python sind enthalten.
+Windows x64, portabel und unsigniert. Das ZIP vollständig in einen beschreibbaren Ordner entpacken und „Formnaro starten“ öffnen. FreeCAD und Python sind enthalten.
 
-- Die Rechteckauswahl und die Aktualisierung großer Baugruppen verwenden bereits berechnete Daten weiter.
-- **Ansichten anordnen** verteilt die drei Standardansichten vor dem Bemaßen auf dem Blatt und passt bei Bedarf den Papiermaßstab an. Die automatische Bemaßung meldet Platzmangel.
-- Korrekturen betreffen unter anderem die Skizzenbearbeitung, die Netzprüfung und das Schließen des Fensters.
+- Die Prüfsummen aller drei KI-Benchmarkreihen berücksichtigen die geänderte Gruppenberechnung und Fensterverwaltung. Aufgaben und Bewertung bleiben gleich.
+- Die Rechteckauswahl und große Baugruppen nutzen berechnete Daten weiter. Skizzenkonturen lassen sich auch nahe der Kante greifen. Beim Ausrichten prüft Formnaro die gelösten Maße.
+- Auf dem [Zeichnungsblatt](TECHNISCHE-ZEICHNUNGEN.md) vor dem Bemaßen „Ansichten anordnen“ wählen. Reicht der Platz für weitere Maße nicht aus, weist Formnaro darauf hin.
 
-Bei der lokalen Windows-Prüfung blieben drei Baugruppen nach Speichern und Wiederöffnen identisch zum Modellstand vor dem Speichern. Ein A3-Blatt behielt nach dem Neustart alle drei Ansichten und 54 Maße. Bei älteren Projekten können beim ersten Öffnen neu berechnete Gruppenkörper geringfügig abweichen. Vor dem Überschreiben wichtiger Projekte eine Kopie behalten.
-
-Die [GitHub-Prüfung am Tag](https://github.com/andyy909/Formnaro-cad/actions/runs/49626715866) meldet einen Formatierungsfehler in fünf Dateien. Im [Folgecommit](https://github.com/andyy909/Formnaro-cad/commit/d3e05e2c00d4af97201294812ad22b2f8fd46aaf) bestehen lokal alle 510 Formatprüfungen. Alle 268 erzeugten Vite-Dateien stimmen bytegenau mit der ausgelieferten Version überein.
+Ältere Projekte vor dem ersten Speichern kopieren. Beim Öffnen können sich neu berechnete Gruppenkörper geringfügig von der gespeicherten Fassung unterscheiden.
 
 ## English
 
-Portable, unsigned Windows x64 build. Extract the complete ZIP to a writable folder and open **Formnaro starten**. FreeCAD and Python are bundled.
+Portable, unsigned Windows x64 build. Extract the entire ZIP into a writable folder and open “Formnaro starten”. FreeCAD and Python are included.
 
-- Rectangle selection and large assembly updates reuse previously computed data.
-- **Arrange views** positions the three standard views before dimensioning and adjusts the sheet scale when needed. Automatic dimensioning reports insufficient space.
-- Fixes cover sketch editing, mesh inspection and window shutdown.
+- All three AI lab benchmark suites now recognize the updated group calculations and window cleanup. Tasks and scoring are unchanged.
+- Rectangle selection and large assemblies reuse computed data. Sketch contours can be selected close to an edge. Alignment checks the solved dimensions.
+- Choose “Arrange views” before dimensioning a drawing. Formnaro reports when space for additional dimensions runs out.
 
-In local Windows checks, three assemblies matched their pre-save model state after reopening. An A3 drawing retained all three views and 54 dimensions across a restart. Rebuilding groups when first opening older projects can introduce small differences. Keep a copy before overwriting important projects.
+Keep a copy of older projects before saving. Group solids recalculated when opening a project can differ slightly from the saved version.
 
-The [tag workflow](https://github.com/andyy909/Formnaro-cad/actions/runs/49626715866) reports a formatting failure in five files. All 510 formatting checks passed locally after the [follow-up commit](https://github.com/andyy909/Formnaro-cad/commit/d3e05e2c00d4af97201294812ad22b2f8fd46aaf). All 268 generated Vite files matched the shipped version byte for byte.
-
-[Quellstand / Source](https://github.com/andyy909/Formnaro-cad/tree/v0.158.1-r1) · [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v0.158.1-r1/SHA256SUMS.txt) · [Vorherige Ausgabe / Previous release](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.1-r5)
+[Prüfläufe / Build checks](https://github.com/andyy909/Formnaro-cad/actions/workflows/build.yml) · [Quellstand / Source](https://github.com/andyy909/Formnaro-cad/tree/v0.158.2-r1)
 
 ## Quellen für r1 / r1 sources
 
-[Formnaro](https://github.com/andyy909/Formnaro-cad/releases/download/v0.158.1-r1/Formnaro-Quellcode-v0.158.1-r1.zip) · [CAD-Kern / CAD kernel](https://github.com/andyy909/Formnaro-cad/releases/download/v0.158.1-r1/Formnaro-CAD-Quellen.zip) · [FreeCAD 1.1.4](https://github.com/andyy909/Formnaro-cad/releases/download/v0.158.1-r1/Formnaro-FreeCAD-Quellen-1.1.4.zip) · [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v0.158.1-r1/SHA256SUMS.txt)
+[Formnaro](https://github.com/andyy909/Formnaro-cad/releases/download/v0.158.2-r1/Formnaro-Quellcode-v0.158.2-r1.zip) · [CAD-Kern / CAD kernel](https://github.com/andyy909/Formnaro-cad/releases/download/v0.158.2-r1/Formnaro-CAD-Quellen.zip) · [FreeCAD 1.1.4](https://github.com/andyy909/Formnaro-cad/releases/download/v0.158.2-r1/Formnaro-FreeCAD-Quellen-1.1.4.zip) · [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v0.158.2-r1/SHA256SUMS.txt)
 
 [Frühere Ausgaben / Previous releases](https://github.com/andyy909/Formnaro-cad/releases)
