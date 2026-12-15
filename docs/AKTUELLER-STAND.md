@@ -3,7 +3,7 @@
 | Ausgabe / Release | Download und Prüfung / Download and verification |
 | --- | --- |
 | **0.158.1-r1** · Regulär / Stable | [Windows x64 ZIP](https://github.com/andyy909/Formnaro-cad/releases/download/v0.158.1-r1/Formnaro-v0.158.1-r1-Windows.zip) · [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v0.158.1-r1/SHA256SUMS.txt) · [Versionshinweise / Release notes](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.158.1-r1) |
-| **0.157.1-r5** · Vorgänger / Previous release | [Windows x64 ZIP](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r5/Formnaro-v0.157.1-r5-Windows.zip) · [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r5/SHA256SUMS.txt) · [Abnahme / Validation](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r5/Abnahmebericht.md) · [Versionshinweise / Release notes](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.1-r5) |
+| **0.157.1-r5** · Vorgänger / Previous release | [Windows x64 ZIP](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r5/Formnaro-v0.157.1-r5-Windows.zip) · [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r5/SHA256SUMS.txt) · [Versionshinweise / Release notes](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.1-r5) |
 
 ## Deutsch
 
@@ -15,6 +15,8 @@ Windows x64, portabel und unsigniert. Das ZIP vollständig in einen beschreibbar
 
 Bei der lokalen Windows-Prüfung blieben drei Baugruppen nach Speichern und Wiederöffnen identisch zum Modellstand vor dem Speichern. Ein A3-Blatt behielt nach dem Neustart alle drei Ansichten und 54 Maße. Bei älteren Projekten können beim ersten Öffnen neu berechnete Gruppenkörper geringfügig abweichen. Vor dem Überschreiben wichtiger Projekte eine Kopie behalten.
 
+Die [GitHub-Prüfung am Tag](https://github.com/andyy909/Formnaro-cad/actions/runs/49626715866) meldet einen Formatierungsfehler in fünf Dateien. Im [Folgecommit](https://github.com/andyy909/Formnaro-cad/commit/d3e05e2c00d4af97201294812ad22b2f8fd46aaf) bestehen lokal alle 510 Formatprüfungen. Alle 268 erzeugten Vite-Dateien stimmen bytegenau mit der ausgelieferten Version überein.
+
 ## English
 
 Portable, unsigned Windows x64 build. Extract the complete ZIP to a writable folder and open **Formnaro starten**. FreeCAD and Python are bundled.
@@ -24,6 +26,8 @@ Portable, unsigned Windows x64 build. Extract the complete ZIP to a writable fol
 - Fixes cover sketch editing, mesh inspection and window shutdown.
 
 In local Windows checks, three assemblies matched their pre-save model state after reopening. An A3 drawing retained all three views and 54 dimensions across a restart. Rebuilding groups when first opening older projects can introduce small differences. Keep a copy before overwriting important projects.
+
+The [tag workflow](https://github.com/andyy909/Formnaro-cad/actions/runs/49626715866) reports a formatting failure in five files. All 510 formatting checks passed locally after the [follow-up commit](https://github.com/andyy909/Formnaro-cad/commit/d3e05e2c00d4af97201294812ad22b2f8fd46aaf). All 268 generated Vite files matched the shipped version byte for byte.
 
 [Quellstand / Source](https://github.com/andyy909/Formnaro-cad/tree/v0.158.1-r1) · [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v0.158.1-r1/SHA256SUMS.txt) · [Vorherige Ausgabe / Previous release](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.1-r5)
 
