@@ -1,0 +1,57 @@
+name: Windows package from source
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    paths:
+      - 'converter/**'
+      - 'packaging/**'
+      - 'scripts/package-windows.mjs'
+      - 'scripts/package-portable-zip.py'
+      - 'scripts/setup-freecad-runtime.mjs'
+      - 'scripts/setup-converter-runtime.py'
+      - 'scripts/converter-build-manifest.mjs'
+      - 'scripts/current-release.mjs'
+      - 'scripts/package-freecad-python.mjs'
+      - 'scripts/portable-runtime-policy.mjs'
+      - '.github/workflows/windows-package.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  windows-package:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .node-version
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.13.3'
+      - run: python -m pip install uv==0.12.13 -r scripts/requirements-packaging.txt
+      - run: npm ci
+      - run: node cad-kernel-build/verify-runtime.mjs
+      - run: npm run setup:cad-runtime
+      - run: npm run setup:converter-runtime
+      - name: Build and verify the portable package
+        run: npm run package:windows
+      - name: Verify the build leaves tracked inputs untouched
+        run: git diff --exit-code HEAD
+      - name: Retain the checked binaries, corresponding FreeCAD source and checksums
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: Formnaro-Windows-x64-${{ github.sha }}
+          path: |
+            output/Formnaro-v*/Formnaro-*.zip
+            output/Formnaro-v*/SHA256SUMS.txt
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7

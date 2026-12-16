@@ -3,6 +3,7 @@ import {createSpeechFixture} from './speech-fixture.mjs';
 import fs from 'node:fs';import path from 'node:path';import assert from 'node:assert/strict';import {createHash} from 'node:crypto';import {spawn} from 'node:child_process';import {packager} from '@electron/packager';import {extractFile} from '@electron/asar';
 const root=process.cwd(),version=process.env.FORMNARO_RELEASE_VERSION??'0.104.0',revision=process.env.FORMNARO_RELEASE_REVISION??process.argv[2]??'r1';assert.match(revision,/^r\d+$/);
 const current=process.env.FORMNARO_RELEASE_CURRENT==='1';
+const converterInput=converterRuntime(root);
 const candidateOnly=process.env.FORMNARO_RELEASE_CANDIDATE_ONLY==='1';
 if(candidateOnly)assert(process.env.FORMNARO_RELEASE_FEATURE_REFERENCES==='1'&&process.env.FORMNARO_REQUIRE_SIGNATURE!=='1'&&!process.env.FORMNARO_SIGNING_PROFILE,'Unsigned test candidate must be explicit and cannot claim a signing identity');
 if(process.env.FORMNARO_REQUIRE_SIGNATURE==='1')assert(process.env.FORMNARO_SIGNING_PROFILE,'Windows signing is required: configure FORMNARO_SIGNING_PROFILE after identity validation.');
@@ -46,9 +47,9 @@ const protectedCanonical=new Map();for(const row of protectedMap.values()){const
 const protectedFiles=[...protectedCanonical.values()];
 
 for(const n of ['packaging','src','public','backend','tests','ai','docs','licenses','python-runtime','cad-kernel-build/runtime','index.html','vite.config.js','electron.cjs','preload.cjs','package.json','package-lock.json','LICENSE.txt','LIES-MICH.txt','THIRD-PARTY-LICENSES.txt'])if(fs.existsSync(n))fs.cpSync(n,source+'/'+n,{recursive:true,filter:p=>!/^__pycache__$|\.py[co]$/.test(path.basename(p))});
-fs.cpSync(root+'/converter',source+'/converter',{recursive:true,filter:file=>!path.relative(root+'/converter',file).split(path.sep).some(n=>n==='.venv'||n==='__pycache__'||n.startsWith('runtime-')||n.endsWith('.egg-info'))});
+fs.cpSync(root+'/converter',source+'/converter',{recursive:true,filter:file=>!path.relative(root+'/converter',file).split(path.sep).some(n=>n==='.venv'||n==='__pycache__'||n.startsWith('runtime-')||n.startsWith('.converter-source-')||n.endsWith('.egg-info'))});
 if(current)fs.cpSync('scripts',source+'/scripts',{recursive:true});else{
-fs.mkdirSync(source+'/scripts');for(const n of ['package-portable-zip.py','audit-freecad-imports.py','portable-freecad-profile.json','portable-runtime-policy.mjs','verify-portable.mjs','speech-fixture.mjs','offlinecad_ai.py','generate-ai-docs.mjs','stl-integration-manifest.mjs','windows-signing.mjs','windows-signing-integrity.mjs','feature-release-config.mjs','freecad-document-release-config.mjs','package-freecad-document.mjs','verify-freecad-document-candidate.mjs','ai-task-release-config.mjs','package-ai-tasks.mjs','verify-ai-task-restart.mjs','verify-ai-task-release.mjs','package-freecad-python.mjs',...(process.env.FORMNARO_RELEASE_SURFACES==='1'?['surfaces-release-config.mjs','package-surfaces.mjs','verify-surfaces-release.mjs']:[]),...(process.env.FORMNARO_RELEASE_ADVANCED_MODELING==='1'?['advanced-modeling-release-config.mjs','package-advanced-modeling.mjs','verify-advanced-modeling-release.mjs']:[]),...(process.env.FORMNARO_RELEASE_PERSPECTIVE==='1'?['expansion-baseline.mjs']:[])])fs.copyFileSync('scripts/'+n,source+'/scripts/'+n);}
+fs.mkdirSync(source+'/scripts');for(const n of ['package-portable-zip.py','audit-freecad-imports.py','portable-freecad-profile.json','portable-runtime-policy.mjs','converter-build-manifest.mjs','setup-converter-runtime.py','verify-portable.mjs','speech-fixture.mjs','offlinecad_ai.py','generate-ai-docs.mjs','stl-integration-manifest.mjs','windows-signing.mjs','windows-signing-integrity.mjs','feature-release-config.mjs','freecad-document-release-config.mjs','package-freecad-document.mjs','verify-freecad-document-candidate.mjs','ai-task-release-config.mjs','package-ai-tasks.mjs','verify-ai-task-restart.mjs','verify-ai-task-release.mjs','package-freecad-python.mjs',...(process.env.FORMNARO_RELEASE_SURFACES==='1'?['surfaces-release-config.mjs','package-surfaces.mjs','verify-surfaces-release.mjs']:[]),...(process.env.FORMNARO_RELEASE_ADVANCED_MODELING==='1'?['advanced-modeling-release-config.mjs','package-advanced-modeling.mjs','verify-advanced-modeling-release.mjs']:[]),...(process.env.FORMNARO_RELEASE_PERSPECTIVE==='1'?['expansion-baseline.mjs']:[])])fs.copyFileSync('scripts/'+n,source+'/scripts/'+n);}
 let integratedCAD;
 if(current){
  const {createRequire}=await import('node:module');const cadRuntime=createRequire(import.meta.url)('../backend/freecad-runtime.cjs');
@@ -58,8 +59,14 @@ if(current){
 }
 fs.symlinkSync(path.join(root,'node_modules'),source+'/node_modules','junction');
 for(const row of inventory(source))assert.equal(hash(path.join(root,row.file)),row.sha256,'Source changed during snapshot copy: '+row.file);
-const converterFrozen=temp+'/converter-frozen';fs.cpSync(converterRuntime(root),converterFrozen,{recursive:true});for(const n of ['README.md','provenance.json'])fs.copyFileSync(root+'/converter/'+n,converterFrozen+'/'+n);
-fs.symlinkSync(converterFrozen,path.join(source,'converter',path.basename(converterRuntime(root))),'junction');
+const converterFrozen=path.join(temp,'converter-frozen');
+fs.cpSync(converterInput,converterFrozen,{recursive:true});
+if(!fs.existsSync(path.join(converterFrozen,'source-build.json'))){
+ for(const name of ['README.md','provenance.json']){
+  fs.copyFileSync(path.join(root,'converter',name),path.join(converterFrozen,name));
+ }
+}
+fs.symlinkSync(converterFrozen,path.join(source,'converter',path.basename(converterInput)),'junction');
 const meta=JSON.parse(fs.readFileSync(source+'/package.json'));meta.version=version;fs.writeFileSync(source+'/package.json',JSON.stringify(meta,null,2));fs.writeFileSync(source+'/src/version.js',"export const FORMNARO_VERSION="+JSON.stringify(version)+";\nexport const FORMNARO_BUILD_LABEL="+JSON.stringify(process.env.FORMNARO_RELEASE_LABEL??'Vollständige FreeCAD-Python-Werkzeuge')+";\n");
 let sourceFiles=inventory(source);fs.writeFileSync(proof+'/source-freeze.json',JSON.stringify(sourceFiles,null,2));
 async function execute(label,exe,args,cwd=source,extraEnv={}){const file=proof+'/'+label+'.log',fd=fs.openSync(file,'w'),env={...process.env,...extraEnv,PYTHONDONTWRITEBYTECODE:'1'};delete env.ELECTRON_RUN_AS_NODE;if(/Formnaro\.exe$/i.test(exe)&&args.some(a=>a.startsWith('--verify-'))){args=[source+'/scripts/verify-portable.mjs',exe,...args];exe=process.execPath;}const child=spawn(exe,args,{cwd,env,windowsHide:true,stdio:['ignore',fd,fd]});const code=await new Promise((r,j)=>{child.on('error',j);child.on('close',r);});fs.closeSync(fd);assert.equal(code,0,label+' failed: '+file);console.log(label+' passed');}

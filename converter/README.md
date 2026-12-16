@@ -1,5 +1,13 @@
 # Lokaler STL-Konverter in Formnaro
 
+Aus dem Repository-Stamm unter Windows x64 mit Node.js, `uv` und CPython 3.13.3
+baut `npm run setup:converter-runtime` eine neue Laufzeit. Der Befehl nutzt
+`uv.lock`, prüft die EXE mit einem STL→STEP-Probelauf und sammelt die im
+Python-Umfeld enthaltenen Paketlizenzen sowie die versionierten OCCT-Hinweise.
+Der Build schreibt ein Manifest der Quellen und Laufzeitdateien mit Prüfsummen.
+Das Ziel steht in `provenance.json`. Jede neue Laufzeit erhält ihre eigene
+Provenienz. Bestehende Laufzeiten bleiben in ihren Verzeichnissen.
+
 Die Hinweise zum Konverter der Windows-Ausgabe 0.158.3-r1 stehen in
 [BUILD.md](../docs/BUILD.md). Die folgende Beschreibung betrifft den
 ursprünglichen Konverter.

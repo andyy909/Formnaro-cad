@@ -11,6 +11,7 @@ converter/runtime-v010-security/
 converter/runtime-v010-minimal/
 converter/runtime-v010-outerskin/
 converter/.venv/
+/converter/.converter-source-*/
 converter/*.egg-info/
 release*/
 outputs/

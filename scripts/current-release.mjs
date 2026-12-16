@@ -1,4 +1,3 @@
-import {converterRuntime} from './portable-runtime-policy.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import {surfacesReleaseSettings} from './surfaces-release-config.mjs';
@@ -9,7 +8,6 @@ if(!['package','test'].includes(mode)||extra.length||!/^r\d+$/.test(revision))th
 const metadata=JSON.parse(fs.readFileSync('package.json','utf8'));
 if(!fs.existsSync('freecad-runtime/runtime/manifest.json'))throw Error('Integrierte CAD-Laufzeit fehlt; zuerst npm run setup:cad-runtime ausführen.');
 if(!/^\d+\.\d+\.\d+$/.test(metadata.version))throw Error('Eine vollständige Paketversion ist erforderlich.');
-converterRuntime(process.cwd());
 for(const file of ['cad-kernel-build/runtime/formnaro_cad.wasm'])if(!fs.existsSync(file))throw Error('Build-Laufzeit fehlt: '+file+'. Vorbereitung siehe docs/BUILD.md.');
 Object.assign(process.env,surfacesReleaseSettings([revision],process.env),{
  FORMNARO_RELEASE_CURRENT:'1',FORMNARO_RELEASE_VERSION:metadata.version,FORMNARO_RELEASE_REVISION:revision,

@@ -92,10 +92,11 @@ Aus dem sauberen Kandidatenstand: `node scripts/build-lab-test-patch.mjs <Progra
 - Die Build- und Prüfpfade verwenden Herkunfts- und Integritätsdaten für
   Kernel, Python-Pakete, Konverter und Beispieldaten. Geänderte Laufzeiten
   zusammen mit ihren Nachweisen bewerten.
-- Unter Windows verwendet der Quellstart den Konverter aus
-  `converter/runtime-v010-security`. Die Paketvorbereitung liest
-  `runtimeDirectory` aus `converter/provenance.json`. Vor einem Paketlauf
-  die vorhandenen Laufzeiten anhand von [BUILD.md](BUILD.md) prüfen.
+- Unter Windows bestimmt `runtimeDirectory` in `converter/provenance.json`
+  den Konverterpfad für Quellstart und Paketbau. `npm run setup:converter-runtime`
+  erzeugt die Laufzeit aus der Python-Lockdatei. Der Paketbau überprüft ihren
+  Quell- und Dateinachweis. Für bestehende Referenzlaufzeiten gilt der EXE-Pin.
+  Die Buildvoraussetzungen stehen in [BUILD.md](BUILD.md).
 
 ## Entwicklung und Prüfungen
 
