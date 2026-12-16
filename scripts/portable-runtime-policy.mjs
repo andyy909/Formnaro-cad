@@ -1,4 +1,5 @@
 import {zipSync} from 'fflate';
+import {verifySourceConverter} from './converter-build-manifest.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
@@ -122,7 +123,9 @@ export function converterRuntime(root){
  const provenance=JSON.parse(fs.readFileSync(path.join(root,'converter/provenance.json'),'utf8'));
  if(!/^runtime-v010(?:-[a-z0-9]+)*$/.test(provenance.runtimeDirectory))throw Error('Invalid converter runtime directory');
  const directory=path.join(root,'converter',provenance.runtimeDirectory),exe=path.join(directory,'Formnaro-Konverter.exe');
- if(createHash('sha256').update(fs.readFileSync(exe)).digest('hex')!==provenance.headlessExeSha256)throw Error('Converter executable differs from its provenance');
+ if(!fs.existsSync(exe))throw Error('Converter runtime is missing. Run npm run setup:converter-runtime.');
+ if(fs.existsSync(path.join(directory,'source-build.json')))verifySourceConverter(root,directory);
+ else if(createHash('sha256').update(fs.readFileSync(exe)).digest('hex')!==provenance.headlessExeSha256)throw Error('Converter executable differs from its provenance');
  return directory;
 }
 

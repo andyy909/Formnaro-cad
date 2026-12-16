@@ -5,7 +5,8 @@ import os from 'node:os';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {fileURLToPath,pathToFileURL} from 'node:url';
-import {cadExclusion,copyBenchmarkSources} from '../scripts/portable-runtime-policy.mjs';
+import {execFileSync} from 'node:child_process';
+import {cadExclusion,converterRuntime,copyBenchmarkSources} from '../scripts/portable-runtime-policy.mjs';
 
 function temporary(t){
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'formnaro-benchmark-package-'));
@@ -51,4 +52,41 @@ test('Portable CAD omits developer inputs but preserves native/Python/GUI functi
 test('Core executables, OpenBLAS forwarder target and software GPU fallback survive the deep profile',()=>{
  for(const file of ['bin/FreeCAD.exe','bin/freecadcmd.exe','bin/python.exe','bin/python3.dll','bin/openblas.dll','bin/opengl32sw.dll','bin/MSVCP140.dll','lib/Part.pyd','lib/Sketcher.pyd'])assert.equal(cadExclusion(file),null,file);
  for(const file of ['bin/libclang-13.dll','bin/gmsh.dll','bin/Lib/site-packages/OCC/Core/gp.py','bin/Lib/site-packages/scipy/__init__.py','Mod/Plot/Plot.py','lib/qt6/bin/Qt6Core.dll'])assert(cadExclusion(file),file);
+});
+test('Release packaging accepts a fresh converter only while its sources and installed files match', t => {
+ const source = fileURLToPath(new URL('../', import.meta.url));
+ const root = temporary(t), converter = path.join(root, 'converter');
+ const inputs = ['Formnaro-Konverter.spec', 'README.md', 'bridge.py', 'pyproject.toml', 'uv.lock',
+  'headless-vtk', 'stlstep', 'examples/quader-mit-drei-radien.stl'];
+ for(const name of inputs){
+  const destination=path.join(converter,name);
+  fs.mkdirSync(path.dirname(destination),{recursive:true});
+  fs.cpSync(path.join(source,'converter',name),destination,{recursive:true});
+ }
+ for(const name of ['licenses/OCCT-LICENSE_LGPL_21.txt','licenses/OCCT-Exception.txt',
+  'scripts/setup-converter-runtime.py','scripts/converter-build-manifest.mjs']){
+  const destination=path.join(root,name);
+  fs.mkdirSync(path.dirname(destination),{recursive:true});
+  fs.copyFileSync(path.join(source,name),destination);
+ }
+ const directory=path.join(converter,'runtime-v010-test'), exe=path.join(directory,'Formnaro-Konverter.exe');
+ const pinned=JSON.stringify({runtimeDirectory:'runtime-v010-test',headlessExeSha256:createHash('sha256').update('old exe').digest('hex')});
+ fs.writeFileSync(path.join(converter,'provenance.json'),pinned);
+ assert.throws(()=>converterRuntime(root),/setup:converter-runtime/);
+ for(const [name,content] of [['Formnaro-Konverter.exe','old exe'],['_internal/python313.dll','dll'],
+  ['Lizenzen/Python313-LICENSE.txt','license'],['Lizenzen/pakete.json','{}']]){
+  const file=path.join(directory,name);
+  fs.mkdirSync(path.dirname(file),{recursive:true});
+  fs.writeFileSync(file,content);
+ }
+ assert.equal(converterRuntime(root),directory);
+ fs.writeFileSync(exe,'new exe');
+ assert.throws(()=>converterRuntime(root),/differs from its provenance/);
+ execFileSync(process.execPath,[path.join(source,'scripts/converter-build-manifest.mjs'),directory],{cwd:root});
+ assert.equal(converterRuntime(root),directory);
+ fs.appendFileSync(path.join(directory,'_internal/python313.dll'),'tampered');
+ assert.throws(()=>converterRuntime(root),/differs from its build manifest/);
+ fs.writeFileSync(path.join(directory,'_internal/python313.dll'),'dll');
+ fs.appendFileSync(path.join(converter,'bridge.py'),'# edit');
+ assert.throws(()=>converterRuntime(root),/Converter sources changed/);
 });

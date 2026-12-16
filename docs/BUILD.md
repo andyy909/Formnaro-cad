@@ -1,6 +1,32 @@
 # Aktuelle Windows-Ausgabe bauen
 
-## Windows 0.158.3-r1
+## Frischer Windows-Klon
+
+Windows x64 mit Git, Node.js aus [.node-version](../.node-version) und CPython
+3.13.3 (als `python` im PATH). Im neuen Klon des gewünschten Stands ausführen.
+
+```powershell
+python -m pip install uv==0.12.13 -r scripts/requirements-packaging.txt
+npm ci
+npm run setup:cad-runtime
+npm run setup:converter-runtime
+npm run package:windows
+```
+
+Der [Windows-Paketworkflow](../.github/workflows/windows-package.yml) führt diese
+Schritte auf GitHub bei Änderungen auf main, v-Tags, paketbezogenen Pull Requests
+und manuell aus. Er stellt das portable Windows-ZIP, die zugehörigen FreeCAD-Quellen
+und SHA256SUMS.txt sieben Tage als Artefakt bereit. Lokal liegen sie in
+`output/Formnaro-v<VERSION>-r<N>`. Version und Revision stammen aus dem Quellstand.
+Ein bestehendes Ziel wird nicht überschrieben. Für einen Neubau einen frischen Klon verwenden.
+
+Der Bau benötigt Netzwerkzugriff auf GitHub, npm, PyPI und die Electron-Downloads.
+Er prüft die CAD-Laufzeit, einen STL-zu-STEP-Probelauf, native Abhängigkeiten,
+die paketierte App mit isoliertem Profil und regulärem Fensterschluss sowie die
+entpackten Bytes aller ZIP-Einträge. Das Artefakt ist unsigniert. Die umfassende
+Release-Abnahme und die Veröffentlichung sind separate Schritte.
+
+## Historische Windows-Ausgabe 0.158.3-r1
 
 Für diese Ausgabe den Tag `v0.158.3-r1` verwenden. Die Windows-Startkarte lädt den Präzisionsschraubstock aus dem mitgelieferten FNPACK.
 
@@ -18,6 +44,8 @@ Der Modus `corpus` verwendet zusätzlich den Vergleichskonverter aus
 `FORMNARO_STL_R4_CONVERTER`. Die ältere Standardkonfiguration in
 `converter/provenance.json` beschreibt einen anderen Konverter-Build.
 
+## Vollstaendige Release-Abnahme
+
 Die Standardbefehle verwenden die Version aus package.json:
 
 Die folgenden Befehle dienen der großen Release-/Abschlussabnahme. Sie werden
@@ -27,6 +55,8 @@ zum jeweiligen Punkt passenden Tests und Bedienprüfungen auswählen.
 
 ```
 npm ci
+npm run setup:cad-runtime
+npm run setup:converter-runtime
 npm run package -- r1
 ```
 
@@ -78,12 +108,12 @@ Benötigt werden Windows x64, die Node-Version aus [`.node-version`](../.node-ve
 der versionierte WASM-Kern unter `cad-kernel-build/runtime` und die folgenden
 lokalen Laufzeiten:
 
-- Nativer STL-Konverter einschließlich Lizenzen. Der Paketbau verwendet den
-  in [converter/provenance.json](../converter/provenance.json) angegebenen
-  Laufzeitordner und prüft den Hash der Konverter-EXE. Der Build ist in
-  [converter/README.md](../converter/README.md) beschrieben. Seine Abhängigkeiten
-  sind in `converter/uv.lock` festgeschrieben. Der Laufzeitordner ist ein lokales
-  Buildartefakt.
+- `uv` und CPython 3.13.3 für den nativen STL-Konverter.
+  `npm run setup:converter-runtime` installiert die gepinnten Abhängigkeiten,
+  baut die EXE, prüft einen echten STL→STEP-Lauf und sammelt die Lizenztexte.
+  Der Paketbau verifiziert die Quellen und alle Dateien der neuen Laufzeit.
+  Für vorhandene Referenzlaufzeiten gilt weiterhin der EXE-Pin aus
+  [converter/provenance.json](../converter/provenance.json).
 - Die integrierte CAD-Laufzeit mit `npm run setup:cad-runtime` vorbereiten.
   Dies lädt beim Bau das fest gepinnte offizielle FreeCAD-1.1.4-Paket und
   dessen Quellarchiv. Native Tests verwenden diese Laufzeit. Allgemeine
