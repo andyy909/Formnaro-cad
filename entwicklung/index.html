@@ -10,7 +10,7 @@
   <link rel="alternate" hreflang="en" href="https://formnaro.de/en/development/">
   <link rel="icon" href="/favicon.ico">
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
-  <link rel="stylesheet" href="../style.css?v=16">
+  <link rel="stylesheet" href="../style.css?v=17">
   <script async src="https://cloud.umami.is/script.js" crossorigin="anonymous" referrerpolicy="no-referrer"
           data-website-id="28e63b9a-0cab-43bb-a065-15a43fd99cff"
           data-domains="formnaro.de,www.formnaro.de"
@@ -29,6 +29,22 @@
   <main class="wrap history-page">
     <h1>Entwicklung</h1>
     <p class="intro">Hier siehst du, wo Formnaro heute steht und was sich von Version zu Version geändert hat.</p>
+    <section class="release-current photo-preview" id="markercam" aria-labelledby="markercam-heading">
+      <div>
+        <p class="channel"><span class="chip" lang="en">Coming soon</span> MarkerCam · Android</p>
+        <h2 id="markercam-heading">Vom Foto zum 3D-Teil</h2>
+        <p>Fotografiere die Werkzeugkarte auf dem Tablet und tippe die Ausschnitte an, um ihre Maße zu sehen. Öffne die Kontur als bearbeitbare Skizze in Formnaro. Am 3D-Teil kannst du die Fotooberfläche ein- und ausblenden.</p>
+        <p class="version">Die gezeigte Funktion ist noch in Entwicklung und in der öffentlichen Android-Version noch nicht enthalten.</p>
+        <a href="https://play.google.com/store/apps/details?id=de.formnaro.cad.tabletpilot" data-download-event="google-play">Formnaro CAD bei Google Play ↗</a>
+      </div>
+      <figure>
+        <video controls playsinline preload="none" width="1920" height="1080" poster="/demos/markercam-formnaro.webp" aria-label="Vom Foto zum 3D-Teil">
+          <source src="/demos/markercam-formnaro.mp4" type="video/mp4">
+          <a href="/demos/markercam-formnaro.mp4">Vom Foto zum 3D-Teil (MP4)</a>
+        </video>
+        <figcaption>44 Sekunden · Messfoto, Innenmaße und 3D-Ansicht</figcaption>
+      </figure>
+    </section>
     <div class="channels">
     <section class="release-current" id="current-release" aria-labelledby="current">
       <p class="channel"><span class="chip stable">Stabil</span> <span>0.158.3-r1</span> <time datetime="2026-12-15">15.12.2026</time></p>
@@ -44,12 +60,12 @@
       <p class="release-links"><a href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.158.3-r1/Formnaro-Quellcode-v0.158.3-r1.zip">Formnaro-Quellen ↗</a><a href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.158.3-r1/Formnaro-FreeCAD-Quellen-1.1.4.zip">FreeCAD-Quellen ↗</a><a href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.158.3-r1/Formnaro-CAD-Quellen.zip">CAD-Kern-Quellen ↗</a></p>
     </section>
     <section class="release-current" id="android-release" aria-labelledby="android-release-heading">
-      <p class="channel"><span>Android 0.7.0</span></p>
+      <p class="channel"><span>Android · GitHub 0.7.0</span></p>
       <h2 id="android-release-heading">Neue Skizzenwerkzeuge für Android</h2>
       <p>Auf dem Tablet erkennt Formnaro frei gezeichnete Langlöcher in 2D-Skizzen. Skizzenmaße und Radien lassen sich ein- und ausblenden. Beim STL-Import wird eine Ecke des Modells am Ursprung platziert.</p>
-      <p>Die APK unten ist die GitHub-Ausgabe. Für Google Play gibt es einen separaten geschlossenen Testkanal.</p>
+      <p>Installiere Formnaro CAD über Google Play oder lade die APK von GitHub herunter.</p>
       <p>Bei einem Wechsel von 0.6.0-r2 beachte den Update-Hinweis in den Versionshinweisen. Diese ältere APK verwendet einen anderen Signaturschlüssel.</p>
-      <p class="release-links"><a href="https://github.com/andyy909/Formnaro-Android/releases/download/v0.7.0/Formnaro-CAD-0.7.0-GitHub.apk" data-download-event="download-android">Android-APK von GitHub laden ↗</a><a href="https://github.com/andyy909/Formnaro-Android/releases/tag/v0.7.0">Versionshinweise ↗</a></p>
+      <p class="release-links"><a href="https://play.google.com/store/apps/details?id=de.formnaro.cad.tabletpilot" data-download-event="google-play">Formnaro CAD bei Google Play ↗</a><a href="https://github.com/andyy909/Formnaro-Android/releases/download/v0.7.0/Formnaro-CAD-0.7.0-GitHub.apk" data-download-event="download-android">Android-APK von GitHub laden ↗</a><a href="https://github.com/andyy909/Formnaro-Android/releases/tag/v0.7.0">Versionshinweise ↗</a></p>
     </section>
     <section class="release-current" id="windows-nightly" aria-labelledby="nightly-heading">
       <p class="channel"><span class="chip nightly">Nightly-Archiv</span> <span>0.148.0-r5</span></p>

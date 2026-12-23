@@ -133,7 +133,7 @@ input[type=range] { width: 100%; accent-color: var(--werkstueck) }
 
 /* KI */
 .ki .wrap { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 6fr); gap: clamp(2rem, 5vw, 4rem); align-items: center }
-.ki-text { display: grid; gap: 1.3rem; min-width: 0 }
+.ki-text { display: grid; grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; gap: 1.3rem; min-width: 0 }
 .steps { list-style: none; counter-reset: s; padding: 0; margin: 0; display: grid; gap: 1rem }
 .steps li { counter-increment: s; display: grid; grid-template-columns: 2.2rem 1fr; gap: .2rem .8rem }
 .steps li::before { content: counter(s); grid-row: span 2; width: 2.2rem; height: 2.2rem; border-radius: 50%; border: 2px solid var(--werkstueck); color: var(--werkstueck); display: grid; place-items: center; font-weight: 800; font-stretch: 125% }
@@ -183,7 +183,7 @@ footer .sp { margin-right: auto; color: var(--graphit); font-weight: 700 }
   header .wrap { gap: .75rem }
   .logo { font-size: 1.1rem; gap: .45rem }
   .logo img { width: 32px; height: 32px }
-  .btn-dl.small { padding: .45rem .7rem }
+  .btn-dl.small { white-space: normal; text-align: center; padding: .45rem .7rem }
 }
 
 /* Platform colors follow the release badges; only the version chip is tinted. */

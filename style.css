@@ -208,6 +208,10 @@ figcaption { padding: .75rem 1rem; }
 .note-list { margin: 1rem 0 0; padding-left: 1.1rem; display: grid; gap: .5rem; color: var(--muted); }
 
 /* Entwicklung: Kanäle und Zeitleiste */
+.photo-preview { display: grid; align-items: center; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: clamp(1.25rem, 3vw, 2.5rem); }
+.photo-preview .chip { background: var(--messing); color: var(--messing-ink); border-color: var(--messing); }
+.photo-preview video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; background: #091a29; }
+@media (max-width: 900px) { .photo-preview { grid-template-columns: minmax(0, 1fr); } }
 .channels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin-block: 2rem 3rem; }
 .channels .release-current { margin: 0; }
 .channels .release-current:first-child { grid-column: 1 / -1; border-color: var(--messing); }
@@ -239,8 +243,9 @@ figcaption { padding: .75rem 1rem; }
 .lab-hero h1 { margin-top: 0; }
 .hero-shot, .lab-section figure { border-radius: 8px; }
 @media (max-width: 440px) {
+  .history-page > h1 { font-size: min(10vw, 2.6rem); }
   .site-head .wrap { gap: .75rem; }
   .site-head .logo { font-size: 1.1rem; gap: .45rem; }
   .site-head .logo img { width: 32px; height: 32px; }
-  .btn-dl.small { padding: .45rem .7rem; }
+  .btn-dl.small { white-space: normal; text-align: center; padding: .45rem .7rem; }
 }
