@@ -1,57 +1,86 @@
 WEBVTT
 
-00:00:00.000 --> 00:00:04.000
-The card rests on the tablet.
-The phone is mounted 14 cm above it.
+00:00:00.000 --> 00:00:04.417
+Scan the QR code in the top right
+corner of the tablet to pair over Wi-Fi.
 
-00:00:04.000 --> 00:00:06.875
-Place the 1.50 mm thick card on the tablet.
-Tap the white shutter button on the phone.
+00:00:04.417 --> 00:00:07.000
+Once the phone connects,
+the QR code disappears.
 
-00:00:06.875 --> 00:00:08.708
-All eight markers are detected.
+00:00:07.000 --> 00:00:10.042
+Place the card flat on the tablet,
+14 cm below the camera.
 
-00:00:08.708 --> 00:00:12.958
-Lift the card. The outline stays on screen.
-The outer dimensions are 85.79 × 55.04 mm.
+00:00:10.042 --> 00:00:11.375
+22 markers locate the card.
 
-00:00:12.958 --> 00:00:19.167
-Show or hide the cropped photo
-aligned with the outline.
+00:00:11.375 --> 00:00:16.000
+Four corner markers appear first,
+then four more for the measurement.
 
-00:00:19.167 --> 00:00:22.625
-Tap the left cutout to measure it.
-29.67 × 17.90 mm
+00:00:16.000 --> 00:00:18.875
+Set the height to 1.50 mm.
+Tap the white shutter button.
 
-00:00:22.625 --> 00:00:25.583
-The connected opening measures
-23.48 × 10.01 mm.
+00:00:18.875 --> 00:00:20.708
+All eight markers detected.
 
-00:00:25.583 --> 00:00:28.542
-The stepped cutout measures
-41.92 × 13.45 mm.
+00:00:20.708 --> 00:00:23.500
+Lift the card to see the outline.
+Outer dimensions: 85.77 × 55.07 mm.
 
-00:00:28.542 --> 00:00:31.208
-The small hole measures
-2.31 × 2.31 mm.
+00:00:23.500 --> 00:00:26.292
+Tap the button at the bottom
+to show the photo.
 
-00:00:31.208 --> 00:00:32.875
-Open the 2D sketch in Formnaro.
+00:00:26.292 --> 00:00:29.625
+Tap the large cutout on the right.
+It measures 29.77 × 17.81 mm.
 
-00:00:32.875 --> 00:00:36.000
-Edit the outline or tap the top left
-button to create the 3D part.
+00:00:29.625 --> 00:00:32.958
+The slot is 56.98 mm long
+and 4.44 mm at its widest point.
 
-00:00:36.000 --> 00:00:39.000
-Rotate the part and hide the photo.
+00:00:32.958 --> 00:00:35.542
+Open the outline and photo
+as a 2D sketch in Formnaro.
 
-00:00:39.000 --> 00:00:41.875
-The side view shows the 1.50 mm
-thickness set in MarkerCam.
+00:00:35.542 --> 00:00:38.500
+You can move individual points
+on the outline and all eight cutouts.
 
-00:00:41.875 --> 00:00:44.000
-All eight cutouts go through the card.
+00:00:38.500 --> 00:00:41.667
+The 3D part has flat sides.
+Its thickness is set to 1.50 mm.
 
-00:00:44.000 --> 00:00:48.000
-Show the photo again.
-The openings remain clear.
+00:00:41.667 --> 00:00:45.000
+The drawing shows dimensions,
+spacing and cutouts at 2:1 scale.
+
+00:00:45.000 --> 00:00:47.667
+The FNPACK file contains the model
+and the original photo.
+
+00:00:47.667 --> 00:00:51.542
+Open the file in Formnaro on Windows.
+
+00:00:51.542 --> 00:00:54.542
+Hide the photo to inspect the 3D part.
+
+00:00:54.542 --> 00:00:59.000
+Show the photo again to see
+the markings on the card.
+
+00:00:59.000 --> 00:01:00.875
+Measure directly in the photo.
+
+00:01:00.875 --> 00:01:03.000
+Select the 1 cm mark.
+
+00:01:03.000 --> 00:01:05.250
+Then select the 6 cm mark.
+
+00:01:05.250 --> 00:01:09.000
+After calibration on this scale,
+the 50 mm span reads 50.02 mm.
