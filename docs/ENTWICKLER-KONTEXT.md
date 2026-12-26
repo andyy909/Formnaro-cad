@@ -28,7 +28,7 @@ die Projektregeln und den direkten Modellierauftrag.
 - `cad-kernel-build/runtime/` enthält den versionierten CAD-WASM-Kern.
   `python-runtime/` enthält die Web-Python-Laufzeit und Pakete. Die integrierte
   FreeCAD-Laufzeit und der native STL-Konverter werden separat vorbereitet.
-  `mini/` und `mini-cad/` sind eigenständige Teilprojekte.
+  `mini/` enthält Formnaro Mini mit eigener Paketdatei und Android-Build.
 
 Der Tablet-Transfer liefert PC-Flächenskizzen über die gekoppelte
 Live-Verbindung. Der Schalter im 3D-Feld erzeugt direkt einen QR-Code
@@ -108,6 +108,9 @@ bei Bedarf die zugehörigen Desktopprüfungen wählen.
 `npm run test:inventory` schreibt `tests/manifest.json`. Der lesende Befehl
 `npm run test:all -- --verify-coverage` vergleicht den Dateibestand mit dem
 Manifest und prüft die vollständige Gruppenzuordnung für Windows und Linux.
+Neue Node-Tests brauchen außerdem einen Status. Der vollständige Lauf
+`npm run test:inventory -- --run` ermittelt Status und Laufzeiten. Änderungen am
+Manifest und die Begründungen eventueller Ausnahmen vor dem Commit prüfen.
 `npm run test:all` führt die passenden Node-Tests aus. Mit
 `npm run test:all -- --include-failing` lassen sich dokumentierte
 Fehler und Zeitüberschreitungen gezielt diagnostizieren.
@@ -117,7 +120,7 @@ Zielbranches sowie bei Pushes auf `main` oder Tags. Windows und Linux
 verwenden je zwei nach Laufzeiten verteilte Testgruppen. Jede Gruppe prüft
 die tatsächlich erfolgreich ausgeführten Dateien. Der erste Windows-Job
 prüft zusätzlich Links, Lint, Kernel-Runtime, Build und
-Standardtests. Der eigene Job `release-checks` prüft Formatliste, Benchmark-Bindungen und Versionsangaben. Vor der Veröffentlichung prüft `node scripts/check-windows-release.mjs <Pages-Verzeichnis> <Download-Verzeichnis>` auch die öffentlichen Windows-Links und Dateien. Die Mini-Teilprojekte haben eigene bestehende Jobs.
+Standardtests. Der eigene Job `release-checks` prüft Formatliste, Benchmark-Bindungen und Versionsangaben. Vor der Veröffentlichung prüft `node scripts/check-windows-release.mjs <Pages-Verzeichnis> <Download-Verzeichnis>` auch die öffentlichen Windows-Links und Dateien. Der Job `mini-web` installiert die eigenen Abhängigkeiten in `mini/`, führt die Tests aus und baut die Weboberfläche für Android.
 [Wartbarkeit Phase 3](WARTBARKEIT-PHASE3.md) dokumentiert die CI-Befehle
 und die sechs Formatausnahmen.
 

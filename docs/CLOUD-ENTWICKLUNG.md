@@ -1,50 +1,38 @@
-# Formnaro in der Cloud entwickeln
+# Formnaro in GitHub Codespaces entwickeln
 
-Der aktuelle Entwicklungsstand liegt im privaten GitHub-Repository
-`andyy909/Formnaro` auf dem Zweig `cloud-development`. Dies ist ein
-Entwicklungsstand 0.108.0 vom 26.10.2026 einschließlich technischer Drei-Ansichten-Rekonstruktion, Projektfotos, Perspektiventzerrung und Foto-Assistent,
-Programm-Assistent, lokaler KI-Analyse und vollständiger FreeCAD-Python-Anbindung.
-`main` und `cloud-development` werden gemeinsam auf diesen freigegebenen Quellstand
-aktualisiert. Die geprüfte Windows-Ausgabe steht unter
-[Formnaro 0.108.0](https://github.com/andyy909/Formnaro/releases/tag/v0.108.0).
-Die Desktop-Freigabe umfasst 285 Kernprüfungen und 738 Gruppen an der echten EXE;
-sie ist keine eigenständige Codespaces-/Browser-Abnahme.
+Mit Codespaces kannst du die Weboberfläche im Browser ändern und Node-Tests
+ausführen. Für native Dateidialoge, lokale Windows-Dienste, FreeCAD und die
+Abnahme der gepackten App brauchst du den [Desktop-Aufbau](BUILD.md).
 
-## Im Browser starten
+## Vorschau öffnen
 
-1. Bei GitHub mit dem Konto anmelden, das Zugriff auf das Repository hat.
-2. Den Zweig `cloud-development` öffnen und **Code → Codespaces → Create
-   codespace on cloud-development** wählen.
-3. Den ersten Aufbau abwarten. Node.js 22, npm-Abhängigkeiten, CAD-Runtimeprüfung
-   und Frontend-Build werden durch `.devcontainer/devcontainer.json` eingerichtet.
-4. Im Terminal `npm run dev:cloud` ausführen und im Bereich **Ports** den privaten
-   Port 5173 öffnen. Dies zeigt die Browser-Vorschau der Anwendung.
+1. Im [öffentlichen Repository](https://github.com/andyy909/Formnaro-cad)
+   den Zweig `main` oder deinen davon abgeleiteten Arbeitszweig auswählen.
+   Unter **Code → Codespaces** einen Codespace für diesen Zweig erstellen.
+2. Die [Einrichtung](../.devcontainer/setup.sh) abwarten. Sie wählt die
+   Node-Version aus [.node-version](../.node-version), installiert mit `npm ci`
+   die Abhängigkeiten, prüft den CAD-Kern und baut die Oberfläche.
+3. Im Terminal `npm run dev:cloud` ausführen. Im Bereich **Ports** für
+   **5173** die Sichtbarkeit **Private** prüfen und den Browser-Link öffnen.
+   Die Vorschau läuft auf der lokalen Schnittstelle des Containers.
+4. Bei einer Änderung an der Oberfläche im Browser neu prüfen. Für einen
+   kurzen Test im zweiten Terminal `npm test` ausführen.
 
-Der Cloud-Rechner arbeitet unabhängig vom Windows-PC. Die Electron-Oberfläche,
-Windows-Dateidialoge und die lokale KI-Verbindung zu einer Windows-Installation
-werden mit dieser Browser-Vorschau nicht bereitgestellt. Windows-Paketierung
-und native Desktop-Abnahme erfolgen weiterhin auf einem geeigneten Rechner.
+Fehlt die Vorschau, zuerst die Terminalausgabe prüfen. Bei belegtem Port 5173
+eine eigene laufende Vorschau mit **Strg+C** beenden. Im selben Codespace
+erneut starten. Der konfigurierte Port bleibt fest, damit die Weiterleitung
+und der erlaubte Host zusammenpassen. Nach einer Änderung der
+[Containerkonfiguration](../.devcontainer/devcontainer.json) den Container neu
+erstellen lassen.
 
-## Änderungen sichern und auf einem anderen Rechner übernehmen
+## Änderungen weitergeben
 
-Im Codespace zuerst `git status` prüfen, dann die gewünschten Quellcode-Dateien
-mit `git add <Dateien>`, `git commit` und `git push` sichern. Änderungen sind erst
-nach dem Push im Repository gespeichert. Der lokale Windows-Ordner und der
-Codespace werden nicht automatisch miteinander synchronisiert. Vor einem
-lokalen Wechsel auf den Cloud-Zweig vorhandene Änderungen sichern; kein
-`git reset --hard` verwenden.
+In einem eigenen Arbeitszweig mit `git status` und `git diff` die Änderungen
+prüfen. Nur die beabsichtigten Dateien committen. Ein lokaler Windows-Klon
+und ein Codespace haben getrennte Arbeitsverzeichnisse. Für die Übergabe den
+Arbeitszweig im eigenen Fork oder mit Schreibzugriff im Repository bereitstellen
+und einen Pull Request gegen `main` öffnen. [Hinweise für Mitwirkende](../CONTRIBUTING.md#deutsch)
 
-Der gemeinsame technische Einstieg ist `docs/PROJEKTKONTEXT.md`. Persönliche
-Modelle, Profile, Schlüssel und `work/kontext.txt` gehören nicht ins Repository.
-Die mitgelieferte CAD-JS/WASM-Runtime ist Bestandteil des Quellstandes; ein
-Neubuild des CAD-Kerns ist für normale Frontend-Entwicklung nicht erforderlich.
-
-Prüfungen: `npm test`, `npm run test:cad-foundation`, `npm run test:cad-stl`.
-Desktop-Tests benötigen Electron und eine geeignete grafische Umgebung.
-Bei Bedarf ist Python 3.10+ für die optionalen Python-Werkzeuge einzurichten.
-
-Codespaces kann abhängig vom Konto und Verbrauch kostenpflichtig werden.
-Ungenutzte Codespaces stoppen und die GitHub-Nutzungslimits prüfen.
-
-Dokumentation:
-https://docs.github.com/en/codespaces/developing-in-a-codespace/creating-a-codespace-for-a-repository
+Persönliche Modelle, Profile, Schlüssel und lokale Prüfberichte bleiben außerhalb
+von Git. Den Codespace nach der Arbeit stoppen und Nutzungslimits im Blick behalten.
+[GitHub erklärt die Portweiterleitung](https://docs.github.com/en/codespaces/developing-in-a-codespace/forwarding-ports-in-your-codespace).

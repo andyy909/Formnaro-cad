@@ -17,6 +17,8 @@ Project format 40 stores each exploded drawing view with a snapshot of its sourc
 
 Project and library format 41 stores item balloons with a projected edge reference and the placement ID. The balloon reads its number from the active parts-list row, including after projection refresh. The sheet marks a lost placement or edge reference and blocks technical export until it is resolved.
 
+Projects containing [recorded motion](BEWEGUNG-AUFNAHME-UND-ANTRIEBE.md) use project format 42 for `motionClips`. The FNPACK container stays at version 1. See the [project reader and writer](../src/cad-project.js) for version selection.
+
 The Parts & Material panel edits existing component definitions through the native Preview/Apply transaction. It can detach one complete placement or change the shared nominal length of simple native cylinders or tubes. Preview preserves installed transforms and checks all affected parts before applying the operation.
 
 The former SolidCraft integration is documented under [parametric](../parametric) for older saved projects.

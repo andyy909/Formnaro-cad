@@ -48,6 +48,8 @@ Die [Arbeitsregeln](../AGENTS.md) gelten für Änderungen am Repository.
   pro Ansicht. Format 41 bindet Positionsballons an Vorkommen und projizierte
   Kanten. Geht ein Bezug verloren, sperrt das Blatt den technischen Export bis
   zur Behebung.
+- [Bewegungsaufnahmen](BEWEGUNG-AUFNAHME-UND-ANTRIEBE.md) mit `motionClips`
+  benötigen Projektformat 42. Das Containerformat von FNPACK bleibt bei 1.
 - STEP-Baugruppen transportieren Geometrie, Hierarchie und wiederverwendete
   Teile. Der [CAD-Austauschvertrag](CAD-EXCHANGE-MANIFEST.md) ergänzt feste
   Identitäten und optionale Modelldaten. Das

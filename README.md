@@ -8,7 +8,7 @@
   <a href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.158.3-r1/Formnaro-v0.158.3-r1-Windows.zip"><img src="https://img.shields.io/badge/Download_for_Windows-0.158.3--r1-C8892B?style=for-the-badge&logo=windows&logoColor=white&labelColor=1D2329" alt="Download Formnaro 0.158.3-r1 for Windows"></a>
   <a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.1-r12"><img src="https://img.shields.io/badge/Linux_pre--release-Build_12-3B6C5B?style=for-the-badge&logo=linux&logoColor=white&labelColor=1D2329" alt="Formnaro Linux Build 12 pre-release"></a>
   <a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.1-macos-r9103-r9202-test"><img src="https://img.shields.io/badge/macOS_test_builds-ARM64%20%7C%20Intel-505C78?style=for-the-badge&logo=apple&logoColor=white&labelColor=1D2329" alt="Formnaro macOS test builds for Apple Silicon and Intel"></a>
-  <a href="https://github.com/andyy909/Formnaro-Android/releases/tag/v0.7.0"><img src="https://img.shields.io/badge/Android_tablet-0.7.0-2F5D8C?style=for-the-badge&logo=android&logoColor=white&labelColor=1D2329" alt="Formnaro CAD 0.7.0 for Android"></a>
+  <a href="https://play.google.com/store/apps/details?id=de.formnaro.cad.tabletpilot"><img src="https://img.shields.io/badge/Android-Google_Play-2F5D8C?style=for-the-badge&logo=android&logoColor=white&labelColor=1D2329" alt="Android on Google Play"></a>
 </p>
 
 <p align="center">
@@ -25,6 +25,7 @@
   <a href="https://formnaro.de/en/ai/">AI connection</a> ·
   <a href="https://formnaro.de/en/ai-lab/">AI lab</a> ·
   <a href="docs/USER-GUIDE.md">User guide</a> ·
+  <a href="CONTRIBUTING.md">Develop</a> ·
   <a href="https://www.paypal.com/donate/?hosted_button_id=TPZ9RQ242TJES">Support via PayPal</a> ·
   <a href="README.de.md">Deutsch</a>
 </p>
@@ -44,7 +45,7 @@ Formnaro is available as a portable app for **Windows x64** and as a pre-release
 | **0.158.3-r1** · stable | Precision vise with a working spindle | **[Windows x64 ZIP](https://github.com/andyy909/Formnaro-cad/releases/download/v0.158.3-r1/Formnaro-v0.158.3-r1-Windows.zip)** · [Release notes](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.158.3-r1) · [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v0.158.3-r1/SHA256SUMS.txt) |
 | **0.157.1 · Linux Build 12** · pre-release | Debian 13 (x86-64), improved project recovery and faster STEP export for the gearbox drive shaft | **[Linux x64 .tar.gz](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r12/Formnaro-v0.157.1-r12-Linux-x64.tar.gz)** · [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r12/Formnaro-v0.157.1-r12-Linux-x64.tar.gz.sha256) · [Debian 13 quick-start guide (German)](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r12/Formnaro-Linux-Build-12-Start-Debian-13.md) · [Release notes](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.1-r12) |
 | **0.157.1 · macOS r9103/r9202** · test build | Apple Silicon (ARM64), Intel (x64) | [Choose Mac download](#macos) |
-| **Android 0.7.0** | S Pen slot recognition, dimension display controls and STL import with a model corner at the origin | **[APK](https://github.com/andyy909/Formnaro-Android/releases/download/v0.7.0/Formnaro-CAD-0.7.0-GitHub.apk)** · [Release notes](https://github.com/andyy909/Formnaro-Android/releases/tag/v0.7.0) |
+| **Android · GitHub 0.7.0** | S Pen slot recognition, dimension display controls and STL import with a model corner at the origin | **[Google Play](https://play.google.com/store/apps/details?id=de.formnaro.cad.tabletpilot)** · [GitHub APK 0.7.0](https://github.com/andyy909/Formnaro-Android/releases/download/v0.7.0/Formnaro-CAD-0.7.0-GitHub.apk)** · [Release notes](https://github.com/andyy909/Formnaro-Android/releases/tag/v0.7.0) |
 
 **Android updates:** An in-place update requires a compatible signing certificate. See the [Android 0.7.0 update notes](https://github.com/andyy909/Formnaro-Android/releases/tag/v0.7.0) and, for installations using the older key, the [signing-key migration notes](https://github.com/andyy909/Formnaro-Android/releases/tag/v0.6.0-r4).
 
@@ -85,13 +86,13 @@ Each ZIP includes the app, the test launcher and a GIF guide. Extract the entire
 
 [Download the editable model (.ocad)](https://github.com/andyy909/Formnaro-cad/releases/download/v0.120.0-r4/atlas-5.ocad) · *recorded with 0.150.0-r2*
 
-## From tablet to PC
+## Sketch on the tablet, keep building on the PC
 
-Draw a plate with five holes on the tablet, turn it into a 3D part and send it over your local network to Formnaro on Windows — no cloud involved. The recording uses a development build of the Android app.
+Select the top face of the clamped workpiece on the PC and send it to the tablet as a sketch. Draw a circle and send the sketch back over your local network. Formnaro cuts the new hole in the same part.
 
-[![A five-hole plate goes from a tablet sketch to a CAD part on the PC](https://formnaro.de/tablet-an-pc.webp)](https://formnaro.de/en/#tablet)
+[![A circle drawn on the tablet becomes a hole in the workpiece on the PC](https://formnaro.de/tablet-an-pc-echt-en.webp)](https://formnaro.de/en/#tablet)
 
-[Watch the video](https://formnaro.de/en/#tablet) · [Video file on GitHub](https://github.com/andyy909/Formnaro-cad/blob/gh-pages/tablet-an-pc.webm)
+[Watch the video](https://formnaro.de/en/#tablet) · [Video file on GitHub](https://github.com/andyy909/Formnaro-cad/blob/gh-pages/tablet-an-pc-echt-en.webm)
 
 ## Which mode suits you?
 
@@ -157,7 +158,7 @@ An open gearbox concept, for example for a slow rotary table. Only the input sha
 | --- | --- |
 | **Public releases** | Formnaro 0.158.3-r1 for Windows x64 · Linux Build 12 pre-release · Android 0.7.0 (see update note above) |
 | **Installation** | None. Portable ZIP for Windows or portable `.tar.gz` for Linux. |
-| **Internet** | Not needed for modelling; only for optional cloud AI |
+| **Internet** | Modelling works offline. Cloud AI and Windows voice typing require internet access. |
 | **Price** | Free and open source (MIT), no account |
 | **Examples** | Three bundled examples on the welcome screen · [more example models](beispiele/README.md) |
 
@@ -197,22 +198,21 @@ Some detailed reference material is available in German.
 
 <!-- formnaro-development-status:end -->
 
-<details>
-<summary><b>Run from source</b></summary>
+## Development
 
-With Node.js 22.16 or later and npm:
+Start new work on `main`. The release tag above identifies the source of the published build. See [Contributing](CONTRIBUTING.md) for tests and pull requests.
+
+For local desktop development, use Git and the Node.js version in [.node-version](.node-version).
 
 ```sh
-git clone https://github.com/andyy909/Formnaro-cad.git
+git clone --branch main https://github.com/andyy909/Formnaro-cad.git
 cd Formnaro-cad
 npm ci
 npm run build
 npm start
 ```
 
-For FreeCAD features in a development checkout, run `npm run setup:cad-runtime`. The [build instructions](docs/BUILD.md) cover additional runtimes, tests and packaging.
-
-</details>
+For native FreeCAD features on Windows, run `npm run setup:cad-runtime` before starting the app. The [build guide](docs/BUILD.md) covers the STL converter and portable Windows package. For a [browser preview in Codespaces](CONTRIBUTING.md#browser-preview), use the dev container.
 
 ## Contributing, support and licence
 
