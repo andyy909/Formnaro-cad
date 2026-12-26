@@ -101,7 +101,7 @@ export function readCadProfileDxf(text) {
     if (record.type === 'BLOCK') {
       const key = value(record.values, 2, '').toUpperCase();
       if (!key || block || blocks.has(key)) throw Error('Ungültige DXF-Blockdefinition.');
-      block = { base: point(record.values, 10), entities: [] };
+      block = { base: point(record.values, 10), elevation: number(record.values, 30, 0), entities: [] };
       blocks.set(key, block);
     } else if (record.type === 'ENDBLK') block = null;
     else block?.entities.push(record);
@@ -183,6 +183,8 @@ export function cadDxfEntities(document, unit = document.unit) {
       if (type === 'INSERT') {
         const block = document.blocks.get(value(values, 2, '').toUpperCase());
         if (!block) throw Error('DXF-Blockdefinition fehlt.');
+        if (number(values, 30, 0) || block.elevation)
+          throw Error('DXF-Block liegt außerhalb der XY-Ebene.');
         const at = point(values, 10),
           sx = number(values, 41, 1),
           sy = number(values, 42, 1);
