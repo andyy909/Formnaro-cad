@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import test, { after } from 'node:test';
 import { strFromU8, unzipSync } from 'fflate';
 import { loadCadKernel } from '../src/cad-kernel-loader.js';
+import { readCadBrep } from '../src/cad-native-kernel.js';
 import { createCadService } from '../src/cad-service.js';
 import { createCadProject } from '../src/cad-project.js';
 import { importCadExchangePackage } from '../src/cad-exchange-package-read.js';
@@ -189,6 +190,25 @@ const { project } = await smallAssembly(),
 const near = (actual, expected, tolerance, message) =>
   assert.ok(Math.abs(actual - expected) <= tolerance, message ?? `${actual} != ${expected}`);
 
+// STEP rounds the trimmed chamfer surfaces. Measure both stored BReps with
+// the same independent point-flux integral, bypassing cached plane-flux
+// results. The exported statistics are checked separately below.
+function threadVolume(node) {
+  const shape = readCadBrep(oc, node.brep.data);
+  let props;
+  try {
+    props = new oc.GProp_GProps();
+    const error = oc.BRepGProp.VolumePropertiesGK(shape, props, 1e-10, true, true, false, false, false);
+    assert.ok(Number.isFinite(error) && error >= 0);
+    const volume = props.Mass();
+    near(volume, node.stats.volume, 1e-5, 'Native thread volume and recorded statistics');
+    return volume;
+  } finally {
+    props?.delete();
+    shape.delete();
+  }
+}
+
 function cross(x, y) {
   return [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]];
 }
@@ -334,7 +354,11 @@ test('Project export writes an F6 archive with reproducible IDs and the FU01 gro
     assert.equal(anchor.group.ancestorLevels, 1);
     assert.equal(anchor.parent.children[0], anchor.leaf);
     assert.equal(anchor.leaf.stats.solids, node.stats.solids);
-    near(anchor.leaf.stats.volume, node.stats.volume, 1e-6, `${groupId}-Volumen`);
+    if (groupId === 'spindle-root') {
+      near(threadVolume(anchor.leaf), threadVolume(node), 1e-6, 'spindle-root-Volumen');
+    } else {
+      near(anchor.leaf.stats.volume, node.stats.volume, 1e-6, 'slider-root-Volumen');
+    }
     near(anchor.leaf.worldTransform[12], node.transform[12], 1e-9, `${groupId}-Welt-X`);
     near(anchor.leaf.worldTransform[13], node.transform[13], 1e-9, `${groupId}-Welt-Y`);
     near(anchor.leaf.worldTransform[14], node.transform[14], 1e-9, `${groupId}-Welt-Z`);

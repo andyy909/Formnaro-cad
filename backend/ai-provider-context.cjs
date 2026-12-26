@@ -64,6 +64,7 @@ function providerAnswerContext(context){
  for(const key of PROVIDER_EXTERNAL_KEYS)delete answer[key];
  if(answer.requestSchema?.properties&&answer.commandSchema){
   const properties={...answer.requestSchema.properties};
+  delete properties.patchPreviewId;
   delete properties.intermediateDisplay;
   delete properties.responseDetail;
   const trimmed={...answer.requestSchema,properties};

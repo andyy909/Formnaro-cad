@@ -7,18 +7,23 @@ const kernel=await Manifold();kernel.setup();mesh.setKernel(kernel);
 test('BUG-50 an old finished CAD group opens with its stored result and original sources intact',async()=>{const p=structuredClone(legacy.finishedProject),finished=p.nodes[0],before=JSON.stringify(finished),adapter=createMeshEngineAdapter({kernel}),r=adapter.importLegacy(JSON.stringify(p));assert.equal(JSON.stringify(finished),before);const stored=r.project.nodes[0].meshSource.node;assert.deepEqual(stored.edgeFinish,JSON.parse(before).edgeFinish);assert.equal(stored.cad.brep,finished.cad.brep);assert.deepEqual(stored.children,JSON.parse(before).children);const changed=structuredClone(stored);changed.children[0].size[0]+=1;const {synchronizeHistory}=await import('../src/mesh-engine/history.js');assert.throws(()=>synchronizeHistory([changed]),/CAD-Kanten/);});
 test('BUG-05 solid validation accepts permitted 150k topology and frees every enumerated handle',()=>{
  const entityCount=150000;
- let deletedEntities=0,deletedExplorers=0;
+ let deletedEntities=0,createdExplorers=0,deletedExplorers=0,probeCount=0,allCovered=false;
+ const liveExplorers=new Set();
  class Entity{
   constructor(id){this.id=id;}
   IsSame(other){return this.id===other.id;}
   delete(){deletedEntities++;}
  }
  class Explorer{
-  constructor(_shape,type){this.count=type==='TopAbs_SOLID'?1:entityCount;this.index=0;}
+  constructor(_shape,type,avoid){
+   this.count=type==='TopAbs_SOLID'?1:entityCount;
+   if(avoid==='TopAbs_SOLID'){probeCount++;this.count=allCovered?0:1;}
+   this.index=0;createdExplorers++;liveExplorers.add(this);
+  }
   More(){return this.index<this.count;}
   Current(){return new Entity(this.index);}
   Next(){this.index++;}
-  delete(){deletedExplorers++;}
+  delete(){assert.ok(liveExplorers.delete(this),'explorer freed exactly once');deletedExplorers++;}
  }
  class NativeHandle{delete(){}}
  const kinds=['SOLID','SHELL','FACE','WIRE','EDGE','VERTEX'].map(kind=>'TopAbs_'+kind);
@@ -46,7 +51,21 @@ test('BUG-05 solid validation accepts permitted 150k topology and frees every en
  const result=validateCadSolid(oc,{IsNull:()=>false});
  assert.equal(result.volume,24);
  assert.equal(deletedEntities,10*entityCount+1);
- assert.equal(deletedExplorers,11);
+ // A nonempty outside probe triggers the full identity comparison for each kind.
+ assert.equal(probeCount,5);
+ assert.equal(createdExplorers,1+5*3);
+ assert.equal(deletedExplorers,createdExplorers);
+ assert.equal(liveExplorers.size,0);
+ // A fresh kernel avoids the proof cache. Fully covered topology needs only
+ // an outside probe and an occurrence count, without allocating subshapes.
+ allCovered=true;
+ deletedEntities=createdExplorers=deletedExplorers=probeCount=0;
+ assert.equal(validateCadSolid({...oc},{IsNull:()=>false}).volume,24);
+ assert.equal(probeCount,5);
+ assert.equal(createdExplorers,1+5*2);
+ assert.equal(deletedExplorers,createdExplorers);
+ assert.equal(liveExplorers.size,0);
+ assert.equal(deletedEntities,1);
 });
 for(const count of [2,4])for(const radius of [2,10,100])test(`BUG-37 interior opening survives ray through ${count} arc endpoints at radius ${radius}`,()=>{const at=a=>[radius*Math.cos(a),radius*Math.sin(a)],elements=Array.from({length:count},(_,i)=>({id:'a'+i,type:'arc',start:at(i*2*Math.PI/count),through:at((i+.5)*2*Math.PI/count),end:at((i+1)*2*Math.PI/count)}));elements.push({id:'hole',type:'circle',center:[0,0],diameter:radius/5});const s={version:2,kind:'profile',variables:[],dimensions:{height:'3'},elements,loops:[{id:'outer',role:'outer',elements:elements.slice(0,count).map(e=>e.id)},{id:'hole-loop',role:'hole',elements:['hole']}]};const result=resolveSketchProfile(s,sketchExpression);assert(Math.abs(result.area-Math.PI*radius*radius*.99)<1e-7);});
 test('BUG-29 production correspondence lookup searches neighbouring tolerance buckets and retains ambiguity',()=>{
