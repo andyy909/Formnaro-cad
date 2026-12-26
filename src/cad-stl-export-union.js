@@ -47,50 +47,15 @@ function validateMeshBuffer(mesh, name) {
     fail(`${name}: alle Triangle-Indizes müssen nullbasiert und im Vertexbereich liegen.`);
 }
 
-// Zählt zusammenhängende Hüllen über exakt gleiche Spitzenpositionen
-// (positionsbasiert, kein Toleranzverschweißen).
-function countComponents(vertProperties, triVerts) {
-  const triangleCount = triVerts.length / 3;
-  if (triangleCount === 0) return 0;
-  const vertexToTriangles = new Map();
-  const keyOf = (vertexIndex) => {
-    const base = vertexIndex * 3;
-    const x = vertProperties[base] === 0 ? 0 : vertProperties[base];
-    const y = vertProperties[base + 1] === 0 ? 0 : vertProperties[base + 1];
-    const z = vertProperties[base + 2] === 0 ? 0 : vertProperties[base + 2];
-    return `${x},${y},${z}`;
-  };
-  for (let t = 0; t < triangleCount; t++) {
-    for (let k = 0; k < 3; k++) {
-      const key = keyOf(triVerts[t * 3 + k]);
-      let list = vertexToTriangles.get(key);
-      if (!list) {
-        list = [];
-        vertexToTriangles.set(key, list);
-      }
-      list.push(t);
-    }
+// Manifold liefert je geschlossener Oberfläche eine Komponente.
+// Innenwände umschließen negatives Volumen, getrennte Körper positives.
+function countSolids(result) {
+  const shells = result.decompose();
+  try {
+    return shells.filter((shell) => shell.volume() > 0).length;
+  } finally {
+    for (const shell of shells) shell.delete();
   }
-  const parent = new Uint32Array(triangleCount);
-  for (let i = 0; i < triangleCount; i++) parent[i] = i;
-  const find = (x) => {
-    while (parent[x] !== x) {
-      parent[x] = parent[parent[x]];
-      x = parent[x];
-    }
-    return x;
-  };
-  const unite = (a, b) => {
-    const ra = find(a);
-    const rb = find(b);
-    if (ra !== rb) parent[rb] = ra;
-  };
-  for (const list of vertexToTriangles.values()) {
-    for (let i = 1; i < list.length; i++) unite(list[0], list[i]);
-  }
-  const roots = new Set();
-  for (let t = 0; t < triangleCount; t++) roots.add(find(t));
-  return roots.size;
 }
 
 export function unionStlExportMeshes(kernel, parts) {
@@ -122,9 +87,9 @@ export function unionStlExportMeshes(kernel, parts) {
       } catch (error) {
         fail(`${name}: kein valides geschlossenes Netz (${error.message}).`, error);
       }
+      shapes.push(shape);
       if (shape.isEmpty() || shape.status() !== 'NoError' || !(shape.volume() > 0))
         fail(`${name}: kein geschlossener Volumenkörper.`);
-      shapes.push(shape);
     }
 
     if (shapes.length === 1) {
@@ -142,10 +107,10 @@ export function unionStlExportMeshes(kernel, parts) {
     const raw = result.getMesh();
     if (!raw || !raw.triVerts || raw.triVerts.length % 3 !== 0 || raw.triVerts.length === 0)
       fail('Die Vereinigung liefert kein auswertbares Netz.');
-    const components = countComponents(raw.vertProperties, raw.triVerts);
+    const components = countSolids(result);
     if (components !== 1)
       fail(
-        `Die Netzteile ergeben ${components} getrennte Außenhullen statt eines zusammenhängenden Körpers. Getrennte Teile werden nicht stillschweigend vereinigt.`,
+        `Die Netzteile ergeben ${components} getrennte Außenhüllen statt eines zusammenhängenden Körpers. Getrennte Teile werden nicht stillschweigend vereinigt.`,
       );
 
     return {
@@ -157,6 +122,6 @@ export function unionStlExportMeshes(kernel, parts) {
     fail(`Vereinigung der Netzteile fehlgeschlagen: ${error.message}`, error);
   } finally {
     for (const shape of shapes) shape.delete();
-    if (result) result.delete();
+    if (result && result !== shapes[0]) result.delete();
   }
 }

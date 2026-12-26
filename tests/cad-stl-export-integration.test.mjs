@@ -443,6 +443,19 @@ test('Standardexport kehrt Dreiecksreihenfolge bei negativer Determinante um', a
 });
 
 
+test('large standard STL retains the exported bytes when diagnostics reach their limit', async () => {
+  const { meshEngineRequest } = await import('../src/mesh-engine-runtime.js');
+  const node = meshNode('large');
+  node.mesh.triangles = Array.from({ length: 500001 * 3 }, (_, i) => i % 3);
+  const h = makeHarness({
+    project: projectFixture({ nodes: [node] }),
+    meshImpl: request => meshEngineRequest({}, request),
+  });
+  const result = await h.factory.exportModel({ format: 'stl' });
+  assert.deepEqual([...result.data], [1, 2, 3]);
+  assert.deepEqual(result.warnings, [{ partName: 'Netz large', code: 'STL_DIAGNOSIS_LIMIT' }]);
+});
+
 test('Standard STL keeps the exported bytes and diagnoses only visible material in the mesh worker', async () => {
   const diagnostic = [{ partName: 'Netz open', code: 'STL_MESH_DIAGNOSIS', count: 4 }];
   const h = makeHarness({
