@@ -27,7 +27,7 @@ function headerBlock(overview) {
   const parts = [esc(legendName(best, overview)) + ' schafft ' + solvedText(best) + ' von ' + taskCount + ' Aufgaben' +
     (best.runs.length > 1 ? ' im Mittel' : '') + '.'];
   const cheapest = headline.cheapest;
-  if (cheapest && cheapest !== best && Number.isFinite(best.costPerSolved))
+  if (cheapest && cheapest !== best && cheapest.costPerSolved > 0 && Number.isFinite(best.costPerSolved))
     parts.push(esc(legendName(best, overview)) + ' kostet je gelöster Aufgabe etwa ' +
       de(best.costPerSolved / cheapest.costPerSolved, 1) + '-mal so viel wie ' + esc(legendName(cheapest, overview)) + '.');
   const timed = groups.filter((group) => Number.isFinite(group.secondsPerSolved));
@@ -68,9 +68,8 @@ function metricColumn(overview, title, unit, key, format) {
     const value = group[key];
     const known = Number.isFinite(value);
     const width = known && max > 0 ? Math.max(4, 100 * value / max) : 0;
-    const prefix = key === 'costPerSolved' && group.costPartial ? 'mind. ' : '';
     return `<div class="lab-ov-mini-name">${esc(groupName(group))}<small>${esc(effortLabel(group.effort))} ${esc(planText(overview.plan))}</small></div>
-      <div class="lab-ov-mini-bar">${known ? `<span style="width:${width.toFixed(1)}%;background:${color(group)}"></span><b>${prefix}${format(value)}</b>` : unknown}</div>`;
+      <div class="lab-ov-mini-bar">${known ? `<span style="width:${width.toFixed(1)}%;background:${color(group)}"></span><b>${format(value)}</b>` : unknown}</div>`;
   }).join('');
   return `<div class="lab-ov-mini"><h5>${title}</h5><p class="lab-ov-sub">${unit}</p><div class="lab-ov-mini-grid">${rows}</div></div>`;
 }
@@ -94,11 +93,11 @@ function niceStep(span) {
 }
 
 function scatterBlock(overview) {
-  const points = overview.runs.filter((run) => Number.isFinite(run.costUSD));
+  const points = overview.runs.filter((run) => !run.costPartial && Number.isFinite(run.costUSD));
   const missing = overview.runs.length - points.length;
   if (!points.length) {
     return `<section class="lab-ov-card" data-overview-scatter><h4>Mehr bezahlen, mehr bekommen?</h4>
-      <p class="lab-ov-sub">Für keinen Lauf liegt eine Kostenschätzung vor. Kosten bleiben unbekannt.</p></section>`;
+      <p class="lab-ov-sub">Für keinen Lauf liegt eine vollständige Kostenschätzung vor. Kosten bleiben unbekannt.</p></section>`;
   }
   const W = 760, H = 330, L = 64, R = 24, T = 18, B = 52;
   const xStep = niceStep(Math.max(...points.map((p) => p.costUSD)) || 1);
@@ -134,7 +133,7 @@ function scatterBlock(overview) {
   }).join('');
   return `<section class="lab-ov-card" data-overview-scatter>
     <h4>Mehr bezahlen, mehr bekommen?</h4>
-    <p class="lab-ov-sub">Jeder Lauf als Punkt: rechts teurer, oben mehr gelöste Aufgaben. Kosten sind die Obergrenze der API-Schätzung in US-Dollar.${missing ? ' Ohne Kostenangabe und daher nicht eingezeichnet: ' + runWord(missing) + '.' : ''}</p>
+    <p class="lab-ov-sub">Jeder Lauf als Punkt: rechts teurer, oben mehr gelöste Aufgaben. Kosten sind die Obergrenze der API-Schätzung in US-Dollar.${missing ? ' Ohne vollständige Kostenangabe und daher nicht eingezeichnet: ' + runWord(missing) + '.' : ''}</p>
     <svg class="lab-ov-scatter" viewBox="0 0 ${W} ${H}" role="img" aria-label="Kosten je Lauf gegen gelöste Aufgaben">
       <rect x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" class="lab-ov-plot"/>
       <g class="lab-ov-grid">${grid.join('')}</g>${dots}${labels}

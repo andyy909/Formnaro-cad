@@ -30,7 +30,7 @@ export function stageOutcome(report) {
 }
 
 function sumTokens(simpleRun, effort) {
-  let cost = 0, costKnown = false, partial = false, output = 0, outputKnown = false, ms = 0, msKnown = false;
+  let cost = 0, costKnown = false, partial = false, output = 0, outputKnown = false, outputPartial = false, ms = 0, msKnown = false;
   for (const domain of simpleRun.domains ?? []) {
     const result = domain?.results?.[effort];
     if (!result) continue;
@@ -43,7 +43,8 @@ function sumTokens(simpleRun, effort) {
     if (tokens?.outputTokens?.reported > 0 && finite(tokens.outputTokens.tokens)) {
       output += tokens.outputTokens.tokens;
       outputKnown = true;
-    }
+      if (tokens.outputTokens.reported < tokens.requests) outputPartial = true;
+    } else if (tokens?.requests > 0) outputPartial = true;
     if (finite(result.modelMs) && finite(result.localMs)) {
       ms += result.modelMs + result.localMs;
       msKnown = true;
@@ -55,7 +56,7 @@ function sumTokens(simpleRun, effort) {
   }
   return {
     costUSD: costKnown ? cost : null, costPartial: costKnown && partial,
-    outputTokens: outputKnown ? output : null, elapsedMs: msKnown ? ms : null,
+    outputTokens: outputKnown && !outputPartial ? output : null, elapsedMs: msKnown ? ms : null,
   };
 }
 
@@ -149,13 +150,15 @@ export function benchmarkOverview(runs, planChoice) {
   }
   const summarized = [...groups.values()].map((group, index) => {
     const solved = group.runs.map((run) => run.solved);
+    const costPartial = group.runs.some((run) => run.costPartial || !finite(run.costUSD));
+    const tokensMissing = group.runs.some((run) => !finite(run.outputTokens));
     return {
       ...group, index,
       solved, meanSolved: mean(solved),
-      costPerSolved: mean(group.runs.map((run) => perSolved(run.costUSD, run.solved))),
+      costPerSolved: costPartial ? null : mean(group.runs.map((run) => perSolved(run.costUSD, run.solved))),
       secondsPerSolved: mean(group.runs.map((run) => perSolved(run.elapsedMs === null ? null : run.elapsedMs / 1000, run.solved))),
-      tokensPerSolved: mean(group.runs.map((run) => perSolved(run.outputTokens, run.solved))),
-      costPartial: group.runs.some((run) => run.costPartial),
+      tokensPerSolved: tokensMissing ? null : mean(group.runs.map((run) => perSolved(run.outputTokens, run.solved))),
+      costPartial,
       domainShares: domains.map((domain) => {
         const shares = group.runs.map((run) => {
           const tasks = run.tasks.filter((task) => task.domain === domain.id);
@@ -185,7 +188,7 @@ export function groupName(group) {
 export function benchmarkHeadline(groups) {
   if (!groups.length) return null;
   const best = groups.reduce((a, b) => ((b.meanSolved ?? -1) > (a.meanSolved ?? -1) ? b : a));
-  const priced = groups.filter((group) => Number.isFinite(group.costPerSolved));
+  const priced = groups.filter((group) => !group.costPartial && Number.isFinite(group.costPerSolved));
   const cheapest = priced.length ? priced.reduce((a, b) => (b.costPerSolved < a.costPerSolved ? b : a)) : null;
   const name = (group) => groupName(group) + (groups.filter((item) => item.model === group.model).length > 1 ? ' ' + effortLabel(group.effort) : '');
   if (!cheapest) return { best, cheapest: null, text: name(best) + ' löst am meisten' };
