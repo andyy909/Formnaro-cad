@@ -269,12 +269,11 @@ export function createCadAutomationAccess({
       patch = continuePreview({ request, controller, results, checking, patches, featureScope }),
       raw = modelChecks ? validateAIResultChecks(request.checks) : [],
       checks = modelChecks
-        ? selectModelChecks(patch ? validateAIResultChecks([...patch.checks, ...patch.resolve(raw)]) : raw, config)
+        ? selectModelChecks(patch ? validateAIResultChecks([...patch.checks, ...raw]) : raw, config)
         : [],
       revision = request.revision,
       label = request.label,
-      expanded = expandMachineCommands(structuredClone(request.commands), patch?.project ?? summaryBefore),
-      commands = patch ? patch.resolve(expanded) : expanded;
+      commands = expandMachineCommands(structuredClone(request.commands), patch?.project ?? summaryBefore);
     if (patch && !geometryPreview(commands)) throw Error('Für einen Nachtrag Geometriebefehle verwenden.');
     if (featureScope?.items.length && commands?.some((c) => c?.op !== 'feature'))
       throw Object.assign(
@@ -361,7 +360,7 @@ export function createCadAutomationAccess({
     try {
       proposal = patch
         ? await controller.preview(
-            { kind: 'batch', commands },
+            { kind: 'batch', commands, initialAliases: patch.aliases },
             {
               revision,
               project: structuredClone(patch.project),
@@ -422,7 +421,7 @@ export function createCadAutomationAccess({
           previewId: proposal.previewId,
           revision: proposal.revision,
           label: proposal.label,
-          aliases: patch ? { ...patch.aliases, ...proposal.aliases } : proposal.aliases,
+          aliases: proposal.aliases,
           changes: proposal.changes,
           warnings: proposal.warnings,
           before: measurements(before),
@@ -468,19 +467,8 @@ export function createCadAutomationAccess({
         !proposal.report?.meshOperations?.some((r) => r.requiresFreeCADAcceptance) &&
         verification.passed !== false
       ) {
-        patches.set(
-          response,
-          checks.map((c) =>
-            Object.fromEntries(
-              Object.entries(c).map(([k, v]) => [
-                k,
-                ['target', 'other'].includes(k) && typeof v === 'string' && v.startsWith('$')
-                  ? (response.aliases?.[v.slice(1)] ?? v)
-                  : v,
-              ]),
-            ),
-          ),
-        );
+        // Resolve checks against the new alias scope after each regrouping.
+        patches.set(response, structuredClone(checks));
       }
       results.set(proposal.previewId, response);
       while (results.size > 10) {

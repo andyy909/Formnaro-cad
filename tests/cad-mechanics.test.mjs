@@ -68,6 +68,51 @@ test('preview patches preserve aliases, recheck dimensions, leave predecessor an
     c.dispose();
   }
 });
+test('continuations keep aliases and checks on children after grouping', async () => {
+  const { controller: c, access } = setup();
+  try {
+    const revision = c.revision();
+    const first = await access.preview({
+      revision,
+      commands: [box(0, 'a'), box(10, 'b')],
+      checks: [{ kind: 'size', space: 'edit', target: '$a', expected: [10, 10, 10] }],
+    });
+    const grouped = await access.preview({
+      revision,
+      patchPreviewId: first.previewId,
+      commands: [{ op: 'group', targets: ['$a', '$b'], as: 'g' }],
+    });
+    assert.deepEqual(grouped.aliases.a, { rootId: grouped.aliases.g, path: [first.aliases.a] });
+    const later = await access.preview({
+      revision,
+      patchPreviewId: grouped.previewId,
+      commands: [{ op: 'update', target: '$a', set: { name: 'Updated' } }],
+    });
+    assert.equal(access.getPreview(later.previewId).nodes[0].children[0].name, 'Updated');
+    assert.equal(access.getPreview(first.previewId).nodes.length, 2);
+    assert.equal(c.snapshot().nodes.length, 0);
+  } finally {
+    c.dispose();
+  }
+});
+test('collision measurement preserves STEP occurrence definitions and confirmed state', async () => {
+  const { controller: c, access } = setup();
+  try {
+    const revision = c.revision();
+    const first = await access.preview({ revision, commands: [box(0, 'a'), box(5, 'b')] });
+    c.apply({ previewId: first.previewId, revision });
+    const project = c.snapshot();
+    project.componentDefinitions = { version: 1, definitions: [{ id: 'def-box', name: 'Box' }] };
+    for (const n of project.nodes) n.definitionId = 'def-box';
+    await c.open(project);
+    const before = c.serialize();
+    const report = await c.checkJointCollision({ leftId: first.aliases.a, rightId: first.aliases.b });
+    assert.ok(Math.abs(report.volume - 500) < 1e-5);
+    assert.equal(c.serialize(), before);
+  } finally {
+    c.dispose();
+  }
+});
 test('automation expands native linear guide, samples two selected roots and never changes the confirmed revision', async () => {
   const { controller: c, access } = setup();
   try {

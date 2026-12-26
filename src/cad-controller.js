@@ -950,7 +950,10 @@ export function createCadController({
           context.operation?.kind === 'batch' &&
           (liveBuild ||
             context.operation.commands?.some((c) => ['mesh', 'tool', 'script', 'python', 'joint'].includes(c?.op)));
-      if (mixedBatch && Object.keys(context.operation).some((key) => !['kind', 'commands'].includes(key)))
+      if (
+        mixedBatch &&
+        Object.keys(context.operation).some((key) => !['kind', 'commands', 'initialAliases'].includes(key))
+      )
         throw Object.assign(Error('Unbekannte Felder im gemeinsamen Befehlsauftrag.'), { code: 'INVALID_COMMAND' });
       let currentStep = null;
       const mixedStep = (value) => {
@@ -984,6 +987,7 @@ export function createCadController({
               project,
               baseline: context.baseline,
               commands: context.operation.commands,
+              initialAliases: context.operation.initialAliases,
               signal: context.signal,
               progress,
               onStep: mixedStep,
@@ -1936,6 +1940,7 @@ export function createCadController({
         layers: base.layers,
         folders: base.folders,
         activeLayerId: base.activeLayerId,
+        ...(base.componentDefinitions ? { componentDefinitions: base.componentDefinitions } : {}),
         nodes: selected.map(({ id }) => {
           const node = hydrated.nodes.find((n) => n.id === id);
           return { ...node, transform: placements.get(id) ?? node.transform };

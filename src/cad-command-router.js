@@ -378,8 +378,8 @@ export function createCadCommandRouter({
     fields(operation, ['kind', 'commands', 'initialAliases']);
     if (!Array.isArray(operation.commands) || !operation.commands.length || operation.commands.length > 200)
       fail('INVALID_COMMAND', '1–200 CAD-Befehle erforderlich.');
-    // The controller supplies aliases only between native segments of one
-    // mixed transaction. This field is absent from every public request schema.
+    // Internal aliases come from a prior preview or a mixed transaction segment.
+    // They are never accepted as a field of an external preview request.
     const seeds = operation.initialAliases ?? {};
     if (!seeds || Object.getPrototypeOf(seeds) !== Object.prototype || Object.keys(seeds).length > 400)
       fail('INVALID_ALIAS', 'Ungültige interne Befehlsaliase.');

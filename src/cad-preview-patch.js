@@ -43,22 +43,6 @@ const native = new Set([
   'delete',
   'workplane',
 ]);
-const targets = new Set([
-  'target',
-  'targets',
-  'other',
-  'rootId',
-  'ids',
-  'parent',
-  'parentId',
-  'childId',
-  'folder',
-  'layer',
-  'leftId',
-  'rightId',
-  'nodeId',
-  'id',
-]);
 export function expandMachineCommands(commands, project) {
   if (Array.isArray(commands) && commands.some((c) => c?.op === 'routeCable')) {
     if (commands.length !== 1) throw Error('Leitung einzeln planen, damit alle Hindernisse berücksichtigt werden.');
@@ -100,22 +84,5 @@ export function continuePreview({ request, controller, results, checking, patche
     throw Object.assign(Error('Nur eine fertige Geometrievorschau derselben Revision fortsetzen.'), {
       code: 'PREVIEW_MISSING',
     });
-  const aliases = original.aliases ?? {};
-  function resolve(value, key) {
-    if (
-      typeof value === 'string' &&
-      targets.has(key) &&
-      value.startsWith('$') &&
-      Object.hasOwn(aliases, value.slice(1))
-    )
-      return structuredClone(aliases[value.slice(1)]);
-    if (Array.isArray(value)) return value.map((v) => resolve(v, key));
-    if (value && typeof value === 'object') {
-      if (typeof value.as === 'string' && Object.hasOwn(aliases, value.as))
-        throw Error('Bereits verwendeter Alias: ' + value.as);
-      return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, resolve(v, k)]));
-    }
-    return value;
-  }
-  return { project: source.project, aliases, checks: saved, resolve };
+  return { project: source.project, aliases: original.aliases ?? {}, checks: saved };
 }
