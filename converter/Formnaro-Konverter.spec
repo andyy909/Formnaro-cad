@@ -12,8 +12,9 @@ for name in ('OCP', 'fast_simplification', 'rtree', 'winrt'):
 for name in ('winrt-runtime', 'winrt-Windows.Foundation', 'winrt-Windows.Foundation.Collections',
              'winrt-Windows.Graphics.Printing3D', 'winrt-Windows.Storage', 'winrt-Windows.Storage.Streams'):
     datas += copy_metadata(name)
+# The headless bridge needs no ImageMath. Omit its native arithmetic (CVE-2026-137940).
 a = Analysis([os.path.join(SPECPATH, 'bridge.py')], pathex=[os.path.join(SPECPATH, 'headless-vtk'), SPECPATH], binaries=binaries, datas=datas,
-             hiddenimports=hiddenimports, excludes=['IPython', 'notebook', 'pytest', 'pymeshfix', 'matplotlib', 'tkinter', 'numba', 'llvmlite', 'cadquery.vis', 'cadquery.fig', 'cadquery.cq_directive', 'trame', 'trame_vtk', 'trame_server', 'wslink'])
+             hiddenimports=hiddenimports, excludes=['PIL.ImageMath', 'PIL._imagingmath', 'IPython', 'notebook', 'pytest', 'pymeshfix', 'matplotlib', 'tkinter', 'numba', 'llvmlite', 'cadquery.vis', 'cadquery.fig', 'cadquery.cq_directive', 'trame', 'trame_vtk', 'trame_server', 'wslink'])
 # IDE-only OCP stubs are not used by the frozen Python importer.
 a.datas = [row for row in a.datas if not row[0].endswith('.pyi')]
 pyz = PYZ(a.pure)

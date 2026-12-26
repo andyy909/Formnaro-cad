@@ -86,6 +86,8 @@ def main():
             str(CONVERTER / "Formnaro-Konverter.spec"),
         ], cwd=ROOT, check=True)
         runtime = scratch / "dist" / "Formnaro-Konverter"
+        if any(runtime.rglob("_imagingmath*.pyd")):
+            raise RuntimeError("Unexpected Pillow ImageMath extension in headless converter.")
         smoke_test(runtime, scratch / "smoke")
         collect_licenses(runtime)
         shutil.copyfile(CONVERTER / "README.md", runtime / "README.md")
