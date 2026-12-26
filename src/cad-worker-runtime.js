@@ -94,7 +94,7 @@ export function createCadWorkerRuntime({createKernel,postMessage,makeRecipe=nati
         case 'create':{
           project.nodes.push(service.nativeNode(request.recipe,request.options));result={project:await service.rebuild(project,{progress,baseline})};if(request.display)result.display=service.display(result.project,request.quality);break;
         }
-        case 'display':result=service.display(project,request.quality,{colored:!!request.colored,knownMeshes:request.knownMeshes,timings:displayTiming,...(request.ids!==undefined?{ids:request.ids}:{})});break;
+        case 'display':result=service.display(project,request.quality,{colored:!!request.colored,knownMeshes:request.knownMeshes,timings:displayTiming,primeScene:request.primeScene===true,...(request.ids!==undefined?{ids:request.ids}:{})});break;
         case 'exportMeshes':result=service.exportMeshes(project,request.quality);break;
         case 'exportStep':result=service.exportStep(project);break;
         case 'exportModel':result=await service.exportModel(project,request.options);if(result&&Array.isArray(result.mapping?.skippedConnections))result={...result,skippedConnections:result.mapping.skippedConnections};break;

@@ -49,6 +49,7 @@ import {
 import { createCadTransactions } from './cad-transactions.js';
 import { CAD_EXCHANGE_IMPORT_EXTENSION } from './cad-exchange-package.js';
 import { CAD_EXCHANGE_PACKAGE_LIMITS, cadExchangeLimitText } from './cad-exchange-package-limits.js';
+import { openingConcurrency, preparePackageView } from './cad-package-opening.js';
 import { createCadWorkerClient } from './cad-worker-client.js';
 import { decodeMeshProjectFile } from './mesh-engine/mesh-project-file.js';
 import { synchronizeMeshWorkplane, validateMeshWorkplaneReference } from './mesh-workplane.js';
@@ -60,6 +61,7 @@ import { runModelConversion, queryProgramResources } from './cad-ai-local-tools.
 import { validateAIResultChecks, resolveAIResultTarget, aiCheckFailure } from './cad-ai-result-checks.js';
 import { projectObjectGeometryDigest } from './project-objects.js';
 import { equalCadViewInput, prepareCadTranslationView } from './cad-translation-view.js';
+import { prepareCadBatchTranslation } from './cad-batch-translation.js';
 import { isSimplifiedCadDisplay } from './cad-quality.js';
 import { validateCadDrawings } from './cad-drawing-data.js';
 import {
@@ -111,6 +113,7 @@ export function createCadController({
   onError = () => {},
   prepareCommit = async () => {},
   reuseTranslations = false,
+  packageWorkers = openingConcurrency(globalThis.navigator),
   canWrite = () => true,
   displayQuality = { deflection: 0.02, angleDegrees: 8 },
 } = {}) {
@@ -196,10 +199,13 @@ export function createCadController({
   async function prepareGroupView(project, previous, quality, signal) {
     const baseline = previous.project,
       prior = previous.view;
+    // Appending a container for newly created parts does not invalidate
+    // previously verified visibility, lock state or appearance.
+    const retained = (a, b) => a.length <= b.length && a.every((value, i) => equalCadViewInput(value, b[i]));
     if (
       !project.nodes.every((node) => node.kind === 'cad') ||
-      !equalCadViewInput(baseline.layers, project.layers) ||
-      !equalCadViewInput(baseline.folders, project.folders)
+      !retained(baseline.layers, project.layers) ||
+      !retained(baseline.folders, project.folders)
     )
       return;
     const oldRoots = new Map(baseline.nodes.map((node) => [node.id, node]));
@@ -513,10 +519,25 @@ export function createCadController({
       if (context.replaceProject && hasGeometryRefs(project)) {
         const candidate = cadProjectReadView(project),
           revision = cadProjectRevision(candidate),
+          included = getDisplayIds(candidate),
+          quality = { ...displayQuality },
+          preparedView =
+            reuseTranslations && (!included || included.length === candidate.nodes.length)
+              ? await preparePackageView(candidate, {
+                  createWorker,
+                  resolveGeometry,
+                  quality,
+                  concurrency: packageWorkers,
+                  signal: context.signal,
+                  progress,
+                  onError,
+                })
+              : undefined,
           view = await prepareCommit(candidate, {
             signal: context.signal,
             revision: context.revision,
-            quality: { ...displayQuality },
+            preparedView,
+            quality,
           });
         if (reuseTranslations && view?.revision === revision && view.scene?.revision === revision)
           rememberView(candidate, view, qualityKey);
@@ -861,17 +882,42 @@ export function createCadController({
       }
       if (
         reuseTranslations &&
-        !context.operation &&
+        !context.replaceProject &&
+        (!context.operation ||
+          (context.operation.kind === 'batch' &&
+            (livePreviewSequence !== ticket || endOnlySequence === ticket || !onBuildPreview))) &&
         confirmedView?.project === confirmed &&
-        confirmedView.quality === qualityKey
+        confirmedView.quality === qualityKey &&
+        sameDisplaySet(confirmed, confirmedView.view)
       ) {
-        const candidate = cadProjectReadView(project),
-          view = prepareCadTranslationView(confirmed, candidate, confirmedView.view, null, {
-            rootRoles: true,
-            simplified: isSimplifiedCadDisplay(displayQuality),
-          });
+        let batch;
+        if (context.operation) {
+          batch = prepareCadBatchTranslation(confirmed, project, context.operation, confirmedView.view);
+          // A follow-up may start from a finished preview. The translation
+          // planner checks the full draft against that exact cached project.
+          if (!batch && !equalCadViewInput(confirmed, project)) {
+            for (const prior of candidateViews.values()) {
+              if (
+                prior.project === confirmed ||
+                prior.quality !== qualityKey ||
+                !sameDisplaySet(prior.project, prior.view)
+              )
+                continue;
+              batch = prepareCadBatchTranslation(prior.project, project, context.operation, prior.view);
+              if (batch) break;
+            }
+          }
+        }
+        const view = context.operation
+          ? batch?.view
+          : prepareCadTranslationView(confirmed, project, confirmedView.view, null, {
+              rootRoles: true,
+              simplified: isSimplifiedCadDisplay(displayQuality),
+            });
         if (view) {
+          const candidate = cadProjectReadView(batch?.candidate ?? project);
           view.revision = view.scene.revision = cadProjectRevision(candidate);
+          view.scene.projectVersion = candidate.version;
           await prepareCommit(candidate, {
             signal: context.signal,
             revision: context.revision,
@@ -879,7 +925,7 @@ export function createCadController({
             quality: { ...displayQuality },
           });
           rememberView(candidate, view, qualityKey);
-          metadata = { aliases: {}, changes: [], warnings: [] };
+          metadata = batch?.metadata ?? { aliases: {}, changes: [], warnings: [] };
           return candidate;
         }
       }
@@ -937,7 +983,7 @@ export function createCadController({
               signal: context.signal,
               progress,
               onStep: mixedStep,
-              onIntermediate: liveBuild ? (value) => publisher?.push(value) : undefined,
+              onIntermediate: publisher ? (value) => publisher.push(value) : undefined,
               runNative: ({ project, baseline, operation, signal }) => {
                 const plan =
                   operation?.kind === 'tool' && operation.name === 'previewRebindDrills'
@@ -1112,8 +1158,7 @@ export function createCadController({
       progress({ phase: 'prepare-preview' });
       const groupEdit =
         (context.operation?.kind === 'tool' && ['previewDissolve', 'previewGroup'].includes(context.operation.name)) ||
-        (context.operation?.kind === 'batch' &&
-          context.operation.commands.every((command) => ['update', 'transform'].includes(command.op))) ||
+        context.operation?.kind === 'batch' ||
         (!context.operation && !context.replaceProject);
       const preparedView =
         groupEdit &&
@@ -1247,6 +1292,11 @@ export function createCadController({
     signal?.addEventListener('abort', abort, { once: true });
     return () => signal?.removeEventListener('abort', abort);
   }
+  function sameDisplaySet(project, view) {
+    const wanted = getDisplayIds(project) ?? project.nodes.map((node) => node.id);
+    const drawn = new Set(view.meshes.map((record) => record.rootId ?? record.id));
+    return wanted.length === drawn.size && wanted.every((id) => drawn.has(id));
+  }
   // Undo/Redo restores the frozen project itself. Ask after the UI has
   // synchronized its load set, since newly restored roots can become visible.
   function historyView() {
@@ -1259,9 +1309,7 @@ export function createCadController({
       !project.nodes.every((node) => node.kind === 'cad')
     )
       return null;
-    const wanted = getDisplayIds(project) ?? project.nodes.map((node) => node.id);
-    const drawn = new Set(saved.view.meshes.map((record) => record.rootId ?? record.id));
-    if (wanted.length !== drawn.size || !wanted.every((id) => drawn.has(id))) return null;
+    if (!sameDisplaySet(project, saved.view)) return null;
     const meshes = saved.view.meshes.map(({ mesh, ...record }) => ({
       ...structuredClone(record),
       mesh: Object.isFrozen(mesh) ? mesh : structuredClone(mesh),
@@ -1874,12 +1922,21 @@ export function createCadController({
         throw Error('Zwei sichtbare fertige Materialkörper wählen.');
       const motion = compileCadJointMotion(base),
         pose = motion.preview(request.values ?? []),
-        placements = new Map(pose.placements.map((p) => [p.rootId, p.transform])),
-        project = {
-          ...base,
-          joints: motion.data(),
-          nodes: base.nodes.map((n) => (placements.has(n.id) ? { ...n, transform: placements.get(n.id) } : n)),
-        };
+        placements = new Map(pose.placements.map((p) => [p.rootId, p.transform]));
+      // Only the two finished solids participate. Keep the saved workplane, joints,
+      // pattern dependencies and all untouched BReps outside the measurement copy.
+      const hydrated = hasGeometryRefs(base)
+        ? await resolveGeometry(base, [request.leftId, request.rightId], { signal })
+        : base;
+      const project = createCadProject({
+        layers: base.layers,
+        folders: base.folders,
+        activeLayerId: base.activeLayerId,
+        nodes: selected.map(({ id }) => {
+          const node = hydrated.nodes.find((n) => n.id === id);
+          return { ...node, transform: placements.get(id) ?? node.transform };
+        }),
+      });
       let result, method;
       if (selected.every((n) => n.kind === 'cad')) {
         result = await worker.run(
@@ -2320,11 +2377,35 @@ export function createCadController({
   }
   async function describe(project = store.readSnapshot(), selection = []) {
     alive();
+    // Proposals exposed by transactions are snapshots. A revision alone isn't
+    // a proof that a mutable copy still matches the prepared native scene.
+    if (reuseTranslations && project !== store.readSnapshot() && !selection.length) {
+      for (const candidate of candidateViews.values()) {
+        if (
+          equalCadViewInput(candidate.project, project) &&
+          !candidate.view.scene.selection?.length &&
+          sameDisplaySet(project, candidate.view)
+        )
+          return structuredClone(candidate.view.scene);
+      }
+    }
     const confirmed = project === store.readSnapshot(),
       revision = confirmed ? store.revision() : cadProjectRevision(project);
     const read = () =>
       worker.run({ job: 'query', project, query: { kind: 'scene', options: { selection } } }, { revision });
     if (!confirmed) return read();
+    // Opening a package already prepared the full, immutable scene. Do not
+    // hydrate it again for the first unfiltered automation request.
+    if (
+      reuseTranslations &&
+      !selection.length &&
+      confirmedView?.project === project &&
+      confirmedView.view.scene.revision === revision &&
+      !confirmedView.view.scene.selection?.length &&
+      sameDisplaySet(project, confirmedView.view) &&
+      project.nodes.every((node) => node.kind === 'cad')
+    )
+      return structuredClone(confirmedView.view.scene);
     const key = JSON.stringify([revision, projectScope, getDisplayIds(project), selection]);
     let entry = sceneRead;
     if (entry?.project !== project || entry.key !== key || entry.generation !== worker.state().generation) {

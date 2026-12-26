@@ -1,4 +1,5 @@
 import {cadNativeMemory} from './cad-native-memory.js';
+import {hasOriginalThreadChamfer} from './cad-screw-surfaces.js';
 import {buildAssociativeStepDrill} from './cad-step-drill.js';
 import {partFaceColors,splitPartSurfaceMesh,hasCurrentPartSurfaceGroups} from './cad-part-properties.js';
 import {hasGeometryRefs,isGeometryRef,sameDeferredGeometry} from './cad-geometry-ref.js';
@@ -10,10 +11,10 @@ import {isSimplifiedCadDisplay} from './cad-quality.js';
 import {cadConstructionStretch} from './cad-construction-scale.js';
 import {createCadAnnotationValidator} from './cad-annotations-native.js';
 import {buildCadRecipe,constructionTolerance,cadRecipeMinimumFeature,CAD_CONSTRUCTION_TOLERANCE} from './cad-recipes.js';
-import {cadAffineVolume,cadBoolean,cadCutMany,cadFuseMany,createCadGroupFusion,cadBounds,validateCadSolid,writeCadBrep,readCadBrep,readValidatedCadBrep,transformCad,cadDisplayMesh,cadExportMesh} from './cad-native-kernel.js';
+import {cadAffineVolume,cadBoolean,cadCutMany,cadFuseMany,createCadGroupFusion,cadBounds,validateCadSolid,writeCadBrep,writeValidatedCadBrep,readCadBrep,readValidatedCadBrep,transformCad,cadDisplayMesh,cadExportMesh} from './cad-native-kernel.js';
 import {cadKernelFailure} from './cad-kernel-fatal.js';
 import {cadProjectSnapshot,isCadProjectReadView,validateAffineMatrix} from './cad-project.js';
-import {cadIdentity,multiplyCadMatrices,inverseCadMatrix,cadPoint} from './cad-affine.js';
+import {cadIdentity,multiplyCadMatrices,inverseCadMatrix,cadWorldVertices,cadVertexBounds} from './cad-affine.js';
 import {createCadCache} from './cad-worker-client.js';
 import {importCadStep,importCadStepAssembly,exportCadStep} from './cad-step-io.js';
 import {importStepProject} from './cad-step-project-import.js';
@@ -43,12 +44,18 @@ export function createCadService({oc,maxEntries=128,maxBytes=64*1024*1024,finish
   const utf8=new TextEncoder(),cache=createCadCache({maxEntries,maxBytes,dispose:entry=>entry.shape.delete()}),displayCache=createCadCache({maxEntries,maxBytes}),inspectionCache=createCadCache({maxEntries,maxBytes}),colorRegionCache=createCadCache({maxEntries,maxBytes}),exportMeshCache=createCadCache({maxEntries,maxBytes}),sourceProofs=createCadCache({maxEntries:5000,maxBytes:4*1024*1024}),constructions=new Map();let disposed=false;
   function alive(signal){if(disposed)throw Error('CAD-Dienst geschlossen.');if(signal?.aborted){const error=Error('CAD-Berechnung abgebrochen.');error.name='AbortError';throw error;}}
   function referenceBounds(node){
-    const min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity],coordinates=node.mesh.verts;
-    for(let i=0;i<coordinates.length;i+=3){const local=coordinates.slice(i,i+3);if(local.some(v=>!Number.isFinite(Math.fround(v))))throw Error('Netzreferenz besitzt nicht darstellbare Koordinaten.');const point=cadPoint(node.transform,local);for(let k=0;k<3;k++){min[k]=Math.min(min[k],point[k]);max[k]=Math.max(max[k],point[k]);}}
+    const {min,max}=cadVertexBounds(node.transform,node.mesh.verts,{checkFloat32:true});
     if([...min,...max].some(v=>Math.abs(v)>100000)||min.some((v,k)=>max[k]-v>10000))throw Error('Netzreferenz überschreitet den darstellbaren Arbeitsbereich.');
   }
-  function bodyRecord(shape){const checked=validateCadSolid(oc,shape);return {shape,brep:writeCadBrep(oc,shape),stats:{bounds:{min:checked.bounds.min,max:checked.bounds.max},volume:checked.volume,solids:checked.solids}};}
-  function placed(node){const local=readCadBrep(oc,node.brep.data);try{const bounds=cadBounds(oc,local);return affineCadNativeStock(oc,node,bounds)??affineCadSketchCircle(oc,node,bounds)??transformCad(oc,local,node.transform);}finally{local.delete();}}
+  function bodyRecord(shape){
+    const {brep,stats:{bounds,volume,solids}}=writeValidatedCadBrep(oc,shape);
+    return {shape,brep,stats:{bounds:{min:bounds.min,max:bounds.max},volume,solids}};
+  }
+  function placed(node){
+    const {shape:local,stats:{bounds}}=readValidatedCadBrep(oc,node.brep.data);
+    try{return affineCadNativeStock(oc,node,bounds)??affineCadSketchCircle(oc,node,bounds)??transformCad(oc,local,node.transform);}
+    finally{local.delete();}
+  }
   function snapshotNode(node,record){return {...node,brep:{format:'OpenCascade-BRep',data:record.brep,triangulation:false},stats:structuredClone(record.stats)};}
   function tolerance(recipe,world){
     if(!['heart','gear','thread','nut'].includes(recipe?.type))return undefined;
@@ -62,11 +69,11 @@ export function createCadService({oc,maxEntries=128,maxBytes=64*1024*1024,finish
     return constructionTolerance(localFeature,Math.min(CAD_CONSTRUCTION_TOLERANCE,worldAllowance/amplification));
   }
   function nodeTolerance(node,world){const required=tolerance(node.recipe,world);if(node.constructionBudget===undefined)return required;if(node.source!=='native'||required===undefined||!Number.isFinite(node.constructionBudget)||node.constructionBudget<2e-7||node.constructionBudget>CAD_CONSTRUCTION_TOLERANCE)throw Error('Ungültiges gespeichertes CAD-Konstruktionsbudget.');return Math.min(required,node.constructionBudget);}
-  function construct(node,world,signal){
+  function construct(node,world,signal,separateChamfer=false){
     alive(signal);cadNativeMemory(oc).check('construct-'+node.recipe?.type);let shape;
     const count=(constructions.get(node.id)??0)+1;constructions.delete(node.id);constructions.set(node.id,count);while(constructions.size>5000)constructions.delete(constructions.keys().next().value);onConstruct?.({id:node.id,source:node.source,type:node.recipe?.type});
     try{
-      if(node.source==='native')shape=buildCadRecipe(oc,node.recipe,{affineTransform:(s,m)=>transformCad(oc,s,m),constructionBudget:nodeTolerance(node,world)});
+      if(node.source==='native')shape=buildCadRecipe(oc,node.recipe,{affineTransform:(s,m)=>transformCad(oc,s,m),constructionBudget:nodeTolerance(node,world),separateChamfer});
       else if(node.source==='step')shape=readCadBrep(oc,node.brep.data);
       else if(node.drill)shape=node.drill.version===3?buildAssociativeStepDrill(oc,node.children[0],node.drill):buildAssociativeBoxDrill(oc,node.children[0],node.drill);
       else{
@@ -116,19 +123,42 @@ export function createCadService({oc,maxEntries=128,maxBytes=64*1024*1024,finish
     }catch(error){shape?.delete();error.message+=' ['+node.name+']';throw error;}
   }
   function sourceKey(node,budget){
-    if(node.source==='native')return JSON.stringify(['native',oc.formnaroRuntimeVersion??'unversioned','screw-sections-8-v3',node.recipe,budget],(_key,value)=>value&&typeof value==='object'&&!Array.isArray(value)?Object.fromEntries(Object.keys(value).sort().map(key=>[key,value[key]])):value);
+    if(node.source==='native')return JSON.stringify(['native',oc.formnaroRuntimeVersion??'unversioned',node.recipe.type==='thread'?'thread-ridge-v4':'screw-sections-8-v3',node.recipe,budget],(_key,value)=>value&&typeof value==='object'&&!Array.isArray(value)?Object.fromEntries(Object.keys(value).sort().map(key=>[key,value[key]])):value);
     if(node.source==='step')return JSON.stringify(['step',node.brep.data]);
     return JSON.stringify([node.source,node.operation,node.partition,node.extraction,node.modeling,node.finish,node.drill,node.children.map(child=>[node.finish?child.id:null,child.brep.data,child.transform,child.solid,!!child.suppressed,...(node.source==='modeling'?[child.recipe]:[])])]);
   }
-  function cached(node,world,signal){
-    const key=sourceKey(node,nodeTolerance(node,world));let entry=cache.get(key),owned=false;
+  // Trimming the ridge first can change face order. Reproduce the original
+  // cut order on existing threads. Both routes rebuild from the recipe and
+  // have separate native cache keys and eviction proofs.
+  function cached(node,world,signal,matchStored=true){
+    const key=sourceKey(node,nodeTolerance(node,world));
+    const stored=matchStored&&node.source==='native'&&node.recipe.type==='thread'&&node.brep?.data;
+    if(!stored)return cachedVariant(node,world,signal,key);
+    const previousKey=key+'-separate-chamfer';
+    if(cache.get(key)?.brep===stored||!hasOriginalThreadChamfer(stored,node.recipe.params))
+      return cachedVariant(node,world,signal,key);
+    try{
+      return cachedVariant(node,world,signal,previousKey,true);
+    }catch(error){
+      const failure=cadKernelFailure(oc,error);
+      if(failure.code!=='CAD_THREAD_VOLUME')throw failure;
+    }
+    return cachedVariant(node,world,signal,key);
+  }
+  function cachedVariant(node,world,signal,key,separateChamfer=false){
+    let entry=cache.get(key),owned=false;
     if(!entry){
       const proofKey=cadGeometryDigest(key),proof=sourceProofs.get(proofKey);
       // A private native proof permits reading a finished unchanged BRep after
       // shape eviction. Caller-provided geometry alone never establishes proof.
       // Recipe/budget and every stored BRep byte must match the native result.
-      if(proof&&node.brep?.data&&cadGeometryDigest(node.brep.data)===proof.brepDigest)entry={shape:readCadBrep(oc,node.brep.data),brep:node.brep.data,stats:structuredClone(proof.stats)};
-      else{entry=construct(node,world,signal);const evidence={brepDigest:cadGeometryDigest(entry.brep),stats:structuredClone(entry.stats)};sourceProofs.set(proofKey,evidence,utf8.encode(proofKey+JSON.stringify(evidence)).length);}
+      // Rebuild callers only need a snapshot. Re-reading every evicted shape
+      // here thrashes the native LRU on assemblies larger than maxEntries.
+      if(proof&&node.brep?.data&&cadGeometryDigest(node.brep.data)===proof.brepDigest)
+        return {entry:{brep:node.brep.data,stats:proof.stats},release(){}};
+      entry=construct(node,world,signal,separateChamfer);
+      const evidence={brepDigest:cadGeometryDigest(entry.brep),stats:structuredClone(entry.stats)};
+      sourceProofs.set(proofKey,evidence,utf8.encode(proofKey+JSON.stringify(evidence)).length);
       const cost=utf8.encode(key).length+utf8.encode(entry.brep).length;try{if(!cache.set(key,entry,Math.max(1,cost)))owned=true;}catch(error){entry.shape.delete();throw error;}
     }
     return {entry,release:()=>{if(owned)entry.shape.delete();}};
@@ -163,10 +193,12 @@ export function createCadService({oc,maxEntries=128,maxBytes=64*1024*1024,finish
   }
   function cachedThread(node,world=node.transform){
     if(node.source!=='native'||node.recipe?.type!=='thread')return;
-    const entry=cache.get(sourceKey(node,nodeTolerance(node,world)));
+    const key=sourceKey(node,nodeTolerance(node,world));
+    let entry=cache.get(key);
+    if(entry?.brep!==node.brep.data)entry=cache.get(key+'-separate-chamfer');
     if(entry?.brep===node.brep.data)return entry;
   }
-  function inspectRigidPlacement(node,world,linear){
+  function inspectRigidPlacement(node,world,linear,validated){
     if(!cadDisplayIsometry(linear))return;
     const determinant=linear[0]*(linear[5]*linear[10]-linear[9]*linear[6])
       -linear[4]*(linear[1]*linear[10]-linear[9]*linear[2])
@@ -175,7 +207,7 @@ export function createCadService({oc,maxEntries=128,maxBytes=64*1024*1024,finish
     // A rigid placement preserves the solid's topology. Only reuse results
     // proved by this worker for the same BRep. A saved or supplied BRep still
     // goes through the native reader and solid validation on a cold cache.
-    const cached=cachedThread(node,world);
+    const cached=validated??cachedThread(node,world);
     const {shape:local, stats}=cached??readValidatedCadBrep(oc,node.brep.data);
     let transform,builder,placed;
     try{
@@ -190,7 +222,7 @@ export function createCadService({oc,maxEntries=128,maxBytes=64*1024*1024,finish
       return {localBounds,worldBounds:cadBounds(oc,placed),volume:cadAffineVolume(volume,linear),solids};
     }finally{placed?.delete();builder?.delete();transform?.delete();if(!cached)local.delete();}
   }
-  function inspect(node,world=node.transform){
+  function inspect(node,world=node.transform,retainPlacement=false){
     if(isGeometryRef(node.brep))throw Object.assign(Error('Geometrie für native Prüfung zuerst laden.'),{code:'GEOMETRY_NOT_LOADED'});
     alive();cadNativeMemory(oc).check('inspection');world=validateAffineMatrix(world);
     // Translation preserves native topology, volume and exact extrema. Cache
@@ -198,13 +230,22 @@ export function createCadService({oc,maxEntries=128,maxBytes=64*1024*1024,finish
     // map; caller-supplied stats never establish a geometry proof.
     const linear=[...world];linear[12]=linear[13]=linear[14]=0;
     const key=JSON.stringify([node.brep.data,linear]);let record=inspectionCache.get(key);
+    // Keep a compact translation-independent proof for large rebuilds across
+    // normal worker retirement. A different linear map or BRep must miss.
+    // The namespace is disjoint from recipe construction proof keys.
+    const digest=retainPlacement?cadGeometryDigest(key):null,placementKey=digest?'placement:'+digest:null;
+    if(!record&&placementKey)record=sourceProofs.get(placementKey)?.stats;
     if(!record){
       record=inspectRigidPlacement(node,world,linear);
-      if(!record){const local=readCadBrep(oc,node.brep.data);let placed;
-        try{const localBounds=cadBounds(oc,local);placed=transformCad(oc,local,linear);const checked=validateCadSolid(oc,placed);record={localBounds,worldBounds:checked.bounds,volume:checked.volume,solids:checked.solids};}
+      if(!record){const {shape:local,stats:{bounds:localBounds}}=readValidatedCadBrep(oc,node.brep.data);let placed;
+        try{placed=transformCad(oc,local,linear);const checked=validateCadSolid(oc,placed);record={localBounds,worldBounds:checked.bounds,volume:checked.volume,solids:checked.solids};}
         finally{placed?.delete();local.delete();}
       }
       inspectionCache.set(key,record,utf8.encode(key).length+512);
+    }
+    if(placementKey&&!sourceProofs.get(placementKey)){
+      const proof={brepDigest:digest,stats:record};
+      sourceProofs.set(placementKey,proof,utf8.encode(placementKey+JSON.stringify(proof)).length);
     }
     const result=structuredClone(record),bounds=result.worldBounds;
     bounds.min=bounds.min.map((v,k)=>v+world[12+k]);bounds.max=bounds.max.map((v,k)=>v+world[12+k]);bounds.center=bounds.center.map((v,k)=>v+world[12+k]);
@@ -256,7 +297,21 @@ export function createCadService({oc,maxEntries=128,maxBytes=64*1024*1024,finish
       const {entry,release}=cached(node,world,signal);
       try{return snapshotNode(node,entry);}finally{release();}
     }
-    const nodes=[];for(const node of draft.nodes){if(hasGeometryRefs(node)){if(!catalogOnly&&!sameDeferredGeometry(baseline?.nodes.find(n=>n.id===node.id),node))throw Object.assign(Error('Geänderte Geometrie vor dem Aufbau laden.'),{code:'GEOMETRY_NOT_LOADED'});nodes.push(node);progress?.(++completed/Math.max(1,total));continue;}const built=visit(node,cadIdentity());if(built.kind==='cad'){const checked=inspect(built);if([...checked.worldBounds.min,...checked.worldBounds.max].some(v=>Math.abs(v)>100000)||checked.worldBounds.size.some(v=>v<.01||v>10000))throw Error('CAD-Körper überschreitet den zulässigen Arbeitsbereich.');}nodes.push(annotationValidator.rebindRoot(built));progress?.(++completed/Math.max(1,total));await Promise.resolve();}
+    const nodes=[];
+    for(const node of draft.nodes){
+      if(hasGeometryRefs(node)){
+        if(!catalogOnly&&!sameDeferredGeometry(baseline?.nodes.find(n=>n.id===node.id),node))
+          throw Object.assign(Error('Geänderte Geometrie vor dem Aufbau laden.'),{code:'GEOMETRY_NOT_LOADED'});
+        nodes.push(node);progress?.(++completed/Math.max(1,total));continue;
+      }
+      const built=visit(node,cadIdentity());
+      if(built.kind==='cad'){
+        const checked=inspect(built,built.transform,total>maxEntries);
+        if([...checked.worldBounds.min,...checked.worldBounds.max].some(v=>Math.abs(v)>100000)||checked.worldBounds.size.some(v=>v<.01||v>10000))
+          throw Error('CAD-Körper überschreitet den zulässigen Arbeitsbereich.');
+      }
+      nodes.push(annotationValidator.rebindRoot(built));progress?.(++completed/Math.max(1,total));await Promise.resolve();
+    }
     return checkAttachedSketchFace(rebindCadWorkplaneNative(oc,{...draft,nodes},{baseline}),baseline);
   }
   /** Explicit parameter updates visit only selected source branches. Every
@@ -281,7 +336,7 @@ export function createCadService({oc,maxEntries=128,maxBytes=64*1024*1024,finish
     async function build(node,parent,target){
       alive(signal);if(beforeNode){node=await beforeNode(node,{project:draft,target,parentWorld:parent,world:multiplyCadMatrices(parent,node.transform)})??node;alive(signal);}
       const world=multiplyCadMatrices(parent,node.transform);let built=node;
-      if(geometry.has(node.id)){const budget=nodeTolerance(node,world),{entry,release}=cached(node,world,signal);try{built=snapshotNode(node,entry);if(budget!==undefined)budgets.set(node.id,budget);}finally{release();}}
+      if(geometry.has(node.id)){const budget=nodeTolerance(node,world),{entry,release}=cached(node,world,signal,false);try{built=snapshotNode(node,entry);if(budget!==undefined)budgets.set(node.id,budget);}finally{release();}}
       if(afterNode)built=await afterNode(built,{parentWorld:parent,world});alive(signal);return built;
     }
     async function visit(node,parent,target){
@@ -305,7 +360,7 @@ export function createCadService({oc,maxEntries=128,maxBytes=64*1024*1024,finish
     for(const root of draft.nodes)if(roots.has(root.id))precision(root,cadIdentity());
     return checkAttachedSketchFace(rebindCadWorkplaneNative(oc,draft,{baseline:before}),before);
   }
-  function display(project,quality={deflection:.02,angleDegrees:8},{colored=false,knownMeshes,ids,timings}={}){
+  function display(project,quality={deflection:.02,angleDegrees:8},{colored=false,knownMeshes,ids,timings,primeScene=false}={}){
     alive();cadNativeMemory(oc).check('display');const draft=isCadProjectReadView(project)?project:cadProjectSnapshot(project),result=[];
     if(knownMeshes!==undefined&&(!Array.isArray(knownMeshes)||knownMeshes.length>128||knownMeshes.some(t=>typeof t!=='string'||!/^cad-mesh-[1-9]\d{0,15}$/.test(t))))throw Error('Ungültige CAD-Anzeigeverweise.');
     if(ids!==undefined&&(!Array.isArray(ids)||ids.length>500||new Set(ids).size!==ids.length||ids.some(id=>typeof id!=='string'||!draft.nodes.some(n=>n.id===id))))throw Error('Ungültige Teilauswahl für die Darstellung.');
@@ -355,9 +410,19 @@ export function createCadService({oc,maxEntries=128,maxBytes=64*1024*1024,finish
       if(!mesh&&finer!==undefined)mesh=displayCache.get(JSON.stringify([node.brep.data,{...localQuality,deflection:finer}]));
       record('cacheLookupMs',lookupStart);
       if(!mesh){
-        const readStart=mark(),thread=cachedThread(node),shape=thread?.shape??readCadBrep(oc,node.brep.data);
+        const readStart=mark(),thread=cachedThread(node),validated=thread??readValidatedCadBrep(oc,node.brep.data),shape=validated.shape;
         record('brepReadMs',readStart);
         try{
+          // Opening a package also needs exact bounds. Record the native
+          // result before tessellation, using the same key as inspect().
+          if(primeScene){
+            const linear=[...node.transform];linear[12]=linear[13]=linear[14]=0;
+            const record=inspectRigidPlacement(node,node.transform,linear,validated);
+            if(record){
+              const inspectionKey=JSON.stringify([node.brep.data,linear]);
+              inspectionCache.set(inspectionKey,record,utf8.encode(inspectionKey).length+512);
+            }
+          }
           const tessStart=mark();mesh=cadDisplayMesh(oc,shape,localQuality);record('tessellationMs',tessStart);
           const bytes=utf8.encode(key).length+[mesh.vertices,mesh.normals,mesh.triangles,mesh.faceGroups].reduce((n,values)=>n+values.length*8,0);
           displayCache.set(key,mesh,Math.max(1,bytes));
@@ -415,7 +480,7 @@ export function createCadService({oc,maxEntries=128,maxBytes=64*1024*1024,finish
       if(!(n.kind==='mesh'&&n.meshRole!=='hole'||includeReferences&&n.kind==='referenceMesh')||n.hidden||layers.get(n.layerId)?.hidden||ids&&!ids.includes(n.id))continue;
       let folder=n.folderId,hidden=false;while(folder){const f=folders.get(folder);if(f.hidden)hidden=true;folder=f.parentId;}if(hidden)continue;
       const colored=!hasCurrentPartSurfaceGroups(n)&&n.kind==='mesh'&&meshColorsEnabled(n)&&meshColorParts?.filter(part=>part.rootId===n.id);if(colored?.length){for(const part of colored)parts.push({name:part.name,color:part.color,opacity:part.opacity,mesh:{vertices:part.mesh.verts,triangles:part.mesh.triangles}});continue;}
-      const vertices=[];for(let i=0;i<n.mesh.verts.length;i+=3)vertices.push(...cadPoint(n.transform,n.mesh.verts.slice(i,i+3)));
+      const vertices=cadWorldVertices(n.transform,n.mesh.verts);
       const triangles=[...n.mesh.triangles],m=n.transform,det=m[0]*(m[5]*m[10]-m[9]*m[6])-m[4]*(m[1]*m[10]-m[9]*m[2])+m[8]*(m[1]*m[6]-m[5]*m[2]);
       if(det<0)for(let i=0;i<triangles.length;i+=3)[triangles[i+1],triangles[i+2]]=[triangles[i+2],triangles[i+1]];
       parts.push(...splitPartSurfaceMesh(n,{vertices,triangles}));

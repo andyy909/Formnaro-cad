@@ -22,6 +22,46 @@ export function cadPoint(matrix,point){
   validateAffineMatrix(matrix);if(!Array.isArray(point)||point.length!==3||point.some(v=>!Number.isFinite(v)))throw Error('Ungültiger CAD-Punkt.');
   const result=new Vector3(...point).applyMatrix4(new Matrix4().fromArray(matrix)).toArray();if(result.some(v=>!Number.isFinite(v)))throw Error('CAD-Punkt außerhalb des Zahlenbereichs.');return result;
 }
+// A validated affine matrix has a constant homogeneous divisor of one.
+// Keep Vector3.applyMatrix4's operation order and double precision.
+function visitCadVertices(matrix, vertices, visit, checkFloat32, tick) {
+  const m = validateAffineMatrix(matrix);
+  if (vertices.length % 3) throw Error('Ungültiger CAD-Punkt.');
+  for (let i = 0, length = vertices.length; i < length; i += 3) {
+    tick?.(i);
+    const x = vertices[i], y = vertices[i + 1], z = vertices[i + 2];
+    if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) throw Error('Ungültiger CAD-Punkt.');
+    if (checkFloat32 && (!Number.isFinite(Math.fround(x)) || !Number.isFinite(Math.fround(y)) || !Number.isFinite(Math.fround(z))))
+      throw Error('Netzreferenz besitzt nicht darstellbare Koordinaten.');
+    const a = m[0] * x + m[4] * y + m[8] * z + m[12],
+      b = m[1] * x + m[5] * y + m[9] * z + m[13],
+      c = m[2] * x + m[6] * y + m[10] * z + m[14];
+    if (!Number.isFinite(a) || !Number.isFinite(b) || !Number.isFinite(c))
+      throw Error('CAD-Punkt außerhalb des Zahlenbereichs.');
+    visit(a, b, c, i);
+  }
+}
+export function cadWorldVertices(matrix, vertices, output = []) {
+  visitCadVertices(matrix, vertices, (x, y, z) => output.push(x, y, z));
+  return output;
+}
+export function cadVertexBounds(matrix, vertices, { checkFloat32 = false, world, tick } = {}) {
+  const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
+  visitCadVertices(matrix, vertices, (x, y, z, i) => {
+    min[0] = Math.min(min[0], x);
+    min[1] = Math.min(min[1], y);
+    min[2] = Math.min(min[2], z);
+    max[0] = Math.max(max[0], x);
+    max[1] = Math.max(max[1], y);
+    max[2] = Math.max(max[2], z);
+    if (world) {
+      world[i] = x;
+      world[i + 1] = y;
+      world[i + 2] = z;
+    }
+  }, checkFloat32, tick);
+  return { min, max };
+}
 export function cadFrameSources(nodes,frame){
   const inverse=inverseCadMatrix(frame);
   return nodes.map(node=>{if(node.kind!=='cad')throw Error('Netzreferenzen sind keine CAD-Gruppenquellen.');const copy=structuredClone(node);copy.transform=multiplyCadMatrices(inverse,node.transform);return copy;});

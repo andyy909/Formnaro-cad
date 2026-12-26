@@ -10,6 +10,19 @@ function ref(extra={}){return {id:'reference',kind:'referenceMesh',name:'Offene 
 function project(nodes=[body()]){return createCadProject({name:'Prüfung ä',nodes});}
 function topology(rootId='body'){return {kind:'edge',origin:{rootId,path:[]},anchor:{point:[10,0,0],curveType:'circle',samples:[[10,0,0],[0,10,0],[-10,0,0]]}};}
 
+test('BRep size limit counts UTF-8 bytes at and above the three-byte code unit boundary',()=>{
+  const data='界'.repeat(CAD_PROJECT_LIMITS.brepBytes/3);
+  const node=body();
+  node.brep.data=data;
+  assert.ok(project([node]).nodes[0].brep.data===data);
+  for(const extra of ['a','\uD800','🛠']){
+    node.brep.data=data+extra;
+    assert.throws(()=>project([node]),/BRep ist zu groß/);
+  }
+  node.brep.data=data.slice(1)+'\uD800';
+  assert.ok(project([node]).nodes[0].brep.data===node.brep.data);
+});
+
 test('CAD project foundation creates only v5 and rejects legacy projects without mutation',()=>{
   assert.equal(createCadProject().version,5);const valid=project();
   for(const version of [undefined,1,2,3,4,6,'5']){const old={...valid,version},before=structuredClone(old);assert.throws(()=>validateCadProject(old));assert.throws(()=>parseCadProject(JSON.stringify(old)));assert.deepEqual(old,before);}

@@ -585,7 +585,11 @@ export function buildCadGear(oc, input, options = {}) {
   }
 }
 
-export function buildCadRecipe(oc, recipe, { affineTransform, constructionBudget = CAD_CONSTRUCTION_TOLERANCE } = {}) {
+export function buildCadRecipe(
+  oc,
+  recipe,
+  { affineTransform, constructionBudget = CAD_CONSTRUCTION_TOLERANCE, separateChamfer } = {},
+) {
   if (!recipe || (!CAD_RECIPE_STATUS[recipe.type] && !['svg', 'sketch'].includes(recipe.type)))
     throw Error('Unbekanntes CAD-Formrezept.');
   constructionTolerance(1, constructionBudget);
@@ -806,11 +810,10 @@ export function buildCadRecipe(oc, recipe, { affineTransform, constructionBudget
         break;
       }
       case 'gear':
-        shape = s.keep(buildCadGear(oc, p, { constructionBudget }));
-        break;
+        return buildCadGear(oc, p, { constructionBudget });
       case 'thread':
       case 'nut':
-        shape = s.keep(buildCadThread(oc, p, { constructionBudget }));
+        shape = s.keep(buildCadThread(oc, p, { constructionBudget, separateChamfer }));
         break;
     }
     return s.release(check(oc, s, shape));

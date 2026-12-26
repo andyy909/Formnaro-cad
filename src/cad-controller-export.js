@@ -5,7 +5,7 @@ import { assertCadDrillSourcesReady } from './cad-drill-source-data.js';
 import { assertCadLinkedPatternExportReady } from './cad-linked-pattern-data.js';
 import { cadProjectParameterExportProblems } from './cad-project-parameters-export.js';
 import { cadContourLinkProblems } from './cad-linked-contours-data.js';
-import { cadPoint } from './cad-affine.js';
+import { cadWorldVertices } from './cad-affine.js';
 import { stlMeshWarning } from './cad-stl-export-check.js';
 import { cadStlAscii } from './cad-mesh-formats.js';
 import { isGeometryRef } from './cad-geometry-ref.js';
@@ -31,9 +31,7 @@ export function createCadControllerExport({ alive, store, worker, meshWorker, on
     const parts = [];
     for (const original of selected) {
       const n = hydratedById?.get(original.id) ?? original;
-      const vertices = [];
-      for (let i = 0; i < n.mesh.verts.length; i += 3)
-        vertices.push(...cadPoint(n.transform, n.mesh.verts.slice(i, i + 3)));
+      const vertices = cadWorldVertices(n.transform, n.mesh.verts);
       const triangles = [...n.mesh.triangles];
       const m = n.transform;
       const det =

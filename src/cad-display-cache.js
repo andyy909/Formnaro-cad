@@ -44,18 +44,28 @@ export function cadDisplaySnapshot(value) {
   snapshots.add(result);
   return result;
 }
+// Native display meshes consist only of four flat numeric buffers. Keep each
+// response independent of the worker cache without cloning numbers one by one.
+function copyDisplayMesh(mesh) {
+  return {
+    vertices: mesh.vertices.slice(),
+    normals: mesh.normals.slice(),
+    triangles: mesh.triangles.slice(),
+    faceGroups: mesh.faceGroups.slice(),
+  };
+}
 export function createCadDisplayEncoder() {
   const tokens = new WeakMap();
   let serial = 0;
   return (mesh, known) => {
-    if (!known) return { mesh: structuredClone(mesh) };
+    if (!known) return { mesh: copyDisplayMesh(mesh) };
     let token = tokens.get(mesh);
     if (!token) {
       token = 'cad-mesh-' + ++serial;
       tokens.set(mesh, token);
     }
     if (known.has(token)) return { meshToken: token };
-    const copy = structuredClone(mesh);
+    const copy = copyDisplayMesh(mesh);
     known.add(token);
     // The caller's set belongs to one response. Later instances in that same
     // response can refer to this first payload, including oversized meshes.

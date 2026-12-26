@@ -1,7 +1,7 @@
 {
   "id": "formnaro-practice-advanced",
   "label": "Aufbaubenchmark",
-  "version": "2.0.31",
+  "version": "2.0.32",
   "knownDevelopmentTasks": true,
   "limits": {
     "seconds": 600,
@@ -127,7 +127,7 @@
     },
     {
       "path": "src/cad-service.js",
-      "sha256": "ffb7bb23c5b8f82408ce002e1816eb316eda33f3d09c987557094a2bc1d71c9a"
+      "sha256": "87c771bfe2a95ab36fa5a0dc0bd61781e7dff9ecbf8867f487676f44d698939c"
     },
     {
       "path": "src/cad-drill-stock-native.js",
@@ -206,5 +206,5 @@
     "negativeNative": 24,
     "providerRequests": 0
   },
-  "revisionReason": "Integrate group fusion caching and window cleanup with main's literal escaping. Scoring rules, cases and limits stay fixed."
+  "revisionReason": "Reuse validated native geometry during rebuild and package opening. Tasks, limits and scoring are unchanged."
 }

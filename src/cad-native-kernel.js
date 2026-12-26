@@ -65,7 +65,7 @@ function volumeFingerprint(oc, shape) {
     ? oc.FormnaroCadBridge.WriteNoTriangles(shape)
     : writeCadBrep(oc, shape);
 }
-function rememberVolume(oc, shape, volume, brep = volumeFingerprint(oc, shape)) {
+function rememberVolume(oc, shape, volume, brep) {
   affineVolumes.set(shape, { oc, volume, brep });
   let store = volumeBreps.get(oc);
   if (!store) {
@@ -156,7 +156,7 @@ export function cadVolume(oc, shape, { projection = 'plane' } = {}) {
   if (!['plane', 'point'].includes(projection)) throw Error('Unbekannte native CAD-Volumenprojektion.');
   return volumeWithFingerprint(oc, shape, projection, volumeFingerprint(oc, shape));
 }
-function volumeWithFingerprint(oc, shape, projection, brep) {
+function volumeWithFingerprint(oc, shape, projection, brep, bounds) {
   const proof = affineVolumes.get(shape);
   if (proof) {
     if (proof.oc === oc && proof.brep === brep) return proof.volume;
@@ -178,7 +178,7 @@ function volumeWithFingerprint(oc, shape, projection, brep) {
     if (projection === 'point')
       error = oc.BRepGProp.VolumePropertiesGK(shape, props, 1e-10, true, true, false, false, false);
     else {
-      point = new oc.gp_Pnt(...cadBounds(oc, shape).center);
+      point = new oc.gp_Pnt(...(bounds ?? cadBounds(oc, shape)).center);
       normal = new oc.gp_Dir(1, Math.SQRT2, Math.sqrt(3));
       plane = new oc.gp_Pln(point, normal);
       error = oc.BRepGProp.VolumePropertiesGK(shape, props, plane, 1e-10, true, true, false, false, false);
@@ -196,16 +196,56 @@ function volumeWithFingerprint(oc, shape, projection, brep) {
   }
 }
 
+// Skipping solid subtrees leaves only occurrences outside solids. An outside
+// occurrence may still reference an entity in a solid, so keep the full
+// identity check in that case. Count occurrences as a cheap upper bound on
+// unique entities, falling back to exact counting for heavily shared topology.
+function coveredWithinLimit(oc, shape, type) {
+  const target = oc.TopAbs_ShapeEnum[type];
+  const outside = new oc.TopExp_Explorer(shape, target, oc.TopAbs_ShapeEnum.TopAbs_SOLID);
+  try {
+    if (outside.More()) return false;
+  } finally {
+    outside.delete();
+  }
+  const all = new oc.TopExp_Explorer(shape, target);
+  try {
+    let count = 0;
+    for (; all.More(); all.Next()) if (++count > MAX_TOPOLOGY_ENTITIES) return false;
+    return true;
+  } finally {
+    all.delete();
+  }
+}
+
 export function validateCadSolid(oc, shape) {
+  return validateNativeResult(oc, shape);
+}
+
+// A service snapshot needs precisely the post-validation bytes. Never reuse
+// the incoming file bytes or the pre-analyzer fingerprint on a cache miss.
+export function writeValidatedCadBrep(oc, shape) {
+  const record = {};
+  record.stats = validateNativeResult(oc, shape, undefined, record);
+  if (!brepHasNoTriangulation(record.brep))
+    throw Error('CAD-Speicherung enthält unerlaubte Triangulierung oder Polygonpuffer.');
+  return record;
+}
+
+// Only internal native operations can supply a derived volume. Capture the
+// current BRep once for both proof stores, before any topology operations.
+function validateNativeResult(oc, shape, derivedVolume, record) {
   assertCadKernelUsable(oc);
   if (shape.IsNull()) throw Error('Die CAD-Operation ergibt keinen Körper.');
-  const brep = volumeFingerprint(oc, shape),
-    store = solidProofStore(oc),
+  const brep = volumeFingerprint(oc, shape);
+  if (derivedVolume !== undefined) rememberVolume(oc, shape, derivedVolume, brep);
+  const store = solidProofStore(oc),
     cached = store.items.get(brep);
   if (cached) {
     store.hits++;
     store.items.delete(brep);
     store.items.set(brep, cached);
+    if (record) record.brep = brep;
     return structuredClone(cached.value);
   }
   store.misses++;
@@ -222,6 +262,7 @@ export function validateCadSolid(oc, shape) {
     // An OCCT compound can be valid while also holding open faces, edges or
     // vertices. Every geometric entity must belong to one of its solids.
     for (const type of ['TopAbs_SHELL', 'TopAbs_FACE', 'TopAbs_WIRE', 'TopAbs_EDGE', 'TopAbs_VERTEX']) {
+      if (coveredWithinLimit(oc, shape, type)) continue;
       const all = uniqueEntities(oc, shape, type),
         covered = [];
       try {
@@ -247,10 +288,13 @@ export function validateCadSolid(oc, shape) {
         all.forEach((entity) => entity.delete());
       }
     }
-    const volume = volumeWithFingerprint(oc, shape, 'plane', brep);
+    const bounds = cadBounds(oc, shape);
+    const volume = volumeWithFingerprint(oc, shape, 'plane', brep, bounds);
     if (!Number.isFinite(volume) || volume <= 1e-10) throw Error('Keine gültigen CAD-Körper mit positivem Volumen.');
-    const result = { solids: solids.length, volume, bounds: cadBounds(oc, shape) };
-    rememberSolidProof(oc, volumeFingerprint(oc, shape), result);
+    const result = { solids: solids.length, volume, bounds };
+    const checkedBrep = volumeFingerprint(oc, shape);
+    rememberSolidProof(oc, checkedBrep, result);
+    if (record) record.brep = checkedBrep;
     return result;
   } finally {
     solids.forEach((solid) => solid.delete());
@@ -329,8 +373,7 @@ export function cadCutMany(oc, left, tools, { allowEmpty = false } = {}) {
     if (cutVolume < 0 || cutVolume > leftVolume + leftVolume * 1e-8)
       throw Error('Native CAD-Schnittmasse widerspricht dem Körpervolumen.');
     const volume = leftVolume - cutVolume;
-    if (volume > leftVolume * 1e-8) rememberVolume(oc, result, volume);
-    validateCadSolid(oc, result);
+    validateNativeResult(oc, result, volume > leftVolume * 1e-8 ? volume : undefined);
     return result;
   } catch (error) {
     result?.delete();
@@ -444,12 +487,11 @@ function fuseMany(oc, shapes, balanced, cache) {
       } finally {
         compoundBuilder.delete();
       }
-      rememberVolume(
+      const checked = validateNativeResult(
         oc,
         combined,
         list.reduce((sum, unit) => sum + unit.proof.volume, 0),
       );
-      const checked = validateCadSolid(oc, combined);
       if (checked.solids !== list.reduce((sum, unit) => sum + unit.proof.solids, 0))
         throw Error('Getrennte CAD-Körper wurden verändert.');
       return combined;
@@ -858,9 +900,9 @@ export function cadBoolean(oc, operation, left, right, { allowEmpty = false } = 
       result.delete();
       return null;
     }
-    // A union goes directly through proveUnion -> validateCadSolid, including
-    // the same native analyzer. Do not run that analyzer twice on a cold body.
-    if (volumetric && operation !== 'union' && !solidProofStore(oc).items.has(volumeFingerprint(oc, result))) {
+    // Only a difference runs another boolean before the normal native check.
+    // Unions and intersections reach that same analyzer directly.
+    if (volumetric && operation === 'difference' && !solidProofStore(oc).items.has(volumeFingerprint(oc, result))) {
       const topology = new oc.BRepCheck_Analyzer(result);
       try {
         if (!topology.IsValid()) {
@@ -875,6 +917,7 @@ export function cadBoolean(oc, operation, left, right, { allowEmpty = false } = 
     // Inclusion/exclusion integrates only the actual native intersection;
     // unchanged affine NURBS faces do not need an expensive second integral.
     // Every nonempty returned body still passes all production topology checks.
+    let derivedVolume;
     if (volumetric && operation !== 'intersection') {
       const lv = leftProof.volume,
         rv = rightProof.volume;
@@ -899,10 +942,10 @@ export function cadBoolean(oc, operation, left, right, { allowEmpty = false } = 
         // cancellation; integrate that actual native remnant instead.
         // A recovered auxiliary intersection can have a different tolerance
         // envelope. Integrate this actual result instead of borrowing its mass.
-        if (!recoveredCommon && derived > Math.max(lv, rv) * 1e-8) rememberVolume(oc, result, derived);
+        if (!recoveredCommon && derived > Math.max(lv, rv) * 1e-8) derivedVolume = derived;
       }
     }
-    validateCadSolid(oc, result);
+    validateNativeResult(oc, result, derivedVolume);
     return result;
   } catch (error) {
     result?.delete();
@@ -1110,8 +1153,7 @@ export function transformCad(oc, shape, matrix) {
       result = builder.Shape();
     }
     repairAffineParameters(oc, result, shape);
-    rememberVolume(oc, result, volume);
-    validateCadSolid(oc, result);
+    validateNativeResult(oc, result, volume);
     return result;
   } catch (error) {
     if (result) affineVolumes.delete(result);
