@@ -156,7 +156,7 @@ Ein offenes Getriebekonzept etwa für einen langsamen Drehteller. Nur die Antrie
 
 | | |
 | --- | --- |
-| **Öffentliche Versionen** | Formnaro 0.158.3-r1 für Windows x64 · Linux Build 12 als Vorabversion · Android 0.7.0 (siehe Updatehinweis oben) |
+| **Öffentliche Versionen** | Formnaro 0.158.3-r1 für Windows x64 · Linux Build 12 als Vorabversion · Android über Google Play oder GitHub-APK 0.7.0 (siehe Updatehinweis oben) |
 | **Installation** | Keine – portables ZIP für Windows oder portables `.tar.gz` für Linux |
 | **Internet** | Offline modellieren. Cloud-KI und Windows-Diktat brauchen Internet. |
 | **Kosten** | Kostenlos und quelloffen (MIT), kein Konto |
@@ -198,6 +198,8 @@ Die [Spracheingabe im KI-Chat](docs/SPRACHEINGABE.md) nutzt Windows-Diktat oder 
 
 ## Entwickeln
 
+**Im Entwicklungszweig** lassen sich [mechanische Baugruppen](docs/MECHANISCHE-BAUTEILE.md) erzeugen und [Bewegungen, Passungen und Lasten prüfen](docs/MECHANIK-PRUEFEN.md). Diese Werkzeuge sind noch nicht in der oben verlinkten Windows-Ausgabe enthalten. Projekte mit mitlaufenden Leitungen benötigen Projektformat 44. Für Tests eine Kopie verwenden.
+
 Für neue Änderungen mit `main` beginnen. Der Release-Tag oben enthält den Quellstand der veröffentlichten Ausgabe. Die [Anleitung für Mitwirkende](CONTRIBUTING.md#deutsch) erklärt Tests und Pull Requests.
 
 Für den lokalen Desktop-Start Git und die Node.js-Version aus [.node-version](.node-version) verwenden.
@@ -210,7 +212,7 @@ npm run build
 npm start
 ```
 
-Für native FreeCAD-Funktionen unter Windows vor dem Start `npm run setup:cad-runtime` ausführen. Die [Bauanleitung](docs/BUILD.md) beschreibt den STL-Konverter und das portable Windows-Paket. Für die [Browser-Vorschau in Codespaces](docs/CLOUD-ENTWICKLUNG.md) genügt der Dev Container.
+Beim ersten Start lädt Formnaro die Electron-Laufzeit herunter, falls sie fehlt. Für native FreeCAD-Funktionen unter Windows vor dem Start `npm run setup:cad-runtime` ausführen. Die [Bauanleitung](docs/BUILD.md) beschreibt den STL-Konverter und das portable Windows-Paket. Für die [Browser-Vorschau in Codespaces](docs/CLOUD-ENTWICKLUNG.md) genügt der Dev Container.
 
 ## Mitmachen, Unterstützen und Lizenz
 

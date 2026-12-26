@@ -1,4 +1,6 @@
+import { continuePreview, expandMachineCommands, geometryPreview } from './cad-preview-patch.js';
 import { inspectionStatus } from './cad-inspection-state.js';
+import { inspectionPlan } from './cad-ai-inspection-options.js';
 import { cadChangeSummary, compactCadChangeResponse } from './cad-change-summary.js';
 import { cadCommandReference, compactCadContext } from './cad-command-reference.js';
 import { cadScopedScene } from './cad-scoped-scene.js';
@@ -59,6 +61,7 @@ export function createCadAutomationAccess({
   onUI,
   onDiscardPreview = () => {},
 } = {}) {
+  const patches = new WeakMap();
   const results = new Map(),
     checking = new Set(),
     receipts = new Map();
@@ -243,7 +246,16 @@ export function createCadAutomationAccess({
     if (
       !request ||
       Object.keys(request).some(
-        (k) => !['revision', 'label', 'commands', 'checks', 'intermediateDisplay', 'responseDetail'].includes(k),
+        (k) =>
+          ![
+            'revision',
+            'label',
+            'commands',
+            'checks',
+            'intermediateDisplay',
+            'responseDetail',
+            'patchPreviewId',
+          ].includes(k),
       )
     )
       throw Error('Ungültige CAD-Befehlsanfrage.');
@@ -254,20 +266,32 @@ export function createCadAutomationAccess({
       throw Error('Zwischenanzeige: inherit oder final wählen.');
     const config = modelCheckConfig ? validateModelCheckConfig(modelCheckConfig) : null,
       modelChecks = config ? config.mode === 'checked' : getModelChecksEnabled() !== false,
-      checks = modelChecks ? selectModelChecks(validateAIResultChecks(request.checks), config) : [],
+      patch = continuePreview({ request, controller, results, checking, patches, featureScope }),
+      raw = modelChecks ? validateAIResultChecks(request.checks) : [],
+      checks = modelChecks
+        ? selectModelChecks(patch ? validateAIResultChecks([...patch.checks, ...patch.resolve(raw)]) : raw, config)
+        : [],
       revision = request.revision,
       label = request.label,
-      commands = structuredClone(request.commands);
+      expanded = expandMachineCommands(structuredClone(request.commands), patch?.project ?? summaryBefore),
+      commands = patch ? patch.resolve(expanded) : expanded;
+    if (patch && !geometryPreview(commands)) throw Error('Für einen Nachtrag Geometriebefehle verwenden.');
     if (featureScope?.items.length && commands?.some((c) => c?.op !== 'feature'))
       throw Object.assign(
         Error('Dieser Auftrag ist auf die angehängten Merkmalsbezüge begrenzt. Nur feature-Befehle sind zulässig.'),
         { code: 'AI_FEATURE_SCOPE_VIOLATION', feedback: { retryable: true } },
       );
-    if (commands?.some((c) => c?.op === 'inspection')) {
+    if (commands?.some((c) => ['inspection', 'followCable'].includes(c?.op))) {
       if (commands.length !== 1 || checks.length)
-        throw Error('Prüfstand separat ohne geometrische Ergebnischecks ändern.');
+        throw Error('Prüfstand oder Leitung separat ohne geometrische Ergebnischecks ändern.');
       const { op, ...change } = commands[0],
-        proposal = await controller.previewInspection(change, { revision, label: label ?? 'Prüfstand speichern' }),
+        proposal =
+          op === 'followCable'
+            ? await controller.preview(
+                { kind: op, request: change },
+                { revision, label: label ?? 'Mitlaufende Leitung' },
+              )
+            : await controller.previewInspection(change, { revision, label: label ?? 'Prüfstand speichern' }),
         response = {
           previewId: proposal.previewId,
           revision,
@@ -275,7 +299,9 @@ export function createCadAutomationAccess({
           aliases: {},
           changes: proposal.changes,
           warnings: proposal.warnings ?? [],
-          inspection: inspectionStatus(proposal.project),
+          ...(op === 'followCable'
+            ? { followCable: proposal.report }
+            : { inspection: inspectionStatus(proposal.project) }),
           verification: { status: 'not-requested' },
         };
       response.summary = cadChangeSummary(summaryBefore, proposal.project, response);
@@ -287,7 +313,7 @@ export function createCadAutomationAccess({
       }
       return response;
     }
-    if (commands?.length === 1 && commands[0]?.op === 'joint') {
+    if (!patch && commands?.length === 1 && commands[0]?.op === 'joint') {
       let proposal;
       try {
         proposal = await previewCadJointCommands(controller, {
@@ -333,51 +359,62 @@ export function createCadAutomationAccess({
     const before = await controller.describe();
     let proposal;
     try {
-      proposal = commands?.some((c) => c?.op === 'joint')
-        ? await previewCadJointCommands(controller, {
-            commands,
-            revision,
-            label,
-            livePreview: getLivePreviewEnabled(),
-            intermediateDisplay: request.intermediateDisplay,
-          })
-        : commands?.some((c) => c?.op === 'freecadRerun')
-          ? await previewCadFreeCADRerunCommands(controller, { commands, revision, label })
-          : commands?.some((c) => c?.op === 'linkedPattern')
-            ? await previewCadLinkedPatternCommands(controller, {
-                commands,
-                revision,
-                label: label ?? 'KI-Körpermuster',
-              })
-            : commands?.some((c) => c?.op === 'feature')
-              ? await previewCadAIFeatureCommands(controller, { commands, revision, label, references: featureScope })
-              : commands?.some((c) => c?.op === 'contour')
-                ? await previewCadContourCommands(controller, {
-                    commands,
-                    revision,
-                    label: label ?? 'KI-Konturverknüpfung',
-                  })
-                : commands?.some((c) => c?.op === 'parameter')
-                  ? await previewCadProjectParameterCommands(controller, {
+      proposal = patch
+        ? await controller.preview(
+            { kind: 'batch', commands },
+            {
+              revision,
+              project: structuredClone(patch.project),
+              label: label ?? 'KI-Entwurf fortsetzen',
+              intermediateDisplay: request.intermediateDisplay ?? 'final',
+              livePreview: getLivePreviewEnabled(),
+            },
+          )
+        : commands?.some((c) => c?.op === 'joint')
+          ? await previewCadJointCommands(controller, {
+              commands,
+              revision,
+              label,
+              livePreview: getLivePreviewEnabled(),
+              intermediateDisplay: request.intermediateDisplay,
+            })
+          : commands?.some((c) => c?.op === 'freecadRerun')
+            ? await previewCadFreeCADRerunCommands(controller, { commands, revision, label })
+            : commands?.some((c) => c?.op === 'linkedPattern')
+              ? await previewCadLinkedPatternCommands(controller, {
+                  commands,
+                  revision,
+                  label: label ?? 'KI-Körpermuster',
+                })
+              : commands?.some((c) => c?.op === 'feature')
+                ? await previewCadAIFeatureCommands(controller, { commands, revision, label, references: featureScope })
+                : commands?.some((c) => c?.op === 'contour')
+                  ? await previewCadContourCommands(controller, {
                       commands,
                       revision,
-                      label: label ?? 'KI-Projektmaße',
+                      label: label ?? 'KI-Konturverknüpfung',
                     })
-                  : commands?.some((c) => c?.op === 'drawing')
-                    ? await previewCadDrawingCommands(controller, {
+                  : commands?.some((c) => c?.op === 'parameter')
+                    ? await previewCadProjectParameterCommands(controller, {
                         commands,
                         revision,
-                        label: label ?? 'KI-Zeichnungsänderung',
+                        label: label ?? 'KI-Projektmaße',
                       })
-                    : await controller.preview(
-                        { kind: 'batch', commands },
-                        {
+                    : commands?.some((c) => c?.op === 'drawing')
+                      ? await previewCadDrawingCommands(controller, {
+                          commands,
                           revision,
-                          label: label ?? 'KI-Modelländerung',
-                          livePreview: getLivePreviewEnabled(),
-                          intermediateDisplay: request.intermediateDisplay,
-                        },
-                      );
+                          label: label ?? 'KI-Zeichnungsänderung',
+                        })
+                      : await controller.preview(
+                          { kind: 'batch', commands },
+                          {
+                            revision,
+                            label: label ?? 'KI-Modelländerung',
+                            livePreview: getLivePreviewEnabled(),
+                            intermediateDisplay: request.intermediateDisplay,
+                          },
+                        );
       checking.add(proposal.previewId);
       const verification = await verifyPreview(proposal.previewId, checks, retainFailedChecks, config),
         after = await controller.describe(proposal.project),
@@ -385,7 +422,7 @@ export function createCadAutomationAccess({
           previewId: proposal.previewId,
           revision: proposal.revision,
           label: proposal.label,
-          aliases: proposal.aliases,
+          aliases: patch ? { ...patch.aliases, ...proposal.aliases } : proposal.aliases,
           changes: proposal.changes,
           warnings: proposal.warnings,
           before: measurements(before),
@@ -425,6 +462,26 @@ export function createCadAutomationAccess({
           code: 'STALE_REVISION',
         });
       response.summary = cadChangeSummary(summaryBefore, proposal.project, { ...response });
+      if (
+        geometryPreview(commands) &&
+        !featureScope?.items?.length &&
+        !proposal.report?.meshOperations?.some((r) => r.requiresFreeCADAcceptance) &&
+        verification.passed !== false
+      ) {
+        patches.set(
+          response,
+          checks.map((c) =>
+            Object.fromEntries(
+              Object.entries(c).map(([k, v]) => [
+                k,
+                ['target', 'other'].includes(k) && typeof v === 'string' && v.startsWith('$')
+                  ? (response.aliases?.[v.slice(1)] ?? v)
+                  : v,
+              ]),
+            ),
+          ),
+        );
+      }
       results.set(proposal.previewId, response);
       while (results.size > 10) {
         const expired = results.keys().next().value;
@@ -548,12 +605,65 @@ export function createCadAutomationAccess({
     if (!dataBase64) throw Error('Die bestätigte Arbeitsfläche lieferte kein PNG.');
     return { mimeType: 'image/png', dataBase64, revision, source: 'confirmed-model', applied: true };
   }
+  async function captureInspection(request) {
+    const { inspection, revision, previewId } = request;
+    if (
+      Object.keys(request).some((key) => !['previewId', 'revision', 'inspection'].includes(key)) ||
+      typeof revision !== 'string' ||
+      !revision ||
+      revision.length > 200 ||
+      (previewId !== undefined && (typeof previewId !== 'string' || !previewId || previewId.length > 200))
+    )
+      throw Error('Inspektionsbild benötigt revision und optional previewId.');
+    const scope = controller.projectScope?.();
+    const preview = previewId ? results.get(previewId) : null;
+    const assertCurrent = () => {
+      if (
+        revision !== controller.revision() ||
+        scope !== controller.projectScope?.() ||
+        (previewId && preview !== results.get(previewId))
+      )
+        throw Object.assign(Error('Modellstand der Inspektionsansicht wurde geändert.'), { code: 'STALE_REVISION' });
+    };
+    assertCurrent();
+    if (previewId && (!preview || preview.revision !== revision))
+      throw Object.assign(Error('Inspektionsvorschau fehlt.'), { code: 'PREVIEW_MISSING' });
+    if (isBusy({ previewId }) || checking.has(previewId))
+      throw Object.assign(Error('Bearbeitung vor der Inspektionsansicht abschließen.'), { code: 'BUSY' });
+    const project = previewId
+      ? controller.getPreview(previewId)?.project
+      : (controller.readSnapshot?.() ?? controller.snapshot());
+    if (!project) throw Error('Keine darstellbare Geometrie in der Vorschau.');
+    const plan = inspectionPlan(project, inspection);
+    checking.add(previewId);
+    try {
+      const { renderAIPreviewImages } = await import('./cad-ai-preview-images.js');
+      assertCurrent();
+      const display = await controller.display(project, plan.quality, { ids: plan.ids });
+      assertCurrent();
+      if (previewId && controller.getPreview(previewId)?.revision !== revision)
+        throw Object.assign(Error('Inspektionsvorschau wurde geändert.'), { code: 'STALE_REVISION' });
+      const { images, ...report } = renderAIPreviewImages(project, display, { inspection });
+      return {
+        ...report,
+        mimeType: 'image/png',
+        dataBase64: images[0].dataUrl.split(',')[1],
+        ...(previewId ? { previewId } : {}),
+        revision,
+        source: previewId ? 'preview' : 'confirmed-model',
+        applied: false,
+      };
+    } finally {
+      checking.delete(previewId);
+    }
+  }
   async function captureScreenshot(request) {
     if (
       request === undefined ||
       (request && typeof request === 'object' && !Array.isArray(request) && Object.keys(request).length === 0)
     )
       return { mimeType: 'image/png', dataBase64: (await screenshot()).split(',')[1] };
+    if (request && Object.hasOwn(request, 'inspection')) return captureInspection(request);
     if (
       !request ||
       Object.keys(request).some((key) => !['previewId', 'revision'].includes(key)) ||

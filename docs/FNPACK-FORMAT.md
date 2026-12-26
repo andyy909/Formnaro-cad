@@ -2,6 +2,13 @@
 
 Das Dateiformat ist unabhängig vom ursprünglichen STEP-Eingabepfad und benötigt keine externe Bibliothek. Alle Zahlen im festen Kopf verwenden Little Endian.
 
+Projekte mit [mitlaufenden Leitungen](MECHANIK-PRUEFEN.md) verwenden das
+Projektformat 44. `followCables` speichert bis zu 24 Einträge mit Kennung, Name,
+zwei Hauptteil-IDs, lokalen Endpunkten, Bogenrichtung, Länge, Durchmesser,
+Mindestradius, Abstand und Farbe. Die Anzeige berechnet den Verlauf aus den
+aktuellen Gelenkstellungen. Dafür ist kein eigener Geometrieblock erforderlich.
+Der Paketkopf bleibt auf Version 1.
+
 | Bereich | Inhalt |
 | --- | --- |
 | Byte 0–7 | ASCII-Magic `FNPACK\r\n` |

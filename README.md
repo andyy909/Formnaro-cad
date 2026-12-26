@@ -156,7 +156,7 @@ An open gearbox concept, for example for a slow rotary table. Only the input sha
 
 | | |
 | --- | --- |
-| **Public releases** | Formnaro 0.158.3-r1 for Windows x64 · Linux Build 12 pre-release · Android 0.7.0 (see update note above) |
+| **Public releases** | Formnaro 0.158.3-r1 for Windows x64 · Linux Build 12 pre-release · Android via Google Play or GitHub APK 0.7.0 (see update note above) |
 | **Installation** | None. Portable ZIP for Windows or portable `.tar.gz` for Linux. |
 | **Internet** | Modelling works offline. Cloud AI and Windows voice typing require internet access. |
 | **Price** | Free and open source (MIT), no account |
@@ -200,6 +200,8 @@ Some detailed reference material is available in German.
 
 ## Development
 
+**The development branch** adds [mechanical assemblies](docs/MECHANISCHE-BAUTEILE.md) and [motion, fit and load checks](docs/MECHANIK-PRUEFEN.md). These tools are not in the Windows release linked above. Projects with moving cables require project format 44. Use a copy when testing.
+
 Start new work on `main`. The release tag above identifies the source of the published build. See [Contributing](CONTRIBUTING.md) for tests and pull requests.
 
 For local desktop development, use Git and the Node.js version in [.node-version](.node-version).
@@ -212,7 +214,7 @@ npm run build
 npm start
 ```
 
-For native FreeCAD features on Windows, run `npm run setup:cad-runtime` before starting the app. The [build guide](docs/BUILD.md) covers the STL converter and portable Windows package. For a [browser preview in Codespaces](CONTRIBUTING.md#browser-preview), use the dev container.
+The first start downloads Electron if the runtime is missing. For native FreeCAD features on Windows, run `npm run setup:cad-runtime` before starting the app. The [build guide](docs/BUILD.md) covers the STL converter and portable Windows package. For a [browser preview in Codespaces](CONTRIBUTING.md#browser-preview), use the dev container.
 
 ## Contributing, support and licence
 

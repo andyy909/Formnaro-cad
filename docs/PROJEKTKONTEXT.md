@@ -50,6 +50,14 @@ Die [Arbeitsregeln](../AGENTS.md) gelten für Änderungen am Repository.
   zur Behebung.
 - [Bewegungsaufnahmen](BEWEGUNG-AUFNAHME-UND-ANTRIEBE.md) mit `motionClips`
   benötigen Projektformat 42. Das Containerformat von FNPACK bleibt bei 1.
+- Projektformat 44 speichert mitlaufende Leitungen in `followCables`. Für
+  jedes Projekt bestimmt der gespeicherte Inhalt die erforderliche Version.
+  [Mechanikprüfungen](MECHANIK-PRUEFEN.md) verwenden dieselben Berechnungen
+  in der Bedienoberfläche und über die lokale KI-Schnittstelle.
+- Große CAD-Pakete können beim vollständigen Öffnen bis zu drei temporäre
+  Worker nutzen. Erst nach vollständiger Prüfung werden Anzeige und Szene
+  in Projektfolge zusammengeführt. Teilmengen und Mischprojekte laufen
+  weiterhin über den regulären Ladeweg.
 - STEP-Baugruppen transportieren Geometrie, Hierarchie und wiederverwendete
   Teile. Der [CAD-Austauschvertrag](CAD-EXCHANGE-MANIFEST.md) ergänzt feste
   Identitäten und optionale Modelldaten. Das

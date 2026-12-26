@@ -2,6 +2,7 @@ import { applyMeshDisplayStyle, MESH_DISPLAY_STYLES } from './mesh-display-style
 import { meshDisplayMatches, meshDisplayEdges } from './mesh-display-geometry.js';
 import { createAIErrorOverlay } from './cad-ai-preview-errors.js';
 import { createCadAssemblyBoxes } from './cad-assembly-boxes.js';
+import { createFollowCableView } from './cad-follow-cable-view.js';
 import { createCadJointView } from './cad-joints-view.js';
 import { createCadCameraStep } from './cad-camera-step.js';
 import { createModelComparisonOverlay } from './model-deviation-rendering.js';
@@ -140,6 +141,11 @@ export function createCadRenderer({
   scene.add(pickHighlight);
   const assemblyBoxes = createCadAssemblyBoxes();
   scene.add(assemblyBoxes.group);
+  const cableView = createFollowCableView({
+    visible: (node, project) => records.has(node.id) && visible(node, project),
+    invalidate,
+  });
+  scene.add(cableView.group);
   const aiErrorMarks = new THREE.Group();
   scene.add(aiErrorMarks);
   const comparisonMarks = new THREE.Group();
@@ -357,6 +363,7 @@ export function createCadRenderer({
   let isolationIds = null;
   const allows = (id) => !isolationIds || isolationIds.has(id);
   function refreshVisibility() {
+    cableView.sync(getProject());
     assemblyBoxes.visibility((id) => allows(id) && !previewIds.has(id) && !sectionIds.has(id));
     for (const mesh of thicknessMarks.children) {
       const node = getProject().nodes.find((n) => n.id === thicknessId);
@@ -944,6 +951,7 @@ export function createCadRenderer({
     return { min, max, center: min.map((v, k) => (v + max[k]) / 2), size: min.map((v, k) => max[k] - v) };
   }
   function setSelection(targets, info = getScene()) {
+    cableView.sync(getProject());
     if (jointView?.state().active || explosionView?.state().active) {
       selection = structuredClone(targets ?? []);
       gizmo.detach();
@@ -1928,6 +1936,7 @@ export function createCadRenderer({
     end: () => {
       for (const [group, visible] of jointHidden) group.visible = visible;
       jointHidden = [];
+      cableView.pose(getProject(), []);
       setSelection(getSelection(), getScene());
     },
     invalidate,
@@ -1941,6 +1950,7 @@ export function createCadRenderer({
       clear(outlines);
       clear(handles);
       explosionHidden = [
+        cableView.group,
         annotations,
         measurements,
         section,
@@ -1972,7 +1982,12 @@ export function createCadRenderer({
       setSelection(getSelection(), getScene());
     },
     assemblyBoxesState: assemblyBoxes.state,
-    setJointPreview: jointView.preview,
+    setJointPreview(placements) {
+      jointView.preview(placements);
+      cableView.pose(getProject(), placements);
+    },
+    previewFollowCables: (items) => cableView.preview(getProject(), items),
+    followCableState: cableView.state,
     clearJointPreview: jointView.clear,
     jointPreviewState: jointView.state,
     setComparison,
@@ -2262,6 +2277,7 @@ export function createCadRenderer({
       explosionView.clear();
       assemblyBoxes.clear();
       jointView.clear();
+      cableView.dispose();
       closed = true;
       scheduler.dispose();
       dropStage();

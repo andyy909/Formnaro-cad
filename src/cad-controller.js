@@ -1,3 +1,4 @@
+import { editFollowCable } from './cad-follow-cable-commands.js';
 import { editInspection, inspectionStatus, inspectionBasis } from './cad-inspection-state.js';
 import { checkCadMotionRange } from './cad-motion-range.js';
 import { createCadPreviewPublisher } from './cad-preview-publisher.js';
@@ -544,7 +545,7 @@ export function createCadController({
         metadata = { aliases: {}, changes: [], warnings: [] };
         return candidate;
       }
-      if (context.operation?.kind === 'inspection') {
+      if (['inspection', 'followCable'].includes(context.operation?.kind)) {
         if (
           Object.keys(context.operation).some((k) => !['kind', 'request'].includes(k)) ||
           cadProjectRevision(project) !== store.revision()
@@ -552,7 +553,10 @@ export function createCadController({
           throw Object.assign(Error('Prüfstände benötigen den bestätigten Modellstand.'), {
             code: 'UNCONFIRMED_PROJECT',
           });
-        const report = editInspection(project, context.operation.request, (id) => inspectionReports.get(id)),
+        const report =
+            context.operation.kind === 'followCable'
+              ? editFollowCable(project, context.operation.request)
+              : editInspection(project, context.operation.request, (id) => inspectionReports.get(id)),
           candidate = cadProjectReadView(project),
           revision = cadProjectRevision(candidate);
         geometryOwners.set(candidate, geometryOwner(confirmed));
@@ -566,8 +570,8 @@ export function createCadController({
         }
         metadata = {
           aliases: {},
-          changes: [{ op: 'inspection', action: context.operation.request.action }],
-          warnings: [],
+          changes: [{ op: context.operation.kind, action: context.operation.request.action }],
+          warnings: context.operation.kind === 'followCable' ? (report.warnings ?? []) : [],
           report,
         };
         return candidate;

@@ -1,7 +1,7 @@
 {
   "id": "formnaro-practice-advanced",
   "label": "Aufbaubenchmark",
-  "version": "2.0.32",
+  "version": "2.0.33",
   "knownDevelopmentTasks": true,
   "limits": {
     "seconds": 600,
@@ -187,7 +187,7 @@
     },
     {
       "path": "src/cad-ai-analysis.js",
-      "sha256": "9fc7907f23e85fc2da59b082733520231159286aa4a98544d82f7242becb9a2c"
+      "sha256": "5387581c5f7e332489a0df1f3f185e899be15bf5674f166d9ee177521b3c3339"
     },
     {
       "path": "src/cad-ai-result-checks.js",
@@ -206,5 +206,5 @@
     "negativeNative": 24,
     "providerRequests": 0
   },
-  "revisionReason": "Reuse validated native geometry during rebuild and package opening. Tasks, limits and scoring are unchanged."
+  "revisionReason": "Expose mechanical inspection queries. Tasks, limits and scoring are unchanged."
 }

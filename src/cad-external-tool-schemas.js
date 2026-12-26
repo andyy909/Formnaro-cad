@@ -1,4 +1,5 @@
 import { AI_RESULT_CHECKS_SCHEMA } from './cad-ai-result-checks.js';
+import { inspectionSchema } from './cad-ai-inspection-options.js';
 
 export const discardSchema = {
   type: 'object',
@@ -11,8 +12,10 @@ export const discardSchema = {
 };
 export const screenshotSchema = {
   ...discardSchema,
+  properties: { ...discardSchema.properties, inspection: inspectionSchema },
   required: [],
-  dependentRequired: { previewId: ['revision'], revision: ['previewId'] },
+  dependentRequired: { previewId: ['revision'], inspection: ['revision'] },
+  dependentSchemas: { revision: { anyOf: [{ required: ['previewId'] }, { required: ['inspection'] }] } },
 };
 export const analysisSchema = {
   type: 'object',

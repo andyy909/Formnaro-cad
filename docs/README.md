@@ -107,6 +107,8 @@ Die erfassten Tests und ihre Ausführungsarten stehen im [Testmanifest](../tests
 | [ENTWICKLER-KONTEXT.md](ENTWICKLER-KONTEXT.md) | Programmaufbau, Kompatibilität, Testauswahl, CI und Paketbau. |
 | [FNPACK-FORMAT.md](FNPACK-FORMAT.md) | Dateispezifikation des lokalen Paketformats `.fnpack` Version 1. |
 | [LIZENZ-MIT.md](LIZENZ-MIT.md) | MIT-Lizenzierung des eigenen Anwendungscodes einschließlich der Mini-Quellen. |
+| [MECHANIK-PRUEFEN.md](MECHANIK-PRUEFEN.md) | Baugruppen, Bewegungen, Leitungen, Lasten und Grenzmaße im Entwicklungsstand prüfen. |
+| [MECHANISCHE-BAUTEILE.md](MECHANISCHE-BAUTEILE.md) | Zehn mechanische Baugruppen mit Parametern, Beispielen und Gelenken erzeugen. |
 | [PORTABLE-PAKETE.md](PORTABLE-PAKETE.md) | Englische Vorgabe, portable Windows-ZIPs und Quellarchive getrennt zu veröffentlichen. |
 | [PROJEKTKONTEXT.md](PROJEKTKONTEXT.md) | Aktueller technischer Projektkontext mit geltenden Regeln, Architektur und Link zur Historie. |
 | [README.md](README.md) | Dieser Wegweiser: deutsche Übersicht aller Markdown-Dokumente unter `docs/` in vier Abschnitten. |

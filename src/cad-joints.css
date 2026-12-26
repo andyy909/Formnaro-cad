@@ -20,3 +20,14 @@
 #joint-panel .joint-motion-track{display:grid;grid-template-columns:20px minmax(70px,1fr) 72px 72px;gap:6px;align-items:center}
 #joint-panel .joint-motion-track input[type=checkbox]{width:16px;height:16px;margin:0}
 #joint-panel .joint-motion-track input[type=number]{width:72px}
+#joint-mechanics .mechanic-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(95px,1fr));gap:4px 10px}
+#joint-mechanics figure{margin:8px 0}
+#joint-mechanics img{width:100%;height:auto;border-radius:6px}
+#joint-mechanics figcaption{font-size:12px;max-height:90px;overflow:auto}
+#joint-mechanics output{display:block;white-space:pre-line;overflow-wrap:anywhere;margin-top:8px}
+#joint-mechanics fieldset>button{margin:4px 2px}
+#joint-mechanics [hidden]{display:none}
+#joint-mechanics .mechanic-check{display:flex;align-items:center;gap:8px}
+#joint-mechanics .mechanic-check input{width:auto;margin:0}
+#joint-mechanics output:not(:empty){border-left:3px solid var(--accent,#279bad);padding:6px 10px;line-height:1.55}
+#joint-mechanics [data-apply]{width:100%;margin-top:8px}
