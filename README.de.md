@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.158.3-r1/Formnaro-v0.158.3-r1-Windows.zip"><img src="https://img.shields.io/badge/F%C3%BCr_Windows_laden-0.158.3--r1-C8892B?style=for-the-badge&logo=windows&logoColor=white&labelColor=1D2329" alt="Formnaro 0.158.3-r1 für Windows laden"></a>
+  <a href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.159.0-r1/Formnaro-v0.159.0-r1-Windows.zip"><img src="https://img.shields.io/badge/Vorabversion_F%C3%BCr_Windows_laden-0.159.0--r1-C8892B?style=for-the-badge&logo=windows&logoColor=white&labelColor=1D2329" alt="Vorabversion · Formnaro 0.159.0-r1 für Windows laden"></a>
   <a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.1-r12"><img src="https://img.shields.io/badge/Linux--Vorabversion-Build_12-3B6C5B?style=for-the-badge&logo=linux&logoColor=white&labelColor=1D2329" alt="Formnaro Linux Build 12 – Vorabversion"></a>
   <a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.1-macos-r9103-r9202-test"><img src="https://img.shields.io/badge/macOS--Testversionen-ARM64%20%7C%20Intel-505C78?style=for-the-badge&logo=apple&logoColor=white&labelColor=1D2329" alt="Formnaro macOS-Testversionen für Apple Silicon und Intel"></a>
   <a href="https://play.google.com/store/apps/details?id=de.formnaro.cad.tabletpilot"><img src="https://img.shields.io/badge/Android-Google_Play-2F5D8C?style=for-the-badge&logo=android&logoColor=white&labelColor=1D2329" alt="Android bei Google Play"></a>
@@ -42,6 +42,7 @@ Formnaro ist portabel für **Windows x64** und als Vorabversion für **Linux x64
 
 | Version | Inhalt | Download |
 | --- | --- | --- |
+| **0.159.0-r1** · Vorabversion | Mitlaufende Leitungen in Baugruppen | **[Windows x64 ZIP](https://github.com/andyy909/Formnaro-cad/releases/download/v0.159.0-r1/Formnaro-v0.159.0-r1-Windows.zip)** · [Versionshinweise](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.159.0-r1) · [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v0.159.0-r1/SHA256SUMS.txt) |
 | **0.158.3-r1** · regulär | Präzisionsschraubstock mit Spindelantrieb | **[Windows x64 ZIP](https://github.com/andyy909/Formnaro-cad/releases/download/v0.158.3-r1/Formnaro-v0.158.3-r1-Windows.zip)** · [Versionshinweise](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.158.3-r1) · [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v0.158.3-r1/SHA256SUMS.txt) |
 | **0.157.1 · Linux Build 12** · Vorabversion | Debian 13 (x86-64), verbesserte Projektwiederherstellung und schnellerer STEP-Export der Getriebe-Antriebswelle | **[Linux x64 .tar.gz](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r12/Formnaro-v0.157.1-r12-Linux-x64.tar.gz)** · [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r12/Formnaro-v0.157.1-r12-Linux-x64.tar.gz.sha256) · [Debian-13-Startanleitung](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r12/Formnaro-Linux-Build-12-Start-Debian-13.md) · [Versionshinweise](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.1-r12) |
 | **0.157.1 · macOS r9103/r9202** · Testversion | Apple Silicon (ARM64), Intel (x64) | [Mac-Download wählen](#macos) |
@@ -74,6 +75,7 @@ Jede ZIP enthält das Programm, den Teststarter und eine GIF-Anleitung. Vollstä
 
 | Version | Formnaro | FreeCAD | CAD-Kern |
 | --- | --- | --- | --- |
+| **0.159.0-r1** | [Formnaro](https://github.com/andyy909/Formnaro-cad/releases/download/v0.159.0-r1/Formnaro-Quellcode-v0.159.0-r1.zip) | [FreeCAD](https://github.com/andyy909/Formnaro-cad/releases/download/v0.159.0-r1/Formnaro-FreeCAD-Quellen-1.1.4.zip) | [CAD-Kern](https://github.com/andyy909/Formnaro-cad/releases/download/v0.159.0-r1/Formnaro-CAD-Quellen.zip) |
 | **0.158.3-r1** | [Formnaro](https://github.com/andyy909/Formnaro-cad/releases/download/v0.158.3-r1/Formnaro-Quellcode-v0.158.3-r1.zip) | [FreeCAD](https://github.com/andyy909/Formnaro-cad/releases/download/v0.158.3-r1/Formnaro-FreeCAD-Quellen-1.1.4.zip) | [CAD-Kern](https://github.com/andyy909/Formnaro-cad/releases/download/v0.158.3-r1/Formnaro-CAD-Quellen.zip) |
 
 </details>

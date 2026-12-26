@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.158.3-r1/Formnaro-v0.158.3-r1-Windows.zip"><img src="https://img.shields.io/badge/Download_for_Windows-0.158.3--r1-C8892B?style=for-the-badge&logo=windows&logoColor=white&labelColor=1D2329" alt="Download Formnaro 0.158.3-r1 for Windows"></a>
+  <a href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.159.0-r1/Formnaro-v0.159.0-r1-Windows.zip"><img src="https://img.shields.io/badge/Pre_release_Download_for_Windows-0.159.0--r1-C8892B?style=for-the-badge&logo=windows&logoColor=white&labelColor=1D2329" alt="Pre-release · Download Formnaro 0.159.0-r1 for Windows"></a>
   <a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.1-r12"><img src="https://img.shields.io/badge/Linux_pre--release-Build_12-3B6C5B?style=for-the-badge&logo=linux&logoColor=white&labelColor=1D2329" alt="Formnaro Linux Build 12 pre-release"></a>
   <a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.1-macos-r9103-r9202-test"><img src="https://img.shields.io/badge/macOS_test_builds-ARM64%20%7C%20Intel-505C78?style=for-the-badge&logo=apple&logoColor=white&labelColor=1D2329" alt="Formnaro macOS test builds for Apple Silicon and Intel"></a>
   <a href="https://play.google.com/store/apps/details?id=de.formnaro.cad.tabletpilot"><img src="https://img.shields.io/badge/Android-Google_Play-2F5D8C?style=for-the-badge&logo=android&logoColor=white&labelColor=1D2329" alt="Android on Google Play"></a>
@@ -42,6 +42,7 @@ Formnaro is available as a portable app for **Windows x64** and as a pre-release
 
 | Build | Highlights | Download |
 | --- | --- | --- |
+| **0.159.0-r1** · pre-release | Moving cables in assemblies | **[Windows x64 ZIP](https://github.com/andyy909/Formnaro-cad/releases/download/v0.159.0-r1/Formnaro-v0.159.0-r1-Windows.zip)** · [Release notes](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.159.0-r1) · [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v0.159.0-r1/SHA256SUMS.txt) |
 | **0.158.3-r1** · stable | Precision vise with a working spindle | **[Windows x64 ZIP](https://github.com/andyy909/Formnaro-cad/releases/download/v0.158.3-r1/Formnaro-v0.158.3-r1-Windows.zip)** · [Release notes](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.158.3-r1) · [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v0.158.3-r1/SHA256SUMS.txt) |
 | **0.157.1 · Linux Build 12** · pre-release | Debian 13 (x86-64), improved project recovery and faster STEP export for the gearbox drive shaft | **[Linux x64 .tar.gz](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r12/Formnaro-v0.157.1-r12-Linux-x64.tar.gz)** · [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r12/Formnaro-v0.157.1-r12-Linux-x64.tar.gz.sha256) · [Debian 13 quick-start guide (German)](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r12/Formnaro-Linux-Build-12-Start-Debian-13.md) · [Release notes](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.1-r12) |
 | **0.157.1 · macOS r9103/r9202** · test build | Apple Silicon (ARM64), Intel (x64) | [Choose Mac download](#macos) |
@@ -74,6 +75,7 @@ Each ZIP includes the app, the test launcher and a GIF guide. Extract the entire
 
 | Version | Formnaro | FreeCAD | CAD kernel |
 | --- | --- | --- | --- |
+| **0.159.0-r1** | [Formnaro](https://github.com/andyy909/Formnaro-cad/releases/download/v0.159.0-r1/Formnaro-Quellcode-v0.159.0-r1.zip) | [FreeCAD](https://github.com/andyy909/Formnaro-cad/releases/download/v0.159.0-r1/Formnaro-FreeCAD-Quellen-1.1.4.zip) | [CAD kernel](https://github.com/andyy909/Formnaro-cad/releases/download/v0.159.0-r1/Formnaro-CAD-Quellen.zip) |
 | **0.158.3-r1** | [Formnaro](https://github.com/andyy909/Formnaro-cad/releases/download/v0.158.3-r1/Formnaro-Quellcode-v0.158.3-r1.zip) | [FreeCAD](https://github.com/andyy909/Formnaro-cad/releases/download/v0.158.3-r1/Formnaro-FreeCAD-Quellen-1.1.4.zip) | [CAD kernel](https://github.com/andyy909/Formnaro-cad/releases/download/v0.158.3-r1/Formnaro-CAD-Quellen.zip) |
 
 </details>
