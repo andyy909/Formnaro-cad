@@ -67,6 +67,11 @@ export function cadCommandReference(context, query = {}) {
           description:
             {
               create: 'Create native geometry; request type for exact parameters.',
+              followCable: 'Add or remove a fixed-length moving lead in a separate preview. Analyse with follow_cable.',
+              routeCable:
+                'Plan and insert a cable between two ports. Send as a separate preview in the confirmed pose.',
+              machine:
+                'Generate native machine assemblies. Request a type for parameters, limits and a working example.',
               update: 'Edit dimensions/pose with explicit size anchor.',
               group: 'Boolean geometric union/intersection; combines material.',
               joint: 'Root-body joints, fixed assembly and guided motion.',
@@ -79,6 +84,18 @@ export function cadCommandReference(context, query = {}) {
       detailRequest: { command: 'create', type: 'thread' },
       instructions:
         'Fetch one detail. Schemas are the same definitions advertised by the full context; full native validation remains mandatory.',
+    };
+  }
+  if (query.command === 'machine') {
+    if (query.action || query.tool || (query.type && !Object.hasOwn(context.machineParts, query.type)))
+      invalid('Maschinenbauteil über type aus dem Katalog auswählen.');
+    const entry = query.type ? context.machineParts[query.type] : undefined;
+    return {
+      version: 1,
+      command: 'machine',
+      units: 'mm',
+      types: Object.keys(context.machineParts),
+      ...(entry ? structuredClone(entry) : { schema: schemas.find((s) => operation(s) === 'machine') }),
     };
   }
   if (query.command === 'save') {
@@ -298,6 +315,7 @@ export function compactCadContext(full) {
     'exportSchema',
     'discardSchema',
     'analysisSchema',
+    'mechanicalQueries',
     'screenshotSchema',
     'assemblyDisplaySchema',
     'modelCheckPolicy',
@@ -319,6 +337,7 @@ export function compactCadContext(full) {
   if (value.applySchema?.properties.responseDetail) value.applySchema.properties.responseDetail.default = 'summary';
   value.requestSchema = schema;
   value.profile = 'compact';
+  value.machineParts = Object.fromEntries(Object.entries(full.machineParts ?? {}).map(([k, v]) => [k, v.example]));
   value.sceneScopeSchema = CAD_SCENE_SCOPE_SCHEMA;
   value.contextProfileSchema = CAD_CONTEXT_PROFILE_SCHEMA;
   value.commandInfoSchema = CAD_COMMAND_INFO_SCHEMA;

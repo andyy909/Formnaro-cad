@@ -47,3 +47,14 @@ test('Malformed DXF does not invent geometry and double edges fail closed export
   const sketch = cadSketchFromExchange(cadDxfEntities(file, 1).entities);
   assert.throws(() => cadExchangeProfile(sketch), /keine Fläche|offen|überschneiden/);
 });
+
+test('DXF block elevations cannot silently flatten a profile', () => {
+  const block = (base, z) => readCadProfileDxf([
+    0, 'SECTION', 2, 'BLOCKS', 0, 'BLOCK', 2, 'B', 10, 0, 20, 0, 30, base,
+    0, 'CIRCLE', 10, 0, 20, 0, 40, 4, 0, 'ENDBLK', 0, 'ENDSEC',
+    0, 'SECTION', 2, 'ENTITIES', 0, 'INSERT', 2, 'B', 10, 10, 20, 20, 30, z, 0, 'ENDSEC', 0, 'EOF',
+  ].join('\n'));
+  assert.deepEqual(cadDxfEntities(block(0, 0), 1).entities[0].center, [10, 20]);
+  assert.throws(() => cadDxfEntities(block(0, 100), 1), /XY-Ebene/);
+  assert.throws(() => cadDxfEntities(block(10, 0), 1), /XY-Ebene/);
+});

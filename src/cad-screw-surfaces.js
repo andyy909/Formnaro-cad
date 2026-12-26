@@ -10,6 +10,7 @@ import {
 } from './cad-recipes.js';
 import { defaults, threadDimensions, validParameters } from './parameters.js';
 import { cadNativeScope, cadNativeMemory } from './cad-native-memory.js';
+import { cadKernelFailure } from './cad-kernel-fatal.js';
 const TAU = 2 * Math.PI;
 // 3000 mm at the smallest 0.2 mm pitch plus end-trimming margins.
 // Individual surface sections, control-point and memory budgets stay bounded.
@@ -75,7 +76,7 @@ export function screwSurfacePoint(segment, u, theta, options = {}) {
     throw Error('Ungültiger Schraubflächenparameter.');
   return [r * Math.cos(theta), r * Math.sin(theta), z + (p.lead * theta) / TAU];
 }
-export function screwSurfaceDefinition(segment, options = {}) {
+function screwIntervalPlan(segment, options) {
   if (!Array.isArray(segment) || segment.length !== 2) throw Error('Gerades Schraubprofilsegment erforderlich.');
   const p = parameters(options),
     a = profilePoint(segment[0]),
@@ -87,6 +88,10 @@ export function screwSurfaceDefinition(segment, options = {}) {
     maximumStep = ((384 * tolerance) / 2 / fourthBound) ** 0.25,
     count = Math.max(1, p.intervalCount || 0, Math.ceil((p.thetaEnd - p.thetaStart) / maximumStep));
   if (count > 16000) throw Error('Schraubfläche überschreitet die kontrollierte Konstruktionsgrenze.');
+  return { p, a, b, count, tolerance, fourthBound };
+}
+export function screwSurfaceDefinition(segment, options = {}) {
+  const { p, a, b, count, tolerance, fourthBound } = screwIntervalPlan(segment, options);
   const h = (p.thetaEnd - p.thetaStart) / count,
     knots = Array.from({ length: count + 1 }, (_, i) => (i === count ? p.thetaEnd : p.thetaStart + i * h)),
     multiplicities = knots.map((_, i) => (i === 0 || i === count ? 4 : 3)),
@@ -214,7 +219,7 @@ export function buildCadScrewPiece(oc, inputProfile, options = {}) {
     for (const section of sections) {
       const intervalCount = Math.max(
         ...profile.map(
-          (point, i) => screwSurfaceDefinition([point, profile[(i + 1) % profile.length]], { ...p, ...section }).count,
+          (point, i) => screwIntervalPlan([point, profile[(i + 1) % profile.length]], { ...p, ...section }).count,
         ),
       );
       if (profile.length * 2 * (3 * intervalCount + 1) > 500000)
@@ -380,6 +385,56 @@ function threadHex(oc, s, r, h, z) {
   const face = s.keep(s.keep(new oc.BRepBuilderAPI_MakeFace(s.keep(wire.Wire()), true)).Face());
   return s.keep(s.keep(new oc.BRepPrimAPI_MakePrism(face, s.keep(new oc.gp_Vec(0, 0, h)), true, true)).Shape());
 }
+// At any z, sweeping a full circle samples the whole axial profile. Integrate
+// the squared radius of its flat and linear portions. Each 45° end chamfer
+// removes the integral of r² - (endRadius + z)² up to the profile radius.
+function checkExternalVolume(definition, volume) {
+  const { p, major, minor, crest, gap, flank, tolerance } = definition;
+  if (p.kind !== 'external' || p.head !== 'none' || p.bore !== 0) return;
+  const endRadius = major - p.leadIn;
+  function removed(r) {
+    const h = Math.max(0, r - endRadius);
+    return h * h * (endRadius + (2 * h) / 3);
+  }
+  function primitive(r) {
+    const h = Math.max(0, r - endRadius);
+    return h ** 3 * (endRadius / 3 + h / 6);
+  }
+  const flankMean = (major ** 2 + major * minor + minor ** 2) / 3;
+  const full = crest * major ** 2 + gap * minor ** 2 + flank * flankMean;
+  const ends =
+    crest * removed(major) + gap * removed(minor) + (flank * (primitive(major) - primitive(minor))) / (major - minor);
+  const expected = (TAU / p.pitch) * (p.length * full - 2 * ends);
+  const allowance = Math.PI * p.length * tolerance * (2 * major + tolerance);
+  if (!Number.isFinite(volume) || volume <= 1e-9 || Math.abs(volume - expected) > allowance)
+    throw Object.assign(Error('Gewindevolumen widerspricht Kern, Profil oder Fasen.'), {
+      code: 'CAD_THREAD_VOLUME',
+      expected,
+      volume,
+      allowance,
+    });
+}
+
+// The old final cut starts the upper cone at the major radius. The new
+// cutter extends that cone by 2*tolerance. This OCCT ASCII hint only selects
+// which recipe to rebuild first. It never authenticates stored geometry.
+export function hasOriginalThreadChamfer(brep, input) {
+  const { p, major } = cadThreadDefinition(input);
+  if (p.kind !== 'external' || p.starts !== 1 || p.head !== 'none' || p.bore || !p.leadIn) return false;
+  const start = brep.indexOf('\nSurfaces ');
+  const end = brep.indexOf('\nTriangulations ', start);
+  if (start < 0 || end <= start) return false;
+  for (let i = brep.indexOf('\n3 0 0 ', start); i >= 0 && i < end; i = brep.indexOf('\n3 0 0 ', i + 1)) {
+    // OCCT cone record: type, origin, three basis vectors, reference radius.
+    const line = brep
+      .slice(i + 1, Math.min(i + 256, brep.indexOf('\n', i + 1)))
+      .trim()
+      .split(/\s+/, 14);
+    if (Number(line[3]) === p.length / 2 - p.leadIn && Number(line[13]) === major) return true;
+  }
+  return false;
+}
+
 export function buildCadThread(oc, input, options = {}) {
   const definition = cadThreadDefinition(input, options);
   const { p, d } = definition;
@@ -394,6 +449,29 @@ export function buildCadThread(oc, input, options = {}) {
   ) {
     return buildLongExternalThread(oc, definition, options);
   }
+  // The chamfer never reaches the core. Trim only the ridge, before fusing
+  // it to the core. The two planes and both 45° cones are unchanged.
+  if (
+    !options.separateChamfer &&
+    p.kind === 'external' &&
+    p.starts === 1 &&
+    p.head === 'none' &&
+    p.bore === 0 &&
+    p.leadIn > 0 &&
+    p.leadIn + 2 * definition.tolerance < Math.min(d.depth, p.length / 2)
+  ) {
+    try {
+      return buildCadThreadAttempt(oc, input, options, false, true);
+    } catch (error) {
+      const failure = cadKernelFailure(oc, error);
+      if (
+        failure.name === 'AbortError' ||
+        (failure.code && !['CAD_THREAD_VOLUME', 'CAD_TOPOLOGY_TOLERANCE'].includes(failure.code))
+      )
+        throw failure;
+      options.onPhase?.({ phase: 'thread-separate-chamfer', cause: error.code ?? error.cadPhase });
+    }
+  }
   return buildThreadWithRefinement(oc, input, options);
 }
 function buildThreadWithRefinement(oc, input, options) {
@@ -403,7 +481,7 @@ function buildThreadWithRefinement(oc, input, options) {
     const toleranceFailure =
       error.code === 'CAD_TOPOLOGY_TOLERANCE' && ['thread-final', 'nut-final'].includes(error.cadPhase);
     const booleanFailure = !error.code && ['thread-fuse', 'thread-cut', 'thread-common'].includes(error.cadPhase);
-    if (!toleranceFailure && !booleanFailure) throw error;
+    if (!toleranceFailure && !booleanFailure && error.code !== 'CAD_THREAD_VOLUME') throw error;
     // Boolean intersections can amplify the surface approximation error. Retry
     // once with finer surfaces; the original profile, overlap and final limit
     // stay identical. The failed attempt has already released all its handles.
@@ -509,12 +587,9 @@ function buildLongExternalThread(oc, definition, options) {
     const shell = s.keep(oc.TopoDS.Shell(sewed));
     const maker = s.keep(new oc.BRepBuilderAPI_MakeSolid(shell)),
       solid = s.keep(maker.Solid());
-    if (
-      !oc.BRepLib.OrientClosedSolid(solid) ||
-      !s.keep(new oc.BRepCheck_Analyzer(solid)).IsValid() ||
-      cadRecipeVolume(oc, solid) <= 1e-9
-    )
+    if (!oc.BRepLib.OrientClosedSolid(solid) || !s.keep(new oc.BRepCheck_Analyzer(solid)).IsValid())
       throw Error('Das lange Gewinde ergibt keinen gültigen CAD-Volumenkörper.');
+    checkExternalVolume(definition, cadRecipeVolume(oc, solid));
     assertCadRecipeTolerance(oc, solid, tolerance);
     memory.check('long-thread-final');
     report('long-thread-final');
@@ -523,7 +598,7 @@ function buildLongExternalThread(oc, definition, options) {
     s.close();
   }
 }
-function buildCadThreadAttempt(oc, input, options, refineSurfaces) {
+function buildCadThreadAttempt(oc, input, options, refineSurfaces, trimRidge = false) {
   const definition = cadThreadDefinition(input, options),
     { p, d, major, minor, profile, phaseOffset, tolerance, internal } = definition,
     s = cadNativeScope(oc, 'thread');
@@ -552,7 +627,19 @@ function buildCadThreadAttempt(oc, input, options, refineSurfaces) {
     };
     const signedLead = (p.hand === 'right' ? 1 : -1) * d.lead,
       margin = Math.max(...profile.map((point) => Math.abs(point[1]))) + p.pitch,
-      clip = threadCylinder(oc, s, major + tolerance * 2, p.length);
+      zEnd = p.length / 2,
+      radius = major + 2 * tolerance,
+      ramp = p.leadIn + 2 * tolerance,
+      clip = trimRidge
+        ? threadRevolve(oc, s, [
+            [0, -zEnd],
+            [major - p.leadIn, -zEnd],
+            [radius, -zEnd + ramp],
+            [radius, zEnd - ramp],
+            [major - p.leadIn, zEnd],
+            [0, zEnd],
+          ])
+        : threadCylinder(oc, s, radius, p.length);
     for (let start = 0; start < p.starts; start++) {
       const z = phaseOffset + start * p.pitch,
         ends = [((-p.length / 2 - margin - z) * TAU) / signedLead, ((p.length / 2 + margin - z) * TAU) / signedLead],
@@ -584,7 +671,7 @@ function buildCadThreadAttempt(oc, input, options, refineSurfaces) {
       replace('fuse', shape, clipped, 'thread-core-union');
       s.drop(clipped);
     }
-    if (!internal && p.leadIn > 0) {
+    if (!internal && p.leadIn > 0 && !trimRidge) {
       const z = p.length / 2,
         c = p.leadIn,
         envelope = threadRevolve(oc, s, [
@@ -653,8 +740,9 @@ function buildCadThreadAttempt(oc, input, options, refineSurfaces) {
       count++;
       solids.Next();
     }
-    if (count !== 1 || cadRecipeVolume(oc, shape) <= 1e-9)
-      throw Error('CAD-Gewinde ergibt keinen einzelnen gültigen Volumenkörper.');
+    const volume = count === 1 ? cadRecipeVolume(oc, shape) : 0;
+    if (volume <= 1e-9) throw Error('CAD-Gewinde ergibt keinen einzelnen gültigen Volumenkörper.');
+    checkExternalVolume(definition, volume);
     try {
       assertCadRecipeTolerance(oc, shape, tolerance);
     } catch (error) {
@@ -763,7 +851,12 @@ function twistedSurface(oc, s, definition) {
     weights = s.keep(new oc.NCollection_Array2_double(1, degree + 1, 1, definition.poles[0].length));
   definition.poles.forEach((row, i) =>
     row.forEach((p, j) => {
-      poles.SetValue(i + 1, j + 1, s.keep(new oc.gp_Pnt(...p)));
+      const point = new oc.gp_Pnt(...p);
+      try {
+        poles.SetValue(i + 1, j + 1, point);
+      } finally {
+        point.delete();
+      }
       weights.SetValue(i + 1, j + 1, definition.profile.weights[i]);
     }),
   );
@@ -801,8 +894,12 @@ export function buildCadTwistedContours(oc, segments, options) {
     throw Error('Schrägzahnflächen überschreiten die native Kontrollpunktgrenze.');
   try {
     const sewing = s.keep(new oc.BRepBuilderAPI_Sewing(1e-7));
-    for (const segment of segments) {
-      const geometry = twistedSurface(oc, s, twistedSurfaceDefinition(segment, { ...options, intervalCount })),
+    for (const [i, segment] of segments.entries()) {
+      const definition =
+        definitions[i].count === intervalCount
+          ? definitions[i]
+          : twistedSurfaceDefinition(segment, { ...options, intervalCount });
+      const geometry = twistedSurface(oc, s, definition),
         face = s.keep(s.keep(new oc.BRepBuilderAPI_MakeFace(geometry, 1e-7)).Face());
       sewing.Add(face);
     }

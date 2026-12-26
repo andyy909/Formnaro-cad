@@ -24,10 +24,14 @@ import { SCHEMAS } from './parameters.js';
 import { COMMAND_SCHEMA, TARGET_SCHEMA, CAD_MODELING_COMMAND_SCHEMAS } from './command-schema.js';
 import { CAD_FONTS } from './cad-fonts.js';
 import { FORMNARO_VERSION } from './version.js';
-import { MOTION_CLIP_PROJECT_VERSION, isSupportedCadProjectVersion } from './cad-project.js';
+import { CABLE_PROJECT_VERSION, MOTION_CLIP_PROJECT_VERSION, isSupportedCadProjectVersion } from './cad-project.js';
 import { MESH_AI_COMMAND_SCHEMAS, MESH_AI_SHAPE_IDS } from './cad-mixed-ai.js';
 import { AI_RESULT_CHECKS_SCHEMA } from './cad-ai-result-checks.js';
 import { AI_PROGRAM_SCHEMAS, AI_PROGRAM_TOOLS } from './cad-ai-program.js';
+import { mechanicalQueries } from './cad-mechanics.js';
+import { followCableSchemas } from './cad-follow-cable-commands.js';
+import { cableCommandSchema } from './cad-preview-patch.js';
+import { machinePartsSchema, machinePartsCatalog } from './cad-machine-parts.js';
 import { AI_ANALYSIS_QUERIES } from './cad-ai-analysis.js';
 import { CAD_DRAWING_COMMAND_SCHEMAS } from './cad-drawing-automation.js';
 import { CAD_PROJECT_PARAMETER_COMMAND_SCHEMAS } from './cad-project-parameters-automation.js';
@@ -39,10 +43,16 @@ import { CAD_AI_FEATURE_COMMAND_SCHEMA } from './cad-ai-feature-automation.js';
 const supportedProjectVersions = Array.from({ length: MOTION_CLIP_PROJECT_VERSION }, (_, index) => index + 1).filter(
   isSupportedCadProjectVersion,
 );
+supportedProjectVersions.push(CABLE_PROJECT_VERSION);
 
 export function cadAIContext(fonts = CAD_FONTS) {
   const commandSchema = structuredClone(COMMAND_SCHEMA);
-  commandSchema.properties.commands.items.oneOf.push(...structuredClone(CAD_MODELING_COMMAND_SCHEMAS));
+  commandSchema.properties.commands.items.oneOf.push(
+    ...structuredClone(CAD_MODELING_COMMAND_SCHEMAS),
+    structuredClone(machinePartsSchema),
+    structuredClone(cableCommandSchema),
+    ...structuredClone(followCableSchemas),
+  );
   commandSchema.properties.checks = structuredClone(AI_RESULT_CHECKS_SCHEMA);
   commandSchema.properties.commands.items.oneOf.push(...structuredClone(MESH_AI_COMMAND_SCHEMAS));
   commandSchema.properties.commands.items.oneOf.push(...structuredClone(AI_PROGRAM_SCHEMAS));
@@ -358,7 +368,7 @@ export function cadAIContext(fonts = CAD_FONTS) {
     application: 'Formnaro',
     version: FORMNARO_VERSION,
     apiVersion: 1,
-    projectVersion: MOTION_CLIP_PROJECT_VERSION,
+    projectVersion: CABLE_PROJECT_VERSION,
     supportedProjectVersions: [...supportedProjectVersions],
     units: 'mm',
     programTools: structuredClone(AI_PROGRAM_TOOLS),
@@ -546,6 +556,13 @@ export function cadAIContext(fonts = CAD_FONTS) {
       ...structuredClone(commandSchema),
       properties: {
         ...structuredClone(commandSchema.properties),
+        patchPreviewId: {
+          type: 'string',
+          minLength: 1,
+          maxLength: 200,
+          description:
+            'Continue a completed geometry preview at the same confirmed revision. Prior aliases and checks are retained. Apply only the final preview.',
+        },
         intermediateDisplay: CAD_INTERMEDIATE_DISPLAY_SCHEMA,
         responseDetail: { enum: ['summary', 'full'], default: 'full' },
       },
@@ -616,6 +633,8 @@ export function cadAIContext(fonts = CAD_FONTS) {
       ...shape,
       parameters: (SCHEMAS[shape.type] ?? []).filter((field) => field.key !== 'edgeSteps'),
     })),
+    machineParts: structuredClone(machinePartsCatalog),
+    mechanicalQueries: { ...mechanicalQueries },
     commandSchema,
     transactions: {
       preview: 'offlinecad_preview',

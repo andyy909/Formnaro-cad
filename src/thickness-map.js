@@ -1,4 +1,4 @@
-import { cadPoint, inverseCadMatrix } from './cad-affine.js';
+import { cadWorldVertices, inverseCadMatrix } from './cad-affine.js';
 // Bounded, transient normal-ray measurements on an explicitly tessellated
 // surface. No smoothing/interpolation asserts values for unsampled triangles.
 export const THICKNESS_LIMITS = Object.freeze({
@@ -12,8 +12,7 @@ export function thicknessWorldInput(mesh, transform) {
   const raw = mesh.vertices ?? mesh.verts;
   if (raw.length / 3 > THICKNESS_LIMITS.vertices || mesh.triangles.length / 3 > THICKNESS_LIMITS.triangles)
     throw Error('Wanddickenkarte: maximal 200.000 Dreiecke. Anzeigequalität reduzieren.');
-  const vertices = [];
-  for (let i = 0; i < raw.length; i += 3) vertices.push(...cadPoint(transform, raw.slice(i, i + 3)));
+  const vertices = cadWorldVertices(transform, raw);
   const triangles = [...mesh.triangles],
     m = transform,
     det =

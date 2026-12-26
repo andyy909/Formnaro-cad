@@ -1,6 +1,6 @@
 {
   "id": "formnaro-practice-core",
-  "version": "1.0.35",
+  "version": "1.0.38",
   "knownDevelopmentTasks": true,
   "limits": {
     "seconds": 360,
@@ -98,7 +98,7 @@
     },
     {
       "path": "src/cad-service.js",
-      "sha256": "ffb7bb23c5b8f82408ce002e1816eb316eda33f3d09c987557094a2bc1d71c9a"
+      "sha256": "87c771bfe2a95ab36fa5a0dc0bd61781e7dff9ecbf8867f487676f44d698939c"
     },
     {
       "path": "src/cad-drill-stock-native.js",
@@ -118,7 +118,7 @@
     },
     {
       "path": "backend/ai-diagnostics.cjs",
-      "sha256": "bd30882274887de2a7381aeeff2572c6623aadb0838984d3cc2c6533f28ade41"
+      "sha256": "71070abed410e7f6af3d2540d93f57582a0f5dfe23e12844c8d87f4ca92ec00d"
     },
     {
       "path": "backend/ai-practice-focus-guard.cjs",
@@ -166,7 +166,7 @@
     },
     {
       "path": "src/cad-ai-analysis.js",
-      "sha256": "9fc7907f23e85fc2da59b082733520231159286aa4a98544d82f7242becb9a2c"
+      "sha256": "5387581c5f7e332489a0df1f3f185e899be15bf5674f166d9ee177521b3c3339"
     },
     {
       "path": "src/cad-ai-result-checks.js",
@@ -177,5 +177,5 @@
       "sha256": "6f5021d8c0879156ca11022879c222248496a0b681322b8fb86199563833f038"
     }
   ],
-  "revisionReason": "Integrate group fusion caching and window cleanup with main's literal escaping. Scoring rules, cases and limits stay fixed."
+  "revisionReason": "Remove development check reports when clearing their diagnostic runs."
 }

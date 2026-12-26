@@ -182,3 +182,34 @@ test('the overview markup shows all six blocks, escapes model names and marks un
   assert.match(box.innerHTML, /data-overview-empty/);
   assert.doesNotMatch(box.innerHTML, /<svg/);
 });
+
+test('missing tokens and missing prices are independent across runs, zero is a measurement', () => {
+  const [run] = benchmarkRunsFromReports(sampleReports());
+  const free = { ...run, outputTokens: 0, costUSD: 0 };
+  const costs = benchmarkOverview([free, { ...free, outputTokens: null }]).groups[0];
+  assert.equal(costs.costPerSolved, 0);
+  assert.equal(costs.tokensPerSolved, null);
+  const tokens = benchmarkOverview([free, { ...free, costUSD: null }]).groups[0];
+  assert.equal(tokens.costPerSolved, null);
+  assert.equal(tokens.tokensPerSolved, 0);
+});
+
+test('partial cost and output reports cannot win comparisons or appear as totals', async () => {
+  const reports = sampleReports();
+  for (const report of reports.filter((r) => r.connection.model === 'GPT-6.2 Sol')) {
+    const tokens = report.simpleRun.domains[0].results.medium.effortTokens;
+    tokens.costUSD = { reported: 1, max: 0.001 };
+    tokens.outputTokens = { reported: 1, tokens: 10 };
+  }
+  const overview = benchmarkOverview(benchmarkRunsFromReports(reports));
+  const group = overview.groups[0];
+  assert.equal(group.costPartial, true);
+  assert.equal(group.costPerSolved, null);
+  assert.notEqual(overview.headline.cheapest, group);
+  assert.equal(group.tokensPerSolved, null);
+  const { renderBenchmarkOverview } = await import('../src/cad-ai-lab-benchmark-overview.js');
+  const box = { innerHTML: '' };
+  renderBenchmarkOverview(box, overview);
+  assert.match(box.innerHTML, /nicht eingezeichnet: 1 Lauf/);
+  assert.doesNotMatch(box.innerHTML, /-mal so viel/);
+});

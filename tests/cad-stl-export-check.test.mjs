@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { inspectStlExportMesh } from '../src/cad-stl-export-check.js';
+import { inspectStlExportMesh, stlMeshWarning } from '../src/cad-stl-export-check.js';
 
 // ---------- Test-Fixtruhen ----------
 
@@ -211,4 +211,11 @@ test('Koordinaten und Indizes bleiben unverändert', () => {
   inspectStlExportMesh(mesh);
   assert.deepEqual(mesh.vertices, before.v);
   assert.deepEqual(mesh.triangles, before.t);
+});
+
+test('export reports the topology limit and still propagates invalid input', () => {
+  const mesh = unitCube();
+  mesh.triangles = Array.from({ length: 500001 * 3 }, (_, i) => i % 3);
+  assert.deepEqual(stlMeshWarning('Large', mesh), { partName: 'Large', code: 'STL_DIAGNOSIS_LIMIT' });
+  assert.throws(() => stlMeshWarning('Invalid', { vertices: [], triangles: [] }));
 });

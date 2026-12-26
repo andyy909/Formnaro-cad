@@ -1,6 +1,8 @@
+import { mechanicalQueries } from './cad-mechanics.js';
 // Model-read-only follow-up measurements, including isolated computation.
 export const AI_ANALYSIS_QUERIES={freecad:['inspect'],cad:['bore','bounds','minimumDistance','rayPick','referencePoints','wallThickness','collision'],mesh:['inspectSolid','featureCatalog','sectionContours','lidCatalog','radialClearance','inspect','holeCatalog','repairCatalog','reduceCatalog','largeReduceCatalog','remeshCatalog','smoothCatalog','sculptCatalog','eraseFillCatalog','makeSolidCatalog','hollowCatalog'],app:['sceneScope','inspection','joints','jointCollision','motionRange','contourLinks','projectParameters','projectParameterCatalog','bounds','resources','technicalMesh','modelComparison','sketchTemplate']};
 const invalid=message=>{throw Object.assign(Error('KI-Messauftrag: '+message),{code:'AI_ANALYSIS_INVALID'});};
+AI_ANALYSIS_QUERIES.app.push(...Object.keys(mechanicalQueries));
 AI_ANALYSIS_QUERIES.python=['run'];AI_ANALYSIS_QUERIES.javascript=['run'];AI_ANALYSIS_QUERIES.workspace=['files','tools'];
 AI_ANALYSIS_QUERIES.photo=['measure','grid'];
 function plain(value,depth=0,maxText=10000){if(depth>12)invalid('Daten sind zu tief verschachtelt.');if(value===null||typeof value==='boolean'||typeof value==='string'&&value.length<=maxText||typeof value==='number'&&Number.isFinite(value))return;if(Array.isArray(value)){if(value.length>2000)invalid('Liste ist zu lang.');value.forEach(v=>plain(v,depth+1,maxText));return;}if(!value||Object.getPrototypeOf(value)!==Object.prototype)invalid('Nur einfache Messdaten erlaubt.');for(const [key,v]of Object.entries(value)){if(['__proto__','prototype','constructor'].includes(key))invalid('Ungültiger Schlüssel.');plain(v,depth+1,maxText);}}

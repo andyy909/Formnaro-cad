@@ -469,7 +469,15 @@ export async function runMixedCadAIBatch({
   }
   async function programTool(command) {
     const c = validateProgramCommand(command);
-    let operation = resolveProgramAliases(c.operation, aliases);
+    // A native batch owns an ordered alias scope. Resolving all targets here
+    // would reject aliases defined earlier *inside* the same batch, and lose
+    // the remapping of retained sources when an outer part is grouped.
+    const nativeBatch = c.engine === 'cad' && c.operation.kind === 'batch';
+    if (nativeBatch && Object.hasOwn(c.operation, 'initialAliases'))
+      invalid('Interne Befehlsaliase werden vom aktiven Auftrag bereitgestellt.');
+    let operation = nativeBatch
+      ? { ...c.operation, initialAliases: structuredClone(aliases) }
+      : resolveProgramAliases(c.operation, aliases);
     const before = current;
     let conversionReport;
     if (c.engine === 'freecad') {
@@ -565,7 +573,8 @@ export async function runMixedCadAIBatch({
     current = synchronized.project;
     const ids =
       result.selectedIds ?? current.nodes.filter((n) => !before.nodes.some((old) => old.id === n.id)).map((n) => n.id);
-    for (const [key, value] of Object.entries(result.aliases ?? {})) storeAlias(aliases, key, value);
+    if (nativeBatch) aliases = result.aliases;
+    else for (const [key, value] of Object.entries(result.aliases ?? {})) storeAlias(aliases, key, value);
     storeAlias(aliases, c.as, ids.length === 1 ? ids[0] : ids);
     warnings.push(...(result.warnings ?? []), ...synchronized.warnings);
     changes.push({ op: 'tool', engine: c.engine, tool: operation.type ?? operation.kind, selectedIds: ids });
@@ -602,7 +611,10 @@ export async function runMixedCadAIBatch({
       );
     }
     function checkedScriptCommand(input) {
-      const command = resolveProgramAliases(input, aliases);
+      const command =
+        input.op === 'tool' && input.engine === 'cad' && input.operation?.kind === 'batch'
+          ? input
+          : resolveProgramAliases(input, aliases);
       if (!hasTransientCadReference(command)) return command;
       const inner =
           command.op === 'tool' && command.engine === 'cad' && command.operation?.kind === 'tool'

@@ -10,6 +10,18 @@ test('display snapshots capture and validate values once, retain every number an
 test('opaque mesh tokens reuse only the same native mesh identity; legacy full responses stay independent',()=>{
  const encode=createCadDisplayEncoder(),data=mesh(),full=encode(data,new Set());assert(full.meshToken);assert.deepEqual(full.mesh,data);full.mesh.vertices[0]=7;assert.equal(data.vertices[0],0);assert.deepEqual(encode(data,new Set([full.meshToken])),{meshToken:full.meshToken});assert.notEqual(encode(mesh(),new Set()).meshToken,full.meshToken);assert.deepEqual(Object.keys(encode(data,null)),['mesh']);
 });
+test('full display responses isolate all four numeric buffers with and without tokens', () => {
+  const encode = createCadDisplayEncoder(), data = mesh(), known = new Set();
+  const first = encode(data, known), legacy = encode(data, null);
+  for (const key of Object.keys(data)) {
+    first.mesh[key][0] = 77;
+    assert.deepEqual(legacy.mesh[key], data[key]);
+    legacy.mesh[key][0] = 88;
+  }
+  assert.deepEqual(data, mesh());
+  assert.deepEqual(encode(data, known), {meshToken: first.meshToken});
+  assert.deepEqual(encode(data, new Set()).mesh, mesh());
+});
 test('decoder bounds storage, strips tokens, and pins in-flight references across LRU eviction',()=>{
  const decode=createCadDisplayDecoder({maxEntries:1,maxBytes:1024}),full=token=>[{id:'part',kind:'cad',meshToken:token,mesh:mesh()}];
  const first=decode.decode(full('cad-mesh-1'))[0],sent=decode.capture();assert(!('meshToken'in first));assert(isCadDisplaySnapshot(first.mesh));decode.decode(full('cad-mesh-2'));assert.deepEqual([...decode.capture().keys()],['cad-mesh-2']);const restored=decode.decode([{id:'part',kind:'cad',meshToken:'cad-mesh-1'}],sent)[0];assert.equal(restored.mesh,first.mesh);assert(decode.state().entries<=1);assert(decode.state().bytes<=1024);assert.throws(()=>decode.decode([{kind:'cad',meshToken:'cad-mesh-99'}]),/nicht mehr/);assert.throws(()=>decode.decode([{kind:'cad',meshToken:'file-path'}]));decode.clear();assert.equal(decode.state().entries,0);assert.equal(decode.state().bytes,0);

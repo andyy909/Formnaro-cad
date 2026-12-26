@@ -2,6 +2,7 @@ import './cad-joints.css';
 import { attachCadDriveUI } from './cad-drive-ui.js';
 import { compileCadJointMotion, cadJointProblems, createCadJoints } from './cad-joints-data.js';
 import { multiplyCadMatrices } from './cad-affine.js';
+import { mechanicsPanel } from './cad-mechanics-ui.js';
 import { cadMotionClipsPanel } from './cad-motion-clips-ui.js';
 
 export function createCadJointsUI({ controller, view, getSelection, modal, prepare, toast, openReferenceRebind }) {
@@ -12,6 +13,7 @@ export function createCadJointsUI({ controller, view, getSelection, modal, prepa
     if (!s) return false;
     state = null;
     s.disposed = true;
+    s.releaseMechanics?.();
     s.inspectionMarks?.dispose();
     s.importedMotion?.dispose();
     s.ticket++;
@@ -191,6 +193,21 @@ export function createCadJointsUI({ controller, view, getSelection, modal, prepa
         .catch((error) => {
           if (state === s && error.name !== 'AbortError') message(s, error.message, true);
         });
+    $('joint-panel').firstElementChild.after(
+      mechanicsPanel({
+        controller,
+        view,
+        state: s,
+        selected,
+        ready,
+        run,
+        reset: cancelQuery,
+        close: () => {
+          close();
+          $('modal').close();
+        },
+      }),
+    );
     const assembly = document.createElement('fieldset'),
       legend = document.createElement('legend'),
       mainLabel = document.createElement('label'),
@@ -315,6 +332,7 @@ export function createCadJointsUI({ controller, view, getSelection, modal, prepa
             const value = Number(input.value);
             cancelQuery();
             const result = s.motion.preview([{ jointId: joint.id, value }]);
+            s.invalidateMechanics?.();
             s.values = result.values;
             s.moved = result.values.some((v) => v.value !== s.initial.get(v.jointId));
             for (const v of result.values)
@@ -327,6 +345,7 @@ export function createCadJointsUI({ controller, view, getSelection, modal, prepa
                 if (field !== input || field.type === 'range') field.value = String(v.value);
               }
             view.setJointPreview(result.placements);
+            s.updateCables?.();
             $('joint-apply').disabled = !s.moved;
             message(
               s,
@@ -410,6 +429,7 @@ export function createCadJointsUI({ controller, view, getSelection, modal, prepa
       s.importedMotion?.reset();
       s.motion?.reset();
       view.clearJointPreview();
+      s.invalidateMechanics?.();
       s.values = [];
       s.moved = false;
       $('joint-apply').disabled = true;

@@ -8,7 +8,7 @@
   <a href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.158.3-r1/Formnaro-v0.158.3-r1-Windows.zip"><img src="https://img.shields.io/badge/F%C3%BCr_Windows_laden-0.158.3--r1-C8892B?style=for-the-badge&logo=windows&logoColor=white&labelColor=1D2329" alt="Formnaro 0.158.3-r1 für Windows laden"></a>
   <a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.1-r12"><img src="https://img.shields.io/badge/Linux--Vorabversion-Build_12-3B6C5B?style=for-the-badge&logo=linux&logoColor=white&labelColor=1D2329" alt="Formnaro Linux Build 12 – Vorabversion"></a>
   <a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.1-macos-r9103-r9202-test"><img src="https://img.shields.io/badge/macOS--Testversionen-ARM64%20%7C%20Intel-505C78?style=for-the-badge&logo=apple&logoColor=white&labelColor=1D2329" alt="Formnaro macOS-Testversionen für Apple Silicon und Intel"></a>
-  <a href="https://github.com/andyy909/Formnaro-Android/releases/tag/v0.7.0"><img src="https://img.shields.io/badge/Android--Tablet-0.7.0-2F5D8C?style=for-the-badge&logo=android&logoColor=white&labelColor=1D2329" alt="Formnaro CAD 0.7.0 für Android"></a>
+  <a href="https://play.google.com/store/apps/details?id=de.formnaro.cad.tabletpilot"><img src="https://img.shields.io/badge/Android-Google_Play-2F5D8C?style=for-the-badge&logo=android&logoColor=white&labelColor=1D2329" alt="Android bei Google Play"></a>
 </p>
 
 <p align="center">
@@ -25,6 +25,7 @@
   <a href="https://formnaro.de/ki/">KI-Anbindung</a> ·
   <a href="https://formnaro.de/ki-labor/">KI-Labor</a> ·
   <a href="#anleitungen">Anleitungen</a> ·
+  <a href="CONTRIBUTING.md#deutsch">Entwickeln</a> ·
   <a href="https://www.paypal.com/donate/?hosted_button_id=TPZ9RQ242TJES">Über PayPal unterstützen</a> ·
   <a href="README.md">English</a>
 </p>
@@ -44,7 +45,7 @@ Formnaro ist portabel für **Windows x64** und als Vorabversion für **Linux x64
 | **0.158.3-r1** · regulär | Präzisionsschraubstock mit Spindelantrieb | **[Windows x64 ZIP](https://github.com/andyy909/Formnaro-cad/releases/download/v0.158.3-r1/Formnaro-v0.158.3-r1-Windows.zip)** · [Versionshinweise](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.158.3-r1) · [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v0.158.3-r1/SHA256SUMS.txt) |
 | **0.157.1 · Linux Build 12** · Vorabversion | Debian 13 (x86-64), verbesserte Projektwiederherstellung und schnellerer STEP-Export der Getriebe-Antriebswelle | **[Linux x64 .tar.gz](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r12/Formnaro-v0.157.1-r12-Linux-x64.tar.gz)** · [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r12/Formnaro-v0.157.1-r12-Linux-x64.tar.gz.sha256) · [Debian-13-Startanleitung](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r12/Formnaro-Linux-Build-12-Start-Debian-13.md) · [Versionshinweise](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.1-r12) |
 | **0.157.1 · macOS r9103/r9202** · Testversion | Apple Silicon (ARM64), Intel (x64) | [Mac-Download wählen](#macos) |
-| **Android 0.7.0** | Langlöcher mit dem S Pen, steuerbare Maßanzeige und STL-Import mit Modellecke am Ursprung | **[APK](https://github.com/andyy909/Formnaro-Android/releases/download/v0.7.0/Formnaro-CAD-0.7.0-GitHub.apk)** · [Versionshinweise](https://github.com/andyy909/Formnaro-Android/releases/tag/v0.7.0) |
+| **Android · GitHub 0.7.0** | Langlöcher mit dem S Pen, steuerbare Maßanzeige und STL-Import mit Modellecke am Ursprung | **[Google Play](https://play.google.com/store/apps/details?id=de.formnaro.cad.tabletpilot)** · [GitHub APK 0.7.0](https://github.com/andyy909/Formnaro-Android/releases/download/v0.7.0/Formnaro-CAD-0.7.0-GitHub.apk)** · [Versionshinweise](https://github.com/andyy909/Formnaro-Android/releases/tag/v0.7.0) |
 
 **Android-Update:** Eine Installation über einer vorhandenen App setzt eine kompatible Signatur voraus. Beachte die [Update-Hinweise für Android 0.7.0](https://github.com/andyy909/Formnaro-Android/releases/tag/v0.7.0) und bei Installationen mit älterem Schlüssel die [Hinweise zum Schlüsselwechsel](https://github.com/andyy909/Formnaro-Android/releases/tag/v0.6.0-r4).
 
@@ -155,9 +156,9 @@ Ein offenes Getriebekonzept etwa für einen langsamen Drehteller. Nur die Antrie
 
 | | |
 | --- | --- |
-| **Öffentliche Versionen** | Formnaro 0.158.3-r1 für Windows x64 · Linux Build 12 als Vorabversion · Android 0.7.0 (siehe Updatehinweis oben) |
+| **Öffentliche Versionen** | Formnaro 0.158.3-r1 für Windows x64 · Linux Build 12 als Vorabversion · Android über Google Play oder GitHub-APK 0.7.0 (siehe Updatehinweis oben) |
 | **Installation** | Keine – portables ZIP für Windows oder portables `.tar.gz` für Linux |
-| **Internet** | Zum Modellieren nicht nötig; nur für optionale Cloud-KI |
+| **Internet** | Offline modellieren. Cloud-KI und Windows-Diktat brauchen Internet. |
 | **Kosten** | Kostenlos und quelloffen (MIT), kein Konto |
 | **Beispiele** | Drei mitgelieferte Beispiele auf der Startseite · [weitere Beispielmodelle](beispiele/README.md) |
 
@@ -195,22 +196,23 @@ Die [Spracheingabe im KI-Chat](docs/SPRACHEINGABE.md) nutzt Windows-Diktat oder 
 
 <!-- formnaro-development-status:end -->
 
-<details>
-<summary><b>Aus dem Quellcode starten</b></summary>
+## Entwickeln
 
-Mit Node.js 22.16 oder neuer und npm:
+**Im Entwicklungszweig** lassen sich [mechanische Baugruppen](docs/MECHANISCHE-BAUTEILE.md) erzeugen und [Bewegungen, Passungen und Lasten prüfen](docs/MECHANIK-PRUEFEN.md). Diese Werkzeuge sind noch nicht in der oben verlinkten Windows-Ausgabe enthalten. Projekte mit mitlaufenden Leitungen benötigen Projektformat 44. Für Tests eine Kopie verwenden.
+
+Für neue Änderungen mit `main` beginnen. Der Release-Tag oben enthält den Quellstand der veröffentlichten Ausgabe. Die [Anleitung für Mitwirkende](CONTRIBUTING.md#deutsch) erklärt Tests und Pull Requests.
+
+Für den lokalen Desktop-Start Git und die Node.js-Version aus [.node-version](.node-version) verwenden.
 
 ```sh
-git clone https://github.com/andyy909/Formnaro-cad.git
+git clone --branch main https://github.com/andyy909/Formnaro-cad.git
 cd Formnaro-cad
 npm ci
 npm run build
 npm start
 ```
 
-Für FreeCAD-Funktionen im Entwicklungscheckout: `npm run setup:cad-runtime`. Weitere Laufzeiten, Tests und Paketierung beschreibt die [Bauanleitung](docs/BUILD.md).
-
-</details>
+Beim ersten Start lädt Formnaro die Electron-Laufzeit herunter, falls sie fehlt. Für native FreeCAD-Funktionen unter Windows vor dem Start `npm run setup:cad-runtime` ausführen. Die [Bauanleitung](docs/BUILD.md) beschreibt den STL-Konverter und das portable Windows-Paket. Für die [Browser-Vorschau in Codespaces](docs/CLOUD-ENTWICKLUNG.md) genügt der Dev Container.
 
 ## Mitmachen, Unterstützen und Lizenz
 

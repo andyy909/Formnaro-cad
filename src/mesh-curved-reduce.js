@@ -2,7 +2,7 @@ import {compareModelSurfaces} from './model-deviation.js';
 import {buildMeshSelectionTopology} from './mesh-selection-data.js';
 import {inspectMeshTopology} from './mesh-inspector.js';
 import {validateMeshReduceOptions,MESH_REDUCE_LIMIT} from './mesh-reduce.js';
-import {cadPoint} from './cad-affine.js';
+import {cadVertexBounds} from './cad-affine.js';
 const fail=(message,code='MESH_REDUCE')=>{throw Object.assign(Error(message),{code});},abort=signal=>{if(signal?.aborted)throw Object.assign(Error('Vereinfachung abgebrochen.'),{name:'AbortError'});};
 const bad=['duplicate','degenerate','orientation','nonmanifoldEdge','nonmanifoldVertex'];
 const check=topology=>{const r=inspectMeshTopology(topology,{smallTriangleLimit:0});if(bad.some(k=>r.categories[k].count))fail('Beschädigte oder mehrdeutige Topologie zuerst reparieren.');return r;};
@@ -18,8 +18,8 @@ export async function reduceCurvedMesh(node,options,{signal,optimizerFraction=.5
  if(o.triangleIds.some(id=>id>=count))fail('Die Flächenauswahl ist veraltet.');
  const scope=Array.from({length:count},(_,id)=>o.scope==='all'||chosen.has(id)),scopeCount=scope.filter(Boolean).length,scopeTarget=o.targetMode==='count'?o.target:Math.ceil(scopeCount*o.target/100);
  if(scopeTarget>=scopeCount)fail('Eine kleinere Zielzahl wählen.','MESH_REDUCE_NO_CHANGE');
- const verts=mesh.verts,welded=mesh.triangles.map(id=>topology.representatives[id]),world=new Float64Array(verts.length),min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];
- for(let i=0;i<verts.length;i+=3){if(!(i%3072))abort(signal);const p=cadPoint(node.transform,verts.slice(i,i+3));if(p.some(v=>!Number.isFinite(v)))fail('Die Objektlage ist nicht auswertbar.');world.set(p,i);for(let k=0;k<3;k++){min[k]=Math.min(min[k],p[k]);max[k]=Math.max(max[k],p[k]);}}
+ const verts=mesh.verts,welded=mesh.triangles.map(id=>topology.representatives[id]),world=new Float64Array(verts.length);
+ const {min,max}=cadVertexBounds(node.transform,verts,{world,tick:i=>{if(!(i%3072))abort(signal);}});
  const center=min.map((v,k)=>(v+max[k])/2),positions=new Float32Array(world.length);let coordinateError=0;for(let i=0;i<world.length;i++){const value=world[i]-center[i%3];positions[i]=value;coordinateError=Math.max(coordinateError,Math.abs(value-positions[i]));}
  if(coordinateError*4>o.maxDeviation)fail('Das Abweichungsbudget ist für die numerische Auflösung dieser Modellgröße zu klein.');
  const lock=new Uint8Array(verts.length/3),selected=[],outside=[],faceMap=new Map();let fixedInScope=0;

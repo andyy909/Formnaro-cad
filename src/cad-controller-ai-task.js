@@ -1,5 +1,6 @@
 // The controller's AI task state: exactly one workspace, converter lock map,
 // bound revision and running-analysis owner set per controller instance.
+import { inspectMechanics, mechanicalQueries } from './cad-mechanics.js';
 import { createAIWorkspace } from './cad-ai-workspace.js';
 import { aiFeedback } from './ai-feedback.js';
 import { taskConversionKey, validateAITaskRuntime } from './cad-ai-task-runtime.js';
@@ -257,6 +258,15 @@ export function createCadControllerAITask({
           value = cadScopedScene(await describe(project), project, options);
         } else if (q.engine === 'app' && q.kind === 'modelComparison')
           value = await modelComparison(options, { signal });
+        else if (q.engine === 'app' && Object.hasOwn(mechanicalQueries, q.kind))
+          value = await inspectMechanics(
+            store.readSnapshot(),
+            q.kind,
+            options,
+            (pair, pairSignal = signal) =>
+              checkJointCollision(pair, { revision, signal: pairSignal, analysisOwner: localAbort, record: false }),
+            signal,
+          );
         else if (q.engine === 'app' && q.kind === 'jointCollision')
           value = await checkJointCollision(options, { revision, signal, analysisOwner: localAbort });
         else if (q.engine === 'app' && q.kind === 'motionRange')

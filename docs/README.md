@@ -98,12 +98,17 @@ Die erfassten Tests und ihre Ausführungsarten stehen im [Testmanifest](../tests
 | --- | --- |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Englische Architekturübersicht zu Electron, Vite-Oberfläche und den Arbeitsmodi. |
 | [BUILD.md](BUILD.md) | Bauen der aktuellen Windows-Ausgabe mit den Skripten aus `package.json`. |
+| [CAD-EXCHANGE-MANIFEST.md](CAD-EXCHANGE-MANIFEST.md) | Stabile Identitäten und ergänzende Modelldaten beim STEP-Austausch. |
 | [CAD-PROJEKTFORMAT-5.md](CAD-PROJEKTFORMAT-5.md) | Strikter Formatvertrag für das CAD-Projektformat 5. |
 | [CAD-UMSTELLUNG-AUFTRAG.md](CAD-UMSTELLUNG-AUFTRAG.md) | Auftrag zur durchgängigen nativen CAD-Geometrie und zur Trennung von Anzeigemesh und CAD-Körper. |
+| [CLOUD-ENTWICKLUNG.md](CLOUD-ENTWICKLUNG.md) | Browser-Vorschau mit GitHub Codespaces, privatem Port und Node-Tests. |
 | [CNC-REGRESSIONEN.md](CNC-REGRESSIONEN.md) | Aufruf und Grenzen von `scripts/cnc-regressions.mjs` mit getrennten, zeitlich begrenzten Fällen. |
 | [DEPENDENCY-MAINTENANCE-2026-11-14.md](DEPENDENCY-MAINTENANCE-2026-11-14.md) | Englischer Bericht zur Pflege der Entwicklungsabhängigkeiten bei unveränderter veröffentlichter Ausgabe. |
+| [ENTWICKLER-KONTEXT.md](ENTWICKLER-KONTEXT.md) | Programmaufbau, Kompatibilität, Testauswahl, CI und Paketbau. |
 | [FNPACK-FORMAT.md](FNPACK-FORMAT.md) | Dateispezifikation des lokalen Paketformats `.fnpack` Version 1. |
 | [LIZENZ-MIT.md](LIZENZ-MIT.md) | MIT-Lizenzierung des eigenen Anwendungscodes einschließlich der Mini-Quellen. |
+| [MECHANIK-PRUEFEN.md](MECHANIK-PRUEFEN.md) | Baugruppen, Bewegungen, Leitungen, Lasten und Grenzmaße im Entwicklungsstand prüfen. |
+| [MECHANISCHE-BAUTEILE.md](MECHANISCHE-BAUTEILE.md) | Zehn mechanische Baugruppen mit Parametern, Beispielen und Gelenken erzeugen. |
 | [PORTABLE-PAKETE.md](PORTABLE-PAKETE.md) | Englische Vorgabe, portable Windows-ZIPs und Quellarchive getrennt zu veröffentlichen. |
 | [PROJEKTKONTEXT.md](PROJEKTKONTEXT.md) | Aktueller technischer Projektkontext mit geltenden Regeln, Architektur und Link zur Historie. |
 | [README.md](README.md) | Dieser Wegweiser: deutsche Übersicht aller Markdown-Dokumente unter `docs/` in vier Abschnitten. |
@@ -141,6 +146,7 @@ Einrichtung und Verhalten der KI-Anbindung: Anbieter, Agenten, Werkzeuge, Messru
 | [KI-MODELLIERKONTEXT.md](KI-MODELLIERKONTEXT.md) | Kontextdateien und Modelliergedächtnis im persönlichen `Daten`-Ordner. |
 | [KI-LABOR-ALLTAGSFAELLE.md](KI-LABOR-ALLTAGSFAELLE.md) | Alltagsaufträge und native Nachprüfung. |
 | [KI-LABOR-ENTWICKLUNGSCHECK-UMSETZUNG.md](KI-LABOR-ENTWICKLUNGSCHECK-UMSETZUNG.md) | Stufen, Prüfablauf und Befunde des Entwicklungschecks. |
+| [KI-LABOR-WIEDERGABE.md](KI-LABOR-WIEDERGABE.md) | Gespeicherte Antworten im KI-Labor wiedergeben und die Ergebnisse vergleichen. |
 | [KI-LABOR-KONVERTER-FOTO.md](KI-LABOR-KONVERTER-FOTO.md) | Zusatzprüfungen für STL-Konverter und Fotomodus. |
 | [KI-PRUEFWERKZEUGE.md](KI-PRUEFWERKZEUGE.md) | Interne Prüfungen vor der Übernahme und feste Modellansichten ab 0.96.0. |
 | [KI-REKONSTRUKTION.md](KI-REKONSTRUKTION.md) | Messwerkzeuge für den nativen Nachbau aus STL-Schnittkonturen ab 0.92. |
@@ -170,7 +176,6 @@ Historische Pläne, Versions-, Integrations- und Abnahmebelege. Sie dokumentiere
 | [CAD-PORTABLE-RELEASE-PLAN.md](CAD-PORTABLE-RELEASE-PLAN.md) | Englischer Release-Audit der portablen 0.11.0. |
 | [CAD-STL-ABNAHME.md](CAD-STL-ABNAHME.md) | STL-CAD und vollständige Funktionsabnahme mit getrennten Testbeständen. |
 | [CAD-UMSTELLUNG-PRUEFMATRIX.md](CAD-UMSTELLUNG-PRUEFMATRIX.md) | Integrationskarte und offene Abnahme der CAD-Umstellung (Stand 11.10.2026). |
-| [CLOUD-ENTWICKLUNG.md](CLOUD-ENTWICKLUNG.md) | Entwicklungsstand 0.108.0 auf dem privaten Cloud-Zweig. |
 | [DEEPSEEK-CAD-VERGLEICH.md](DEEPSEEK-CAD-VERGLEICH.md) | Vergleichsnotiz zu `deepseek-flash` vom 14.10.2026. |
 | [EASY-TESTBERICHT.md](EASY-TESTBERICHT.md) | Erweiterte Funktionsprüfung Easy Tinker für 0.41.0. |
 | [FEHLERKORREKTUREN-0.113.1.md](FEHLERKORREKTUREN-0.113.1.md) | Wartungsausgabe 0.113.1 mit Start-, Speicher- und Oberflächenkorrekturen. |
@@ -194,6 +199,7 @@ Historische Pläne, Versions-, Integrations- und Abnahmebelege. Sie dokumentiere
 | [KI-CAD-EVAL-QUELLEN-2026-11-05.md](KI-CAD-EVAL-QUELLEN-2026-11-05.md) | Recherchenotiz zu externen CAD-KI-Evaluationen vom 05.11.2026. |
 | [KI-ERGAENZUNGSLAUF-2026-11-07.md](KI-ERGAENZUNGSLAUF-2026-11-07.md) | Ergänzungslauf für noch nicht erfolgreich nachgeprüfte Funktions-/Denkstufenkombinationen. |
 | [KI-ERGAENZUNGSLAUF-ZWISCHENANALYSE-2026-11-07.md](KI-ERGAENZUNGSLAUF-ZWISCHENANALYSE-2026-11-07.md) | Zwischenanalyse des Ergänzungslaufs vom 07.11.2026. |
+| [KI-LABOR-0.3-CI-EMPFEHLUNG.md](KI-LABOR-0.3-CI-EMPFEHLUNG.md) | Früherer Vorschlag zur Aufnahme der Wiedergabetests in die CI. |
 | [KI-LABOR-AUSWERTUNG-2026-11-06.md](KI-LABOR-AUSWERTUNG-2026-11-06.md) | Auswertung der gesicherten Testlabor-Ergebnisse der 0.129.0-r1-Kohorte. |
 | [KI-LABOR-FUNKTIONSABNAHME-2026-11-07.md](KI-LABOR-FUNKTIONSABNAHME-2026-11-07.md) | Funktionsabnahme und Fehlerkorrektur des KI-Labors (0.135.1-r1). |
 | [KI-LABOR-KORREKTUR-0.139.1.md](KI-LABOR-KORREKTUR-0.139.1.md) | Abschlusskorrektur ungültiger Antworten im KI-Labor (0.139.1-r1). |

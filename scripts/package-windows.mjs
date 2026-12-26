@@ -64,7 +64,22 @@ for(const kind of ['electron','converter','freecad']){
 }
 const exe = path.join(runtime,'Formnaro.exe');
 const report = path.join(proof,'window.json');
-node('scripts/verify-portable.mjs',exe,'--verify-u05='+report);
+try {
+  node('scripts/verify-portable.mjs',exe,'--verify-u05='+report);
+} catch (error) {
+  // Hosted runners discard the local reports on failure. Keep the original exit status.
+  for (const file of [report, path.join(proof, 'Fortschritt.json')]) {
+    const name = path.basename(file);
+    try {
+      const data = read(file);
+      const detail = Array.isArray(data) ? data.at(-1)?.name : data.error;
+      console.error('U05 %s: %s', name, JSON.stringify(String(detail ?? 'No detail recorded').slice(0, 3000)));
+    } catch (readError) {
+      console.error('U05 %s unavailable: %s', name, readError.code ?? readError.name);
+    }
+  }
+  throw error;
+}
 const result = read(report);
 assert(result.ok && result.isolatedProfile && result.windowClosed && result.appVersion===version);
 assert.equal(result.exeSha256,hash(exe));

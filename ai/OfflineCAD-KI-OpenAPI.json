@@ -2890,6 +2890,158 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 200
+                  },
+                  "inspection": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "description": "One independent orthographic inspection. Coordinates in world mm. Only visible material roots.",
+                    "properties": {
+                      "ids": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 500,
+                        "uniqueItems": true,
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "description": "Isolate these roots before tessellation. Omit for all visible roots."
+                      },
+                      "focusId": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200,
+                        "description": "Fit to this root, retaining the other requested parts as context."
+                      },
+                      "direction": {
+                        "type": "array",
+                        "minItems": 3,
+                        "maxItems": 3,
+                        "items": {
+                          "type": "number",
+                          "minimum": -100000,
+                          "maximum": 100000
+                        },
+                        "description": "Vector from target to camera."
+                      },
+                      "up": {
+                        "type": "array",
+                        "minItems": 3,
+                        "maxItems": 3,
+                        "items": {
+                          "type": "number",
+                          "minimum": -100000,
+                          "maximum": 100000
+                        }
+                      },
+                      "target": {
+                        "type": "array",
+                        "minItems": 3,
+                        "maxItems": 3,
+                        "items": {
+                          "type": "number",
+                          "minimum": -100000,
+                          "maximum": 100000
+                        },
+                        "description": "Override the automatic camera target."
+                      },
+                      "zoom": {
+                        "type": "number",
+                        "minimum": 0.05,
+                        "maximum": 100
+                      },
+                      "transparentIds": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 500,
+                        "uniqueItems": true,
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        }
+                      },
+                      "opacity": {
+                        "type": "number",
+                        "minimum": 0.03,
+                        "maximum": 0.95,
+                        "description": "Opacity of transparentIds, default 0.2."
+                      },
+                      "section": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "point": {
+                            "type": "array",
+                            "minItems": 3,
+                            "maxItems": 3,
+                            "items": {
+                              "type": "number",
+                              "minimum": -100000,
+                              "maximum": 100000
+                            }
+                          },
+                          "normal": {
+                            "type": "array",
+                            "minItems": 3,
+                            "maxItems": 3,
+                            "items": {
+                              "type": "number",
+                              "minimum": -100000,
+                              "maximum": 100000
+                            }
+                          }
+                        },
+                        "required": [
+                          "point",
+                          "normal"
+                        ],
+                        "description": "Keep the half-space in the normal direction after joint movement and explosion."
+                      },
+                      "explode": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 10,
+                        "description": "Radial offset as a multiple of distance to the assembly center."
+                      },
+                      "labels": {
+                        "type": "boolean",
+                        "description": "Number visible parts and include an ID legend."
+                      },
+                      "quality": {
+                        "enum": [
+                          "fast",
+                          "detail"
+                        ],
+                        "description": "Fast simplified or detailed display. Does not change workspace quality."
+                      },
+                      "values": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 256,
+                        "items": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "properties": {
+                            "jointId": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "value": {
+                              "type": "number",
+                              "minimum": -100000,
+                              "maximum": 100000
+                            }
+                          },
+                          "required": [
+                            "jointId",
+                            "value"
+                          ]
+                        }
+                      }
+                    }
                   }
                 },
                 "required": [],
@@ -2898,9 +3050,25 @@
                   "previewId": [
                     "revision"
                   ],
-                  "revision": [
-                    "previewId"
+                  "inspection": [
+                    "revision"
                   ]
+                },
+                "dependentSchemas": {
+                  "revision": {
+                    "anyOf": [
+                      {
+                        "required": [
+                          "previewId"
+                        ]
+                      },
+                      {
+                        "required": [
+                          "inspection"
+                        ]
+                      }
+                    ]
+                  }
                 }
               }
             }
@@ -4860,6 +5028,679 @@
                               }
                             }
                           ]
+                        },
+                        {
+                          "type": "object",
+                          "required": [
+                            "op",
+                            "type",
+                            "as"
+                          ],
+                          "properties": {
+                            "op": {
+                              "const": "machine"
+                            },
+                            "as": {
+                              "type": "string",
+                              "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,39}$"
+                            },
+                            "parentId": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200,
+                              "description": "Optionaler Träger als Wurzel-ID oder $Alias. Die Basis wird in Weltkoordinaten starr daran angebunden."
+                            },
+                            "axis": {
+                              "enum": [
+                                "Z",
+                                "X",
+                                "Y"
+                              ],
+                              "default": "Z"
+                            },
+                            "pos": {
+                              "type": "array",
+                              "minItems": 3,
+                              "maxItems": 3,
+                              "items": {
+                                "type": "number",
+                                "minimum": -100000,
+                                "maximum": 100000
+                              }
+                            },
+                            "type": {
+                              "enum": [
+                                "screwDrive",
+                                "bearing",
+                                "shaft",
+                                "linearGuide",
+                                "coupling",
+                                "boltedJoint",
+                                "gearPair",
+                                "driveUnit",
+                                "cable",
+                                "toolHolder"
+                              ]
+                            },
+                            "params": {
+                              "type": "object"
+                            }
+                          },
+                          "additionalProperties": false,
+                          "oneOf": [
+                            {
+                              "properties": {
+                                "type": {
+                                  "const": "screwDrive"
+                                },
+                                "params": {
+                                  "type": "object",
+                                  "properties": {
+                                    "diameter": {
+                                      "type": "number",
+                                      "default": 16,
+                                      "minimum": 6,
+                                      "maximum": 120
+                                    },
+                                    "pitch": {
+                                      "type": "number",
+                                      "default": 4,
+                                      "minimum": 0.5,
+                                      "maximum": 20
+                                    },
+                                    "starts": {
+                                      "type": "integer",
+                                      "default": 1,
+                                      "minimum": 1,
+                                      "maximum": 4
+                                    },
+                                    "length": {
+                                      "type": "number",
+                                      "default": 60,
+                                      "minimum": 12,
+                                      "maximum": 1000
+                                    },
+                                    "nutLength": {
+                                      "type": "number",
+                                      "default": 16,
+                                      "minimum": 3,
+                                      "maximum": 200
+                                    },
+                                    "clearance": {
+                                      "type": "number",
+                                      "default": 0.15,
+                                      "minimum": 0.02,
+                                      "maximum": 1
+                                    },
+                                    "hand": {
+                                      "type": "string",
+                                      "enum": [
+                                        "right",
+                                        "left"
+                                      ],
+                                      "default": "right"
+                                    }
+                                  },
+                                  "additionalProperties": false
+                                }
+                              }
+                            },
+                            {
+                              "properties": {
+                                "type": {
+                                  "const": "bearing"
+                                },
+                                "params": {
+                                  "type": "object",
+                                  "properties": {
+                                    "bore": {
+                                      "type": "number",
+                                      "default": 20,
+                                      "minimum": 3,
+                                      "maximum": 300
+                                    },
+                                    "diameter": {
+                                      "type": "number",
+                                      "default": 44,
+                                      "minimum": 8,
+                                      "maximum": 500
+                                    },
+                                    "width": {
+                                      "type": "number",
+                                      "default": 14,
+                                      "minimum": 4,
+                                      "maximum": 150
+                                    },
+                                    "rollers": {
+                                      "type": "integer",
+                                      "default": 10,
+                                      "minimum": 4,
+                                      "maximum": 36
+                                    }
+                                  },
+                                  "additionalProperties": false
+                                }
+                              }
+                            },
+                            {
+                              "properties": {
+                                "type": {
+                                  "const": "shaft"
+                                },
+                                "params": {
+                                  "type": "object",
+                                  "properties": {
+                                    "diameter": {
+                                      "type": "number",
+                                      "default": 30,
+                                      "minimum": 8,
+                                      "maximum": 300
+                                    },
+                                    "length": {
+                                      "type": "number",
+                                      "default": 120,
+                                      "minimum": 12,
+                                      "maximum": 2000
+                                    },
+                                    "journal": {
+                                      "type": "number",
+                                      "default": 20,
+                                      "minimum": 4,
+                                      "maximum": 280
+                                    },
+                                    "seat": {
+                                      "type": "number",
+                                      "default": 30,
+                                      "minimum": 6,
+                                      "maximum": 500
+                                    },
+                                    "keyWidth": {
+                                      "type": "number",
+                                      "default": 6,
+                                      "minimum": 1,
+                                      "maximum": 50
+                                    },
+                                    "keyDepth": {
+                                      "type": "number",
+                                      "default": 2,
+                                      "minimum": 0.2,
+                                      "maximum": 25
+                                    }
+                                  },
+                                  "additionalProperties": false
+                                }
+                              }
+                            },
+                            {
+                              "properties": {
+                                "type": {
+                                  "const": "linearGuide"
+                                },
+                                "params": {
+                                  "type": "object",
+                                  "properties": {
+                                    "length": {
+                                      "type": "number",
+                                      "default": 180,
+                                      "minimum": 30,
+                                      "maximum": 3000
+                                    },
+                                    "width": {
+                                      "type": "number",
+                                      "default": 20,
+                                      "minimum": 6,
+                                      "maximum": 120
+                                    },
+                                    "carriage": {
+                                      "type": "number",
+                                      "default": 44,
+                                      "minimum": 12,
+                                      "maximum": 350
+                                    },
+                                    "clearance": {
+                                      "type": "number",
+                                      "default": 0.15,
+                                      "minimum": 0.02,
+                                      "maximum": 1
+                                    }
+                                  },
+                                  "additionalProperties": false
+                                }
+                              }
+                            },
+                            {
+                              "properties": {
+                                "type": {
+                                  "const": "coupling"
+                                },
+                                "params": {
+                                  "type": "object",
+                                  "properties": {
+                                    "boreA": {
+                                      "type": "number",
+                                      "default": 12,
+                                      "minimum": 2,
+                                      "maximum": 100
+                                    },
+                                    "boreB": {
+                                      "type": "number",
+                                      "default": 16,
+                                      "minimum": 2,
+                                      "maximum": 100
+                                    },
+                                    "diameter": {
+                                      "type": "number",
+                                      "default": 46,
+                                      "minimum": 12,
+                                      "maximum": 240
+                                    },
+                                    "length": {
+                                      "type": "number",
+                                      "default": 40,
+                                      "minimum": 8,
+                                      "maximum": 250
+                                    }
+                                  },
+                                  "additionalProperties": false
+                                }
+                              }
+                            },
+                            {
+                              "properties": {
+                                "type": {
+                                  "const": "boltedJoint"
+                                },
+                                "params": {
+                                  "type": "object",
+                                  "properties": {
+                                    "diameter": {
+                                      "type": "number",
+                                      "default": 8,
+                                      "minimum": 3,
+                                      "maximum": 48
+                                    },
+                                    "pitch": {
+                                      "type": "number",
+                                      "default": 1.25,
+                                      "minimum": 0.4,
+                                      "maximum": 6
+                                    },
+                                    "grip": {
+                                      "type": "number",
+                                      "default": 12,
+                                      "minimum": 2,
+                                      "maximum": 200
+                                    },
+                                    "clearance": {
+                                      "type": "number",
+                                      "default": 0.15,
+                                      "minimum": 0.02,
+                                      "maximum": 0.8
+                                    }
+                                  },
+                                  "additionalProperties": false
+                                }
+                              }
+                            },
+                            {
+                              "properties": {
+                                "type": {
+                                  "const": "gearPair"
+                                },
+                                "params": {
+                                  "type": "object",
+                                  "properties": {
+                                    "module": {
+                                      "type": "number",
+                                      "default": 2,
+                                      "minimum": 0.5,
+                                      "maximum": 10
+                                    },
+                                    "teethA": {
+                                      "type": "integer",
+                                      "default": 20,
+                                      "minimum": 18,
+                                      "maximum": 120
+                                    },
+                                    "teethB": {
+                                      "type": "integer",
+                                      "default": 36,
+                                      "minimum": 18,
+                                      "maximum": 120
+                                    },
+                                    "boreA": {
+                                      "type": "number",
+                                      "default": 10,
+                                      "minimum": 1,
+                                      "maximum": 200
+                                    },
+                                    "boreB": {
+                                      "type": "number",
+                                      "default": 12,
+                                      "minimum": 1,
+                                      "maximum": 200
+                                    },
+                                    "width": {
+                                      "type": "number",
+                                      "default": 12,
+                                      "minimum": 1,
+                                      "maximum": 130
+                                    },
+                                    "backlash": {
+                                      "type": "number",
+                                      "default": 0.1,
+                                      "minimum": 0,
+                                      "maximum": 2
+                                    }
+                                  },
+                                  "additionalProperties": false
+                                }
+                              }
+                            },
+                            {
+                              "properties": {
+                                "type": {
+                                  "const": "driveUnit"
+                                },
+                                "params": {
+                                  "type": "object",
+                                  "properties": {
+                                    "diameter": {
+                                      "type": "number",
+                                      "default": 60,
+                                      "minimum": 20,
+                                      "maximum": 300
+                                    },
+                                    "length": {
+                                      "type": "number",
+                                      "default": 75,
+                                      "minimum": 12,
+                                      "maximum": 400
+                                    },
+                                    "shaft": {
+                                      "type": "number",
+                                      "default": 12,
+                                      "minimum": 3,
+                                      "maximum": 80
+                                    },
+                                    "extension": {
+                                      "type": "number",
+                                      "default": 28,
+                                      "minimum": 4,
+                                      "maximum": 200
+                                    }
+                                  },
+                                  "additionalProperties": false
+                                }
+                              }
+                            },
+                            {
+                              "properties": {
+                                "type": {
+                                  "const": "cable"
+                                },
+                                "params": {
+                                  "type": "object",
+                                  "properties": {
+                                    "diameter": {
+                                      "type": "number",
+                                      "default": 10,
+                                      "minimum": 4,
+                                      "maximum": 60
+                                    },
+                                    "bore": {
+                                      "type": "number",
+                                      "default": 5,
+                                      "minimum": 1,
+                                      "maximum": 35
+                                    },
+                                    "pitch": {
+                                      "type": "number",
+                                      "default": 16,
+                                      "minimum": 6,
+                                      "maximum": 160
+                                    },
+                                    "links": {
+                                      "type": "integer",
+                                      "default": 5,
+                                      "minimum": 2,
+                                      "maximum": 12
+                                    },
+                                    "bend": {
+                                      "type": "number",
+                                      "default": 12,
+                                      "minimum": -22,
+                                      "maximum": 22
+                                    }
+                                  },
+                                  "additionalProperties": false
+                                }
+                              }
+                            },
+                            {
+                              "properties": {
+                                "type": {
+                                  "const": "toolHolder"
+                                },
+                                "params": {
+                                  "type": "object",
+                                  "properties": {
+                                    "shank": {
+                                      "type": "number",
+                                      "default": 12,
+                                      "minimum": 2,
+                                      "maximum": 40
+                                    },
+                                    "diameter": {
+                                      "type": "number",
+                                      "default": 48,
+                                      "minimum": 12,
+                                      "maximum": 160
+                                    },
+                                    "length": {
+                                      "type": "number",
+                                      "default": 70,
+                                      "minimum": 18,
+                                      "maximum": 300
+                                    },
+                                    "extension": {
+                                      "type": "number",
+                                      "default": 42,
+                                      "minimum": 8,
+                                      "maximum": 200
+                                    },
+                                    "flutes": {
+                                      "type": "integer",
+                                      "default": 3,
+                                      "minimum": 2,
+                                      "maximum": 6
+                                    }
+                                  },
+                                  "additionalProperties": false
+                                }
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "description": "Separate command. Supply start and end world points or leftId and rightId to choose ports. Creates a static native cable at the current pose. Use route_cable to inspect first.",
+                          "additionalProperties": false,
+                          "required": [
+                            "op",
+                            "as"
+                          ],
+                          "properties": {
+                            "op": {
+                              "const": "routeCable"
+                            },
+                            "as": {
+                              "type": "string",
+                              "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,47}$"
+                            },
+                            "start": {
+                              "type": "array",
+                              "minItems": 3,
+                              "maxItems": 3,
+                              "items": {
+                                "type": "number",
+                                "minimum": -100000,
+                                "maximum": 100000
+                              }
+                            },
+                            "end": {
+                              "type": "array",
+                              "minItems": 3,
+                              "maxItems": 3,
+                              "items": {
+                                "type": "number",
+                                "minimum": -100000,
+                                "maximum": 100000
+                              }
+                            },
+                            "leftId": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "rightId": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "diameter": {
+                              "type": "number",
+                              "minimum": 0.1,
+                              "maximum": 250
+                            },
+                            "bendRadius": {
+                              "type": "number",
+                              "minimum": 0.1,
+                              "maximum": 3000
+                            },
+                            "clearance": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 1000
+                            },
+                            "color": {
+                              "type": "string",
+                              "pattern": "^#[0-9a-fA-F]{6}$"
+                            }
+                          }
+                        },
+                        {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "op",
+                            "action",
+                            "leftId",
+                            "rightId"
+                          ],
+                          "properties": {
+                            "op": {
+                              "const": "followCable"
+                            },
+                            "action": {
+                              "const": "add"
+                            },
+                            "id": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "name": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "leftId": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "rightId": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "start": {
+                              "type": "array",
+                              "minItems": 3,
+                              "maxItems": 3,
+                              "items": {
+                                "type": "number"
+                              }
+                            },
+                            "end": {
+                              "type": "array",
+                              "minItems": 3,
+                              "maxItems": 3,
+                              "items": {
+                                "type": "number"
+                              }
+                            },
+                            "direction": {
+                              "type": "array",
+                              "minItems": 3,
+                              "maxItems": 3,
+                              "items": {
+                                "type": "number"
+                              }
+                            },
+                            "diameter": {
+                              "type": "number",
+                              "minimum": 0.1,
+                              "maximum": 250
+                            },
+                            "bendRadius": {
+                              "type": "number",
+                              "minimum": 0.1,
+                              "maximum": 3000
+                            },
+                            "clearance": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 1000
+                            },
+                            "reserve": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 100000
+                            },
+                            "length": {
+                              "type": "number",
+                              "minimum": 0.01,
+                              "maximum": 100000
+                            },
+                            "color": {
+                              "type": "string",
+                              "pattern": "^#[0-9a-fA-F]{6}$"
+                            }
+                          }
+                        },
+                        {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "op",
+                            "action",
+                            "id"
+                          ],
+                          "properties": {
+                            "op": {
+                              "const": "followCable"
+                            },
+                            "action": {
+                              "const": "remove"
+                            },
+                            "id": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            }
+                          }
                         },
                         {
                           "type": "object",
@@ -36456,6 +37297,12 @@
                         }
                       ]
                     }
+                  },
+                  "patchPreviewId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "description": "Continue a completed geometry preview at the same confirmed revision. Prior aliases and checks are retained. Apply only the final preview."
                   },
                   "intermediateDisplay": {
                     "enum": [

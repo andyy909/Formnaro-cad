@@ -141,8 +141,15 @@ export function inspectStlExportMesh(mesh) {
 }
 
 export function stlMeshWarning(partName, mesh) {
-  const { openEdges, nonManifoldEdges, degenerateTriangles, invertedClosedComponents, openComponents } =
-    inspectStlExportMesh(mesh);
+  // Keep the memory bound of the selection topology without blocking a valid export.
+  let diagnosis;
+  try {
+    diagnosis = inspectStlExportMesh(mesh);
+  } catch (error) {
+    if (error.code !== 'MESH_SELECTION_LIMIT') throw error;
+    return { partName, code: 'STL_DIAGNOSIS_LIMIT' };
+  }
+  const { openEdges, nonManifoldEdges, degenerateTriangles, invertedClosedComponents, openComponents } = diagnosis;
   const count = openEdges + nonManifoldEdges + degenerateTriangles + invertedClosedComponents + openComponents;
   return count ? { partName, code: 'STL_MESH_DIAGNOSIS', count } : null;
 }

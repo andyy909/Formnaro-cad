@@ -45,6 +45,7 @@ import { cadProjectSnapshot, cadProjectRevision, isCadProjectReadView, validateA
 import {
   cadIdentity,
   cadPoint,
+  cadVertexBounds,
   multiplyCadMatrices,
   inverseCadMatrix,
   cadFrameSources,
@@ -170,15 +171,7 @@ export function createCadCommandRouter({
     if (hasGeometryRefs(node))
       return catalogueBounds(node.kind === 'cad' ? node.stats.bounds : node.mesh.bounds, matrix);
     if (node.kind !== 'cad') {
-      const min = [Infinity, Infinity, Infinity],
-        max = [-Infinity, -Infinity, -Infinity];
-      for (let i = 0; i < node.mesh.verts.length; i += 3) {
-        const point = cadPoint(matrix, node.mesh.verts.slice(i, i + 3));
-        for (let k = 0; k < 3; k++) {
-          min[k] = Math.min(min[k], point[k]);
-          max[k] = Math.max(max[k], point[k]);
-        }
-      }
+      const { min, max } = cadVertexBounds(matrix, node.mesh.verts);
       return {
         min,
         max,
@@ -208,6 +201,11 @@ export function createCadCommandRouter({
     if (typeof target === 'string' && target.startsWith('$')) target = aliases[target.slice(1)];
     if (typeof target === 'string') target = { rootId: target, path: [] };
     fields(target, ['rootId', 'path']);
+    if (typeof target.rootId === 'string' && target.rootId.startsWith('$') && Array.isArray(target.path)) {
+      const source = aliases[target.rootId.slice(1)];
+      if (typeof source === 'string') target = { rootId: source, path: target.path };
+      else if (Array.isArray(source?.path)) target = { rootId: source.rootId, path: [...source.path, ...target.path] };
+    }
     if (typeof target.rootId !== 'string' || !Array.isArray(target.path) || target.path.length > 12)
       fail('UNKNOWN_CAD_OBJECT', 'Eindeutige Objektkennung und Quellenpfad erforderlich.');
     const root = project.nodes.find((node) => node.id === target.rootId);
@@ -380,8 +378,8 @@ export function createCadCommandRouter({
     fields(operation, ['kind', 'commands', 'initialAliases']);
     if (!Array.isArray(operation.commands) || !operation.commands.length || operation.commands.length > 200)
       fail('INVALID_COMMAND', '1–200 CAD-Befehle erforderlich.');
-    // The controller supplies aliases only between native segments of one
-    // mixed transaction. This field is absent from every public request schema.
+    // Internal aliases come from a prior preview or a mixed transaction segment.
+    // They are never accepted as a field of an external preview request.
     const seeds = operation.initialAliases ?? {};
     if (!seeds || Object.getPrototypeOf(seeds) !== Object.prototype || Object.keys(seeds).length > 400)
       fail('INVALID_ALIAS', 'Ungültige interne Befehlsaliase.');

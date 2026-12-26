@@ -64,7 +64,7 @@ class Client:
                                      headers={'Authorization': 'Bearer ' + token,
                                               'Content-Type': 'application/json'})
         try:
-            with self.opener.open(req, timeout=650 if method in ('preview', 'analysis', 'export', 'save', 'orca') else 60) as response:
+            with self.opener.open(req, timeout=650 if method in ('preview', 'analysis', 'export', 'save', 'orca', 'screenshot') else 60) as response:
                 raw = response.read(MAX_BYTES + 1)
         except urllib.error.HTTPError as e:
             try:
@@ -134,6 +134,12 @@ def object_schema(properties=None, required=()):
     return {'type': 'object', 'additionalProperties': False, 'properties': properties or {}, 'required': list(required)}
 
 
+MECHANICS = ('find_contacts', 'find_interferences', 'find_unconnected', 'measure_clearance',
+             'trace_drive', 'simulate_motion', 'performance_estimate', 'inspect_assembly', 'check_fit', 'route_cable',
+             'check_load', 'check_tolerances', 'follow_cable')
+INSPECTION = ('inspect_part', 'inspect_section')
+
+
 def tool_definitions(client):
     context = client.request('context', {'profile': 'compact'}) if getattr(client, 'profile', 'full') == 'compact' else client.request('context')
     empty = object_schema()
@@ -181,6 +187,24 @@ def tool_definitions(client):
         ('preview_result', 'previewResultSchema', 'Read the completed preview or current job state. Never applies changes.', True)):
         if context.get(key) and (name != 'preview_start' or context.get('automationJobs')):
             tools.append({'name': 'offlinecad_' + name, 'description': description, 'inputSchema': context[key], 'annotations': {'readOnlyHint': readonly, 'destructiveHint': False, 'openWorldHint': False}})
+    for key in MECHANICS:
+        description = context.get('mechanicalQueries', {}).get(key)
+        if description:
+            tools.append({'name': 'offlinecad_' + key, 'description': description,
+                          'inputSchema': object_schema({'revision': {'type': 'string'}, 'options': {'type': 'object'}}, ('revision',)),
+                          'annotations': {'readOnlyHint': True, 'openWorldHint': False}})
+    if 'inspection' in context.get('screenshotSchema', {}).get('properties', {}):
+        for key in INSPECTION:
+            tools.append({'name': 'offlinecad_' + key,
+                          'description': 'Isolated offscreen PNG. Supply revision and inspection with ids or focusId. For a section supply inspection.section with point and normal.',
+                          'inputSchema': {**context['screenshotSchema'], 'required': ['revision', 'inspection']},
+                          'annotations': {'readOnlyHint': True, 'openWorldHint': False}})
+    patch_schema = context.get('requestSchema', {})
+    if 'patchPreviewId' in patch_schema.get('properties', {}):
+        tools.append({'name': 'offlinecad_preview_patch',
+                      'description': 'Continue an uncommitted geometry preview. A failed patch keeps its predecessor. Inspect and apply the final preview only.',
+                      'inputSchema': {**patch_schema, 'required': [*patch_schema.get('required', []), 'patchPreviewId']},
+                      'annotations': {'readOnlyHint': False, 'destructiveHint': False, 'openWorldHint': False}})
     return tools
 
 
@@ -246,12 +270,27 @@ def mcp(client):
             elif method == 'tools/call':
                 try:
                     name = params.get('name', '')
-                    if name not in ['offlinecad_' + n for n in ('context', 'scene', 'project', 'screenshot', 'preview', 'analyze', 'discard', 'apply', 'export', 'assembly', 'python', 'ui', 'tool_info', 'save', 'status', 'cancel', 'preview_start', 'preview_result', 'command_info', 'orca')]:
+                    if name not in ['offlinecad_' + n for n in MECHANICS + INSPECTION + ('preview_patch', 'context', 'scene', 'project', 'screenshot', 'preview', 'analyze', 'discard', 'apply', 'export', 'assembly', 'python', 'ui', 'tool_info', 'save', 'status', 'cancel', 'preview_start', 'preview_result', 'command_info', 'orca')]:
                         raise ValueError('Unknown CAD tool.')
                     op = name.removeprefix('offlinecad_')
                     arguments = params.get('arguments', {})
                     if not isinstance(arguments, dict):
                         raise ValueError('Tool arguments must be an object.')
+                    if op in MECHANICS:
+                        if set(arguments) - {'revision', 'options'} or 'revision' not in arguments:
+                            raise ValueError('Provide revision and optional options.')
+                        arguments = {'revision': arguments['revision'], 'reportBudget': 30000,
+                                     'queries': [{'id': 'probe', 'engine': 'app', 'kind': op, 'options': arguments.get('options', {})}]}
+                        op = 'analyze'
+                    elif op in INSPECTION:
+                        inspection = arguments.get('inspection')
+                        if not isinstance(inspection, dict) or (op == 'inspect_section' and not inspection.get('section')):
+                            raise ValueError('Provide inspection options and section for a section view.')
+                        op = 'screenshot'
+                    elif op == 'preview_patch':
+                        if not arguments.get('patchPreviewId'):
+                            raise ValueError('Provide patchPreviewId.')
+                        op = 'preview'
                     if op == 'project' and arguments:
                         raise ValueError('This read tool takes no arguments.')
                     if getattr(client, 'profile', 'full') == 'compact' and op in ('preview', 'preview_start', 'apply'):
@@ -284,7 +323,7 @@ def mcp(client):
                     else:
                         value = client.request(op, apply_arguments(arguments) if op == 'apply' else arguments if op in ('preview', 'discard', 'export', 'assembly', 'save', 'status', 'cancel', 'preview_start', 'preview_result', 'command_info', 'orca') else None)
                     content = [{'type': 'image', 'data': value['dataBase64'], 'mimeType': 'image/png'}] if op == 'screenshot' else [{'type': 'text', 'text': json.dumps(value, ensure_ascii=False)}]
-                    if op == 'screenshot' and value.get('previewId'):
+                    if op == 'screenshot' and (value.get('previewId') or value.get('camera')):
                         content.append({'type': 'text', 'text': json.dumps({k: v for k, v in value.items() if k != 'dataBase64'}, ensure_ascii=False)})
                     result = {'content': content, 'isError': False}
                 except (ValueError, OSError) as e:

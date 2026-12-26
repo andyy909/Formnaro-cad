@@ -3,7 +3,9 @@
 ## Frischer Windows-Klon
 
 Windows x64 mit Git, Node.js aus [.node-version](../.node-version) und CPython
-3.13.3 (als `python` im PATH). Im neuen Klon des gewünschten Stands ausführen.
+3.13.3 (als `python` im PATH). Für einen neuen Paketbau `main` oder den davon
+abgeleiteten Entwicklungszweig verwenden. Der [Quellstart](../README.de.md#entwickeln)
+kommt ohne Paketbau aus. Für ein portables Prüfpaket im frischen Klon ausführen.
 
 ```powershell
 python -m pip install uv==0.12.13 -r scripts/requirements-packaging.txt
@@ -32,8 +34,9 @@ Für diese Ausgabe den Tag `v0.158.3-r1` verwenden. Die Windows-Startkarte lädt
 
 Für die Weboberfläche und die Worker im ausgecheckten Tag `npm ci` und
 `npm run build` ausführen. Die Ausgabe liegt in `dist/`. Die portable
-Windows-Ausgabe nutzt die vorhandene Electron-Laufzeit. Der Standardablauf
-für neue Pakete ist unten beschrieben.
+Windows-Ausgabe nutzt die vorhandene Electron-Laufzeit. Die Skripte
+`setup:converter-runtime` und `package:windows` kamen erst nach diesem Tag
+hinzu. Der [Paketbau auf main](#frischer-windows-klon) verwendet beide.
 
 Die mitgelieferte Konverter-EXE stammt aus dem Konverter-Build 0.157.2-r4.
 Ihr SHA-256-Wert und die 37 Quellprüfsummen stehen im entpackten Paket
@@ -44,9 +47,9 @@ Der Modus `corpus` verwendet zusätzlich den Vergleichskonverter aus
 `FORMNARO_STL_R4_CONVERTER`. Die ältere Standardkonfiguration in
 `converter/provenance.json` beschreibt einen anderen Konverter-Build.
 
-## Vollstaendige Release-Abnahme
+## Vollständige Release-Abnahme
 
-Die Standardbefehle verwenden die Version aus package.json:
+Die Standardbefehle verwenden die Version aus `package.json`.
 
 Die folgenden Befehle dienen der großen Release-/Abschlussabnahme. Sie werden
 gemäß [Prüfstrategie im Ausbauplan](AUSBAUPLAN-AB-0.106.md) nicht automatisch

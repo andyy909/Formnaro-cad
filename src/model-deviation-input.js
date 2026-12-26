@@ -1,4 +1,4 @@
-import { cadPoint } from './cad-affine.js';
+import { cadWorldVertices } from './cad-affine.js';
 import { DEVIATION_LIMITS } from './model-deviation.js';
 // All parts of a root, including CAD face-color display records, are aggregated.
 // Callers must request the whole native BRep surface (colored:false), so internal
@@ -15,7 +15,7 @@ export function deviationWorldSurface(records) {
       (mesh.triangles.length + triangles.length) / 3 > DEVIATION_LIMITS.triangles
     )
       throw Error('Modellvergleich: maximal 200.000 Dreiecke je Oberfläche. CAD-Anzeigequalität gröber wählen.');
-    for (let i = 0; i < raw.length; i += 3) vertices.push(...cadPoint(record.transform, raw.slice(i, i + 3)));
+    cadWorldVertices(record.transform, raw, vertices);
     for (const id of mesh.triangles) triangles.push(base + id);
   }
   if (!triangles.length) throw Error('Eine vollständige Vergleichsoberfläche fehlt.');

@@ -14,6 +14,36 @@ test('rebuilt common module exposes affine, CAD ray, and direct triangulation-fr
   const caps=cadNativeCapabilities(oc);for(const name of ['exactBounds','generalAffine','rayHits','directWriteNoTriangles','displayFaceMapping','doubleExportMesh'])assert.equal(caps[name],true,name);
 });
 
+test('nested compounds distinguish shared topology from loose geometry of every dimension', () => {
+  const body = cylinder(), other = cylinder(), builder = new oc.TopoDS_Builder();
+  try {
+    for (const type of ['TopAbs_SHELL', 'TopAbs_FACE', 'TopAbs_WIRE', 'TopAbs_EDGE', 'TopAbs_VERTEX']) {
+      for (const source of [body, other]) {
+        const explorer = new oc.TopExp_Explorer(source, oc.TopAbs_ShapeEnum[type]);
+        const extra = explorer.Current(), inner = new oc.TopoDS_Compound(), outer = new oc.TopoDS_Compound();
+        try {
+          builder.MakeCompound(inner);
+          builder.Add(inner, extra);
+          builder.MakeCompound(outer);
+          builder.Add(outer, body);
+          builder.Add(outer, inner);
+          if (source === body) assert.equal(validateCadSolid(oc, outer).solids, 1, type);
+          else assert.throws(() => validateCadSolid(oc, outer), /offene oder unzugeordnete/, type);
+        } finally {
+          outer.delete();
+          inner.delete();
+          extra.delete();
+          explorer.delete();
+        }
+      }
+    }
+  } finally {
+    builder.delete();
+    other.delete();
+    body.delete();
+  }
+});
+
 test('unequal scale, mirror, and shear preserve a valid CAD solid and determinant volume',()=>{
   const shape=cylinder(),matrices=[
     [2,0,0,0,0,.5,0,0,0,0,1.25,0,3,-7,2,1],

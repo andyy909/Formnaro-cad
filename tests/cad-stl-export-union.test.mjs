@@ -189,3 +189,20 @@ test('Rückgabe ist ein neues Mesh ohne native Handles, Eingabe bleibt unveränd
   assert.ok(result.vertices.every((value) => Number.isFinite(value)));
   assert.ok(result.triangles.every((index) => Number.isInteger(index)));
 });
+
+test('closed cavity is retained, a floating solid inside it is rejected', () => {
+  const outer = kernel.Manifold.cube(10, true);
+  const inner = kernel.Manifold.cube(6, true);
+  const hollow = outer.subtract(inner);
+  try {
+    const raw = hollow.getMesh();
+    const box = part({ vertices: Array.from(raw.vertProperties), triangles: Array.from(raw.triVerts) });
+    const joined = unionStlExportMeshes(kernel, [box, part(cubeMesh(4.5))]);
+    assert.ok(Math.abs(checkedVolume(joined) - 784.5) < 1e-6);
+    assertUnionFailed(() => unionStlExportMeshes(kernel, [box, part(cubeMesh())]), /getrennt/);
+  } finally {
+    hollow.delete();
+    inner.delete();
+    outer.delete();
+  }
+});

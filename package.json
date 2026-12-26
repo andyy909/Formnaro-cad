@@ -46,7 +46,7 @@
     "test:mesh-remesh": "node --test tests/mesh-remesh.test.mjs tests/mesh-remesh-controller.test.mjs tests/mesh-remesh-ui.test.mjs",
     "test:mesh-partition": "node --test tests/mesh-partition-review.test.mjs tests/mesh-partition-controller.test.mjs tests/mesh-partition-ui.test.mjs",
     "dev": "vite --host 127.0.0.1",
-    "dev:cloud": "vite --host 0.0.0.0 --port 5173 --strictPort",
+    "dev:cloud": "vite --host 127.0.0.1 --port 5173 --strictPort",
     "build": "vite build --base ./ --configLoader runner",
     "start": "electron .",
     "package:windows": "npm run build && node scripts/package-windows.mjs",

@@ -1,6 +1,6 @@
 import { cadBytesDigest, cadGeometryDigest } from './cad-geometry-digest.js';
 import { inspectImportTopology } from './mesh-import-core.js';
-import { cadPoint } from './cad-affine.js';
+import { cadVertexBounds } from './cad-affine.js';
 import { MeshoptSimplifier } from 'three/addons/libs/meshopt_simplifier.module.js';
 import { meshSelectionGeometryDigest } from './mesh-selection-data.js';
 
@@ -186,17 +186,7 @@ export async function reduceLargeMesh(node, options, { signal } = {}) {
     before = inspectImportTopology({ verts, triangles: t }, { signal }),
     state = edgeState(verts, t, signal),
     world = new Float64Array(verts.length),
-    min = [Infinity, Infinity, Infinity],
-    max = [-Infinity, -Infinity, -Infinity];
-  for (let i = 0; i < verts.length; i += 3) {
-    tick(i, signal);
-    const p = cadPoint(node.transform, verts.slice(i, i + 3));
-    world.set(p, i);
-    for (let k = 0; k < 3; k++) {
-      min[k] = Math.min(min[k], p[k]);
-      max[k] = Math.max(max[k], p[k]);
-    }
-  }
+    { min, max } = cadVertexBounds(node.transform, verts, { world, tick: (i) => tick(i, signal) });
   const center = min.map((v, k) => (v + max[k]) / 2),
     positions = new Float32Array(world.length);
   let precision = 0;

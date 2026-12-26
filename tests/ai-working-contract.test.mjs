@@ -188,6 +188,7 @@ test('Normal CAD Responses keeps the complete contract and package reference res
  assert.ok(contract.commandSchema.properties.commands.items.oneOf.length>20);
  assert.ok(contract.requestSchema.properties.commands.items);
  assert.deepEqual(contract.requestSchema,contract.commandSchema,'resolved answer contract is the one command schema');
+ assert.equal(contract.requestSchema.properties.patchPreviewId,undefined,'preview continuation stays out of normal answers');
  assert.equal(contract.requestSchema.properties.responseDetail,undefined,'external response controls stay out of the normal answer contract');
  assert.equal(contract.requestSchema.properties.intermediateDisplay,undefined,'external display controls stay out of the normal answer contract');
  for(const key of ['saveSchema','applySchema','exportSchema','statusSchema','cancelSchema','previewResultSchema','automationJobs','discardSchema','screenshotSchema','endpoints','transactions','commandReference','contextProfileSchema','sceneScopeSchema','commandInfoSchema'])
@@ -195,6 +196,7 @@ test('Normal CAD Responses keeps the complete contract and package reference res
  const external=cadAIContext();
  for(const key of ['saveSchema','applySchema','exportSchema','statusSchema','cancelSchema','previewResultSchema','automationJobs','discardSchema','screenshotSchema','endpoints','transactions','commandReference','contextProfileSchema','sceneScopeSchema','commandInfoSchema'])
   assert.ok(external[key],key+' remains at the external context entry point');
+ assert.equal(external.requestSchema.properties.patchPreviewId.type,'string','external previews can still be continued');
  assert.equal(external.requestSchema.properties.responseDetail.default,'full');
  assert.equal(external.requestSchema.properties.intermediateDisplay.enum.includes('final'),true);
  assert.ok(contract.programTools.freecadPython&&contract.programTools.python);

@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { checkLinks, extractLinks, renderReport, scanDocuments } from '../scripts/check-links.mjs';
+import { checkLinks, extractLinks, renderReport, resolveLink, scanDocuments } from '../scripts/check-links.mjs';
 
 const repoRoot = fileURLToPath(new URL('../', import.meta.url));
 
@@ -170,6 +170,16 @@ test('erfasst die README- und docs-Dateien des Repos ohne Absturz', () => {
     }
   }
   assert.match(renderReport(reports), /\d+ Dokumente geprüft, \d+ kaputte relative Linkziele\./);
+});
+
+test('the documentation index lists each top-level Markdown file exactly once', () => {
+  const index = 'docs/README.md';
+  const documents = scanDocuments(repoRoot).filter((file) => file.startsWith('docs/'));
+  const listed = extractLinks(readFileSync(join(repoRoot, index), 'utf8'))
+    .map(({ target }) => resolveLink(index, target))
+    .filter((file) => documents.includes(file))
+    .sort();
+  assert.deepEqual(listed, documents);
 });
 
 test('CLI checks the project even through a Windows junction or directory symlink', (t) => {

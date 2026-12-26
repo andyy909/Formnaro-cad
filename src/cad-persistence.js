@@ -33,6 +33,7 @@ import {
   DRAWING_BALLOON_PROJECT_VERSION,
   MOTION_CLIP_PROJECT_VERSION,
 } from './cad-project.js';
+import { remapFollowCables } from './cad-follow-cables.js';
 import { validateCadTemplateData, cadTemplateVariables } from './cad-template-data.js';
 import { createCadRecovery, CAD_AUTOSAVE_KEY } from './cad-recovery.js';
 
@@ -60,12 +61,12 @@ function library(value) {
     value.format !== LIBRARY_FORMAT ||
     ![
       5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 35, 36, 37,
-      38, 39, 40, 41, 42,
+      38, 39, 40, 41, 42, 44,
     ].includes(value.version) ||
     !Array.isArray(value.items) ||
     value.items.length > 500
   )
-    throw Error('Nur Teilebibliotheken Version 5, 7 bis 16, 18 bis 32 und 35 bis 42 sind kompatibel.');
+    throw Error('Nur Teilebibliotheken Version 5, 7 bis 16, 18 bis 32 und 35 bis 42 sowie 44 sind kompatibel.');
   const ids = new Set();
   return {
     format: LIBRARY_FORMAT,
@@ -83,6 +84,8 @@ function library(value) {
       if (ids.has(id)) throw Error('Doppelte CAD-Vorlagenkennung.');
       ids.add(id);
       let project = parseCadProject(item.project);
+      if (project.followCables && value.version < 44)
+        throw Error('Mitlaufende Leitungen benötigen Bibliotheksversion 44.');
       if (project.version >= MOTION_CLIP_PROJECT_VERSION && value.version < MOTION_CLIP_PROJECT_VERSION)
         throw Error('Bewegungsclips benötigen Bibliotheksversion 42.');
       if (project.version >= DRAWING_BALLOON_PROJECT_VERSION && value.version < DRAWING_BALLOON_PROJECT_VERSION)
@@ -235,6 +238,7 @@ export function cadTemplateSelection(confirmed, ids) {
       linkedPatterns,
       inspection,
       motionClips,
+      followCables,
       ...selectedProject
     } = confirmed,
     captured = contourLinks?.links.length ? captureCadContourSourceClosure(confirmed, ids) : undefined,
@@ -302,6 +306,8 @@ export function cadTemplateSelection(confirmed, ids) {
     workplane: { ...confirmed.workplane, reference: null },
   };
   const motion = remapCadMotionClips(motionClips, new Map(nodes.map((node) => [node.id, node.id])));
+  const cables = remapFollowCables(followCables, new Map(nodes.map((n) => [n.id, n.id])));
+  if (cables.length) candidate.followCables = cables;
   if (motion.length) candidate.motionClips = { version: 1, scenes: motion };
   if (joints) {
     const selected = remapCadJoints(joints, new Map(nodes.map((n) => [n.id, n.id])));
@@ -491,6 +497,8 @@ export function createCadPersistence({
     let nodeIds;
     const nodes = renumber(verified.nodes, makeId, draft.activeLayerId, draft.activeFolderId, (ids) => (nodeIds = ids));
     draft.nodes.push(...nodes);
+    const cables = remapFollowCables(verified.followCables, nodeIds, makeId);
+    if (cables.length) draft.followCables = [...(draft.followCables ?? []), ...cables];
     const motion = remapCadMotionClips(verified.motionClips, nodeIds);
     if (motion.length) draft.motionClips = { version: 1, scenes: [...(draft.motionClips?.scenes ?? []), ...motion] };
     if (verified.joints) {

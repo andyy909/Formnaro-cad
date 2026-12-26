@@ -2,9 +2,11 @@ import * as THREE from 'three';
 import { cadDisplayGeometry } from './cad-renderer-geometry.js';
 import { cadPermanentlyVisible } from './cad-isolation.js';
 import { projectObjectIsHole } from './project-objects.js';
+import { renderInspection } from './cad-ai-inspection-render.js';
 
 // Isolated offscreen scene: no selection, camera, history or live renderer changes.
-export function renderAIPreviewImages(project, display, { benchmarkThumbnail = false } = {}) {
+export function renderAIPreviewImages(project, display, { benchmarkThumbnail = false, inspection } = {}) {
+  if (inspection !== undefined && !benchmarkThumbnail) return renderInspection(project, display, inspection);
   const bytes = display.meshes.reduce(
     (n, r) => n + ((r.mesh.vertices ?? r.mesh.verts)?.length ?? 0) * 4 + (r.mesh.triangles?.length ?? 0) * 4,
     0,
