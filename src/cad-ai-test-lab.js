@@ -337,7 +337,21 @@ export function mountAITestLab({host,desktop}){
  el('series').onchange=()=>{summary();renderReview();};for(const format of ['json','md','csv'])el('report-'+format).onclick=async()=>{try{const r=await api({action:'labReport',format,seriesId:el('series').value||undefined});status('Bericht gespeichert: '+r.path);}catch(e){status(e.message);}};
  for(const format of ['json','md'])el('export-'+format).onclick=async()=>{try{if(!selected)throw Error('Zuerst einen Versuch auswählen.');const r=await api({action:'export',format,id:selected});status('Protokoll gespeichert: '+r.path);}catch(e){status(e.message);}};
  el('repeat').onclick=async()=>{try{if(!selected)throw Error('Zuerst einen Versuch auswählen.');const r=await api({action:'read',id:selected}),s=r.spec;const p=structuredClone(state.lab.presets[0].plan);Object.assign(p,{name:'Wiederholung · '+taskLabel(s.caseId),caseIds:[s.caseId],variants:[s.variant],efforts:[s.effort],workflow:s.workflow??'agent',stage:s.stage,dataset:s.dataset??'development',scopes:[s.sceneScope??'full'],images:[s.imageMode??(s.startImage?'overview':'none')],monitor:s.monitor??p.monitor,limits:s.limits??p.limits,customContext:s.customContext??''});await runPlan(p);}catch(e){status(e.message);}};
- el('clear').onclick=async()=>{try{render(await api({action:'clear'}));if(desktop.developmentEvidence){await desktop.developmentEvidence({action:'supplement-clear'});supplemental.clear();}selected=null;reset();status('Testaufzeichnungen gelöscht.');}catch(e){status(e.message);}};
+ el('clear').onclick=async()=>{
+  try{
+   render(await api({action:'clear'}));
+   const panel=el('development-results');
+   panel.replaceChildren();
+   panel.hidden=true;
+   if(desktop.developmentEvidence){
+    await desktop.developmentEvidence({action:'supplement-clear'});
+    supplemental.clear();
+   }
+   selected=null;
+   reset();
+   status('Testaufzeichnungen gelöscht.');
+  }catch(e){status(e.message);}
+ };
  el('preflight').onclick=async()=>{try{el('preflight').disabled=true;el('preflight-result').textContent='Lokale native Prüfung läuft …';const r=await api({action:'labPreflight'});el('preflight-result').textContent=JSON.stringify(r,null,2);status(r.passed?'Lokale Prüfer und Vorschau bestanden.':'Lokale Prüfung zeigt Abweichungen.');}catch(e){el('preflight-result').textContent=e.message;status(e.message);}finally{controls();}};
  open.onclick=async e=>{e?.stopPropagation();if(!root.open)root.showModal();try{render(await api({action:'state'}));if(desktop.developmentEvidence&&!developmentController){const report=await desktop.developmentEvidence({action:'recent'});if(report)showDevelopment(report);}await supplemental.refresh();if(!root.querySelector('[data-pane=benchmark]').hidden)void simpleBenchmark.load({refresh:true});}catch(error){status(error.message);}};el('close').onclick=()=>root.close();metrics();
  if(new URLSearchParams(location.search).has('diagnosticHost'))setTimeout(()=>open.onclick(),1800);

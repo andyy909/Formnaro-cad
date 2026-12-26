@@ -1,7 +1,7 @@
 {
   "id": "formnaro-practice-advanced",
   "label": "Aufbaubenchmark",
-  "version": "2.0.33",
+  "version": "2.0.34",
   "knownDevelopmentTasks": true,
   "limits": {
     "seconds": 600,
@@ -115,7 +115,7 @@
     },
     {
       "path": "backend/ai-diagnostics.cjs",
-      "sha256": "bd30882274887de2a7381aeeff2572c6623aadb0838984d3cc2c6533f28ade41"
+      "sha256": "71070abed410e7f6af3d2540d93f57582a0f5dfe23e12844c8d87f4ca92ec00d"
     },
     {
       "path": "backend/ai-practice-focus-guard.cjs",
@@ -206,5 +206,5 @@
     "negativeNative": 24,
     "providerRequests": 0
   },
-  "revisionReason": "Expose mechanical inspection queries. Tasks, limits and scoring are unchanged."
+  "revisionReason": "Remove development check reports when clearing their diagnostic runs."
 }

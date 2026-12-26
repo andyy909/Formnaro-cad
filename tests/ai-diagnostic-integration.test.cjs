@@ -178,7 +178,11 @@ test('Full practice asks for bounded format corrections before any visible repla
 });
 test('Clear removes scoped images and cumulative reports and refreshes accounting state',async t=>{
  const events=[],h=harness(t,async()=>reply({status:'completed',message:'done'}),e=>events.push(e));await h.runner.start(spec);await h.runner.exportAll('md');await h.runner.exportAll('json');fs.writeFileSync(path.join(h.directory,'fixture-assembly-selection-image.json'),'{}');
- h.runner.clear();assert.equal(h.runner.state().records.length,0);assert.ok(!fs.readdirSync(h.directory).some(n=>/Gesamtbericht|fixture-/.test(n)));assert.equal(events.at(-1).state.records.length,0);
+ const reports=require('../backend/ai-lab-development-evidence.cjs').createDevelopmentEvidence(h.directory,()=> 'test');
+ const runId=h.runner.state().records[0].id;
+ reports.save({id:require('node:crypto').randomUUID(),setup:{modeler:{model:'fixture'}},phases:[{outcomes:[{runId,status:'passed'}]}]});
+ assert.ok(reports.recent());
+ h.runner.clear();assert.equal(reports.recent(),null);assert.equal(h.runner.state().records.length,0);assert.ok(!fs.readdirSync(h.directory).some(n=>/Gesamtbericht|fixture-/.test(n)));assert.equal(events.at(-1).state.records.length,0);
 });
 
 test('An empty sketch selection reaches the model without scoped-scene preparation failure',async t=>{let requested=0;const h=harness(t,async()=>{requested++;return reply({status:'completed',message:'ready'});});await h.runner.start({...spec,caseId:'sketch',sceneScope:'selection'});assert.equal(requested,1);assert.ok(!h.calls.some(c=>c.method==='providerScene'));assert.equal(h.calls.find(c=>c.method==='frame').args.scope,'full');});
