@@ -1,0 +1,95 @@
+export const tr = (d, e) => (document.documentElement.lang.startsWith('en') ? e : d);
+const seq = (a, b) => Array.from({ length: b - a + 1 }, (_, k) => a + k);
+export const views = [
+  [
+    tr('Portalfräse', 'Gantry mill'),
+    'ATLAS-5',
+    tr(
+      'Ziehe am Regler oder starte die gewählte Achse. Mit S drehst du die Spindel. Schalte das Spindelgehäuse durchsichtig, um den Rotor zu sehen.',
+      'Drag a slider or start the selected axis. S spins the spindle. Make the spindle housing transparent to watch the rotor turn.',
+    ),
+    'X Y Z A C S',
+    [32, 0, 320],
+    [0.76, -1.7, 0.84],
+    946,
+    974,
+  ],
+  [
+    tr('Motorspindel', 'Motor spindle'),
+    tr('S · Längsschnitt', 'S · Cutaway'),
+    tr(
+      'Durch das Fenster im Stator siehst du die Rotorwelle. Unten führen zwei Reihen mit insgesamt 28 Kugeln die Spindel, oben laufen die Rollen des Loslagers.',
+      'The stator cutaway reveals the rotor shaft. Two rows of 28 balls in total guide the spindle below, with a floating roller bearing above.',
+    ),
+    'S',
+    [-35, -112, 451],
+    [0.5, -1, 0.18],
+    201,
+    132,
+    [450, 451, 452, 469, 470, 471],
+  ],
+  [
+    tr('Rundtischmotor', 'Table motor'),
+    tr('C · Direktantrieb', 'C · Direct drive'),
+    tr(
+      'Die 24 Wicklungspakete stehen fest. Der geöffnete Glockenrotor dreht sich mit den Magneten um den Stator.',
+      'The 24 winding packs stay fixed. The open bell rotor carries the magnets around the stator.',
+    ),
+    'C',
+    [0, -53, 205],
+    [0.42, -0.75, 1.3],
+    218,
+    209,
+    [447, 448, 449],
+  ],
+  [
+    tr('Schwenkgetriebe', 'Tilt gears'),
+    tr('A · 48 und 20 Zähne', 'A · 48 and 20 teeth'),
+    tr(
+      'Das kleine Ritzel dreht sich 2,4-mal so weit wie das große Abtriebsrad. Vorne siehst du die Sicherung der Wellen.',
+      'The small pinion turns through 2.4 times the angle of the large gear. The shaft retainers face the camera.',
+    ),
+    'A',
+    [207, -36, 215],
+    [1, -0.38, 0.35],
+    160,
+    201,
+    [58, 63, 64, 66, 458, 459, 460, 461, 462],
+  ],
+  [
+    tr('Vorschubantrieb', 'Feed drive'),
+    tr('X · Spindel und Mutter', 'X · Screw and nut'),
+    tr(
+      'Eine Umdrehung der Spindel bewegt die Mutter um 8 mm. Beobachte, wie der Schlitten auf den beiden Profilschienen verfährt.',
+      'Each turn of the screw moves the nut by 8 mm. Watch the carriage slide along the two guide rails.',
+    ),
+    'X',
+    [24, 30, 490],
+    [0.4, 1, 0.44],
+    332,
+    804,
+    [...seq(21, 27), 41, 42, 43, 50, ...seq(381, 396), 435, 463, 464],
+  ],
+  [
+    tr('Festlager', 'Fixed bearing'),
+    tr('X · Zwei Kugelreihen', 'X · Two ball rows'),
+    tr(
+      'Der Außenring ist ausgeblendet. So siehst du die 20 Kugeln im Käfig und die beiden Laufbahnen am Innenring.',
+      'The outer ring is hidden to reveal the 20 balls in their cage and two raceways on the inner ring.',
+    ),
+    'X',
+    [214, 26, 487],
+    [0.85, -1, 0.62],
+    31,
+    35,
+    [388, 389, 463],
+  ],
+];
+export const names = {
+  X: tr('Querfahrt', 'Cross travel'),
+  Y: tr('Tischvorschub', 'Table feed'),
+  Z: tr('Zustellung', 'Plunge'),
+  A: tr('Schwenkwiege', 'Cradle'),
+  C: tr('Rundtisch', 'Rotary table'),
+  S: tr('Spindel', 'Spindle'),
+};
