@@ -189,6 +189,7 @@ Some detailed reference material is available in German.
 
 - Open an independent copy of the ATLAS-5 mill, ATLAS T6 lathe, ATLAS R6 robot or workbench vise.
 - Press **Play** to run the R6 motion sequence in the CAD model offline. Choose full speed, slow motion or just the floor pickup.
+- Create [mechanical assemblies](docs/MECHANISCHE-BAUTEILE.md) and [check motion, fits and loads](docs/MECHANIK-PRUEFEN.md). Moving cables require project format 44. Keep a copy of older projects.
 - All three AI lab benchmark suites can run again. The Fit command takes the current selection into account.
 - Sketch selection recognizes clicks close to a contour. Alignment checks the solved dimensions.
 - Rectangle selection and large assembly updates reuse previously computed data.
@@ -200,8 +201,6 @@ Some detailed reference material is available in German.
 <!-- formnaro-development-status:end -->
 
 ## Development
-
-**The development branch** adds [mechanical assemblies](docs/MECHANISCHE-BAUTEILE.md) and [motion, fit and load checks](docs/MECHANIK-PRUEFEN.md). These tools are not in the Windows release linked above. Projects with moving cables require project format 44. Use a copy when testing.
 
 Start new work on `main`. The release tag above identifies the source of the published build. See [Contributing](CONTRIBUTING.md) for tests and pull requests.
 

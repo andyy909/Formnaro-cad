@@ -187,6 +187,7 @@ Die [Spracheingabe im KI-Chat](docs/SPRACHEINGABE.md) nutzt Windows-Diktat oder 
 
 - Öffne die Fräse ATLAS-5, die Drehbank ATLAS T6, den Roboterarm ATLAS R6 oder den Schraubstock auf der Werkbank als eigene Kopie.
 - Mit **Play** bewegst du den R6 direkt im CAD-Modell. Wähle den ganzen Ablauf, die Zeitlupe oder den Bodengriff. Die Bewegung läuft offline. [Eigene Bewegungsfolgen](docs/BEWEGUNGSFOLGEN.md)
+- Erstelle [mechanische Baugruppen](docs/MECHANISCHE-BAUTEILE.md) und [prüfe Bewegungen, Passungen und Lasten](docs/MECHANIK-PRUEFEN.md). Projekte mit mitlaufenden Leitungen benötigen Projektformat 44. Bewahre eine Kopie älterer Projekte auf.
 - Die drei Vergleichstests im KI-Labor lassen sich wieder starten. „Einpassen“ berücksichtigt die aktuelle Auswahl.
 - Skizzenkonturen reagieren auch nahe am Rand auf den Mauszeiger. Beim Ausrichten prüft Formnaro die gelösten Maße.
 - Die Rechteckauswahl und die Aktualisierung großer Baugruppen verwenden bereits berechnete Daten weiter.
@@ -198,8 +199,6 @@ Die [Spracheingabe im KI-Chat](docs/SPRACHEINGABE.md) nutzt Windows-Diktat oder 
 <!-- formnaro-development-status:end -->
 
 ## Entwickeln
-
-**Im Entwicklungszweig** lassen sich [mechanische Baugruppen](docs/MECHANISCHE-BAUTEILE.md) erzeugen und [Bewegungen, Passungen und Lasten prüfen](docs/MECHANIK-PRUEFEN.md). Diese Werkzeuge sind noch nicht in der oben verlinkten Windows-Ausgabe enthalten. Projekte mit mitlaufenden Leitungen benötigen Projektformat 44. Für Tests eine Kopie verwenden.
 
 Für neue Änderungen mit `main` beginnen. Der Release-Tag oben enthält den Quellstand der veröffentlichten Ausgabe. Die [Anleitung für Mitwirkende](CONTRIBUTING.md#deutsch) erklärt Tests und Pull Requests.
 

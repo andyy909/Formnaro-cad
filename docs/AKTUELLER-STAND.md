@@ -29,7 +29,7 @@ Keep a copy of older projects before saving. Group solids recalculated when open
 
 [Prüfläufe / Build checks](https://github.com/andyy909/Formnaro-cad/actions/workflows/build.yml) · [Quellstand / Source](https://github.com/andyy909/Formnaro-cad/tree/v0.161.0-r10)
 
-## Quellen für r1 / r1 sources
+## Quellen für r10 / r10 sources
 
 [Formnaro](https://github.com/andyy909/Formnaro-cad/releases/download/v0.161.0-r10/Formnaro-Quellcode-v0.161.0-r10.zip) · [CAD-Kern / CAD kernel](https://github.com/andyy909/Formnaro-cad/releases/download/v0.161.0-r10/Formnaro-CAD-Quellen.zip) · [FreeCAD 1.1.4](https://github.com/andyy909/Formnaro-cad/releases/download/v0.161.0-r10/Formnaro-FreeCAD-Quellen-1.1.4.zip) · [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v0.161.0-r10/SHA256SUMS.txt)
 
