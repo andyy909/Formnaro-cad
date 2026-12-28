@@ -768,7 +768,12 @@ test('Joint IDs and occurrence references survive renames, reordering and limit 
     [(m) => (m.joints[1].limits.min = -100001), /Bewegungsbereich/],
     [
       (m) =>
-        (m.joints = Array.from({ length: 257 }, (_, index) => ({ ...structuredClone(m.joints[2]), id: 'j' + index }))),
+        (m.joints = Array.from({ length: 500 }, (_, index) => ({ ...structuredClone(m.joints[2]), id: 'j' + index }))),
+      /höchstens 499/,
+    ],
+    [
+      (m) =>
+        (m.joints = Array.from({ length: 257 }, (_, index) => ({ ...structuredClone(m.joints[0]), id: 'j' + index }))),
       /höchstens 256/,
     ],
   ];
@@ -2154,4 +2159,11 @@ test('An exchange report counts joints supplied between two registered groups', 
   ]);
   assert.deepEqual(report.groupJoints, [joint]);
   assert.equal(summarizeCadExchangeImportReport(report).joints, 1);
+});
+
+test('Exchange counts fixed and moving records independently and preserves their order', () => {
+  const m = jointManifest();
+  const fixed = m.joints[2];
+  m.joints = Array.from({ length: 259 }, (_, i) => ({ ...fixed, id: 'fixed' + i })).concat(m.joints.slice(0, 2));
+  assert.deepEqual(validateCadExchangeManifest(m).joints.map(j => j.id), m.joints.map(j => j.id));
 });

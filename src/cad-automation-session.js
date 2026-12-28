@@ -17,7 +17,8 @@ export function createCadAutomationSession({
         method,
         cancelled: false,
         cancellable:
-          ['preview', 'analysis', 'export'].includes(method) || (method === 'screenshot' && !!args?.previewId),
+          ['preview', 'analysis', 'motion', 'export'].includes(method) ||
+          (method === 'screenshot' && !!args?.previewId),
       };
       active = task;
       try {

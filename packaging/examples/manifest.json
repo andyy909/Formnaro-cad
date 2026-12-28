@@ -1,25 +1,56 @@
 {
   "examples": [
     {
-      "file": "atlas-5.ocad",
-      "name": "ATLAS-5 \u00b7 Portalfr\u00e4se mit Schwenkrundtisch",
-      "bytes": 8354968,
-      "sha256": "23e4d6c2ba6afe24529c49011615d6a4d770a597e1c5a30002b56e341166d958",
-      "nodes": 144
+      "id": "atlas",
+      "file": "atlas-5.fnpack",
+      "name": "ATLAS-5 · Fräse mit Motorspindel und Vorschublagern",
+      "bytes": 54187593,
+      "sha256": "7720203dfef59916b916a4fe9cb771b72c675e8aaba96e6691453dd721396143",
+      "nodes": 472,
+      "joints": 254,
+      "drives": 3,
+      "gears": 9,
+      "followCables": 3,
+      "blocks": 493
     },
     {
-      "file": "schraeggetriebe-6zu1.ocad",
-      "name": "Schr\u00e4ggetriebe \u00b7 6:1",
-      "bytes": 13848914,
-      "sha256": "0f837d9125550c147ebf90109427cddab03e5bf60e95510ee4bff85c9850de00",
-      "nodes": 10
+      "id": "lathe",
+      "file": "atlas-t6.fnpack",
+      "name": "ATLAS T6 · CNC-Drehbank mit Linearführungen und Sechsfachrevolver",
+      "bytes": 25639643,
+      "sha256": "816ca75cc2a68c48995a517a6b7d85533183e71f261c1ca2709c6974cec2415d",
+      "nodes": 475,
+      "joints": 252,
+      "drives": 3,
+      "gears": 0,
+      "followCables": 0,
+      "blocks": 265
     },
     {
-      "file": "solid-schraubstock.fnpack",
-      "name": "Pr\u00e4zisionsschraubstock",
-      "bytes": 35305453,
-      "sha256": "3e1580430a3a6205dcae7f3847b2e330f2cb9bdf5583d5ec7da52e6eeda0b73f",
-      "nodes": 38
+      "id": "robot",
+      "file": "atlas-r6.fnpack",
+      "name": "ATLAS R6 PRO · Druckzelle mit Roboterarm auf Linearachse",
+      "bytes": 24654695,
+      "sha256": "f0ac59e9d50d69cb5c91608577e19b216337196341d41a80a785e96a1356bc0e",
+      "nodes": 496,
+      "joints": 318,
+      "drives": 2,
+      "gears": 12,
+      "followCables": 6,
+      "blocks": 326
+    },
+    {
+      "id": "vise",
+      "file": "schraubstock-werkbank.fnpack",
+      "name": "Präzisionsschraubstock auf Werkbank",
+      "bytes": 36037678,
+      "sha256": "a0df22270e1aa4d660d5f493f512c4a043f79eb606ae376972432b343ac7abb9",
+      "nodes": 141,
+      "joints": 137,
+      "drives": 1,
+      "gears": 0,
+      "followCables": 0,
+      "blocks": 172
     }
   ]
 }

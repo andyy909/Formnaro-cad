@@ -1,0 +1,38 @@
+#viewport #motion-demo {
+  background:#007e89; color:white; border:1px solid #0098a3; border-radius:8px;
+  padding:10px 18px; margin:0 auto 15px; font-size:14px; font-weight:700;
+}
+#viewport #motion-demo:hover:not(:disabled) { background:#006974 }
+#cad-motion-player {
+  position:absolute; bottom:17px; left:50%; transform:translateX(-50%); z-index:8;
+  display:flex; align-items:center; gap:7px; padding:4px; max-width:96%;
+  border-radius:10px; background:#152637; box-shadow:0 2px 9px #0e223540;
+  color:#e4f2f8; border:1px solid #485d70; overflow:hidden;
+}
+#cad-motion-player[hidden], #viewport:has(#cad-motion-player.playing) #cad-cancel {display:none}
+#cad-motion-player button {font-size:13px;font-weight:650;min-height:32px;white-space:nowrap}
+#cad-motion-player [data-motion-start] {color:white;background:#007e89;border-color:#00a4af;padding:5px 13px}
+#cad-motion-player.playing [data-motion-start] {background:#943e34;border-color:#d97d69}
+#cad-motion-player [data-motion-load] {color:inherit;background:#253c50;border-color:#415c73;font-size:16px;padding:3px 9px}
+#cad-motion-player [data-motion-load]:disabled {display:none}
+#cad-motion-player output {font:600 12px/1.3 system-ui;font-variant-numeric:tabular-nums;white-space:nowrap;padding:0 4px}
+#cad-motion-player.playing::after {content:"";position:absolute;left:0;bottom:0;height:3px;width:var(--played,0%);background:#28e6da}
+
+
+#cad-motion-player [data-motion-inspect] {background:#294758;color:#ebfcff;border-color:#446979}
+#cad-motion-player [data-motion-inspect]:disabled {display:none}
+#motion-inspection[open] {position:fixed;inset:10vh 2vw auto auto;margin:0;width:min(365px,94vw);max-height:80vh;overflow:auto;box-sizing:border-box;padding:14px;display:grid;gap:10px;background:#172a38;color:#eef8ff;border:1px solid #547082;border-radius:12px;box-shadow:0 10px 38px #09151f66;font:13px/1.45 system-ui}
+#motion-inspection::backdrop {background:#00131f12}
+#motion-inspection header {display:flex;align-items:center;justify-content:space-between}
+#motion-inspection strong {font-size:16px}
+#motion-inspection progress,#motion-inspection select {width:100%;accent-color:#00b7af}
+#motion-inspection output {white-space:pre-line}
+#motion-inspection output[data-clear=true] {color:#81ebbd}
+#motion-inspection [data-list] {display:grid;gap:4px;max-height:33vh;overflow:auto;margin-top:8px}
+#motion-inspection button {padding:6px 9px;border-radius:6px;border:1px solid #486275;color:white;background:#243f51;cursor:pointer;font-size:12px}
+#motion-inspection button:hover {background:#305569}
+#motion-inspection button[data-level] {border-left:4px solid #ffc254;text-align:left;white-space:normal;overflow-wrap:anywhere}
+#motion-inspection button[data-level=bad] {border-left-color:#ff5969}
+#motion-inspection small {color:#bdd1dc;font-size:12px}
+#motion-inspection [hidden] {display:none}
+@media(max-width:680px){#cad-motion-player{gap:2px} #cad-motion-player button{font-size:11px}}

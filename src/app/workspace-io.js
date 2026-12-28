@@ -306,15 +306,15 @@ export function createWorkspaceIO({
     if (activeEasyKind()) runtime.workbenchUI.setMode('normal');
     runtime.fileBusy = true;
     try {
-      const pack = example.id === 'vise' ? await window.offlinecadDesktop?.openProject?.({ example: 'vise' }) : null;
-      if (pack?.opened) {
+      if (window.offlinecadDesktop?.openProject) {
+        const pack = await window.offlinecadDesktop.openProject({ example: example.id });
+        if (!pack?.opened || !pack.fnpack) throw Error('Beispielprojekt konnte nicht geladen werden.');
         packFiles.register(pack.fnpack);
-        await openEncoded(pack.project, null, { allowCatalog: true });
+        await openEncoded({ ...pack.project, name: example.name }, null, { allowCatalog: true });
         runtime.preferredProjectFormat = 'fnpack';
       } else {
-        const response = await fetch(example.url);
-        if (!response.ok) throw Error('Beispielprojekt konnte nicht geladen werden.');
-        await openEncoded(await response.text());
+        const { readWebExample } = await import('../cad-web-example.js');
+        await openEncoded({ ...(await readWebExample(example)), name: example.name });
         runtime.preferredProjectFormat = 'ocad';
       }
       runtime.view.fit();

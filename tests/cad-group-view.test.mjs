@@ -114,7 +114,9 @@ test('FNPACK group edits and history restore native-equivalent views with scoped
         meshRootIds,
       );
       assert.deepEqual(phasedView.scene, await controller.describe(proposal.project));
+      const beforeDisplay = requests.length;
       assert.deepEqual(phasedView.meshes, (await controller.display(proposal.project)).meshes);
+      assert.equal(requests.length, beforeDisplay, 'reuse the prepared native result without a second full display');
       assert.equal(controller.apply(proposal).changed, true);
       assert.equal(controller.revision(), phasedView.revision);
     }

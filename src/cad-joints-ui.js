@@ -1,11 +1,21 @@
+import { connectionPorts } from './cad-connection-ports.js';
 import './cad-joints.css';
 import { attachCadDriveUI } from './cad-drive-ui.js';
-import { compileCadJointMotion, cadJointProblems, createCadJoints } from './cad-joints-data.js';
+import { cadJointCounts, compileCadJointMotion, cadJointProblems, createCadJoints } from './cad-joints-data.js';
 import { multiplyCadMatrices } from './cad-affine.js';
 import { mechanicsPanel } from './cad-mechanics-ui.js';
 import { cadMotionClipsPanel } from './cad-motion-clips-ui.js';
 
-export function createCadJointsUI({ controller, view, getSelection, modal, prepare, toast, openReferenceRebind }) {
+export function createCadJointsUI({
+  controller,
+  view,
+  getMotion,
+  getSelection,
+  modal,
+  prepare,
+  toast,
+  openReferenceRebind,
+}) {
   const $ = (id) => document.getElementById(id);
   let state = null;
   function close({ restore = true } = {}) {
@@ -55,6 +65,11 @@ export function createCadJointsUI({ controller, view, getSelection, modal, prepa
       `<div id="joint-panel"><p>Jede verbundene Gruppe hat eine feste Basis. Die Vorschau bewegt nur die Anzeige. Erst „Bewegung übernehmen“ bestätigt einen Undo-Schritt.</p><fieldset><legend>Verbindung anlegen</legend><label>Art<select id="joint-kind"><option value="revolute">Drehgelenk</option><option value="prismatic">Schiebegelenk</option><option value="fixed">Feste Verbindung</option></select></label><label>Name<input id="joint-name" maxlength="200" value="Drehgelenk"></label><label>Elternteil / feste Basis<select id="joint-parent"></select></label><label>Bewegtes Kind<select id="joint-child"></select></label><label>Bezugspunkt in Weltkoordinaten (mm)<span id="joint-origin"></span></label><label>Achsenrichtung in Weltkoordinaten<span id="joint-axis"></span></label><div id="joint-new-limits"><label>Untere Grenze<input id="joint-min" type="number" value="-180"></label><label>Obere Grenze<input id="joint-max" type="number" value="180"></label></div><button id="joint-create">Verbindung anlegen</button></fieldset><fieldset><legend>Geführte Bewegung</legend><p id="joint-bases"></p><div id="joint-motion"></div><button id="joint-reset">Bewegung zurücksetzen</button></fieldset><details id="joint-edit-details"><summary id="joint-edit-toggle">Grenzen und Bezüge bearbeiten</summary><label>Verbindung<select id="joint-edit"></select></label><label>Neue untere Grenze<input id="joint-edit-min" type="number"></label><label>Neue obere Grenze<input id="joint-edit-max" type="number"></label><button id="joint-limits">Grenzen übernehmen</button><p>„Bezug erneuern“ verwendet den oben eingetragenen Welt-Bezugspunkt und die Achse; die aktuelle bestätigte Teilposition bleibt dabei erhalten.</p><button id="joint-rebind">Bezug erneuern</button><button id="joint-remove">Verbindung lösen</button></details><fieldset><legend>Ausdrückliche Kollisionsprüfung</legend><p class="small-note">Nur die gewählte Stellung und die beiden gewählten Teile prüfen. Kein Nachweis für den gesamten Bewegungsweg und keine laufende Physiksimulation.</p><label>Erstes Teil<select id="joint-collision-left"></select></label><label>Zweites Teil<select id="joint-collision-right"></select></label><button id="joint-collision">Kollision jetzt prüfen</button><p id="joint-collision-result" role="status"></p></fieldset><p id="joint-status" role="status"></p><div class="modal-actions"><button id="joint-apply" class="primary" disabled>Bewegung übernehmen</button><button id="joint-cancel">Abbrechen</button></div></div>`,
       { modeless: true },
     );
+    const { fixedTotal, movingTotal } = cadJointCounts(project.joints?.joints);
+    const counts = document.createElement('strong');
+    counts.id = 'joint-counts';
+    counts.textContent = movingTotal + ' bewegliche Gelenke · ' + fixedTotal + ' feste Verbindungen';
+    $('joint-panel').prepend(counts);
     $('modal').classList.add('joint-modal');
     view.setJointPreview([]);
     if (openReferenceRebind) {
@@ -136,6 +151,36 @@ export function createCadJointsUI({ controller, view, getSelection, modal, prepa
     }
     originFromChild();
     $('joint-child').onchange = originFromChild;
+    const portLabel = document.createElement('label');
+    portLabel.textContent = 'Achse aus Bauteil übernehmen';
+    const ports = document.createElement('select');
+    ports.id = 'joint-ports';
+    portLabel.append(ports);
+    $('joint-child').parentElement.after(portLabel);
+    function fillPorts() {
+      ports.replaceChildren(new Option('Manuell', ''));
+      const choices = [];
+      for (const field of ['joint-parent', 'joint-child']) {
+        const input = $(field);
+        for (const port of connectionPorts(project, input.value).filter((p) => p.kind === 'axis')) {
+          ports.add(new Option(input.selectedOptions[0].text + ' · ' + port.name, choices.length));
+          choices.push(port);
+        }
+      }
+      ports.onchange = () => {
+        const port = choices[ports.value];
+        if (!port) return;
+        for (const [k, v] of [
+          ['origin', port.point],
+          ['axis', port.axis],
+        ])
+          $('joint-' + k)
+            .querySelectorAll('input')
+            .forEach((input, i) => (input.value = String(v[i])));
+      };
+    }
+    for (const id of ['joint-parent', 'joint-child']) $(id).addEventListener('change', fillPorts);
+    fillPorts();
     const coordinates = (name) =>
       [...document.querySelectorAll('[data-joint-coordinate=' + name + ']')].map((input) => Number(input.value));
     $('joint-kind').onchange = () => {
@@ -197,6 +242,7 @@ export function createCadJointsUI({ controller, view, getSelection, modal, prepa
       mechanicsPanel({
         controller,
         view,
+        getMotion,
         state: s,
         selected,
         ready,

@@ -87,3 +87,66 @@ test('X Y Z and table can replay separately and together with one coupled set of
  for(const selected of [...tracks.map(t=>[t]),tracks]){let last;const result=await playCadMotion({project:p,revision:'r',currentRevision:()=>'r',view:{setJointPreview:()=>{},clearJointPreview:()=>restored++},tracks:selected,frames:11,wait:async()=>{},onFrame:pose=>last=pose});assert.equal(result.complete,true);for(const t of selected)near(last.values.find(v=>v.jointId===t.jointId).value,t.to);assert.equal(JSON.stringify(p),before);}
  assert.equal(restored,5);
 });
+
+test('motion API evaluates discrete rows, coupled drives and rest poses in one read-only operation',async()=>{
+ const cad=createCadController({initial:mechanism(),createWorker:()=>{throw Error('No geometry worker for motion');}});
+ const api=createCadAutomationAccess({controller:cad});
+ try {
+  const revision=cad.revision(),before=cad.serialize();
+  const request={revision,jointIds:['rotary'],frames:[[360],[0],[-180],[0],[90],[0]],sampleEvery:2,rootIds:['base','extension']};
+  const r=await api.dispatch('motion',request);
+  assert.deepEqual(r.samples.map(row=>row.frame),[1,3,5,6]);
+  assert.equal(r.modelChanged,false);assert.equal(r.frameCount,6);assert.equal(r.played,false);
+  for(const s of r.samples){
+   assert.deepEqual(s.transforms[0],cadIdentity());
+   const m=compileCadJointMotion(cad.readSnapshot());
+   const pose=m.preview([{jointId:'rotary',value:request.frames[s.frame-1][0]}]);
+   assert.deepEqual(s.transforms[1],pose.placements.find(p=>p.rootId==='extension')?.transform??cadIdentity());
+  }
+  assert.equal(cad.serialize(),before);assert.equal(cad.state().undo,0);
+  const large=await api.dispatch('motion',{revision,jointIds:['rotary'],frames:Array.from({length:720},(_,i)=>[i])});
+  assert.equal(large.frameCount,720);assert.deepEqual(large.samples,[]);
+  near(large.finalValues.find(v=>v.jointId==='extension').value,719/90);
+  assert.equal(cad.revision(),revision);
+  const preview=await api.dispatch('preview',{revision,commands:[large.finalCommand],checks:[]});
+  assert.equal(cad.serialize(),before);
+  cad.apply(preview);assert.equal(cad.state().undo,1);cad.undo();assert.equal(cad.serialize(),before);
+ } finally {cad.dispose();}
+});
+
+test('motion rejects mixed input, bad dimensions, stale revisions and unreported invalid intermediate poses',async()=>{
+ const cad=createCadController({initial:mechanism(),createWorker:()=>{throw Error('Unexpected geometry call');}});
+ const api=createCadAutomationAccess({controller:cad});
+ try{
+  const revision=cad.revision(),req={revision,jointIds:['rotary'],frames:[[1]]};
+  for(const patch of [{apply:true},{frames:[]},{jointIds:['rotary','rotary'],frames:[[1,2]]},
+   {frames:[[1,2]]},{frames:[[NaN]]},{frames:[[null]]},{sampleEvery:0},{rootIds:['unknown']},
+   {rootIds:['base','base']},{frames:Array(2001).fill([0])},{fps:0},{fps:1,frames:Array(301).fill([0])},
+   {rootIds:Array.from({length:64},(_,i)=>String(i)),frames:Array(300).fill([0])}]){
+    await assert.rejects(api.dispatch('motion',{...req,...patch}),{code:'MOTION_INVALID'});
+  }
+  await assert.rejects(api.dispatch('motion',{...req,revision:'stale'}),{code:'STALE_REVISION'});
+  await assert.rejects(api.dispatch('motion',{...req,frames:[[0],[5500],[1]],sampleEvery:2}),/Bild 2/);
+  await assert.rejects(api.dispatch('motion',{...req,jointIds:['missing']}),/Bild 1/);
+  assert.equal(cad.revision(),revision);assert.equal(cad.state().undo,0);
+ }finally{cad.dispose();}
+});
+
+test('temporary sequence playback restores the viewport on completion, cancellation or error and releases its owner',async()=>{
+ const cad=createCadController({initial:mechanism(),createWorker:()=>{throw Error('Unexpected geometry call');}});
+ try{
+  const request={revision:cad.revision(),jointIds:['table'],frames:[[2],[0]],fps:120};
+  for(const mode of ['ok','abort','error']){
+   const abort=new AbortController();let shown=0,restored=0;
+   const view={setJointPreview(){shown++;if(mode==='abort')abort.abort();if(mode==='error')throw Error('view failed');},
+    clearJointPreview(options){assert.equal(options.restore,true);restored++;}};
+   const work=cad.motionSequence(request,{view,signal:abort.signal});
+   if(mode==='ok'){
+    await assert.rejects(cad.motionSequence(request,{view}),{code:'BUSY'});
+    assert.equal((await work).played,true);assert.equal(shown,2);
+   }else if(mode==='abort')await assert.rejects(work,{code:'ABORTED'});
+   else await assert.rejects(work,/view failed/);
+   assert.equal(restored,1);assert.equal(cad.state().undo,0);assert.equal(cad.state().busy,false);
+  }
+ }finally{cad.dispose();}
+});

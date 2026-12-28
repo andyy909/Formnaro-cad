@@ -1,6 +1,6 @@
 import { cadInterfaceLocalBounds } from './cad-interface-state.js';
 import { cadPoint, multiplyCadMatrices } from './cad-affine.js';
-import { compileCadJointMotion, cadJointProblems, CAD_JOINT_LIMITS } from './cad-joints-data.js';
+import { compileCadJointMotion, cadJointProblems, cadJointCounts, CAD_JOINT_LIMITS } from './cad-joints-data.js';
 import { flags } from './organization.js';
 import { inspectContinuousMotion } from './cad-continuous-motion.js';
 
@@ -83,6 +83,10 @@ function estimate(project, ids) {
     visit(n);
   }
   const joints = project.joints?.joints.length ?? 0;
+  const { fixedTotal, movingTotal } = cadJointCounts(project.joints?.joints);
+  const treeSlots = CAD_JOINT_LIMITS.tree - joints;
+  const fixedSlots = CAD_JOINT_LIMITS.fixed - fixedTotal;
+  const movingSlots = CAD_JOINT_LIMITS.moving - movingTotal;
   return {
     roots: roots.length,
     sources,
@@ -90,7 +94,8 @@ function estimate(project, ids) {
     duplicateRootsByDigest: roots.length - unmeasured - keys.size,
     withoutDigest: unmeasured,
     joints,
-    jointSlots: CAD_JOINT_LIMITS.joints - joints,
+    fixedTotal, movingTotal, fixedSlots, movingSlots,
+    treeSlots, jointSlots: Math.min(treeSlots, movingSlots),
     baseSlots: CAD_JOINT_LIMITS.bases - (project.joints?.bases.length ?? 0),
     scope:
       'Geometriedaten ohne Cache, Triangulierung und Arbeitsspeicher des Kernels. Gleiche Geometrien sind Kandidaten für Instanzen.',

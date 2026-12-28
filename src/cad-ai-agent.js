@@ -207,6 +207,7 @@ export function createAIAgentChat({
           offlinecad_python: 'Python-Vorschlag prüfen',
           offlinecad_apply: 'Änderungen übernehmen',
           offlinecad_export: 'Modell exportieren',
+          offlinecad_motion: 'Bewegungsfolge auswerten',
           offlinecad_assembly: 'Baugruppenanzeige einstellen',
           offlinecad_ui: 'Bedienhilfe / Übung',
           offlinecad_orca: 'OrcaSlicer · Druck vorbereiten',

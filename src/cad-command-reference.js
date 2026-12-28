@@ -317,6 +317,7 @@ export function compactCadContext(full) {
     'analysisSchema',
     'mechanicalQueries',
     'screenshotSchema',
+    'motionSchema',
     'assemblyDisplaySchema',
     'modelCheckPolicy',
     'commandReference',

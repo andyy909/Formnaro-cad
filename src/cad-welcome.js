@@ -1,15 +1,18 @@
-import atlas from '../packaging/examples/atlas-5.ocad?url';
-import vise from '../packaging/examples/solid-schraubstock.ocad?url';
-import gears from '../packaging/examples/schraeggetriebe-6zu1.ocad?url';
+import atlas from '../packaging/examples/atlas-5.fnpack?url';
+import lathe from '../packaging/examples/atlas-t6.fnpack?url';
+import robot from '../packaging/examples/atlas-r6.fnpack?url';
+import vise from '../packaging/examples/schraubstock-werkbank.fnpack?url';
 import atlasImage from './assets/welcome/atlas.png';
+import latheImage from './assets/welcome/lathe.png';
+import robotImage from './assets/welcome/robot.png';
 import viseImage from './assets/welcome/vise.png';
-import gearsImage from './assets/welcome/gears.png';
 import './cad-welcome.css';
 
 export const welcomeExamples = [
-  { id: 'atlas', name: 'ATLAS-5-Fräse', detail: 'Mit Schwenkrundtisch', url: atlas, image: atlasImage },
-  { id: 'vise', name: 'Schraubstock', detail: 'Präzisionsschraubstock', url: vise, image: viseImage },
-  { id: 'gears', name: 'Schräggetriebe', detail: 'Zwei Stufen · 6:1', url: gears, image: gearsImage },
+  { id: 'atlas', name: 'ATLAS-5-Fräse', detail: 'Motorspindel und Vorschublager', url: atlas, image: atlasImage },
+  { id: 'lathe', name: 'ATLAS T6 · Drehbank', detail: 'Linearführungen und Revolver', url: lathe, image: latheImage },
+  { id: 'robot', name: 'ATLAS R6 PRO', detail: 'Roboterarm auf Linearachse', url: robot, image: robotImage },
+  { id: 'vise', name: 'Präzisionsschraubstock', detail: 'Auf der Werkbank', url: vise, image: viseImage },
 ];
 
 // Deliberately scoped to this window lifetime, never to project contents or disk.
@@ -46,20 +49,22 @@ export function mountCadWelcome({ root, open, safe, t = (v) => v }) {
     image.width = 240;
     image.height = 160;
     const name = document.createElement('strong');
-    name.textContent = example.name;
+    name.textContent = t(example.name);
     const detail = document.createElement('span');
-    detail.textContent = example.detail;
+    detail.textContent = t(example.detail);
     button.append(image, name, detail);
     button.onclick = () =>
       safe(async () => {
         if (loading || !ready) return;
         loading = true;
+        detail.textContent = t('Beispiel wird geladen …');
         list.setAttribute('aria-busy', 'true');
         for (const b of list.children) b.disabled = true;
         try {
           if (await open(example)) dismiss();
         } finally {
           loading = false;
+          detail.textContent = t(example.detail);
           list.removeAttribute('aria-busy');
           for (const b of list.children) b.disabled = !ready;
         }

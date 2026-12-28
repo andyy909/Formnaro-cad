@@ -57,14 +57,14 @@ class Client:
                 or url.username or url.password or url.path or url.query or url.fragment
                 or not isinstance(token, str) or len(token) != 64):
             raise ValueError('Invalid Formnaro connection file.')
-        if method not in ('context', 'scene', 'project', 'screenshot', 'preview', 'analysis', 'discard', 'apply', 'export', 'assembly', 'ui', 'save', 'status', 'cancel', 'preview_start', 'preview_result', 'command_info', 'orca'):
+        if method not in ('context', 'scene', 'project', 'screenshot', 'preview', 'analysis', 'discard', 'apply', 'export', 'motion', 'assembly', 'ui', 'save', 'status', 'cancel', 'preview_start', 'preview_result', 'command_info', 'orca'):
             raise ValueError('Unknown CAD operation.')
         body = json.dumps(args, ensure_ascii=False).encode('utf-8') if args is not None else None
         req = urllib.request.Request(descriptor['url'] + '/v1/' + {'preview_start': 'preview/start', 'preview_result': 'preview/result'}.get(method, method), data=body,
                                      headers={'Authorization': 'Bearer ' + token,
                                               'Content-Type': 'application/json'})
         try:
-            with self.opener.open(req, timeout=650 if method in ('preview', 'analysis', 'export', 'save', 'orca', 'screenshot') else 60) as response:
+            with self.opener.open(req, timeout=650 if method in ('preview', 'analysis', 'motion', 'export', 'save', 'orca', 'screenshot') else 60) as response:
                 raw = response.read(MAX_BYTES + 1)
         except urllib.error.HTTPError as e:
             try:
@@ -173,6 +173,8 @@ def tool_definitions(client):
         tools.append({'name': 'offlinecad_ui', 'description': 'Read Formnaro layout/UI state and local help; show bounded registered menus/views or run isolated practice. No OS input, URLs, file paths or arbitrary selectors. Guide/practice waits locally for actual completion.', 'inputSchema': {'type': 'object', **context['agentUI']['requestSchema']}, 'annotations': {'readOnlyHint': False, 'destructiveHint': False, 'openWorldHint': False}})
     if context.get('orcaSlicerSchema'):
         tools.append({'name': 'offlinecad_orca', 'description': 'Use status for Formnaro’s selected OrcaSlicer profiles. Use slice with the confirmed CAD revision to prepare a local print and report estimated time, filament and layers. Open the result in Formnaro > 3D-Druck. No printer connection.', 'inputSchema': context['orcaSlicerSchema'], 'annotations': {'readOnlyHint': False, 'openWorldHint': False}})
+    if context.get('motionSchema'):
+        tools.append({'name': 'offlinecad_motion', 'description': 'Evaluate rows of joint positions in one revision. Optional fps plays temporarily in the viewport. No model edit or collision test.', 'inputSchema': context['motionSchema'], 'annotations': {'readOnlyHint': False, 'destructiveHint': False, 'openWorldHint': False}})
     if context.get('assemblyDisplaySchema'):
         tools.append({'name': 'offlinecad_assembly', 'description': 'Read or change only the workspace assembly display load set. only/load/all need the current model revision; only/load need root ids. No model edit or Undo. Visibility and exports stay independent. All geometry remains resident in this stage.', 'inputSchema': context['assemblyDisplaySchema'], 'annotations': {'readOnlyHint': False, 'destructiveHint': False, 'openWorldHint': False}})
     if context.get('programTools', {}).get('python'):
@@ -270,7 +272,7 @@ def mcp(client):
             elif method == 'tools/call':
                 try:
                     name = params.get('name', '')
-                    if name not in ['offlinecad_' + n for n in MECHANICS + INSPECTION + ('preview_patch', 'context', 'scene', 'project', 'screenshot', 'preview', 'analyze', 'discard', 'apply', 'export', 'assembly', 'python', 'ui', 'tool_info', 'save', 'status', 'cancel', 'preview_start', 'preview_result', 'command_info', 'orca')]:
+                    if name not in ['offlinecad_' + n for n in MECHANICS + INSPECTION + ('preview_patch', 'context', 'scene', 'project', 'screenshot', 'preview', 'analyze', 'discard', 'apply', 'export', 'motion', 'assembly', 'python', 'ui', 'tool_info', 'save', 'status', 'cancel', 'preview_start', 'preview_result', 'command_info', 'orca')]:
                         raise ValueError('Unknown CAD tool.')
                     op = name.removeprefix('offlinecad_')
                     arguments = params.get('arguments', {})
@@ -321,7 +323,7 @@ def mcp(client):
                             raise ValueError('Python preview needs revision and code.')
                         value = client.request('preview', {'revision': arguments['revision'], 'label': arguments.get('label', 'Python-Modellierung'), 'commands': [{'op': 'python', 'code': arguments['code']}]})
                     else:
-                        value = client.request(op, apply_arguments(arguments) if op == 'apply' else arguments if op in ('preview', 'discard', 'export', 'assembly', 'save', 'status', 'cancel', 'preview_start', 'preview_result', 'command_info', 'orca') else None)
+                        value = client.request(op, apply_arguments(arguments) if op == 'apply' else arguments if op in ('preview', 'discard', 'export', 'motion', 'assembly', 'save', 'status', 'cancel', 'preview_start', 'preview_result', 'command_info', 'orca') else None)
                     content = [{'type': 'image', 'data': value['dataBase64'], 'mimeType': 'image/png'}] if op == 'screenshot' else [{'type': 'text', 'text': json.dumps(value, ensure_ascii=False)}]
                     if op == 'screenshot' and (value.get('previewId') or value.get('camera')):
                         content.append({'type': 'text', 'text': json.dumps({k: v for k, v in value.items() if k != 'dataBase64'}, ensure_ascii=False)})
@@ -354,7 +356,7 @@ def main():
     parser.add_argument('--connection', default=str(default), help='Connection file path shown in Formnaro AI settings')
     parser.add_argument('--profile', choices=['full', 'compact'], default='full', help='Legacy full or new compact discovery profile; validation stays identical')
     parser.add_argument('--mcp', action='store_true', help='Run an MCP stdio server')
-    parser.add_argument('command', nargs='?', choices=['context', 'scene', 'project', 'screenshot', 'preview', 'analysis', 'discard', 'apply', 'export', 'assembly', 'ui', 'save', 'status', 'cancel', 'preview_start', 'preview_result', 'command_info', 'orca'])
+    parser.add_argument('command', nargs='?', choices=['context', 'scene', 'project', 'screenshot', 'preview', 'analysis', 'discard', 'apply', 'export', 'motion', 'assembly', 'ui', 'save', 'status', 'cancel', 'preview_start', 'preview_result', 'command_info', 'orca'])
     parser.add_argument('input', nargs='?', help='JSON request file for preview/apply, or stl/obj for export')
     parser.add_argument('--out', help='Save JSON or decoded screenshot/export bytes to this file')
     args = parser.parse_args()
@@ -365,9 +367,9 @@ def main():
             return
         if not args.command:
             parser.error('Specify a command or --mcp.')
-        if args.command in ('preview', 'analysis', 'discard', 'apply', 'assembly', 'ui', 'save', 'status', 'cancel', 'preview_start', 'preview_result', 'orca'):
+        if args.command in ('preview', 'analysis', 'discard', 'apply', 'motion', 'assembly', 'ui', 'save', 'status', 'cancel', 'preview_start', 'preview_result', 'orca'):
             if not args.input and args.command not in ('assembly', 'ui', 'save', 'status', 'cancel', 'preview_start', 'preview_result', 'command_info', 'orca'):
-                parser.error('preview/analysis/discard/apply requires a JSON file.')
+                parser.error('preview/analysis/motion/discard/apply requires a JSON file.')
             request = json.loads(Path(args.input).read_text(encoding='utf-8-sig')) if args.input else ({} if args.command == 'status' else {'action': 'status' if args.command == 'orca' else 'state'})
             if args.command == 'apply':
                 request = apply_arguments(request)

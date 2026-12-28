@@ -141,7 +141,9 @@ export function createCadRenderer({
   scene.add(pickHighlight);
   const assemblyBoxes = createCadAssemblyBoxes();
   scene.add(assemblyBoxes.group);
+  const motionSurfaces = (id) => (records.get(id) ?? []).map((mesh) => mesh.userData.record);
   const cableView = createFollowCableView({
+    motionSurfaces,
     visible: (node, project) => records.has(node.id) && visible(node, project),
     invalidate,
   });
@@ -709,6 +711,7 @@ export function createCadRenderer({
     clearAlignmentPreview();
     const keep = new Set(prepared.entries.map((e) => e.mesh));
     for (const mesh of [...bodies.children]) if (!keep.has(mesh)) dispose(mesh);
+    cableView.resetSurfaces();
     records.clear();
     displayBytes = prepared.nextBytes;
     lastReuse = 0;
@@ -1912,6 +1915,7 @@ export function createCadRenderer({
   });
   renderer.domElement.addEventListener('pointerup', () => invalidate('gesture-end'));
   let jointHidden = [];
+  let jointClipping;
   const jointView = createCadJointView({
     objectsForRoot: (id) =>
       [...bodies.children, ...edges.children, ...sources.children, ...assemblyBoxes.group.children].filter(
@@ -1921,6 +1925,8 @@ export function createCadRenderer({
       gizmo.detach();
       clear(outlines);
       clear(handles);
+      jointClipping = renderer.localClippingEnabled;
+      renderer.localClippingEnabled = true;
       jointHidden = [
         annotations,
         measurements,
@@ -1935,6 +1941,7 @@ export function createCadRenderer({
     },
     end: () => {
       for (const [group, visible] of jointHidden) group.visible = visible;
+      renderer.localClippingEnabled = jointClipping;
       jointHidden = [];
       cableView.pose(getProject(), []);
       setSelection(getSelection(), getScene());
@@ -1987,6 +1994,7 @@ export function createCadRenderer({
       cableView.pose(getProject(), placements);
     },
     previewFollowCables: (items) => cableView.preview(getProject(), items),
+    motionSurfaces,
     followCableState: cableView.state,
     clearJointPreview: jointView.clear,
     jointPreviewState: jointView.state,

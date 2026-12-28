@@ -58,6 +58,7 @@ export function createCadAutomationAccess({
   printDrawingPdf,
   getAssemblyDisplay = () => null,
   setAssemblyDisplay,
+  motionView,
   onUI,
   onDiscardPreview = () => {},
 } = {}) {
@@ -949,6 +950,9 @@ export function createCadAutomationAccess({
       case 'ui':
         if (!onUI) throw Error('Begrenzte UI-Steuerung ist hier nicht verfügbar.');
         return onUI(args);
+      case 'motion':
+        if (isBusy()) throw Object.assign(Error('Laufende Bearbeitung zuerst abschließen.'), { code: 'BUSY' });
+        return controller.motionSequence(args, { view: motionView });
       case 'assembly':
         return assembly(args);
       case 'context':

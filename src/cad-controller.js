@@ -1,5 +1,6 @@
 import { editFollowCable } from './cad-follow-cable-commands.js';
 import { editInspection, inspectionStatus, inspectionBasis } from './cad-inspection-state.js';
+import { evaluateMotionSequence, validateMotionSequence } from './cad-motion-sequence.js';
 import { checkCadMotionRange } from './cad-motion-range.js';
 import { createCadPreviewPublisher } from './cad-preview-publisher.js';
 import { createCadPreviewRegistry } from './cad-preview-registry.js';
@@ -1166,6 +1167,11 @@ export function createCadController({
       progress({ phase: 'prepare-preview' });
       const groupEdit =
         (context.operation?.kind === 'tool' && ['previewDissolve', 'previewGroup'].includes(context.operation.name)) ||
+        // Native feature evaluation has finished, including dependent sources.
+        // Re-tessellate only roots whose complete inputs or visibility changed.
+        (['featureEdits', 'freecadRerun'].includes(context.operation?.kind) &&
+          !context.replaceProject &&
+          equalCadViewInput(result.project.projectParameters, confirmed.projectParameters)) ||
         context.operation?.kind === 'batch' ||
         (!context.operation && !context.replaceProject);
       const preparedView =
@@ -2065,6 +2071,16 @@ export function createCadController({
       return record ? rememberInspection('jointPose', report) : report;
     });
   }
+  async function motionSequence(input, { view, signal } = {}) {
+    const request = validateMotionSequence(input);
+    return aiTask.motionQuery(request.revision, signal, undefined, (activeSignal) =>
+      evaluateMotionSequence(store.readSnapshot(), request, {
+        currentRevision: store.revision,
+        signal: activeSignal,
+        view,
+      }),
+    );
+  }
   async function checkMotionRange(request, { revision = store.revision(), signal, analysisOwner } = {}) {
     return aiTask.motionQuery(revision, signal, analysisOwner, async (signal, owner) =>
       rememberInspection(
@@ -2287,6 +2303,28 @@ export function createCadController({
     const canonicalDisplay = !Object.hasOwn(options, 'ids'),
       included = validateCadLoadSet(canonicalDisplay ? getDisplayIds(project) : options.ids),
       idsSet = included === null ? null : new Set(included);
+    // A native preview already has a view for its immutable result. Only the
+    // canonical display of the identical project, revision, load set and quality
+    // can reuse it. Explicit queries and measurement jobs keep their own paths.
+    if (canonicalDisplay && reuseTranslations && project !== store.readSnapshot()) {
+      const prepared =
+        candidateViews.get(project) ??
+        [...candidateViews.values()].find(
+          (entry) => entry.view.revision === revision && equalCadViewInput(entry.project, project),
+        );
+      if (
+        prepared?.view.revision === revision &&
+        prepared.quality === JSON.stringify(quality) &&
+        prepared.view.scene?.revision === revision &&
+        sameDisplaySet(project, prepared.view)
+      ) {
+        const meshes = prepared.view.meshes.map(({ mesh, ...record }) => ({
+          ...structuredClone(record),
+          mesh: Object.isFrozen(mesh) ? mesh : structuredClone(mesh),
+        }));
+        return { sequence, revision, current: sequence === displaySequence, meshes };
+      }
+    }
     async function build() {
       let meshes =
         included?.length === 0
@@ -2666,6 +2704,7 @@ export function createCadController({
     previewJoints,
     checkJointCollision,
     checkMotionRange,
+    motionSequence,
     previewPhotos,
     previewFeatureReferences,
     previewPhotoReconstruction,

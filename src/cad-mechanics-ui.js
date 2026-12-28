@@ -1,3 +1,7 @@
+import { routeThroughMotion } from './cad-route-motion.js';
+import { createFollowCable } from './cad-follow-cable.js';
+import { connectionPorts, alignmentCommand } from './cad-connection-ports.js';
+import { inspectFit } from './cad-mechanical-fit.js';
 import { planCableRoute, cableRouteCommands } from './cad-cable-route.js';
 import { machinePartsCatalog, expandMachineParts } from './cad-machine-parts.js';
 import { inspectionPlan } from './cad-ai-inspection-options.js';
@@ -39,7 +43,7 @@ const labels = {
   grip: 'Klemmlänge',
   bolt: 'Bolzen',
 };
-export function mechanicsPanel({ controller, view, state, selected, ready, run, close, reset }) {
+export function mechanicsPanel({ controller, view, getMotion, state, selected, ready, run, close, reset }) {
   const panel = document.createElement('details');
   panel.id = 'joint-mechanics';
   panel.innerHTML = `<summary>Maschinenbau und Prüfung</summary>
@@ -60,7 +64,7 @@ export function mechanicsPanel({ controller, view, state, selected, ready, run, 
  <p class="small-note">Welle und Bohrung oder Gewindepaar in der aktuellen Stellung prüfen. Maße in mm.</p>
  <div class="mechanic-grid" data-fit-fields></div>
  <label class="mechanic-check"><input type="checkbox" data-exact> Zusätzlich Körper messen (kann länger dauern)</label>
- <button data-fit>Passung prüfen</button> <button data-pair>Abstand messen</button> <button data-drive>Antrieb verfolgen</button>
+ <button data-align>Welle und Bohrung zentrieren</button> <button data-fit>Passung prüfen</button> <button data-pair>Abstand messen</button> <button data-drive>Antrieb verfolgen</button>
  </fieldset>
  <fieldset data-page="route" hidden><legend>Leitung verlegen</legend>
  <p class="small-note">Anschlüsse auf den Hüllflächen der beiden Teile suchen. Die eingefügte Leitung bleibt in der berechneten Stellung.</p>
@@ -68,18 +72,20 @@ export function mechanicsPanel({ controller, view, state, selected, ready, run, 
  <button data-route>Verlauf berechnen</button> <button data-cable>CAD-Vorschau</button>
  </fieldset>
  <fieldset data-page="follow" hidden><legend>Mitlaufende Leitung</legend>
- <p class="small-note">Die Anschlüsse bewegen sich mit den Teilen. Rot warnt vor Längen-, Radius- oder Kontaktproblemen. Geprüft werden Hüllboxen in der aktuellen Stellung.</p>
+ <p class="small-note">Die Anschlüsse bewegen sich mit den Teilen. Rot zeigt Grenzverletzungen oder Kontakt am Dreiecksnetz, Gelb einen knappen oder ungeklärten Abstand.</p>
  <div data-existing hidden><label>Gespeicherte Leitungen<select data-leads></select></label>
  <div data-live class="small-note" aria-live="polite"></div>
  <button data-lead-travel>Bis zur Reglerstellung prüfen</button>
- <button data-remove-lead>Entfernen vorbereiten</button></div>
+ <button data-optimize>Bogen für Bewegung suchen</button> <button data-remove-lead>Entfernen vorbereiten</button></div>
  <label>Neue Leitung<input data-lead-name maxlength="120" placeholder="Automatisch benennen"></label>
  <div class="mechanic-grid" data-flex></div>
  <label>Bogenrichtung<select data-dir><option value="">Automatisch</option><option value="0">+X</option><option value="1">−X</option><option value="2">+Y</option><option value="3">−Y</option><option value="4">+Z</option><option value="5">−Z</option></select></label>
+ <label>Startanschluss<select data-pin-left></select></label>
+ <label>Zielanschluss<select data-pin-right></select></label>
  <label class="mechanic-check"><input type="checkbox" data-ports-manual>Anschlüsse in Weltkoordinaten (mm)</label>
  <div class="mechanic-grid" data-coords hidden></div>
  <p class="small-note">Ohne Koordinaten dienen die Hüllflächen als Anschlüsse. Die Leitung ist eine Ansichtshilfe und kein Volumenkörper.</p>
- <button data-add-lead>Leitung anzeigen</button>
+ <button data-add-lead>Leitung anzeigen</button> <button data-plan-lead>Automatisch verlegen und prüfen</button><p class="small-note" data-motion-info></p>
  </fieldset>
  <fieldset data-page="load" hidden><legend>Statische Belastung</legend>
  <p class="small-note">Beispielwerte für Last, Lagerung und Werkstoff bitte anpassen. Die Geometrie stammt aus dem gewählten Teil.</p>
@@ -157,6 +163,7 @@ export function mechanicsPanel({ controller, view, state, selected, ready, run, 
     apply.textContent = 'Einfügen';
     proposal = null;
     apply.disabled = true;
+    if (el('[data-task]').value === 'fit') apply.hidden = true;
     fig.hidden = true;
   }
   state.releaseMechanics = () => {
@@ -304,6 +311,21 @@ export function mechanicsPanel({ controller, view, state, selected, ready, run, 
   const offset = numeric('[data-fit-fields]', 'Achsversatz bis', 0.01, 0, 100000);
   const angle = numeric('[data-fit-fields]', 'Winkel bis (°)', 0.01, 0, 89.99);
   const gap = numeric('[data-fit-fields]', 'Radialspiel ab', 0, 0, 100000);
+  const sequence = getMotion?.();
+  el('[data-motion-info]').textContent = sequence
+    ? 'Prüfung mit ' + sequence.name + ' · ' + sequence.frames.length + ' Stellungen plus Grundstellung.'
+    : 'Nur Grundstellung. Für weitere Stellungen eine Bewegungsfolge im Player laden.';
+  const pins = {};
+  function refreshPins() {
+    for (const side of ['left', 'right']) {
+      const id = pair()[side + 'Id'];
+      const select = el('[data-pin-' + side + ']');
+      const list = connectionPorts(state.project, id, view.motionSurfaces?.(id)).filter((p) => p.kind !== 'axis');
+      pins[side] = () => list[select.value]?.point;
+      select.replaceChildren(new Option('Automatisch', ''));
+      list.forEach((p, i) => select.add(new Option(p.name + ' · ' + p.point.map((x) => +x.toFixed(2)).join(' / '), i)));
+    }
+  }
   const refresh = () => {
     job?.abort();
     invalidate();
@@ -312,7 +334,10 @@ export function mechanicsPanel({ controller, view, state, selected, ready, run, 
     el('[data-ports]').hidden = task.value === 'build' || (task.value === 'inspect' && selected.length > 0);
     el('[data-right]').parentElement.hidden = task.value === 'load';
     apply.hidden = !['build', 'route', 'follow'].includes(task.value);
-    if (task.value === 'follow') state.updateCables?.();
+    if (task.value === 'follow') {
+      refreshPins();
+      state.updateCables?.();
+    }
   };
   state.invalidateMechanics = refresh;
   task.onchange = refresh;
@@ -350,6 +375,7 @@ export function mechanicsPanel({ controller, view, state, selected, ready, run, 
   const manual = el('[data-ports-manual]');
   manual.onchange = () => {
     el('[data-coords]').hidden = !manual.checked;
+    for (const side of ['left', 'right']) el('[data-pin-' + side + ']').disabled = manual.checked;
   };
   const leads = el('[data-leads]');
   for (const d of state.project.followCables ?? []) leads.add(new Option(d.name, d.id));
@@ -369,7 +395,11 @@ export function mechanicsPanel({ controller, view, state, selected, ready, run, 
       .filter(Boolean)
       .join(' ');
   };
-  leads.onchange = state.updateCables;
+  leads.onchange = () => {
+    job?.abort();
+    invalidate();
+    state.updateCables();
+  };
   state.updateCables();
   async function leadPreview(current, request) {
     if (state.moved) throw Error('Bewegung zuerst übernehmen oder zurücksetzen.');
@@ -392,7 +422,7 @@ export function mechanicsPanel({ controller, view, state, selected, ready, run, 
     }
   }
   action('remove-lead', (current) => leadPreview(current, { action: 'remove', id: leads.value }));
-  action('add-lead', (current) => {
+  function flexOptions() {
     const [diameter, bendRadius, clearance, reserve] = cableInputs.map((f) => f());
     const dir = el('[data-dir]').value;
     const xyz = manual.checked ? coords.map((f) => f()) : null;
@@ -400,20 +430,69 @@ export function mechanicsPanel({ controller, view, state, selected, ready, run, 
     const title =
       el('[data-lead-name]').value.trim() ||
       ('Leitung ' + name(ports.leftId) + ' – ' + name(ports.rightId)).slice(0, 200);
-    return leadPreview(current, {
-      action: 'add',
+    return {
       ...ports,
       diameter,
       bendRadius,
       clearance,
       reserve,
       name: title,
-      ...(xyz ? { start: xyz.slice(0, 3), end: xyz.slice(3) } : {}),
+      ...(xyz
+        ? { start: xyz.slice(0, 3), end: xyz.slice(3) }
+        : {
+            ...(pins.left?.() ? { start: pins.left() } : {}),
+            ...(pins.right?.() ? { end: pins.right() } : {}),
+          }),
       ...(dir !== ''
         ? { direction: [0, 1, 2].map((i) => (i === Math.floor(+dir / 2) ? (+dir % 2 ? -1 : 1) : 0)) }
         : {}),
+    };
+  }
+  action('add-lead', (current) => leadPreview(current, { action: 'add', ...flexOptions() }));
+  async function route(current, signal, existing) {
+    if (state.moved) throw Error('Bewegung zuerst zurücksetzen.');
+    invalidate();
+    const definition = existing
+      ? state.project.followCables.find((d) => d.id === leads.value)
+      : createFollowCable(state.project, flexOptions());
+    const plan = await routeThroughMotion(state.project, definition, sequence, view.motionSurfaces, {
+      signal,
+      current,
+      progress: (i, n) => (out.textContent = 'Bogen prüfen · ' + i + ' / ' + n),
     });
-  });
+    current();
+    const { id, direction, startLocal, endLocal, ...rest } = plan.definition;
+    const world = (key, p) => cadPoint(state.project.nodes.find((n) => n.id === key).transform, p);
+    const summary =
+      plan.count +
+      ' Stellungen · kleinste Reserve ' +
+      plan.minReserve.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) +
+      ' mm · ' +
+      plan.alternatives +
+      (plan.alternatives === 1 ? ' geeignete Richtung.' : ' geeignete Richtungen.') +
+      ' Geprüfte Stichproben am Dreiecksnetz.';
+    if (existing && direction.every((v, k) => v === definition.direction[k])) {
+      out.textContent = 'Vorhandener Bogen passt. ' + summary;
+      return;
+    }
+    await leadPreview(
+      current,
+      existing
+        ? { action: 'reroute', id, direction }
+        : {
+            action: 'add',
+            id,
+            direction,
+            ...rest,
+            start: world(rest.leftId, startLocal),
+            end: world(rest.rightId, endLocal),
+          },
+    );
+    apply.textContent = 'Bogen übernehmen';
+    out.textContent = summary;
+  }
+  action('plan-lead', (current, signal) => route(current, signal, false));
+  action('optimize', (current, signal) => route(current, signal, true));
   const loadCase = el('[data-load-case]'),
     support = el('[data-support]');
   loadCase.onchange = () => {
@@ -521,6 +600,32 @@ export function mechanicsPanel({ controller, view, state, selected, ready, run, 
       ...d.problems.map((p) => p.message),
       ...(!d.axes.length ? ['Kein bewegliches Gelenk auf diesem Pfad.'] : []),
     ].join('\n');
+  });
+  action('align', async (current) => {
+    invalidate();
+    if (state.moved) throw Error('Bewegung zuerst zurücksetzen.');
+    const { leftId, rightId } = pair();
+    const command = alignmentCommand(state.project, leftId, rightId);
+    const next = await controller.preview(
+      { kind: 'batch', commands: [command] },
+      { revision: state.revision, label: 'Welle und Bohrung zentrieren' },
+    );
+    try {
+      current();
+      const result = await inspectFit(next.project, { leftId, rightId });
+      current();
+      if (!result.passed) throw Error(result.summary);
+      await picture(next.project, [leftId, rightId], current);
+      current();
+      proposal = next;
+      apply.disabled = false;
+      apply.hidden = false;
+      apply.textContent = 'Ausrichtung übernehmen';
+      out.textContent =
+        result.summary + ' Nur Nennmaße, zweites Teil mittig. Keine Befestigung oder Kollisionsfreigabe.';
+    } finally {
+      if (proposal !== next) controller.discard(next.previewId);
+    }
   });
   action('pair', async (current, signal) => {
     const r = await query('measure_clearance', { ...pair(), values: state.values }, signal);

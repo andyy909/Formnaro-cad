@@ -26,3 +26,29 @@ test('lost references survive storage and can be explicitly removed or cleared w
  const bodies=JSON.stringify(p.nodes);assert.throws(()=>compileCadJointMotion(p),{code:'JOINT_REFERENCE_LOST'});applyCadJointRequest(p,{action:'remove',jointId:'ab'});assert.equal(p.joints.joints.length,1);assert.ok(cadJointProblems(p).length);applyCadJointRequest(p,{action:'remove',jointId:'bc'});assert.deepEqual(cadJointProblems(p),[]);assert.equal(JSON.stringify(p.nodes),bodies);
  const clear=project([node('a'),node('b')]);add(clear,{id:'ab',kind:'fixed',parentId:'a',childId:'b',origin:[0,0,0]});clear.nodes.pop();applyCadJointRequest(clear,{action:'clear'});assert.equal(clear.joints,undefined);assert.equal(clear.nodes.length,1);
 });
+
+test('A mixed ATLAS tree counts all fixed links independently of moving axes, including paged summaries', async () => {
+  const { cadJointsSummary } = await import('../src/cad-joints-automation.js');
+  const { inspectMechanics } = await import('../src/cad-mechanics.js');
+  function assembly(fixed, moving) {
+    const p = project(Array.from({ length: 1 + fixed + moving }, (_, i) => node('b' + i)));
+    p.joints = { version: 1, bases: ['b0'], joints: p.nodes.slice(1).map((child, i) => ({
+      id: 'j' + i, parentId: 'b0', childId: child.id, name: 'Link ' + i,
+      parentFrame: cadIdentity(), childFrame: cadIdentity(), value: 0,
+      ...(i < fixed ? { kind: 'fixed' } : {
+        kind: i % 2 ? 'revolute' : 'prismatic', limits: { min: -10, max: 10 },
+      }),
+    })) };
+    return p;
+  }
+  const p = assembly(259, 27);
+  const page = cadJointsSummary(p, { offset: 270, limit: 3 });
+  assert.equal(page.joints.length, 3);
+  assert.deepEqual([page.total, page.fixedTotal, page.movingTotal], [286, 259, 27]);
+  const estimate = await inspectMechanics(p, 'performance_estimate');
+  assert.deepEqual([estimate.fixedSlots, estimate.movingSlots, estimate.treeSlots], [240, 229, 213]);
+  assert.equal(validateCadJoints(assembly(499, 0).joints).joints.length, 499);
+  assert.equal(validateCadJoints(assembly(243, 256).joints).joints.length, 499);
+  assert.throws(() => validateCadJoints(assembly(1, 257).joints), /256 bewegliche/);
+  assert.throws(() => validateCadJoints(assembly(500, 0).joints), /499 Verbindungen/);
+});

@@ -203,6 +203,54 @@ export function evaluateFollowCable(project, definition, placements = []) {
     evaluate(d, boxes, checkCablePoint(cadPoint(left, d.startLocal)), checkCablePoint(cadPoint(right, d.endLocal))),
   );
 }
+// One compiler per immutable project snapshot. A placement list describes
+// the whole pose relative to that snapshot, not an incremental delta.
+export function compileCableScene(project) {
+  const active = project.nodes.filter((n) => !n.suppressed && !projectObjectIsHole(n));
+  const previous = new Map();
+  return function pose(placements = []) {
+    const moves = new Map(placements.map((m) => [m.rootId, m]));
+    const transforms = new Map(),
+      changed = new Set();
+    let boxes = active.map((node) => {
+      const m = moves.get(node.id);
+      const matrix = m?.transform ?? (m?.delta ? multiplyCadMatrices(m.delta, node.transform) : node.transform);
+      const old = previous.get(node.id);
+      if (old && old.matrix.every((v, i) => v === matrix[i])) {
+        transforms.set(node.id, old.matrix);
+        return old.box;
+      }
+      const box = worldBox(node, matrix),
+        copy = matrix.slice();
+      previous.set(node.id, { matrix: copy, box });
+      transforms.set(node.id, copy);
+      changed.add(node.id);
+      return box;
+    });
+    // Never mutate cached bounds. Growth can change while the carrier stands still.
+    if (placements.some(m => m.absent || Number.isFinite(m.clipTop))) {
+      boxes = boxes.flatMap(box => {
+        const m = moves.get(box.id);
+        if (m?.absent || m?.clipTop < box.lo[2]) return [];
+        if (!Number.isFinite(m?.clipTop)) return [box];
+        const hi = box.hi.slice();
+        hi[2] = Math.min(hi[2], m.clipTop);
+        return [{ ...box, hi }];
+      });
+    }
+    function check(definition) {
+      const d = validateFollowCableDefinition(definition);
+      const left = transforms.get(d.leftId),
+        right = transforms.get(d.rightId);
+      if (!left || !right) endpoints(project, d);
+      return diagnose(
+        d,
+        evaluate(d, boxes, checkCablePoint(cadPoint(left, d.startLocal)), checkCablePoint(cadPoint(right, d.endLocal))),
+      );
+    }
+    return { boxes, transforms, changed, check };
+  };
+}
 function ports(node, point, boxes, pad) {
   if (point !== undefined)
     return [{ point: checkCablePoint(point), local: cadPoint(inverseCadMatrix(node.transform), point) }];

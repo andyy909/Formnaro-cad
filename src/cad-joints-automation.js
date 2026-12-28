@@ -1,4 +1,4 @@
-import { validateCadJoints, createCadJoints, cadJointProblems } from './cad-joints-data.js';
+import { cadJointCounts, validateCadJoints, createCadJoints, cadJointProblems } from './cad-joints-data.js';
 import { driveJointIds } from './cad-drive-couplings.js';
 const id = { type: 'string', minLength: 1, maxLength: 200 },
   number = { type: 'number' },
@@ -143,6 +143,7 @@ export function cadJointsSummary(project, options = {}) {
     drives: structuredClone(data.drives ?? []),
     gears: structuredClone(data.gears ?? []),
     total: data.joints.length,
+    ...cadJointCounts(data.joints),
     offset,
     limit,
     truncated: offset + limit < data.joints.length,

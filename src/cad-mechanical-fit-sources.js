@@ -197,6 +197,10 @@ function features(root, mat) {
     })
     .filter(Boolean);
 }
+export function fitFeatures(node) {
+  return features(node,node.transform);
+}
+
 export function identifyFit(left, right, placements) {
   const [a, b] = [left, right].map((n) => features(n, placements.get(n.id) ?? n.transform));
   const matches = [];

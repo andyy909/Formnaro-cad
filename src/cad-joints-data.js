@@ -8,11 +8,12 @@ import {
 } from './cad-drive-couplings.js';
 import { Matrix4, Vector3 } from 'three';
 import { validateAffineMatrix } from './cad-project.js';
-import { cadIdentity, multiplyCadMatrices, inverseCadMatrix, cadPoint } from './cad-affine.js';
+import { cadIdentity, multiplyCadMatrices, inverseCadMatrix, cadPoint, cadWorldVertices } from './cad-affine.js';
 import { flags } from './organization.js';
 import { validateGearCouplings, createGearCoupling, expandGearMotion, gearAxes } from './cad-gear-couplings.js';
 
-export const CAD_JOINT_LIMITS = Object.freeze({ joints: 256, bases: 500, linear: 100000, angular: 36000 });
+import { CAD_JOINT_LIMITS, cadJointCounts } from './cad-joint-limits.js';
+export { CAD_JOINT_LIMITS, cadJointCounts };
 const fail = (message, code = 'JOINT_INVALID', details = {}) => {
   throw Object.assign(Error('Gelenke: ' + message.replace(/^Gelenke: /, '')), { code, ...details });
 };
@@ -51,11 +52,13 @@ export function validateCadJoints(value) {
   if (
     ![1, 2, 3].includes(value.version) ||
     !Array.isArray(value.bases) ||
-    value.bases.length > 500 ||
+    value.bases.length > CAD_JOINT_LIMITS.bases ||
     !Array.isArray(value.joints) ||
-    value.joints.length > 256
+    value.joints.length > CAD_JOINT_LIMITS.tree
   )
-    fail('Höchstens 500 feste Basen und 256 Gelenke.');
+    fail('Höchstens 500 Basen und 499 Verbindungen im Gelenkbaum von 500 Hauptteilen.');
+  if (cadJointCounts(value.joints).movingTotal > CAD_JOINT_LIMITS.moving)
+    fail('Höchstens 256 bewegliche Gelenke (Dreh- und Schiebegelenke).');
   const bases = value.bases.map(id);
   if (new Set(bases).size !== bases.length) fail('Doppelte feste Basis.');
   const ids = new Set(),
@@ -361,8 +364,15 @@ export function compileCadJointMotion(project, data = project.joints) {
       }
       bounds = { min, max };
     }
-    if (bounds) localBounds.set(rootId, bounds);
+    if (bounds) {
+      const corners = [];
+      for (let i = 0; i < 8; i++)
+        for (let k = 0; k < 3; k++) corners.push(i & (1 << k) ? bounds.max[k] : bounds.min[k]);
+      localBounds.set(rootId, corners);
+    }
   }
+  // Datum frames and the confirmed transforms are constant for this compiled snapshot.
+  const inverses = new Map();
   function preview(changes) {
     if (valid.gears?.length || valid.drives?.length) {
       if (!Array.isArray(changes) || changes.length > 256) fail('Höchstens 256 Bewegungswerte.');
@@ -405,29 +415,27 @@ export function compileCadJointMotion(project, data = project.joints) {
         fail('Das gespeicherte Bezugssystem ist nicht mehr starr. Bezug erneuern.', 'JOINT_FRAME_STALE', {
           jointId: j.id,
         });
+      if (!inverses.has(j.id))
+        inverses.set(j.id, {
+          frame: inverseCadMatrix(j.childFrame),
+          initial: inverseCadMatrix(nodes.get(j.childId).transform),
+        });
+      const inverse = inverses.get(j.id);
       const transform = multiplyCadMatrices(
         multiplyCadMatrices(world, cadJointMotionMatrix(j.kind, next.get(j.id))),
-        inverseCadMatrix(j.childFrame),
+        inverse.frame,
       );
       // Bound the actual placed part, not just its origin. This is a conservative
       // catalog envelope; it never substitutes for an explicitly requested measure.
-      const node = nodes.get(j.childId),
-        bounds = localBounds.get(j.childId);
-      if (bounds)
-        for (let i = 0; i < 8; i++) {
-          const p = cadPoint(
-            transform,
-            [0, 1, 2].map((k) => (i & (1 << k) ? bounds.max[k] : bounds.min[k])),
-          );
-          if (p.some((x) => Math.abs(x) > 100000))
-            fail('Bewegung verlässt den Modellbereich.', 'JOINT_RANGE', { rootId: j.childId });
-        }
+      const corners = localBounds.get(j.childId);
+      if (corners && cadWorldVertices(transform, corners).some((x) => Math.abs(x) > 100000))
+        fail('Bewegung verlässt den Modellbereich.', 'JOINT_RANGE', { rootId: j.childId });
       transforms.set(j.childId, transform);
       affected.add(j.childId);
       placements.push({
         rootId: j.childId,
         transform,
-        delta: multiplyCadMatrices(transform, inverseCadMatrix(node.transform)),
+        delta: multiplyCadMatrices(transform, inverse.initial),
       });
     }
     // Returning a value to its initial position must explicitly restore that

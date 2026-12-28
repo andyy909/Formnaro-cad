@@ -62,13 +62,13 @@ app.whenReady().then(async()=>{
   }
   await restartEmpty();
   await until('!!document.querySelector("[data-recent-project]")');
-  assert.deepEqual(await run('[...document.querySelectorAll("[data-example]")].map(card=>card.dataset.example)'),['atlas','vise','gears']);
+  assert.deepEqual(await run('[...document.querySelectorAll("[data-example]")].map(card=>card.dataset.example)'),['atlas','lathe','robot','vise']);
   assert.deepEqual(await run('[...document.querySelectorAll("[data-recent-project] strong")].map(name=>name.textContent)'),
     [path.basename(projectFile),...recentNames.slice(0,2)]);
   assert(await run('Boolean(document.querySelector("[data-example]").compareDocumentPosition(document.querySelector("[data-recent-project]")) & Node.DOCUMENT_POSITION_FOLLOWING)'));
   assert(await run('!document.querySelector("[data-restore-autosave]").hidden'));
   await screenshot('startseite.png');
-  checks.push('Empty restart offers the three examples and the three latest existing models, with autosave as a separate action');
+  checks.push('Empty restart offers the four examples and the three latest existing models, with autosave as a separate action');
   await click('[data-recent-project]');
   await until('window.__cadTest.activeProjectFile()?.name==="Gehäuse ä.ocad"&&!document.querySelector("#empty-hint:not([hidden])")');
   assert.equal(await run('window.__cadTest.getModel().name'),'Gehäuse ä');

@@ -324,6 +324,7 @@
   {"file":"tests/cad-modeling-integration.test.mjs","referencedBy":["scripts/package-freecad-python.mjs","test:cad-modeling"],"kind":"node","status":"pass","seconds":2.288},
   {"file":"tests/cad-modeling-native.test.mjs","referencedBy":["scripts/package-freecad-python.mjs","test:cad-modeling"],"kind":"node","status":"pass","seconds":1.397},
   {"file":"tests/cad-modeling-reference-native.test.mjs","referencedBy":[],"kind":"node","status":"pass","seconds":0.762},
+  {"file":"tests/cad-motion-tracks.test.mjs","referencedBy":[],"kind":"node","status":"pass"},
   {"file":"tests/cad-move-dimensions.test.mjs","referencedBy":["scripts/legacy/package-group-performance.mjs","scripts/legacy/package-move-dimensions.mjs","scripts/legacy/package-rotation-ring.mjs","scripts/legacy/package-servo-performance.mjs","test:move-dimensions"],"kind":"node","status":"pass","seconds":0.305},
   {"file":"tests/cad-move-performance.test.mjs","referencedBy":["scripts/legacy/package-cad-mini-speed.mjs","scripts/legacy/package-group-performance.mjs","scripts/legacy/package-inspection.mjs","scripts/legacy/package-mesh-sculpt.mjs","scripts/legacy/package-move-dimensions.mjs","scripts/legacy/package-rotation-ring.mjs","scripts/legacy/package-servo-performance.mjs","scripts/legacy/package-step-thickness.mjs","test:cad-move"],"kind":"node","status":"pass","seconds":1.037},
   {"file":"tests/cad-native-memory.test.mjs","referencedBy":[],"kind":"node","status":"pass","seconds":0.307},

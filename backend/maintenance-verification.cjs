@@ -30,21 +30,20 @@ exports.verifyMaintenance=async(win,{directory,dataPath,startupWriteFailed})=>{
  fs.writeFileSync(path.join(directory,'maintenance-system-light.png'),(await win.webContents.capturePage()).toPNG());
  if(process.env.FORMNARO_VERIFY_PORTABLE_EXAMPLES==='1'){
   const base=path.join(path.dirname(process.execPath),'Projekte','Beispiele');
-  const vise=await require('./fnpack.cjs').openFnpack(path.join(base,'solid-schraubstock.fnpack'));
-  try{
-   const {project,blocks}=vise.index;
-   check(project.nodes.length===38&&project.joints.joints.length===34&&project.joints.drives.length===1,'Precision vise assembly and drive');
-   for(const block of blocks)await vise.read(block.sha256);
-   check(blocks.length===119,'All precision vise geometry blocks verified');
-  }finally{await vise.close();}
-  for(const name of ['atlas-5','schraeggetriebe-6zu1']){
-   const file=path.join(base,name+'.ocad'),bytes=fs.readFileSync(file),project=JSON.parse(bytes);
-   await run('window.__cadTest.controller.open('+JSON.stringify(project)+')');await run('window.__cadTest.settled()');
-   check(await run('window.__cadTest.getModel().nodes.length')===project.nodes.length,name+': actual packaged example opens with every root');
-   if(name==='atlas-5')check(await run('window.__cadTest.getModel().joints.gears.length')===1,'ATLAS example retains its saved pinion coupling');
-   await run("window.__cadTest.view.setView('iso');window.__cadTest.view.fit();window.__cadTest.view.renderReady()");
-   fs.writeFileSync(path.join(directory,name+'.png'),(await win.webContents.capturePage()).toPNG());
-   check(fs.readFileSync(file).equals(bytes),name+': example file remains unchanged');
+  for(const [id,name] of Object.entries(require('./projects.cjs').EXAMPLES)){
+   const file=path.join(base,name),bytes=fs.readFileSync(file);
+   const reader=await require('./fnpack.cjs').openFnpack(file);
+   try{
+    const {project,blocks}=reader.index;
+    for(const block of blocks)await reader.read(block.sha256);
+    check(blocks.length>0,name+': all geometry blocks verified');
+    await run(`(async()=>{const t=window.__cadTest,p=await window.offlinecadDesktop.openProject({example:${JSON.stringify(id)}});t.packFiles.register(p.fnpack);await t.controller.open(p.project);await t.settled();})()`);
+    check(await run('window.__cadTest.getModel().nodes.length')===project.nodes.length,name+': packaged example opens with every root');
+    assert.deepEqual(await run('window.__cadTest.getModel().joints'),project.joints);
+    await run("window.__cadTest.view.setView('iso');window.__cadTest.view.fit();window.__cadTest.view.renderReady()");
+    fs.writeFileSync(path.join(directory,id+'.png'),(await win.webContents.capturePage()).toPNG());
+    check(fs.readFileSync(file).equals(bytes),name+': example file remains unchanged');
+   }finally{await reader.close();}
   }
  }
  const original=win.webContents.getURL(),target=new URL(original);target.pathname=target.pathname.replace(/index\.html$/,'blocked-audit-navigation.html');let attempted=false;

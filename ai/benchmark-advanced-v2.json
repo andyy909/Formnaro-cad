@@ -1,7 +1,7 @@
 {
   "id": "formnaro-practice-advanced",
   "label": "Aufbaubenchmark",
-  "version": "2.0.34",
+  "version": "2.0.35",
   "knownDevelopmentTasks": true,
   "limits": {
     "seconds": 600,
@@ -163,7 +163,7 @@
     },
     {
       "path": "backend/desktop-ai.cjs",
-      "sha256": "b9cbf8bff82ab0ff981223a009559c34d457423e0c7dcd8417b2ebe4dfd2e18d"
+      "sha256": "dc8967c2c8c46558e68904811ace32318ab7b9cb595f994d3699050b641b991d"
     },
     {
       "path": "backend/ai-lab-storage.cjs",
@@ -206,5 +206,5 @@
     "negativeNative": 24,
     "providerRequests": 0
   },
-  "revisionReason": "Remove development check reports when clearing their diagnostic runs."
+  "revisionReason": "Expose motion sequences and separate moving joints from rigid assembly connections."
 }

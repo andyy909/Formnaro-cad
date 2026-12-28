@@ -1,10 +1,12 @@
+import { CAD_JOINT_LIMITS } from './cad-joint-limits.js';
+
 const FORMAT = 'formnaro-cad-exchange',
   VERSION = 1,
   MOTION_VERSION = 2,
   UNITS = Object.freeze({ length: 'mm', angle: 'rad' }),
   COORDINATES = Object.freeze({ handedness: 'right', up: '+Z' }),
   MAX_RECORDS = 500,
-  MAX_JOINTS = 256,
+  MAX_JOINTS = CAD_JOINT_LIMITS.moving,
   // The stored motion ranges of the native joint data: 36000° (100 turns) in
   // rad and 100000 mm. A package outside them could not be reconstructed.
   MAX_ANGLE = 200 * Math.PI,
@@ -435,10 +437,16 @@ function readFixedBase(source, endpointIds, joints) {
 // during reconstruction. A joint may not connect an endpoint to itself.
 function readJointRecords(source, endpointIds, labels, limits) {
   const ids = new Set();
-  return Array.from(readEntries(source, 'Gelenke', MAX_JOINTS), (entry, index) => {
+  let fixed = 0, moving = 0;
+  const max = CAD_JOINT_LIMITS.fixed + CAD_JOINT_LIMITS.moving;
+  return Array.from(readEntries(source, 'Gelenke', max), (entry, index) => {
     const label = 'Gelenke, Eintrag ' + (index + 1);
     if (!entry || typeof entry !== 'object' || !JOINT_KINDS.includes(entry.kind))
       throw Error('Nicht unterstützte Gelenkart im CAD-Austauschmanifest (' + label + ').');
+    if (entry.kind === 'fixed') {
+      if (++fixed > CAD_JOINT_LIMITS.fixed) throw Error('Austauschmanifest erlaubt höchstens 499 feste Verbindungen.');
+    } else if (++moving > CAD_JOINT_LIMITS.moving)
+      throw Error('Austauschmanifest erlaubt höchstens 256 bewegliche Gelenke.');
     const kind = entry.kind,
       value = fields(
         entry,

@@ -2678,6 +2678,105 @@
         }
       }
     },
+    "/v1/motion": {
+      "post": {
+        "summary": "Evaluate joint rows on one revision. Optional fps plays them in the viewport and restores it. No model changes or collision test.",
+        "operationId": "post_v1_motion",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "revision",
+                  "jointIds",
+                  "frames"
+                ],
+                "description": "One numeric row per pose, columns in jointIds order (degrees/mm). Max 60000 values. Steps are discrete, not a collision test. Use finalCommand in a separate preview to commit the last pose.",
+                "properties": {
+                  "revision": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "jointIds": {
+                    "type": "array",
+                    "uniqueItems": true,
+                    "minItems": 1,
+                    "maxItems": 256,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    }
+                  },
+                  "frames": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 2000,
+                    "items": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 256,
+                      "items": {
+                        "type": "number"
+                      }
+                    }
+                  },
+                  "rootIds": {
+                    "type": "array",
+                    "uniqueItems": true,
+                    "minItems": 1,
+                    "maxItems": 64,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    "description": "Optional root world transforms in this order. Max 16384 matrices."
+                  },
+                  "sampleEvery": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2000,
+                    "description": "Report every nth frame and always the last. All rows are evaluated."
+                  },
+                  "fps": {
+                    "type": "number",
+                    "minimum": 1,
+                    "maximum": 120,
+                    "description": "If supplied, temporarily play in the 3D view at this target rate, up to 300 seconds. Otherwise evaluate only."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful JSON response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid command, geometry or parameters"
+          },
+          "401": {
+            "description": "Missing/invalid bearer token"
+          },
+          "409": {
+            "description": "STALE_REVISION — read scene and preview again"
+          }
+        }
+      }
+    },
     "/v1/assembly": {
       "post": {
         "summary": "Read or change the workspace-only assembly display load set; visibility and model/Undo stay independent.",

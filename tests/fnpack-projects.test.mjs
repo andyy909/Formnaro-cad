@@ -8,12 +8,13 @@ test('desktop projects saves indexed packages, lists them, reads capabilities on
 test('native package recovery copies all unloaded geometry and reopens independently after original project removal',async t=>{const f=await fixture(t),saved=await f.store.save({filename:'Baugruppe.fnpack',project:project(),blocks:[{sha256:hash,bytes}],sourceIds:[]});assert.equal((await f.store.openPackRecovery()).opened,false);assert.equal((await f.store.savePackRecovery({project:project(),blocks:[],sourceIds:[saved.fnpack.sourceId]})).saved,true);await f.store.close();await fs.unlink(f.file);const restored=createProjectFiles({directory:f.directory,dialog:f.dialog,shell:{openPath:async()=>''}});try{const recovered=await restored.openPackRecovery();assert.ok(recovered.opened);assert.deepEqual(recovered.project,project());assert.deepEqual(Buffer.from(await restored.readBlock({sourceId:recovered.fnpack.sourceId,sha256:hash})),bytes);}finally{await restored.close();}});
 test('a damaged existing package recovery blocks overwrite and preserves the exact recovery bytes',async t=>{const f=await fixture(t),recovery=path.join(f.root,'Daten','Paket-Autosicherung.fnpack'),prior=Buffer.from('unreadable existing recovery');await fs.mkdir(path.dirname(recovery),{recursive:true});await fs.writeFile(recovery,prior);await assert.rejects(f.store.openPackRecovery());assert.equal((await f.store.savePackRecovery({project:project(),blocks:[{sha256:hash,bytes}],sourceIds:[]})).saved,false);assert.deepEqual(await fs.readFile(recovery),prior);});
 test('atomic package replacement retains removed original blocks for old Undo catalogues without a persistent source-file lock',async t=>{const f=await fixture(t),first=await f.store.save({filename:'Baugruppe.fnpack',project:project(),blocks:[{sha256:hash,bytes}],sourceIds:[]}),nextBytes=Buffer.from('changed exact BRep block'),nextHash=createHash('sha256').update(nextBytes).digest('hex'),next=project();for(const node of next.nodes)node.brep={...ref,sha256:nextHash,bytes:nextBytes.length};const second=await f.store.save({filename:'Baugruppe.fnpack',id:first.file.id,project:next,blocks:[{sha256:nextHash,bytes:nextBytes}],sourceIds:[first.fnpack.sourceId]});assert.notEqual(first.fnpack.sourceId,second.fnpack.sourceId);assert.deepEqual(Buffer.from(await f.store.readBlock({sourceId:first.fnpack.sourceId,sha256:hash})),bytes);assert.deepEqual(Buffer.from(await f.store.readBlock({sourceId:second.fnpack.sourceId,sha256:nextHash})),nextBytes);assert.equal((await fs.readdir(path.join(f.root,'Daten','Paketquellen'))).length,1);});
-test('welcome vise keeps the template out of recent files and saves an independent copy', async t => {
+for (const [id,name] of Object.entries({atlas:'atlas-5',lathe:'atlas-t6',robot:'atlas-r6',vise:'schraubstock-werkbank'}))
+test('welcome '+id+' keeps the template out of recent files and saves an independent copy', async t => {
   const {directory,store} = await fixture(t);
-  const open = () => store.open({example:'vise'});
+  const open = () => store.open({example:id});
   assert.deepEqual(await open(), {opened:false});
-  await assert.rejects(store.open({example:'../other'}), /Unbekanntes Beispiel/);
-  const file = path.join(directory,'Beispiele','solid-schraubstock.fnpack');
+  for (const example of ['../other','__proto__','constructor',['vise'],null]) await assert.rejects(store.open({example}), /Unbekanntes Beispiel/);
+  const file = path.join(directory,'Beispiele',name+'.fnpack');
   await fs.mkdir(path.dirname(file),{recursive:true});
   await fs.writeFile(file,'invalid');
   await assert.rejects(open());
@@ -22,6 +23,11 @@ test('welcome vise keeps the template out of recent files and saves an independe
   const example = await open();
   assert.equal(example.opened,true);
   assert.equal(example.file,undefined);
+  if (id === 'robot') {
+    const demo = await store.open({example:'motionDemo'});
+    assert.deepEqual(demo.project,example.project);
+    assert.equal(demo.file,undefined);
+  }
   assert.deepEqual((await store.list()).recent,[]);
   const saved = await store.save({filename:'Kopie.fnpack',project:example.project,blocks:[],sourceIds:[example.fnpack.sourceId]});
   assert.equal(saved.saved,true);

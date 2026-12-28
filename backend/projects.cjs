@@ -1,6 +1,9 @@
 const fs=require('node:fs/promises'),path=require('node:path'),crypto=require('node:crypto');
 const {writeAtomic}=require('./files.cjs');
 const {createFnpackStore}=require('./fnpack-store.cjs');
+const EXAMPLES=Object.freeze({
+  atlas:'atlas-5.fnpack', lathe:'atlas-t6.fnpack', robot:'atlas-r6.fnpack', vise:'schraubstock-werkbank.fnpack',
+});
 const projectExtension=file=>['.ocad','.fnpack'].includes(path.extname(file).toLowerCase());
 const MAX_BYTES=50*1024*1024,MAX_RECENT=20;
 const digest=bytes=>crypto.createHash('sha256').update(bytes).digest('hex');
@@ -33,9 +36,11 @@ function createProjectFiles({directory,exampleDirectory=path.join(directory,'Bei
     if(active)throw Error('Eine Projektauswahl ist bereits geöffnet.');active=true;
     try{await fs.mkdir(directory,{recursive:true});let file;
       if(args.example!==undefined){
-        if(args.example!=='vise')throw Error('Unbekanntes Beispielprojekt.');
+        // Older Play presets refer to the R6 template by its original demo ID.
+        const example=args.example==='motionDemo'?'robot':args.example;
+        if(typeof example!=='string'||!Object.hasOwn(EXAMPLES,example))throw Error('Unbekanntes Beispielprojekt.');
         // A template supplies geometry only. Do not register a save target or a recent file.
-        try{return {opened:true,...await packs.open(path.join(exampleDirectory,'solid-schraubstock.fnpack'))};}
+        try{return {opened:true,...await packs.open(path.join(exampleDirectory,EXAMPLES[example]))};}
         catch(error){if(error.code==='ENOENT')return {opened:false};throw error;}
       }
       if(args.id!==undefined){file=allowed.get(args.id);if(!file)throw Error('Projekt zuerst in der Übersicht auswählen.');}
@@ -96,10 +101,10 @@ function createProjectFiles({directory,exampleDirectory=path.join(directory,'Bei
   }
   return {list,open,save,folder,thumbnail,cacheThumbnail,directory,readBlock:packs.readBlock,openPackRecovery:packs.openRecovery,savePackRecovery:packs.saveRecovery,close:packs.close,hasPackageSources:packs.used};
 }
-function installProjects(win,{directory,ipcMain,dialog,shell,onPackRead}={}){
+function installProjects(win,{directory,exampleDirectory,ipcMain,dialog,shell,onPackRead}={}){
   if(!ipcMain||!dialog||!shell){const electron=require('electron');ipcMain||=electron.ipcMain;dialog||=electron.dialog;shell||=electron.shell;}
-  const exampleDirectory=process.versions.electron&&!require('electron').app.isPackaged&&directory===path.resolve(__dirname,'..','Projekte')
+  exampleDirectory??=process.versions.electron&&!require('electron').app.isPackaged&&directory===path.resolve(__dirname,'..','Projekte')
     ?path.resolve(__dirname,'..','packaging','examples'):undefined;
   const store=createProjectFiles({directory,exampleDirectory,win,dialog,shell,onPackRead});win.on?.('closed',()=>{void store.close();});for(const name of ['list','open','save','folder','thumbnail','cacheThumbnail','readBlock','openPackRecovery','savePackRecovery'])ipcMain.handle('cad-project:'+name,async(event,args)=>{if(event.sender!==win.webContents||event.senderFrame!==win.webContents.mainFrame)return {ok:false,error:'Invalid window.'};try{return {ok:true,value:await store[name](args)};}catch(e){return {ok:false,error:e.message,...(e.code?{code:e.code}:{})};}});return store;
 }
-module.exports={projectDirectory,createProjectFiles,installProjects};
+module.exports={EXAMPLES,projectDirectory,createProjectFiles,installProjects};

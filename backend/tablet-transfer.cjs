@@ -24,7 +24,11 @@ function localAddress(ip) {
     (a===10||a===192&&b===168||a===172&&b>=16&&b<=31||a===169&&b===254);
 }
 function tabletAddresses() {
-  return [...new Set(Object.values(networkInterfaces()).flat()
+  // Prefer the local wireless interface when a VM adapter is also available.
+  // Keep the remaining choices visible and preserve the explicit pairing address.
+  const rank = name => /^(WLAN|Wi-?Fi|Wireless)(?:\s|$)/i.test(name) ? 0
+    : /^(vEthernet|Tailscale|VirtualBox|VMware|Docker)/i.test(name) ? 2 : 1;
+  return [...new Set(Object.entries(networkInterfaces()).sort(([a],[b])=>rank(a)-rank(b)).flatMap(([,items])=>items??[])
     .filter(item=>item.family==='IPv4'&&!item.internal&&localAddress(item.address)).map(item=>item.address))];
 }
 function tabletNetwork(address){
