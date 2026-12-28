@@ -22,6 +22,8 @@ export async function verifyVise(project) {
   const nut = threads.find((n) => n.recipe.params.kind === 'nut');
   assert.equal(screw.recipe.params.kind, 'external');
   assert.equal(screw.recipe.params.length, 124);
+  // Keep the nut entry square to avoid a thin, unstable mesh at the thread runout.
+  assert.equal(nut.recipe.params.leadIn, 0);
   assert.ok(project.joints.joints.some((j) =>
     j.kind === 'fixed' && j.parentId === linear.childId && j.childId === nut.id));
   for (const { recipe: { params } } of threads) {

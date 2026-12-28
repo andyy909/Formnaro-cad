@@ -2,7 +2,7 @@
 
 | Ausgabe / Release | Download und Prüfung / Download and verification |
 | --- | --- |
-| **0.161.0-r13** · Regulär / Stable | [Windows x64 ZIP](https://github.com/andyy909/Formnaro-cad/releases/download/v0.161.0-r13/Formnaro-v0.161.0-r13-Windows.zip) · [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v0.161.0-r13/SHA256SUMS.txt) · [Versionshinweise / Release notes](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.161.0-r13) |
+| **0.161.0-r14** · Regulär / Stable | [Windows x64 ZIP](https://github.com/andyy909/Formnaro-cad/releases/download/v0.161.0-r14/Formnaro-v0.161.0-r14-Windows.zip) · [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v0.161.0-r14/SHA256SUMS.txt) · [Versionshinweise / Release notes](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.161.0-r14) |
 | **0.158.3-r1** · Vorgänger / Previous release | [Windows x64 ZIP](https://github.com/andyy909/Formnaro-cad/releases/download/v0.158.3-r1/Formnaro-v0.158.3-r1-Windows.zip) · [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v0.158.3-r1/SHA256SUMS.txt) · [Versionshinweise / Release notes](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.158.3-r1) |
 
 ## Deutsch
@@ -27,10 +27,10 @@ Portable, unsigned Windows x64 build. Extract the entire ZIP into a writable fol
 
 Keep a copy of older projects before saving. Group solids recalculated when opening a project can differ slightly from the saved version.
 
-[Prüfläufe / Build checks](https://github.com/andyy909/Formnaro-cad/actions/workflows/build.yml) · [Quellstand / Source](https://github.com/andyy909/Formnaro-cad/tree/v0.161.0-r13)
+[Prüfläufe / Build checks](https://github.com/andyy909/Formnaro-cad/actions/workflows/build.yml) · [Quellstand / Source](https://github.com/andyy909/Formnaro-cad/tree/v0.161.0-r14)
 
-## Quellen für r13 / r13 sources
+## Quellen für r14 / r14 sources
 
-[Formnaro](https://github.com/andyy909/Formnaro-cad/releases/download/v0.161.0-r13/Formnaro-Quellcode-v0.161.0-r13.zip) · [CAD-Kern / CAD kernel](https://github.com/andyy909/Formnaro-cad/releases/download/v0.161.0-r13/Formnaro-CAD-Quellen.zip) · [FreeCAD 1.1.4](https://github.com/andyy909/Formnaro-cad/releases/download/v0.161.0-r13/Formnaro-FreeCAD-Quellen-1.1.4.zip) · [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v0.161.0-r13/SHA256SUMS.txt)
+[Formnaro](https://github.com/andyy909/Formnaro-cad/releases/download/v0.161.0-r14/Formnaro-Quellcode-v0.161.0-r14.zip) · [CAD-Kern / CAD kernel](https://github.com/andyy909/Formnaro-cad/releases/download/v0.161.0-r14/Formnaro-CAD-Quellen.zip) · [FreeCAD 1.1.4](https://github.com/andyy909/Formnaro-cad/releases/download/v0.161.0-r14/Formnaro-FreeCAD-Quellen-1.1.4.zip) · [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v0.161.0-r14/SHA256SUMS.txt)
 
 [Frühere Ausgaben / Previous releases](https://github.com/andyy909/Formnaro-cad/releases)
