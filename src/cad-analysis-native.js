@@ -1,3 +1,4 @@
+import { cadKernelFailure, assertCadKernelUsable } from './cad-kernel-fatal.js';
 import { partFaceColors, hasCurrentPartSurfaceGroups } from './cad-part-properties.js';
 import {
   cadBounds,
@@ -81,6 +82,62 @@ export function cadUniformSourceStyle(node) {
   return { ...rootStyle, color: sourceStyle.color, opacity: sourceStyle.opacity };
 }
 
+// A helical thread can make the running remainder extremely expensive to cut,
+// even when assigning a different part's color. For a solid union U the same
+// priority partition is (U ∩ source[i]) minus every earlier source. Each direct
+// operand is already a subset of U. Nested color sources may extend through
+// holes, so those must still be clipped to the finished body.
+function threadedUnionDisplay(oc, node, sources) {
+  if (node.source !== 'group' || node.operation !== 'union' || node.finish || node.drill) return null;
+  const active = node.children.filter((child) => !child.suppressed);
+  if (!active.some((child) => child.recipe?.type === 'thread') || active.some((child) => !child.solid)) return null;
+  const operands = new Set(active);
+
+  const cutters = [],
+    parts = [];
+  let root,
+    complete = false;
+  try {
+    root = placed(oc, node);
+    for (const { source, matrix, style } of sources) {
+      const body = placed(oc, source, matrix);
+      let part;
+      try {
+        const bounds = cadBounds(oc, body);
+        part = operands.has(source) ? body : operation(oc, 'intersection', body, root);
+        for (const prior of cutters) {
+          if (!part) break;
+          if (bounds.min.some((v, k) => v > prior.bounds.max[k] || bounds.max[k] < prior.bounds.min[k])) continue;
+          const next = operation(oc, 'difference', part, prior.body);
+          if (part !== body) part.delete();
+          part = next;
+        }
+        if (part) parts.push({ shape: part, ...style });
+        cutters.push({ body, bounds, retained: part === body });
+      } catch (error) {
+        if (part && part !== body) part.delete();
+        body.delete();
+        throw error;
+      }
+    }
+    const expected = cadVolume(oc, root);
+    const actual = parts.reduce((sum, p) => sum + cadVolume(oc, p.shape), 0);
+    // Keep the original algorithm for incomplete coverage or unstable booleans.
+    if (!(expected > 0 && Math.abs(actual - expected) <= expected * 1e-8)) return null;
+    complete = true;
+    return parts;
+  } catch (error) {
+    const failure = cadKernelFailure(oc, error);
+    if (failure.code === 'CAD_KERNEL_FATAL' || failure.code === 'CAD_MEMORY_BUDGET') throw failure;
+    assertCadKernelUsable(oc);
+    return null;
+  } finally {
+    root?.delete();
+    for (const cutter of cutters) if (!cutter.retained) cutter.body.delete();
+    if (!complete) for (const p of parts) p.shape.delete();
+  }
+}
+
 // Color priority follows source order. Each region is intersected with the
 // finished result, then removed from the unassigned remainder, so holes and
 // overlapping sources never produce double material in colored exports.
@@ -158,6 +215,12 @@ export function cadColorPartsNative(oc, node, { display = false, regionCache } =
     if (cached) {
       restoreRegions(cached);
       return output;
+    }
+    if (display) {
+      const partition = threadedUnionDisplay(oc, node, sources);
+      // The display mesh cache handles reuse. Never seed the export cache
+      // with regions calculated through this alternative operation order.
+      if (partition) return partition;
     }
     remainder = placed(oc, node);
     // Moving a source may leave exactly the same material after it has

@@ -194,3 +194,27 @@ test('Display reuses the remaining native color regions only with identical geom
   assert.equal(hits,1,'a different remaining body invalidates the reuse');
  }finally{service.dispose();}
 });
+
+test('Threaded union display preserves overlapping source priority and does not populate export regions',async()=>{
+ const service=createCadService({oc});
+ try{
+  const children=fixture(service).nodes.slice(0,2);
+  const transform=cadIdentity(); transform[12]=16;
+  children.push(service.nativeNode({type:'thread',size:[8,8,2.5],params:{length:2.5,leadIn:0.2}},
+   {id:'spindle',name:'Spindle',color:'#abcdef',transform}));
+  const group={...children[0],source:'group',operation:'union',children,id:'root',multicolor:true,transform:cadIdentity()};
+  delete group.recipe;
+  const project=await service.rebuild(createCadProject({nodes:[group]}));
+  const root=project.nodes[0],before=serializeCadProject(project),regions=new Map();
+  const parts=cadColorPartsNative(oc,root,{display:true,regionCache:regions});
+  try{
+   assert.equal(regions.size,0);
+   assert.deepEqual(parts.map(p=>p.color),children.map(p=>p.color));
+   near(cadVolume(oc,parts[0].shape),64);
+   near(cadVolume(oc,parts[1].shape),48);
+   near(cadVolume(oc,parts[2].shape),root.children[2].stats.volume);
+   near(parts.reduce((v,p)=>v+cadVolume(oc,p.shape),0),root.stats.volume);
+   assert.equal(serializeCadProject(project),before);
+  }finally{parts.forEach(p=>p.shape.delete());}
+ }finally{service.dispose();}
+});
