@@ -16,6 +16,8 @@ Windows x64, portabel und unsigniert. Das ZIP vollständig in einen beschreibbar
 
 Ältere Projekte vor dem ersten Speichern kopieren. Beim Öffnen können sich neu berechnete Gruppenkörper geringfügig von der gespeicherten Fassung unterscheiden.
 
+**Eigene Python-Skripte** · Bestimmte ganzzahlige Divisionen und Restberechnungen mit `PIL.ImageMath` können den Python-Prozess zum Absturz bringen. Der normale Fotoimport verwendet einen anderen Decoder. [Pillow-Hinweis](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9)
+
 ## English
 
 Portable, unsigned Windows x64 build. Extract the entire ZIP into a writable folder and open “Formnaro starten”. FreeCAD and Python are included.
@@ -27,7 +29,9 @@ Portable, unsigned Windows x64 build. Extract the entire ZIP into a writable fol
 
 Keep a copy of older projects before saving. Group solids recalculated when opening a project can differ slightly from the saved version.
 
-[Prüfläufe / Build checks](https://github.com/andyy909/Formnaro-cad/actions/workflows/build.yml) · [Quellstand / Source](https://github.com/andyy909/Formnaro-cad/tree/v0.161.0-r14)
+**Custom Python scripts** · Certain integer division and remainder operations in `PIL.ImageMath` can crash the Python process. Standard photo import uses a different decoder. [Pillow advisory](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9)
+
+[Tests](https://github.com/andyy909/Formnaro-cad/actions/runs/52307748872) · [Paketbau / Windows package](https://github.com/andyy909/Formnaro-cad/actions/runs/52307748811) · [Quellstand / Source](https://github.com/andyy909/Formnaro-cad/tree/v0.161.0-r14)
 
 ## Quellen für r14 / r14 sources
 

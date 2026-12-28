@@ -22,6 +22,7 @@
 <p align="center">
   <a href="https://formnaro.de/"><b>Webseite</b></a> ·
   <a href="#welcher-modus-passt-zu-dir">Modi</a> ·
+  <a href="#beispielprojekte">Beispiele</a> ·
   <a href="https://formnaro.de/ki/">KI-Anbindung</a> ·
   <a href="https://formnaro.de/ki-labor/">KI-Labor</a> ·
   <a href="#anleitungen">Anleitungen</a> ·
@@ -31,7 +32,8 @@
 </p>
 
 <p align="center">
-  <a href="https://formnaro.de/"><img src="https://formnaro.de/cad-hero-lagerbaugruppe.webp" alt="Explosionsansicht einer Lagerbaugruppe in Formnaro" width="720"></a>
+  <a href="https://formnaro.de/"><img src="https://formnaro.de/atlas-r6.webp" alt="ATLAS R6 mit Greifer und Linearachse vor dem Formnaro-Schriftzug" width="100%"></a><br>
+  <a href="https://formnaro.de/">▶ ATLAS R6 im Film ansehen</a>
 </p>
 
 ---
@@ -42,12 +44,12 @@ Formnaro ist portabel für **Windows x64** und als Vorabversion für **Linux x64
 
 | Version | Inhalt | Download |
 | --- | --- | --- |
-| **0.161.0-r14** · regulär | Vier Beispielprojekte und Bewegungsfolgen | **[Windows x64 ZIP](https://github.com/andyy909/Formnaro-cad/releases/download/v0.161.0-r14/Formnaro-v0.161.0-r14-Windows.zip)** · [Versionshinweise](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.161.0-r14) · [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v0.161.0-r14/SHA256SUMS.txt) |
+| **0.161.0-r14** · regulär | 3 Beispielprojekte und Bewegungsfolgen | **[Windows x64 ZIP](https://github.com/andyy909/Formnaro-cad/releases/download/v0.161.0-r14/Formnaro-v0.161.0-r14-Windows.zip)** · [Versionshinweise](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.161.0-r14) · [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v0.161.0-r14/SHA256SUMS.txt) |
 | **0.157.1 · Linux Build 12** · Vorabversion | Debian 13 (x86-64), verbesserte Projektwiederherstellung und schnellerer STEP-Export der Getriebe-Antriebswelle | **[Linux x64 .tar.gz](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r12/Formnaro-v0.157.1-r12-Linux-x64.tar.gz)** · [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r12/Formnaro-v0.157.1-r12-Linux-x64.tar.gz.sha256) · [Debian-13-Startanleitung](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r12/Formnaro-Linux-Build-12-Start-Debian-13.md) · [Versionshinweise](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.1-r12) |
 | **0.157.1 · macOS r9103/r9202** · Testversion | Apple Silicon (ARM64), Intel (x64) | [Mac-Download wählen](#macos) |
-| **Android · GitHub 0.7.0** | Langlöcher mit dem S Pen, steuerbare Maßanzeige und STL-Import mit Modellecke am Ursprung | **[Google Play](https://play.google.com/store/apps/details?id=de.formnaro.cad.tabletpilot)** · [GitHub APK 0.7.0](https://github.com/andyy909/Formnaro-Android/releases/download/v0.7.0/Formnaro-CAD-0.7.0-GitHub.apk)** · [Versionshinweise](https://github.com/andyy909/Formnaro-Android/releases/tag/v0.7.0) |
+| **Android · GitHub 0.12.4** | Technische Zeichnungen und „Foto anheben“ mit selbst eingegebenen Höhen | **[Google Play](https://play.google.com/store/apps/details?id=de.formnaro.cad.tabletpilot)** · [GitHub APK 0.12.4](https://github.com/andyy909/Formnaro-Android/releases/download/v0.12.4/Formnaro-CAD-0.12.4-GitHub.apk) · [Versionshinweise](https://github.com/andyy909/Formnaro-Android/releases/tag/v0.12.4) |
 
-**Android-Update:** Eine Installation über einer vorhandenen App setzt eine kompatible Signatur voraus. Beachte die [Update-Hinweise für Android 0.7.0](https://github.com/andyy909/Formnaro-Android/releases/tag/v0.7.0) und bei Installationen mit älterem Schlüssel die [Hinweise zum Schlüsselwechsel](https://github.com/andyy909/Formnaro-Android/releases/tag/v0.6.0-r4).
+**Android-Update** · Sichere wichtige Projekte zuerst als `.fmini`. Lies die [Update-Hinweise für Android 0.12.4](https://github.com/andyy909/Formnaro-Android/releases/tag/v0.12.4) zur Signatur und zum späteren Wechsel zu Google Play.
 
 Das Windows-ZIP vollständig in einen beschreibbaren Ordner entpacken und **Formnaro starten** öffnen. [Alle Ausgaben](https://github.com/andyy909/Formnaro-cad/releases) · [Ausgaben und Abnahme](docs/AKTUELLER-STAND.md) · [Paketregel](docs/PORTABLE-PAKETE.md)
 
@@ -78,13 +80,28 @@ Jede ZIP enthält das Programm, den Teststarter und eine GIF-Anleitung. Vollstä
 
 </details>
 
-## ATLAS-5 in Bewegung
+## Beispielprojekte
+
+Wähle auf der Windows-Startseite ein Projekt aus. Formnaro öffnet eine eigene Kopie. Über die Links kannst du die Modelle auch einzeln herunterladen.
+
+| **Fräse ATLAS-5** | **Roboterarm ATLAS R6 PRO** | **Präzisionsschraubstock** |
+| :---: | :---: | :---: |
+| ![Fräse ATLAS-5](src/assets/welcome/atlas.png) | ![Roboterarm ATLAS R6 PRO](src/assets/welcome/robot.png) | ![Präzisionsschraubstock](src/assets/welcome/vise.png) |
+| Motorspindel und Vorschublager | Kamera C und mitlaufende Leitungen | Trapezspindel Tr12×3 |
+| [atlas-5.fnpack](https://raw.githubusercontent.com/andyy909/Formnaro-cad/v0.161.0-r14/packaging/examples/atlas-5.fnpack) | [atlas-r6.fnpack](https://raw.githubusercontent.com/andyy909/Formnaro-cad/v0.161.0-r14/packaging/examples/atlas-r6.fnpack) | [schraubstock.fnpack](https://raw.githubusercontent.com/andyy909/Formnaro-cad/v0.161.0-r14/packaging/examples/schraubstock.fnpack) |
+
+Der **ATLAS R6** ist eine in Formnaro konstruierte Baugruppe. Mit **▶ Play** auf der Startseite bewegst du die Gelenke direkt im CAD-Modell. Der Arm fährt auf der Linearachse, greift die Buchstaben und holt das O zurück. Die Wiedergabe läuft offline. Mit **Esc** stellst du die Ausgangslage wieder her.
+
+<details>
+<summary>Frühere ATLAS-5 im Einsatz ansehen (OCAD, 144 Bauteile)</summary>
 
 ![ATLAS-5: X-, Y- und Z-Verfahrt, A-Schwenkwiege mit gekoppeltem Ritzel sowie C-Rundtisch](docs/bilder/formnaro-atlas5-bewegung.gif)
 
 **144 Bauteile · 78 Gelenke · fünf Achsen.** Echte Gelenkbewegungen in Formnaro: Wiege und Ritzel sind mit **48:20** gekoppelt und fahren mit dem Y-Träger mit. Das Modell wurde mit Codex (Astra) über die lokale MCP-Schnittstelle von Formnaro konstruiert; die Aufnahme entstand in einer getrennten Kopie ohne weitere KI-Anfrage. Sie zeigt Kinematik, keine Kontaktkräfte oder Fertigungsfreigabe.
 
 [Bearbeitbares Modell laden (.ocad)](https://github.com/andyy909/Formnaro-cad/releases/download/v0.120.0-r4/atlas-5.ocad) · *aufgenommen mit 0.150.0-r2*
+
+</details>
 
 ## Am Tablet zeichnen, am PC weiterbauen
 
@@ -156,11 +173,11 @@ Ein offenes Getriebekonzept etwa für einen langsamen Drehteller. Nur die Antrie
 
 | | |
 | --- | --- |
-| **Öffentliche Versionen** | Formnaro 0.161.0-r14 für Windows x64 · Linux Build 12 als Vorabversion · Android über Google Play oder GitHub-APK 0.7.0 (siehe Updatehinweis oben) |
+| **Öffentliche Versionen** | Formnaro 0.161.0-r14 für Windows x64 · Linux Build 12 als Vorabversion · Android über Google Play oder GitHub-APK 0.12.4 (siehe Updatehinweis oben) |
 | **Installation** | Keine – portables ZIP für Windows oder portables `.tar.gz` für Linux |
 | **Internet** | Offline modellieren. Cloud-KI und Windows-Diktat brauchen Internet. |
 | **Kosten** | Kostenlos und quelloffen (MIT), kein Konto |
-| **Beispiele** | Drei mitgelieferte Beispiele auf der Startseite · [weitere Beispielmodelle](beispiele/README.md) |
+| **Beispiele** | [Startprojekte für Windows](#beispielprojekte) · [weitere Beispielmodelle](beispiele/README.md) |
 
 ## Schnell starten
 

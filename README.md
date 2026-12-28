@@ -22,6 +22,7 @@
 <p align="center">
   <a href="https://formnaro.de/en/"><b>Website</b></a> ·
   <a href="#which-mode-suits-you">Modes</a> ·
+  <a href="#example-projects">Examples</a> ·
   <a href="https://formnaro.de/en/ai/">AI connection</a> ·
   <a href="https://formnaro.de/en/ai-lab/">AI lab</a> ·
   <a href="docs/USER-GUIDE.md">User guide</a> ·
@@ -31,7 +32,8 @@
 </p>
 
 <p align="center">
-  <a href="https://formnaro.de/en/"><img src="https://formnaro.de/cad-hero-lagerbaugruppe.webp" alt="Exploded bearing assembly rendered in Formnaro" width="720"></a>
+  <a href="https://formnaro.de/en/"><img src="https://formnaro.de/atlas-r6.webp" alt="ATLAS R6 gripper and linear rail in front of the Formnaro sign" width="100%"></a><br>
+  <a href="https://formnaro.de/en/">▶ Watch the ATLAS R6 film</a>
 </p>
 
 ---
@@ -42,12 +44,12 @@ Formnaro is available as a portable app for **Windows x64** and as a pre-release
 
 | Build | Highlights | Download |
 | --- | --- | --- |
-| **0.161.0-r14** · stable | Four example projects and motion playback | **[Windows x64 ZIP](https://github.com/andyy909/Formnaro-cad/releases/download/v0.161.0-r14/Formnaro-v0.161.0-r14-Windows.zip)** · [Release notes](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.161.0-r14) · [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v0.161.0-r14/SHA256SUMS.txt) |
+| **0.161.0-r14** · stable | 3 example projects and motion playback | **[Windows x64 ZIP](https://github.com/andyy909/Formnaro-cad/releases/download/v0.161.0-r14/Formnaro-v0.161.0-r14-Windows.zip)** · [Release notes](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.161.0-r14) · [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v0.161.0-r14/SHA256SUMS.txt) |
 | **0.157.1 · Linux Build 12** · pre-release | Debian 13 (x86-64), improved project recovery and faster STEP export for the gearbox drive shaft | **[Linux x64 .tar.gz](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r12/Formnaro-v0.157.1-r12-Linux-x64.tar.gz)** · [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r12/Formnaro-v0.157.1-r12-Linux-x64.tar.gz.sha256) · [Debian 13 quick-start guide (German)](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r12/Formnaro-Linux-Build-12-Start-Debian-13.md) · [Release notes](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.1-r12) |
 | **0.157.1 · macOS r9103/r9202** · test build | Apple Silicon (ARM64), Intel (x64) | [Choose Mac download](#macos) |
-| **Android · GitHub 0.7.0** | S Pen slot recognition, dimension display controls and STL import with a model corner at the origin | **[Google Play](https://play.google.com/store/apps/details?id=de.formnaro.cad.tabletpilot)** · [GitHub APK 0.7.0](https://github.com/andyy909/Formnaro-Android/releases/download/v0.7.0/Formnaro-CAD-0.7.0-GitHub.apk)** · [Release notes](https://github.com/andyy909/Formnaro-Android/releases/tag/v0.7.0) |
+| **Android · GitHub 0.12.4** | Technical drawings and photo relief with manually entered heights | **[Google Play](https://play.google.com/store/apps/details?id=de.formnaro.cad.tabletpilot)** · [GitHub APK 0.12.4](https://github.com/andyy909/Formnaro-Android/releases/download/v0.12.4/Formnaro-CAD-0.12.4-GitHub.apk) · [Release notes](https://github.com/andyy909/Formnaro-Android/releases/tag/v0.12.4) |
 
-**Android updates:** An in-place update requires a compatible signing certificate. See the [Android 0.7.0 update notes](https://github.com/andyy909/Formnaro-Android/releases/tag/v0.7.0) and, for installations using the older key, the [signing-key migration notes](https://github.com/andyy909/Formnaro-Android/releases/tag/v0.6.0-r4).
+**Android updates** · Back up important projects as `.fmini` first. Check the [Android 0.12.4 update notes](https://github.com/andyy909/Formnaro-Android/releases/tag/v0.12.4) for signing requirements and future Google Play updates.
 
 Extract the whole Windows ZIP into a writable folder and open **Formnaro starten**. [All releases](https://github.com/andyy909/Formnaro-cad/releases) · [Releases and verification](docs/AKTUELLER-STAND.md) · [Packaging policy](docs/PORTABLE-PAKETE.md)
 
@@ -78,13 +80,28 @@ Each ZIP includes the app, the test launcher and a GIF guide. Extract the entire
 
 </details>
 
-## ATLAS-5 in motion
+## Example projects
+
+Select a project on the Windows welcome screen to open your own copy. You can also download the models individually.
+
+| **ATLAS-5 mill** | **ATLAS R6 PRO robot arm** | **Precision vise** |
+| :---: | :---: | :---: |
+| ![ATLAS-5 mill](src/assets/welcome/atlas.png) | ![ATLAS R6 PRO robot arm](src/assets/welcome/robot.png) | ![Precision vise](src/assets/welcome/vise.png) |
+| Motor spindle and feed bearings | Camera C and moving cables | Tr12×3 lead screw |
+| [atlas-5.fnpack](https://raw.githubusercontent.com/andyy909/Formnaro-cad/v0.161.0-r14/packaging/examples/atlas-5.fnpack) | [atlas-r6.fnpack](https://raw.githubusercontent.com/andyy909/Formnaro-cad/v0.161.0-r14/packaging/examples/atlas-r6.fnpack) | [schraubstock.fnpack](https://raw.githubusercontent.com/andyy909/Formnaro-cad/v0.161.0-r14/packaging/examples/schraubstock.fnpack) |
+
+The **ATLAS R6** is an assembly built in Formnaro. Press **▶ Play** on the welcome screen to move its joints directly in the CAD model. The arm travels along the rail, picks up the letters and retrieves the O. Playback works offline. Press **Esc** to restore the starting position.
+
+<details>
+<summary>Watch the earlier ATLAS-5 in motion (OCAD, 144 parts)</summary>
 
 ![ATLAS-5: X, Y and Z travel, an A-axis tilting cradle with a coupled pinion, and a C-axis rotary table](docs/bilder/formnaro-atlas5-bewegung.gif)
 
 **144 parts · 78 joints · five axes.** Real joint movements in Formnaro: the cradle and pinion are coupled at **48:20** and ride along with the Y-axis carrier. The model was built with Codex (Astra) through Formnaro's local MCP interface; the recording used a separate copy with no further AI requests. It shows kinematics, not contact forces or manufacturing approval.
 
 [Download the editable model (.ocad)](https://github.com/andyy909/Formnaro-cad/releases/download/v0.120.0-r4/atlas-5.ocad) · *recorded with 0.150.0-r2*
+
+</details>
 
 ## Sketch on the tablet, keep building on the PC
 
@@ -156,11 +173,11 @@ An open gearbox concept, for example for a slow rotary table. Only the input sha
 
 | | |
 | --- | --- |
-| **Public releases** | Formnaro 0.161.0-r14 for Windows x64 · Linux Build 12 pre-release · Android via Google Play or GitHub APK 0.7.0 (see update note above) |
+| **Public releases** | Formnaro 0.161.0-r14 for Windows x64 · Linux Build 12 pre-release · Android via Google Play or GitHub APK 0.12.4 (see update note above) |
 | **Installation** | None. Portable ZIP for Windows or portable `.tar.gz` for Linux. |
 | **Internet** | Modelling works offline. Cloud AI and Windows voice typing require internet access. |
 | **Price** | Free and open source (MIT), no account |
-| **Examples** | Three bundled examples on the welcome screen · [more example models](beispiele/README.md) |
+| **Examples** | [Windows welcome screen](#example-projects) · [more example models](beispiele/README.md) |
 
 ## Quick start
 

@@ -24,6 +24,21 @@ for (const file of ['README.md', 'README.de.md', 'docs/AKTUELLER-STAND.md']) {
   const first = text.match(/https:\/\/github\.com\/andyy909\/Formnaro-cad\/releases\/download\/[^\s"()]+-Windows\.zip/);
   assert.equal(first?.[0], download + archive, file);
 }
+
+const { examples } = JSON.parse(read('packaging/examples/manifest.json'));
+const models = 'https://raw.githubusercontent.com/andyy909/Formnaro-cad/' + tag + '/packaging/examples/';
+const expected = examples.map(({ file }) => models + file).sort();
+for (const file of ['README.md', 'README.de.md', 'beispiele/README.md']) {
+  const text = read(file);
+  const links = [...text.matchAll(/\]\((https:\/\/raw\.githubusercontent\.com\/[^)]+\.fnpack)\)/g)];
+  assert.deepEqual(links.map((match) => match[1]).sort(), expected, file + ' example downloads');
+  if (file.startsWith('README')) {
+    const windows = text.split(/\r?\n/).find((line) => line.startsWith('|') && line.includes(download + archive));
+    const count = windows?.match(/(\d+) (?:Beispielprojekte|example projects)\b/)?.[1];
+    assert.equal(Number(count), examples.length, file + ' Windows example count');
+  }
+}
+
 if (pages) {
   let total = 0;
   for (const name of readdirSync(pages, { recursive: true }).filter((f) => f.endsWith('.html'))) {

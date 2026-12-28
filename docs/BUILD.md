@@ -188,7 +188,7 @@ zur SHA256-Prüfung zurück. Lizenzverzeichnisse behalten ihre Upstream-Pfade.
 Der Paketlauf verwendet dafür den eingebetteten Python-Interpreter; dieses
 Buildskript und seine Linkvorlagen werden nicht in die Anwendung kopiert.
 
-Die drei ausdrücklich gewählten Endnutzerbeispiele liegen versioniert unter `packaging/examples`: gekoppelte ATLAS-5-Fräse, großes 6:1-Schräggetriebe und Präzisionsschraubstock. Der ZIP-Schritt prüft die Dateigrößen, die Manifest-SHAs und alle FNPACK-Geometrieblöcke und legt sie unter `Projekte/Beispiele` ab. Sie gehören nicht zu den entfernten Entwickler-Testdaten. Die Python-Buildwerkzeuge werden mit `-B`/`PYTHONDONTWRITEBYTECODE=1` gestartet, damit sie keine Bytecode-Caches in der fertig zusammengestellten Laufzeit erzeugen.
+Das [Manifest der Startprojekte](../packaging/examples/manifest.json) enthält die Fräse ATLAS-5, den Roboterarm ATLAS R6 PRO und den Präzisionsschraubstock. Mit `node scripts/verify-examples.mjs` lassen sich die drei Projekte vorab prüfen. Der ZIP-Schritt prüft die Dateigrößen, die Manifest-SHAs und alle FNPACK-Geometrieblöcke und legt sie unter `Projekte/Beispiele` ab. Sie gehören nicht zu den entfernten Entwickler-Testdaten. Die Python-Buildwerkzeuge werden mit `-B`/`PYTHONDONTWRITEBYTECODE=1` gestartet, damit sie keine Bytecode-Caches in der fertig zusammengestellten Laufzeit erzeugen.
 
 
 ## Vertieftes Laufzeitprofil ab 0.122.0
