@@ -14,43 +14,30 @@
       "blocks": 493
     },
     {
-      "id": "lathe",
-      "file": "atlas-t6.fnpack",
-      "name": "ATLAS T6 · CNC-Drehbank mit Linearführungen und Sechsfachrevolver",
-      "bytes": 25639643,
-      "sha256": "816ca75cc2a68c48995a517a6b7d85533183e71f261c1ca2709c6974cec2415d",
-      "nodes": 475,
-      "joints": 252,
-      "drives": 3,
-      "gears": 0,
-      "followCables": 0,
-      "blocks": 265
-    },
-    {
       "id": "robot",
       "file": "atlas-r6.fnpack",
-      "name": "ATLAS R6 PRO · Druckzelle mit Roboterarm auf Linearachse",
-      "bytes": 24654695,
-      "sha256": "f0ac59e9d50d69cb5c91608577e19b216337196341d41a80a785e96a1356bc0e",
-      "nodes": 496,
-      "joints": 318,
+      "name": "ATLAS R6 PRO · Kamera C und Armleitungen",
+      "bytes": 26408325,
+      "sha256": "71c5061407362d659593f9dd79b071f87dc805d6f66b680414e5138cede385af",
+      "nodes": 500,
+      "joints": 322,
       "drives": 2,
       "gears": 12,
-      "followCables": 6,
-      "blocks": 326
+      "followCables": 9,
+      "blocks": 340
     },
     {
       "id": "vise",
-      "file": "schraubstock-werkbank.fnpack",
-      "name": "Präzisionsschraubstock auf Werkbank",
-      "bytes": 36037678,
-      "sha256": "a0df22270e1aa4d660d5f493f512c4a043f79eb606ae376972432b343ac7abb9",
-      "nodes": 141,
-      "joints": 137,
+      "file": "schraubstock.fnpack",
+      "name": "Präzisionsschraubstock · Tr12×3",
+      "bytes": 8300696,
+      "sha256": "2561c1a048a507e6d2bafa9cf8a6c3f649dd5f9b15cec3ffe8dcb0824dbfab98",
+      "nodes": 36,
+      "joints": 34,
       "drives": 1,
       "gears": 0,
       "followCables": 0,
-      "blocks": 172
+      "blocks": 69
     }
   ]
 }

@@ -2,7 +2,7 @@ const fs=require('node:fs/promises'),path=require('node:path'),crypto=require('n
 const {writeAtomic}=require('./files.cjs');
 const {createFnpackStore}=require('./fnpack-store.cjs');
 const EXAMPLES=Object.freeze({
-  atlas:'atlas-5.fnpack', lathe:'atlas-t6.fnpack', robot:'atlas-r6.fnpack', vise:'schraubstock-werkbank.fnpack',
+  atlas:'atlas-5.fnpack', robot:'atlas-r6.fnpack', vise:'schraubstock.fnpack',
 });
 const projectExtension=file=>['.ocad','.fnpack'].includes(path.extname(file).toLowerCase());
 const MAX_BYTES=50*1024*1024,MAX_RECENT=20;

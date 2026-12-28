@@ -48,11 +48,9 @@ FreeCAD-Merkmale|FreeCAD features
 ATLAS-5-Fräse|ATLAS-5 milling machine
 Mit Schwenkrundtisch|With tilting rotary table
 Motorspindel und Vorschublager|Motor spindle and feed bearings
-ATLAS T6 · Drehbank|ATLAS T6 · CNC lathe
-Linearführungen und Revolver|Linear guides and turret
 ATLAS R6 PRO|ATLAS R6 PRO
-Roboterarm auf Linearachse|Robot arm on a linear axis
-Auf der Werkbank|On the workbench
+Kamera C und Armleitungen|Camera C and arm cabling
+Trapezspindel Tr12×3|Tr12×3 lead screw
 Beispiel wird geladen …|Loading example …
 Schraubstock|Vise
 Präzisionsschraubstock|Precision vise

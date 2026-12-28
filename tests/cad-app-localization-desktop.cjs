@@ -41,10 +41,10 @@ app.whenReady().then(async () => {
       ['#ai-chat-pick-feature', 'Attach model feature', 'Stelle anhängen'],
       ['[data-example="atlas"] strong', 'ATLAS-5 milling machine', 'ATLAS-5-Fräse'],
       ['[data-example="atlas"] span', 'Motor spindle and feed bearings', 'Motorspindel und Vorschublager'],
-      ['[data-example="lathe"] strong', 'ATLAS T6 · CNC lathe', 'ATLAS T6 · Drehbank'],
       ['[data-example="robot"] strong', 'ATLAS R6 PRO', 'ATLAS R6 PRO'],
+      ['[data-example="robot"] span', 'Camera C and arm cabling', 'Kamera C und Armleitungen'],
       ['[data-example="vise"] strong', 'Precision vise', 'Präzisionsschraubstock'],
-      ['[data-example="vise"] span', 'On the workbench', 'Auf der Werkbank'],
+      ['[data-example="vise"] span', 'Tr12×3 lead screw', 'Trapezspindel Tr12×3'],
     ];
     for (const [selector, en] of controls) assert.equal(await label(selector), en, selector);
     await js("document.querySelector('#settings-done').click(); document.querySelector('[data-action=export]').click()");

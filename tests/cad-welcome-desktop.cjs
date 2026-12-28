@@ -28,7 +28,7 @@ app.whenReady().then(async()=>{
  try{
   await win.loadFile(path.join(root,'dist/index.html'),{query:{test:'1'}});await until('!!window.__cadTest');await run('window.__cadTest.settled()');
   await until('window.__cadReady&&!document.getElementById("empty-hint").hidden&&[...document.querySelectorAll(".welcome-example img")].every(i=>i.complete&&i.naturalWidth===240)');
-  assert.deepEqual(await run('[...document.querySelectorAll("[data-example]")].map(b=>b.dataset.example)'),['atlas','lathe','robot','vise']);checks.push('Four visible offline example cards with decoded 240x160 images');
+  assert.deepEqual(await run('[...document.querySelectorAll("[data-example]")].map(b=>b.dataset.example)'),['atlas','robot','vise']);checks.push('Three visible offline example cards with decoded 240x160 images');
   const sizes=await run('[...document.querySelectorAll(".welcome-example img")].map(e=>({width:e.getBoundingClientRect().width,height:e.getBoundingClientRect().height}))');assert(sizes.every(s=>s.width>=130&&s.height>=85));checks.push('Preview images have readable on-screen dimensions');
   fs.writeFileSync(path.join(out,'welcome.png'),(await win.webContents.capturePage()).toPNG());
   if(kind==='session'){

@@ -1,29 +1,33 @@
 import assert from 'node:assert/strict';
-import { fileURLToPath } from 'node:url';
-import { openFnpack } from '../backend/fnpack.cjs';
 
-// The original vise remains a reference, separate from the four shipped templates.
-export async function verifyVise(assembly) {
-  const file = fileURLToPath(new URL('../packaging/examples/solid-schraubstock.fnpack', import.meta.url));
-  const reader = await openFnpack(file);
-  try {
-    const { project } = reader.index;
-    assert.equal(project.nodes.length, 38);
-    assert.equal(project.joints.joints.length, 34);
-    assert.equal(project.joints.drives.length, 1);
-    const byId = new Map(assembly.nodes.map((node) => [node.id, node]));
-    // The complete vise sits on the top at Z=850. Its source solids, local
-    // joint frames and relative poses must stay identical to the standalone file.
-    for (const node of project.nodes) {
-      const expected = structuredClone(node);
-      for (const [axis, delta] of [201.5, -340, 850].entries()) expected.transform[12 + axis] += delta;
-      assert.deepEqual(byId.get(node.id), expected);
-    }
-    assert.deepEqual(assembly.joints.drives, project.joints.drives);
-    const joints = new Map(assembly.joints.joints.map((joint) => [joint.id, joint]));
-    for (const joint of project.joints.joints) assert.deepEqual(joints.get(joint.id), joint);
-    assert.ok(assembly.nodes.length > project.nodes.length);
-  } finally {
-    await reader.close();
+export async function verifyVise(project) {
+  // The vise is a stand-alone assembly. Its workpiece stays still as the
+  // carriage and the nut travel together on the right-hand screw.
+  assert.equal(project.nodes.length, 36);
+  assert.equal(project.joints.joints.length, 34);
+  assert.equal(project.joints.drives.length, 1);
+  const [drive] = project.joints.drives;
+  assert.equal(drive.kind, 'screw');
+  assert.equal(drive.lead, 3);
+  assert.equal(drive.direction, -1);
+  const joints = new Map(project.joints.joints.map((j) => [j.id, j]));
+  const rotary = joints.get(drive.rotary);
+  const linear = joints.get(drive.linear);
+  assert.equal(rotary.kind, 'revolute');
+  assert.equal(linear.kind, 'prismatic');
+  assert.deepEqual(linear.limits, { min: 0, max: 27 });
+  const threads = project.nodes.filter((n) => n.recipe?.type === 'thread');
+  assert.equal(threads.length, 2);
+  const screw = threads.find((n) => n.id === rotary.childId);
+  const nut = threads.find((n) => n.recipe.params.kind === 'nut');
+  assert.equal(screw.recipe.params.kind, 'external');
+  assert.equal(screw.recipe.params.length, 124);
+  assert.ok(project.joints.joints.some((j) =>
+    j.kind === 'fixed' && j.parentId === linear.childId && j.childId === nut.id));
+  for (const { recipe: { params } } of threads) {
+    assert.equal(params.profile, 'trapezoid');
+    assert.equal(params.diameter, 12);
+    assert.equal(params.pitch * params.starts, drive.lead);
+    assert.equal(params.hand, 'right');
   }
 }
