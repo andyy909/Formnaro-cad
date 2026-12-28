@@ -1,2 +1,2 @@
 export const FORMNARO_VERSION = '0.161.0';
-export const FORMNARO_BUILD_LABEL = 'r10';
+export const FORMNARO_BUILD_LABEL = 'r11';

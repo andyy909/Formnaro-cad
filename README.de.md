@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.161.0-r10/Formnaro-v0.161.0-r10-Windows.zip"><img src="https://img.shields.io/badge/F%C3%BCr_Windows_laden-0.161.0--r10-C8892B?style=for-the-badge&logo=windows&logoColor=white&labelColor=1D2329" alt="Formnaro 0.161.0-r10 für Windows laden"></a>
+  <a href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.161.0-r11/Formnaro-v0.161.0-r11-Windows.zip"><img src="https://img.shields.io/badge/F%C3%BCr_Windows_laden-0.161.0--r11-C8892B?style=for-the-badge&logo=windows&logoColor=white&labelColor=1D2329" alt="Formnaro 0.161.0-r11 für Windows laden"></a>
   <a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.1-r12"><img src="https://img.shields.io/badge/Linux--Vorabversion-Build_12-3B6C5B?style=for-the-badge&logo=linux&logoColor=white&labelColor=1D2329" alt="Formnaro Linux Build 12 – Vorabversion"></a>
   <a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.1-macos-r9103-r9202-test"><img src="https://img.shields.io/badge/macOS--Testversionen-ARM64%20%7C%20Intel-505C78?style=for-the-badge&logo=apple&logoColor=white&labelColor=1D2329" alt="Formnaro macOS-Testversionen für Apple Silicon und Intel"></a>
   <a href="https://play.google.com/store/apps/details?id=de.formnaro.cad.tabletpilot"><img src="https://img.shields.io/badge/Android-Google_Play-2F5D8C?style=for-the-badge&logo=android&logoColor=white&labelColor=1D2329" alt="Android bei Google Play"></a>
@@ -42,7 +42,7 @@ Formnaro ist portabel für **Windows x64** und als Vorabversion für **Linux x64
 
 | Version | Inhalt | Download |
 | --- | --- | --- |
-| **0.161.0-r10** · regulär | Vier Beispielprojekte und Bewegungsfolgen | **[Windows x64 ZIP](https://github.com/andyy909/Formnaro-cad/releases/download/v0.161.0-r10/Formnaro-v0.161.0-r10-Windows.zip)** · [Versionshinweise](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.161.0-r10) · [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v0.161.0-r10/SHA256SUMS.txt) |
+| **0.161.0-r11** · regulär | Vier Beispielprojekte und Bewegungsfolgen | **[Windows x64 ZIP](https://github.com/andyy909/Formnaro-cad/releases/download/v0.161.0-r11/Formnaro-v0.161.0-r11-Windows.zip)** · [Versionshinweise](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.161.0-r11) · [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v0.161.0-r11/SHA256SUMS.txt) |
 | **0.157.1 · Linux Build 12** · Vorabversion | Debian 13 (x86-64), verbesserte Projektwiederherstellung und schnellerer STEP-Export der Getriebe-Antriebswelle | **[Linux x64 .tar.gz](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r12/Formnaro-v0.157.1-r12-Linux-x64.tar.gz)** · [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r12/Formnaro-v0.157.1-r12-Linux-x64.tar.gz.sha256) · [Debian-13-Startanleitung](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r12/Formnaro-Linux-Build-12-Start-Debian-13.md) · [Versionshinweise](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.1-r12) |
 | **0.157.1 · macOS r9103/r9202** · Testversion | Apple Silicon (ARM64), Intel (x64) | [Mac-Download wählen](#macos) |
 | **Android · GitHub 0.7.0** | Langlöcher mit dem S Pen, steuerbare Maßanzeige und STL-Import mit Modellecke am Ursprung | **[Google Play](https://play.google.com/store/apps/details?id=de.formnaro.cad.tabletpilot)** · [GitHub APK 0.7.0](https://github.com/andyy909/Formnaro-Android/releases/download/v0.7.0/Formnaro-CAD-0.7.0-GitHub.apk)** · [Versionshinweise](https://github.com/andyy909/Formnaro-Android/releases/tag/v0.7.0) |
@@ -74,7 +74,7 @@ Jede ZIP enthält das Programm, den Teststarter und eine GIF-Anleitung. Vollstä
 
 | Version | Formnaro | FreeCAD | CAD-Kern |
 | --- | --- | --- | --- |
-| **0.161.0-r10** | [Formnaro](https://github.com/andyy909/Formnaro-cad/releases/download/v0.161.0-r10/Formnaro-Quellcode-v0.161.0-r10.zip) | [FreeCAD](https://github.com/andyy909/Formnaro-cad/releases/download/v0.161.0-r10/Formnaro-FreeCAD-Quellen-1.1.4.zip) | [CAD-Kern](https://github.com/andyy909/Formnaro-cad/releases/download/v0.161.0-r10/Formnaro-CAD-Quellen.zip) |
+| **0.161.0-r11** | [Formnaro](https://github.com/andyy909/Formnaro-cad/releases/download/v0.161.0-r11/Formnaro-Quellcode-v0.161.0-r11.zip) | [FreeCAD](https://github.com/andyy909/Formnaro-cad/releases/download/v0.161.0-r11/Formnaro-FreeCAD-Quellen-1.1.4.zip) | [CAD-Kern](https://github.com/andyy909/Formnaro-cad/releases/download/v0.161.0-r11/Formnaro-CAD-Quellen.zip) |
 
 </details>
 
@@ -156,7 +156,7 @@ Ein offenes Getriebekonzept etwa für einen langsamen Drehteller. Nur die Antrie
 
 | | |
 | --- | --- |
-| **Öffentliche Versionen** | Formnaro 0.161.0-r10 für Windows x64 · Linux Build 12 als Vorabversion · Android über Google Play oder GitHub-APK 0.7.0 (siehe Updatehinweis oben) |
+| **Öffentliche Versionen** | Formnaro 0.161.0-r11 für Windows x64 · Linux Build 12 als Vorabversion · Android über Google Play oder GitHub-APK 0.7.0 (siehe Updatehinweis oben) |
 | **Installation** | Keine – portables ZIP für Windows oder portables `.tar.gz` für Linux |
 | **Internet** | Offline modellieren. Cloud-KI und Windows-Diktat brauchen Internet. |
 | **Kosten** | Kostenlos und quelloffen (MIT), kein Konto |
@@ -183,7 +183,7 @@ Die [Spracheingabe im KI-Chat](docs/SPRACHEINGABE.md) nutzt Windows-Diktat oder 
 | Entwicklung | [Bauanleitung](docs/BUILD.md) · [Architektur](docs/ARCHITECTURE.md) · [Mitwirken](CONTRIBUTING.md) |
 
 <!-- formnaro-development-status:start -->
-## Neu in Windows 0.161.0-r10
+## Neu in Windows 0.161.0-r11
 
 - Öffne die Fräse ATLAS-5, die Drehbank ATLAS T6, den Roboterarm ATLAS R6 oder den Schraubstock auf der Werkbank als eigene Kopie.
 - Mit **Play** bewegst du den R6 direkt im CAD-Modell. Wähle den ganzen Ablauf, die Zeitlupe oder den Bodengriff. Die Bewegung läuft offline. [Eigene Bewegungsfolgen](docs/BEWEGUNGSFOLGEN.md)
@@ -194,7 +194,7 @@ Die [Spracheingabe im KI-Chat](docs/SPRACHEINGABE.md) nutzt Windows-Diktat oder 
 - **Ansichten anordnen** verteilt die drei Standardansichten vor dem Bemaßen auf dem Blatt und passt bei Bedarf den Papiermaßstab an. Die automatische Bemaßung meldet Platzmangel.
 - Korrekturen betreffen unter anderem die Skizzenbearbeitung, die Netzprüfung und das Schließen des Fensters.
 
-[Versionshinweise](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.161.0-r10) · [Source-Tag](https://github.com/andyy909/Formnaro-cad/tree/v0.161.0-r10) · [Ausgaben und Abnahme](docs/AKTUELLER-STAND.md) · [Vorgänger](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.158.3-r1)
+[Versionshinweise](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.161.0-r11) · [Source-Tag](https://github.com/andyy909/Formnaro-cad/tree/v0.161.0-r11) · [Ausgaben und Abnahme](docs/AKTUELLER-STAND.md) · [Vorgänger](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.158.3-r1)
 
 <!-- formnaro-development-status:end -->
 
