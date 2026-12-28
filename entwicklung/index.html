@@ -23,7 +23,7 @@
     <div class="wrap">
       <a class="logo" href="../"><img src="../logo.png" alt="" width="40" height="40">Formnaro</a>
       <nav aria-label="Hauptnavigation"><a href="../ki/">KI-Anbindung</a><a href="../ki-labor/">KI-Labor</a><a href="../entwicklung/" aria-current="page">Entwicklung</a><a href="../en/development/" lang="en" hreflang="en">English</a></nav>
-      <a class="btn-dl small" href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.158.3-r1/Formnaro-v0.158.3-r1-Windows.zip" data-download-event="download-windows">Für Windows laden</a>
+      <a class="btn-dl small" href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.161.0-r11/Formnaro-v0.161.0-r11-Windows.zip" data-download-event="download-windows">Für Windows laden</a>
     </div>
   </header>
   <main class="wrap history-page">
@@ -47,17 +47,17 @@
     </section>
     <div class="channels">
     <section class="release-current" id="current-release" aria-labelledby="current">
-      <p class="channel"><span class="chip stable">Stabil</span> <span>0.158.3-r1</span> <time datetime="2026-12-15">15.12.2026</time></p>
-      <h2 id="current">Kürzere Berechnungszeiten bei Baugruppen</h2>
-      <p>Nach einer Änderung kann Formnaro bereits berechnete Ergebnisse für unveränderte Teile weiterverwenden. Bei einer Drehbank mit 165 Elementen dauerte es nach dem Verschieben eines Standfußes <strong>1,58 statt 2,26 Sekunden</strong>, bis das gesamte Modell wieder aktuell war. Das sind <strong>30 % weniger Wartezeit</strong>.</p>
+      <p class="channel"><span class="chip stable">Stabil</span> <span>0.161.0-r11</span> <time datetime="2026-12-28">28.12.2026</time></p>
+      <h2 id="current">Den ATLAS R6 in Formnaro CAD bewegen</h2>
+      <p>Drücke auf der Startseite <strong>Play</strong> und sieh zu, wie der Roboterarm die Buchstaben greift. Wähle die Zeitlupe oder schau dir nur den Griff zum Boden an. Drehe das Modell, um Greifer und Leitungen aus der Nähe zu verfolgen.</p>
       <ul>
-        <li>Die Neuberechnung des Maschinenbetts allein dauerte <strong>662 statt 759 ms</strong> (13 % weniger Rechenzeit).</li>
-        <li>Beim Aufziehen eines Auswahlrechtecks brauchte Formnaro <strong>69 statt 229 ms</strong>, um die erfassten Teile zu bestimmen (70 % weniger Rechenzeit).</li>
+        <li>Vier Projekte sind offline dabei – die Fräse ATLAS-5, die Drehbank ATLAS T6, der Roboterarm ATLAS R6 und ein Schraubstock auf der Werkbank. Speichere Änderungen als eigenes Projekt.</li>
+        <li>Prüfe Gelenkbewegungen und Abstände und verfolge den Verlauf der Leitungen während einer Bewegung.</li>
       </ul>
-      <p>Für die Windows-Reihe 0.158 haben wir jeden Vorgang vor und nach der jeweiligen Optimierung gemessen. Die Werte sind Mediane aus je fünf Modelländerungen bzw. drei Rechteckauswahlen. Je nach Baugruppe und Rechner können die Zeiten abweichen.</p>
       <p id="windows-test">Das portable Windows-x64-Paket enthält FreeCAD und Python. Ältere Projekte vor dem ersten Speichern kopieren. Neu berechnete Gruppenkörper können geringfügig vom gespeicherten Stand abweichen.</p>
-      <p class="release-links"><a href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.158.3-r1/Formnaro-v0.158.3-r1-Windows.zip" data-download-event="download-windows">Windows-x64-ZIP ↗</a><a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.158.3-r1">Versionshinweise ↗</a><a href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.158.3-r1/SHA256SUMS.txt" data-download-event="download-checksums">SHA-256-Prüfsummen ↗</a></p>
-      <p class="release-links"><a href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.158.3-r1/Formnaro-Quellcode-v0.158.3-r1.zip" data-download-event="download-source-formnaro">Formnaro-Quellen ↗</a><a href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.158.3-r1/Formnaro-FreeCAD-Quellen-1.1.4.zip" data-download-event="download-source-freecad">FreeCAD-Quellen ↗</a><a href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.158.3-r1/Formnaro-CAD-Quellen.zip" data-download-event="download-source-cad-core">CAD-Kern-Quellen ↗</a></p>
+      <p id="pillow" style="scroll-margin-top:6rem"><strong>Python-Skripte und Pillow</strong> · Die Python-Analyse enthält Pillow 13.0.0, FreeCAD enthält Pillow 12.0.0. In eigenen Python-Skripten können bestimmte ganzzahlige Divisionen und Restberechnungen mit PIL.ImageMath den ausführenden Prozess zum Absturz bringen. Vermeide diese Operationen bei Bildern aus unbekannten Quellen. Der normale Fotoimport nutzt einen anderen Bilddecoder. Der STL-Konverter enthält die betroffene Erweiterung nicht. <a href="https://github.com/advisories/GHSA-rr9w-vmjp-9cg9">Pillow-Hinweis auf GitHub ↗</a></p>
+      <p class="release-links"><a href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.161.0-r11/Formnaro-v0.161.0-r11-Windows.zip" data-download-event="download-windows">Windows-x64-ZIP ↗</a><a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.161.0-r11">Versionshinweise ↗</a><a href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.161.0-r11/SHA256SUMS.txt" data-download-event="download-checksums">SHA-256-Prüfsummen ↗</a></p>
+      <p class="release-links"><a href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.161.0-r11/Formnaro-Quellcode-v0.161.0-r11.zip" data-download-event="download-source-formnaro">Formnaro-Quellen ↗</a><a href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.161.0-r11/Formnaro-FreeCAD-Quellen-1.1.4.zip" data-download-event="download-source-freecad">FreeCAD-Quellen ↗</a><a href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.161.0-r11/Formnaro-CAD-Quellen.zip" data-download-event="download-source-cad-core">CAD-Kern-Quellen ↗</a></p>
     </section>
     <section class="release-current" id="android-release" aria-labelledby="android-release-heading">
       <p class="channel"><span>Android · GitHub 0.7.0</span></p>
@@ -91,6 +91,16 @@
       <nav class="hero-links" aria-label="Zum Monat springen"><a href="#december">Dezember 2026</a><a href="#november">November 2026</a><a href="#october">Oktober 2026</a></nav>
       <h3 class="release-month" id="december">Dezember 2026</h3>
       <ol class="release-list">
+        <li class="release-entry" id="update-01583-r1">
+          <div class="release-meta"><a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.158.3-r1">0.158.3-r1</a><time datetime="2026-12-15">15.12.2026</time></div>
+          <div><h4>Kürzere Berechnungszeiten bei Baugruppen</h4>
+      <p>Nach einer Änderung kann Formnaro bereits berechnete Ergebnisse für unveränderte Teile weiterverwenden. Bei einer Drehbank mit 165 Elementen dauerte es nach dem Verschieben eines Standfußes <strong>1,58 statt 2,26 Sekunden</strong>, bis das gesamte Modell wieder aktuell war. Das sind <strong>30 % weniger Wartezeit</strong>.</p>
+      <ul>
+        <li>Die Neuberechnung des Maschinenbetts allein dauerte <strong>662 statt 759 ms</strong> (13 % weniger Rechenzeit).</li>
+        <li>Beim Aufziehen eines Auswahlrechtecks brauchte Formnaro <strong>69 statt 229 ms</strong>, um die erfassten Teile zu bestimmen (70 % weniger Rechenzeit).</li>
+      </ul>
+      <p>Für die Windows-Reihe 0.158 haben wir jeden Vorgang vor und nach der jeweiligen Optimierung gemessen. Die Werte sind Mediane aus je fünf Modelländerungen bzw. drei Rechteckauswahlen. Je nach Baugruppe und Rechner können die Zeiten abweichen.</p></div>
+        </li>
         <li class="release-entry" id="update-01582-r1">
           <div class="release-meta"><a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.158.2-r1">0.158.2-r1</a><time datetime="2026-12-15">15.12.2026</time></div>
           <div><p>Zeichnungsaufteilung, Skizzenauswahl und Korrekturen für die Vergleichstests im KI-Labor.</p></div>

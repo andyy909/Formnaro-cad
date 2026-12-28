@@ -23,7 +23,7 @@
     <div class="wrap">
       <a class="logo" href="../"><img src="../../logo.png" alt="" width="40" height="40">Formnaro</a>
       <nav aria-label="Main navigation"><a href="../ai/">AI connections</a><a href="../ai-lab/">AI lab</a><a href="../development/" aria-current="page">Development</a><a href="../../entwicklung/" lang="de" hreflang="de">Deutsch</a></nav>
-      <a class="btn-dl small" href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.158.3-r1/Formnaro-v0.158.3-r1-Windows.zip" data-download-event="download-windows">Download for Windows</a>
+      <a class="btn-dl small" href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.161.0-r11/Formnaro-v0.161.0-r11-Windows.zip" data-download-event="download-windows">Download for Windows</a>
     </div>
   </header>
   <main class="wrap history-page">
@@ -48,17 +48,17 @@
     </section>
     <div class="channels">
     <section class="release-current" id="current-release" aria-labelledby="current">
-      <p class="channel"><span class="chip stable">Stable</span> <span>0.158.3-r1</span> <time datetime="2026-12-15">15 Dec 2026</time></p>
-      <h2 id="current">Faster assembly updates</h2>
-      <p>When you edit an assembly, Formnaro can reuse previous calculations for unchanged parts. In a lathe assembly with 165 elements, moving a support foot triggered a full model update that took <strong>1.58 seconds instead of 2.26 seconds</strong>. That cut the wait by <strong>30%</strong>.</p>
+      <p class="channel"><span class="chip stable">Stable</span> <span>0.161.0-r11</span> <time datetime="2026-12-28">28 Dec 2026</time></p>
+      <h2 id="current">Run the ATLAS R6 in Formnaro CAD</h2>
+      <p>Press <strong>Play</strong> on the welcome screen to watch the robot arm pick up the letters. Switch to slow motion or replay just the floor pickup. You can rotate the model to follow the gripper and cables from any angle.</p>
       <ul>
-        <li>Recalculating the lathe bed alone took <strong>662 ms instead of 759 ms</strong> (13% less time).</li>
-        <li>As we dragged a selection rectangle, Formnaro took <strong>69 ms instead of 229 ms</strong> to identify the selected parts (70% less processing time).</li>
+        <li>Explore four offline projects – the ATLAS-5 mill, ATLAS T6 lathe, ATLAS R6 robot and a workbench vise. Save your changes as a separate project.</li>
+        <li>Check how joints move, inspect clearances and follow cable paths through a motion sequence.</li>
       </ul>
-      <p>During development of the 0.158 series for Windows, we measured each operation before and after its respective optimization. The figures are medians of five model edits or three rectangle selections per test. Times vary by assembly and computer.</p>
       <p id="windows-test">The portable Windows x64 package includes FreeCAD and Python. Keep a copy of older projects before saving. Recalculated group solids can differ slightly from the saved version.</p>
-      <p class="release-links"><a href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.158.3-r1/Formnaro-v0.158.3-r1-Windows.zip" data-download-event="download-windows">Windows x64 ZIP ↗</a><a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.158.3-r1">Release notes ↗</a><a href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.158.3-r1/SHA256SUMS.txt" data-download-event="download-checksums">SHA-256 checksums ↗</a></p>
-      <p class="release-links"><a href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.158.3-r1/Formnaro-Quellcode-v0.158.3-r1.zip" data-download-event="download-source-formnaro">Formnaro sources ↗</a><a href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.158.3-r1/Formnaro-FreeCAD-Quellen-1.1.4.zip" data-download-event="download-source-freecad">FreeCAD sources ↗</a><a href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.158.3-r1/Formnaro-CAD-Quellen.zip" data-download-event="download-source-cad-core">CAD kernel sources ↗</a></p>
+      <p id="pillow" style="scroll-margin-top:6rem"><strong>Python scripts and Pillow</strong> · The Python analysis environment includes Pillow 13.0.0 and FreeCAD includes Pillow 12.0.0. In custom Python scripts, certain integer division or remainder operations in PIL.ImageMath can crash the process running the calculation. Avoid these operations with untrusted images. The standard photo import uses a different decoder. The STL converter excludes the affected extension. <a href="https://github.com/advisories/GHSA-rr9w-vmjp-9cg9">Pillow advisory ↗</a></p>
+      <p class="release-links"><a href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.161.0-r11/Formnaro-v0.161.0-r11-Windows.zip" data-download-event="download-windows">Windows x64 ZIP ↗</a><a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.161.0-r11">Release notes ↗</a><a href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.161.0-r11/SHA256SUMS.txt" data-download-event="download-checksums">SHA-256 checksums ↗</a></p>
+      <p class="release-links"><a href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.161.0-r11/Formnaro-Quellcode-v0.161.0-r11.zip" data-download-event="download-source-formnaro">Formnaro sources ↗</a><a href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.161.0-r11/Formnaro-FreeCAD-Quellen-1.1.4.zip" data-download-event="download-source-freecad">FreeCAD sources ↗</a><a href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.161.0-r11/Formnaro-CAD-Quellen.zip" data-download-event="download-source-cad-core">CAD kernel sources ↗</a></p>
     </section>
     <section class="release-current" id="android-release" aria-labelledby="android-release-heading">
       <p class="channel"><span>Android · GitHub 0.7.0</span></p>
@@ -92,6 +92,16 @@
       <nav class="hero-links" aria-label="Jump to month"><a href="#december">December 2026</a><a href="#november">November 2026</a><a href="#october">October 2026</a></nav>
       <h3 class="release-month" id="december">December 2026</h3>
       <ol class="release-list">
+        <li class="release-entry" id="update-01583-r1">
+          <div class="release-meta"><a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.158.3-r1">0.158.3-r1</a><time datetime="2026-12-15">15 Dec 2026</time></div>
+          <div><h4>Faster assembly updates</h4>
+      <p>When you edit an assembly, Formnaro can reuse previous calculations for unchanged parts. In a lathe assembly with 165 elements, moving a support foot triggered a full model update that took <strong>1.58 seconds instead of 2.26 seconds</strong>. That cut the wait by <strong>30%</strong>.</p>
+      <ul>
+        <li>Recalculating the lathe bed alone took <strong>662 ms instead of 759 ms</strong> (13% less time).</li>
+        <li>As we dragged a selection rectangle, Formnaro took <strong>69 ms instead of 229 ms</strong> to identify the selected parts (70% less processing time).</li>
+      </ul>
+      <p>During development of the 0.158 series for Windows, we measured each operation before and after its respective optimization. The figures are medians of five model edits or three rectangle selections per test. Times vary by assembly and computer.</p></div>
+        </li>
         <li class="release-entry" id="update-01582-r1">
           <div class="release-meta"><a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.158.2-r1">0.158.2-r1</a><time datetime="2026-12-15">15 Dec 2026</time></div>
           <div><p>Drawing layout, sketch selection and fixes for the AI lab benchmarks.</p></div>

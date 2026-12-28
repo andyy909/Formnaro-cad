@@ -65,19 +65,26 @@ nav a:hover { color: var(--werkstueck) }
 @media (max-width: 760px) { nav { display: none } }
 
 /* Start */
-.hero .wrap { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(2rem, 5vw, 4rem); align-items: start }
-.hero-art { padding-top: clamp(2rem, 6vw, 5rem) }
-.hero h1 { font-size: var(--step-4); font-weight: 800 }
-.hero-text { display: grid; gap: 1.1rem; min-width: 0 }
+.hero .wrap { display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(.85rem, 1.55vw, 1.25rem) }
+.hero h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
+.hero-film { position: relative; margin: 0 }
+.hero-film video { aspect-ratio: 10 / 3; object-fit: contain; background: #0a1620 }
+.film-controls:not([hidden]) { display: flex; position: absolute; top: 10px; right: 10px; gap: 6px }
+.film-controls button { display: grid; place-items: center; padding: 0; width: 36px; height: 36px; border-radius: 50%; border: 1px solid #ffffff50; color: white; background: #07131ec9; cursor: pointer }
+.film-controls button:hover { background: #284660 }
+.film-controls svg { width: 19px; height: 19px }
+.hero-text { display: grid; gap: .55rem; min-width: 0 }
+.robot-note { max-width: none; font-size: var(--step--1); color: var(--stahl) }
+.robot-note strong { color: var(--graphit); font-weight: 650 }
+.robot-note a { display: inline-block; margin-block-start: .25rem }
+.robot-note span { display: inline-block; margin-inline-start: .7rem }
+@media (max-width: 760px) { .robot-note span { display: block; margin: .15rem 0 0 } }
+.hero-text .lead { max-width: 92ch; color: var(--graphit); text-wrap: pretty }
 .facts { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: .4rem 1.1rem; font-size: var(--step--1); color: var(--stahl) }
 .facts li { display: flex; align-items: center; gap: .4rem }
 .facts li::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--werkstueck) }
 .small-links { font-size: var(--step--1); color: var(--stahl) }
 .dl-meta { font-size: var(--step--1); color: var(--stahl) }
-.hero-art { margin: 0; min-width: 0 }
-.hero { overflow-x: clip }
-.hero-art img { display: block; width: calc(100% + clamp(0px, (100vw - 1180px) / 2, 260px) + 8%); max-width: none; height: auto; margin-left: -4% }
-@media (max-width: 860px) { .hero-art img { width: 100%; margin-left: 0 } }
 .atlas .wrap { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 6fr); gap: clamp(2rem, 5vw, 4rem); align-items: start }
 .atlas-text { padding-top: 1rem }
 .atlas-text { display: grid; gap: 1.2rem; min-width: 0 }
@@ -172,7 +179,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: .6rem 1.6rem }
 footer .sp { margin-right: auto; color: var(--graphit); font-weight: 700 }
 
 @media (max-width: 860px) {
-  .hero .wrap, .atlas .wrap, .ki .wrap, .mode, .task { grid-template-columns: minmax(0, 1fr) }
+  .atlas .wrap, .ki .wrap, .mode, .task { grid-template-columns: minmax(0, 1fr) }
   /* Einspaltig: Fräse zwischen Text und Reglern, damit sie beim Ziehen sichtbar bleibt */
   .atlas .wrap { gap: 1.2rem }
   .atlas-text { display: contents }
@@ -208,8 +215,6 @@ footer .sp { margin-right: auto; color: var(--graphit); font-weight: 700 }
 /* Full-width download area under the intro: two cards per row on wider screens. */
 .hero { padding-block: clamp(1.15rem, 2.6vw, 2rem) clamp(1rem, 2vw, 1.5rem) }
 .hero + .atlas { padding-block-start: clamp(1.45rem, 3.2vw, 2.4rem) }
-.hero .wrap { align-items: center; column-gap: clamp(1.4rem, 3.5vw, 3rem); row-gap: clamp(.85rem, 1.55vw, 1.25rem) }
-.hero-art { padding-top: 0 }
 .hero-downloads { grid-column: 1 / -1; display: grid; min-width: 0; gap: .65rem }
 .hero-downloads h2 { font-size: var(--step-2) }
 .hero-downloads h3 { font-size: var(--step-0); margin: .15rem 0 .5rem }
@@ -222,10 +227,9 @@ footer .sp { margin-right: auto; color: var(--graphit); font-weight: 700 }
 
 @media (max-width: 600px) {
   .hero { padding-top: 1.25rem }
-  .hero .wrap { row-gap: .85rem }
-  .hero h1 { font-size: clamp(2rem, 9.5vw, 3.5rem) }
-  .hero-text { gap: .7rem }
-  .hero-art img { max-height: 135px; object-fit: contain; object-position: center }
+  .film-controls:not([hidden]) { top: 5px; right: 5px; gap: 4px }
+  .film-controls button { width: 30px; height: 30px }
+  .film-controls svg { width: 16px; height: 16px }
   .download-grid { grid-template-columns: minmax(0, 1fr); gap: .6rem }
   .download-card { padding: .65rem }
   .download-card .platform-download { min-height: 50px }

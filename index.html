@@ -11,7 +11,7 @@
   <link rel="icon" href="/favicon.ico">
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
   <link rel="preload" href="fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="home.css?v=14">
+  <link rel="stylesheet" href="home.css?v=15">
   <script async src="https://cloud.umami.is/script.js" crossorigin="anonymous" referrerpolicy="no-referrer"
           data-website-id="28e63b9a-0cab-43bb-a065-15a43fd99cff"
           data-domains="formnaro.de,www.formnaro.de"
@@ -30,15 +30,34 @@
       <a href="entwicklung/">Entwicklung</a>
       <a href="en/" lang="en" hreflang="en">English</a>
     </nav>
-    <a class="btn btn-dl small" href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.158.3-r1/Formnaro-v0.158.3-r1-Windows.zip" data-download-event="download-windows">Für Windows laden</a>
+    <a class="btn btn-dl small" href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.161.0-r11/Formnaro-v0.161.0-r11-Windows.zip" data-download-event="download-windows">Für Windows laden</a>
   </div>
 </header>
 
 <main>
   <section class="hero" aria-labelledby="title">
     <div class="wrap">
+      <h1 id="title">3D-CAD für deine Werkstatt.</h1>
+      <div class="hero-film">
+        <video id="r6-film" muted playsinline preload="none" width="1600" height="480"
+               poster="atlas-r6.webp" src="atlas-r6.mp4" aria-label="ATLAS R6 setzt den Formnaro-Schriftzug zusammen und holt das weggerollte O zurück."></video>
+        <div class="film-controls" hidden>
+          <button type="button" id="r6-play" aria-controls="r6-film">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor"/></svg>
+          </button>
+          <button type="button" id="r6-sound" aria-controls="r6-film">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 9h4l5-4v14l-5-4H3Z" fill="currentColor"/>
+              <path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+          </button>
+        </div>
+      </div>
       <div class="hero-text">
-        <h1 id="title">3D-CAD für deine Werkstatt.</h1>
+        <p class="robot-note">Den <strong>ATLAS R6</strong> haben wir in Formnaro CAD aus 499 Einzelteilen aufgebaut. Im Modell siehst du, wie sich Gelenke, Greifer und Leitungen zusammen bewegen.<br>
+          <a href="modelle/ATLAS-R6.fnpack" download data-download-event="download-atlas-r6">R6-Modell laden (.fnpack, 25 MB)</a>
+          <span>In Formnaro 0.161 für Windows öffnen und „▶&nbsp;Play“ drücken.</span>
+        </p>
         <p class="lead">Konstruiere Bauteile, repariere Netze und baue Baugruppen, die sich wirklich bewegen. Formnaro läuft lokal. Zum Modellieren brauchst du kein Internet.</p>
         <ul class="facts">
           <li>Kostenlos und Open Source (MIT)</li>
@@ -46,14 +65,13 @@
           <li>FreeCAD-Kern enthalten</li>
         </ul>
       </div>
-      <figure class="hero-art"><img src="cad-hero-lagerbaugruppe.webp?v=2" width="2151" height="793" alt="In Formnaro erstellte Explosionsansicht einer Lagerbaugruppe mit Getriebe" fetchpriority="high"></figure>
 
       <section class="hero-downloads" id="downloads" aria-labelledby="downloads-title">
         <h2 id="downloads-title">Downloads</h2>
         <div class="download-grid">
           <div class="download-card">
-            <a class="platform-download platform-windows" href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.158.3-r1/Formnaro-v0.158.3-r1-Windows.zip" data-download-event="download-windows"><span class="platform-label">Für Windows laden</span><span class="platform-version">0.158.3-r1</span></a>
-            <p class="dl-meta">Portables ZIP für Windows x64, ca. 688 MB. Vollständig entpacken und „Formnaro starten“ öffnen. <a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.158.3-r1">Versionshinweise</a></p>
+            <a class="platform-download platform-windows" href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.161.0-r11/Formnaro-v0.161.0-r11-Windows.zip" data-download-event="download-windows"><span class="platform-label">Für Windows laden</span><span class="platform-version">0.161.0-r11</span></a>
+            <p class="dl-meta">Portables ZIP für Windows x64. Vollständig entpacken und „Formnaro starten“ öffnen. <a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.161.0-r11">Versionshinweise</a> · <a href="entwicklung/#pillow">Python-Skripte und Pillow</a></p>
           </div>
           <div class="download-card">
             <a class="platform-download platform-android" href="https://play.google.com/store/apps/details?id=de.formnaro.cad.tabletpilot" data-download-event="google-play"><span class="platform-label">Für Android installieren</span><span class="platform-version">Google Play ↗</span></a>
@@ -254,7 +272,7 @@
         <div><dt>Kosten</dt><dd>Kostenlos. <a href="https://www.paypal.com/donate/?hosted_button_id=TPZ9RQ242TJES">Spenden per PayPal</a> helfen bei der Entwicklung.</dd></div>
       </dl>
       <div class="closing">
-        <a class="btn btn-dl" href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.158.3-r1/Formnaro-v0.158.3-r1-Windows.zip" data-download-event="download-windows">Für Windows laden</a>
+        <a class="btn btn-dl" href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.161.0-r11/Formnaro-v0.161.0-r11-Windows.zip" data-download-event="download-windows">Für Windows laden</a>
         <a href="https://github.com/andyy909/Formnaro-cad/blob/main/README.de.md#schnell-starten">Erste Schritte</a>
         <a href="entwicklung/">Versionsverlauf</a>
       </div>
@@ -291,6 +309,6 @@
   }
 }
 </script>
-<script src="home.js?v=7" defer></script>
+<script src="home.js?v=8" defer></script>
 </body>
 </html>

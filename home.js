@@ -1,8 +1,116 @@
-// Startseite: ATLAS-5-Achsen, Modus-Reiter und Vorher/Nachher-Regler.
+// Startseite: R6-Banner, ATLAS-5-Achsen, Modus-Reiter und Vorher/Nachher-Regler.
 // Sprachabhängige Texte stehen als JSON im Element #home-data der jeweiligen Seite.
 (() => {
   const data = JSON.parse(document.getElementById('home-data').textContent);
   const base = data.base || '';
+  // ATLAS R6: frames 800–1039 are the same still at 24 fps.
+  function setupBanner() {
+    const film = document.getElementById('r6-film');
+    const header = document.querySelector('header');
+    const controls = document.querySelector('.film-controls');
+    const play = document.getElementById('r6-play');
+    const sound = document.getElementById('r6-sound');
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    const label = (de, en) => document.documentElement.lang === 'en' ? en : de;
+    const holdAt = 800 / 24;
+    const returnAt = 1038 / 24;
+    let phase = 'intro';
+    let manualPause = reduced.matches;
+    let visible = false;
+
+    function describe(button, title, icon) {
+      button.title = title;
+      button.setAttribute('aria-label', title);
+      button.querySelector('path:last-child').setAttribute('d', icon);
+    }
+
+    function updateButtons() {
+      if (phase === 'finished') {
+        describe(play, label('Film wiederholen', 'Replay film'), 'M5 5v-3L0 7l5 5V8a8 8 0 1 1-1 8l-2 1A10 10 0 1 0 5 5');
+      } else if (film.paused) {
+        const action = phase === 'waiting' || phase === 'away'
+          ? label('Das O zurückholen', 'Bring back the O')
+          : label('Film abspielen', 'Play film');
+        describe(play, action, 'M6 3v18l15-9Z');
+      } else {
+        describe(play, label('Film anhalten', 'Pause film'), 'M5 4h5v16H5ZM14 4h5v16h-5Z');
+      }
+      if (film.muted) {
+        describe(sound, label('Ton einschalten', 'Unmute'), 'M16 10l5 5m0-5-5 5');
+      } else {
+        describe(sound, label('Ton ausschalten', 'Mute'), 'M16 9q3 3 0 6M19 5q7 7 0 14');
+      }
+    }
+
+    function start() {
+      film.play().catch(error => {
+        if (error.name === 'AbortError') return;
+        manualPause = true;
+        updateButtons();
+      });
+    }
+
+    function bringBack() {
+      phase = 'return';
+      film.currentTime = returnAt;
+      start();
+    }
+
+    function checkPosition() {
+      const rect = film.getBoundingClientRect();
+      const top = header.getBoundingClientRect().bottom;
+      const available = Math.min(rect.height, window.innerHeight - top);
+      const shown = Math.min(rect.bottom, window.innerHeight) - Math.max(rect.top, top);
+      const fraction = available > 0 ? Math.max(0, shown / available) : 0;
+      // Only a real scroll past the banner arms the return, not switching tabs.
+      if (phase === 'waiting' && rect.bottom <= top + rect.height * .15) phase = 'away';
+      const next = !document.hidden && fraction >= (visible ? .55 : .8);
+      if (visible === next) return;
+      visible = next;
+      if (!visible) film.pause();
+      else if (!manualPause && phase === 'away') bringBack();
+      else if (!manualPause && (phase === 'intro' || phase === 'return')) start();
+    }
+
+    film.addEventListener('timeupdate', () => {
+      if (phase !== 'intro' || film.currentTime < holdAt) return;
+      phase = 'waiting';
+      film.pause();
+      checkPosition();
+      updateButtons();
+    });
+    film.addEventListener('ended', () => {
+      phase = 'finished';
+      updateButtons();
+    });
+    for (const event of ['play', 'pause', 'volumechange']) film.addEventListener(event, updateButtons);
+    play.addEventListener('click', () => {
+      manualPause = !film.paused;
+      if (manualPause) return film.pause();
+      if (phase === 'waiting' || phase === 'away') return bringBack();
+      if (phase === 'finished') {
+        phase = 'intro';
+        film.currentTime = 0;
+      }
+      start();
+    });
+    sound.addEventListener('click', () => { film.muted = !film.muted; });
+    reduced.addEventListener('change', () => {
+      if (reduced.matches) {
+        manualPause = true;
+        film.pause();
+      }
+    });
+    window.addEventListener('scroll', checkPosition, { passive: true });
+    window.addEventListener('resize', checkPosition);
+    window.addEventListener('pageshow', checkPosition);
+    document.addEventListener('visibilitychange', checkPosition);
+    updateButtons();
+    controls.hidden = false;
+    checkPosition();
+  }
+  setupBanner();
+
   const atlas = document.getElementById('atlas');
   new IntersectionObserver(async ([entry], observer) => {
     if (!entry.isIntersecting) return;
