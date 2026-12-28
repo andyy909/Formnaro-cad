@@ -321,11 +321,14 @@ const recoveryActions = createRecoveryActions({
     get startupRecoveryFailed() {
       return startupRecoveryFailed;
     },
-    get cleanRevision() {
-      return cleanRevision;
+    get activeProjectFile() {
+      return activeProjectFile;
     },
     get savedRevision() {
       return savedRevision;
+    },
+    get savedWorkspaceSignature() {
+      return savedWorkspaceSignature;
     },
   },
 });

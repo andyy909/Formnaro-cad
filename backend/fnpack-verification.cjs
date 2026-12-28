@@ -13,6 +13,17 @@ async function packageCapture(win,{run,pause}){
  }
 }
 exports.verifyFnpack=async(win,{directory,files,reads,phase='main'}={})=>{
+ if(['recovery','close','ocad-reopen'].includes(phase)){
+  await win.webContents.executeJavaScript(`(async()=>{
+   const restore=document.querySelector('[data-restore-autosave]');
+   if(!restore||restore.hidden||restore.disabled)throw Error('Missing autosave on the welcome screen');
+   restore.click();
+   const deadline=performance.now()+30000;
+   while(restore.disabled&&performance.now()<deadline)await new Promise(resolve=>setTimeout(resolve,25));
+   if(restore.disabled||!document.getElementById('empty-hint').hidden)throw Error('Autosave was not restored');
+   await window.__cadTest.settled();
+  })()`);
+ }
  if(phase==='recovery')return verifyRecovery(win,{directory,files,reads});
  if(phase==='close')return verifyClose(win,{directory,reads});
  if(phase==='ocad-close'||phase==='ocad-reopen')return require('./ocad-close-verification.cjs').verifyOcadClose(win,{directory,reopen:phase==='ocad-reopen'});
@@ -79,7 +90,27 @@ async function verifyRecovery(win,{directory,files,reads}){
   await proof('recovered geometry supports complete physical STEP and STL exports with exact model and Undo preservation',`for(const format of ['step','stl'])await a.exportModel(format);check(a.serialize()===window.__recoveryBefore&&a.undoDepth()===window.__recoveryDepth,'recovery export changed model');check(a.assemblyDisplay.ids(a.getModel()).length===2,'recovery export expanded display');`);
   for(const format of ['step','stl']){const names=fs.readdirSync(path.join(directory,'exports')).filter(n=>n.endsWith('.'+format));if(names.length!==1)throw Error('Recovery actual exports missing');fs.copyFileSync(path.join(directory,'exports',names[0]),path.join(directory,'recovery-full.'+format));}
   files.save=path.join(directory,'Wiederhergestellt.fnpack');await proof('a recovered project saves a new self-contained package without reconnecting any original file',`const result=await a.save();check(result.saved&&a.activeProjectFile().name.endsWith('.fnpack'),'recovery Save');check(a.serialize()===window.__recoveryBefore&&a.undoDepth()===window.__recoveryDepth,'recovery Save changed model');`);
-  fs.writeFileSync(path.join(directory,'recovery-materialized.ocad'),await run('return JSON.stringify(await a.controller.materialize());'));await run('a.workbenchUI.setMode("normal");a.view.setView("iso");a.view.fit();await a.view.renderReady();');await pause(180);fs.writeFileSync(path.join(directory,'Fnpack-Wiederhergestellt.png'),(await packageCapture(win,{run,pause})).toPNG());fs.writeFileSync(path.join(directory,'recovery-events.json'),JSON.stringify({startupReads,remainingReads:reads},null,2));return {ok:true,checks};
+  fs.writeFileSync(path.join(directory,'recovery-materialized.ocad'),await run('return JSON.stringify(await a.controller.materialize());'));await run('a.workbenchUI.setMode("normal");a.view.setView("iso");a.view.fit();await a.view.renderReady();');await pause(180);fs.writeFileSync(path.join(directory,'Fnpack-Wiederhergestellt.png'),(await packageCapture(win,{run,pause})).toPNG());fs.writeFileSync(path.join(directory,'recovery-events.json'),JSON.stringify({startupReads,remainingReads:reads},null,2));
+  const recoveryFile=path.join(directory,'Daten','Paket-Autosicherung.fnpack');
+  await run(`check(await a.recovery.write(a.serializeWorkspace(),{version:a.getModel().version}),'recovery checkpoint');`);
+  const before=fs.readFileSync(recoveryFile);
+  const changed=new Date(fs.statSync(recoveryFile).mtimeMs-60000);
+  fs.utimesSync(recoveryFile,changed,changed);
+  files.save=path.join(directory,'Manuell-gesichert.fnpack');
+  await proof('after an autosave conflict, close requires the current model and workspace to be saved',`
+    await a.mutate(d=>d.nodes.find(n=>n.id==='step-original').name='Manual save','Edit before manual save');
+    await a.settled();
+    check(!await window.__formnaroFlushRecovery(),'unsaved model allowed to close');
+    check(a.recovery.blocked(),'external recovery change not detected');
+    check((await a.save({saveAs:true,format:'fnpack'})).saved,'manual Save As failed');
+    check(await window.__formnaroFlushRecovery(),'manual Save As did not unblock close');
+    a.view.setView('front');
+    check(!await window.__formnaroFlushRecovery(),'unsaved view allowed to close');
+    check((await a.save()).saved,'manual Save failed');
+    check(await window.__formnaroFlushRecovery(),'saved view still blocked');
+  `);
+  if(!fs.readFileSync(recoveryFile).equals(before))throw Error('Manual save replaced the protected recovery');
+  return {ok:true,checks};
  }catch(error){fs.writeFileSync(path.join(directory,'failure.json'),JSON.stringify({checks,error:error.stack,reads},null,2));throw error;}
 }
 async function verifyClose(win,{directory,reads}){
