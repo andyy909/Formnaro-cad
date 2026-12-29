@@ -831,6 +831,7 @@ Neues Projekt|New project
 Das aktuelle Modell wird geleert. Mit Strg+Z kannst du zurückkehren.|This clears the current model. Ctrl+Z restores it.
 Das Beispiel ersetzt das aktuelle Modell. Du kannst mit Strg+Z zurückkehren.|The example replaces the current model. Ctrl+Z restores it.
 Projekt geöffnet.|Project opened.
+CAD-Qualität konnte nicht geladen werden. Die Standardwerte gelten. Die Datei bleibt unverändert.|CAD quality settings could not be loaded. The defaults are in use. The file is unchanged.
 Projektdatei erstellt. Gruppen, Lochformen und Maße bleiben erhalten.|Project file created. Groups, holes and dimensions are preserved.
 Dein letztes lokales Modell wurde wiederhergestellt.|Your last local model was restored.
 Die Autosicherung konnte nicht geladen werden. Projektdatei über Öffnen laden.|Autosave could not be restored. Use Open to load a project file.

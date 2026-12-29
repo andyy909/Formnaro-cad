@@ -34,14 +34,26 @@ export function validateCadQuality(value) {
 }
 export function createCadQualitySettings(storage) {
   let current = structuredClone(CAD_QUALITY_DEFAULTS);
-  const saved = storage.getItem(CAD_QUALITY_KEY);
-  if (saved) current = validateCadQuality(JSON.parse(saved));
+  let warning = null;
+  try {
+    storage.checkReadable?.(CAD_QUALITY_KEY);
+    const saved = storage.getItem(CAD_QUALITY_KEY);
+    if (saved != null) current = validateCadQuality(JSON.parse(saved));
+  } catch {
+    warning = 'CAD-Qualität konnte nicht geladen werden. Die Standardwerte gelten. Die Datei bleibt unverändert.';
+  }
   return {
     get: () => structuredClone(current),
-    set: (value) => {
+    get warning() {
+      return warning;
+    },
+    set: (value, { fromWorkspace = false } = {}) => {
       const checked = validateCadQuality(value);
-      if (JSON.stringify(checked) !== JSON.stringify(current))
+      // A project may supply its own quality without repairing the user's settings file.
+      if (warning ? !fromWorkspace : JSON.stringify(checked) !== JSON.stringify(current)) {
         storage.setItem(CAD_QUALITY_KEY, JSON.stringify(checked));
+        warning = null;
+      }
       current = checked;
       return structuredClone(current);
     },

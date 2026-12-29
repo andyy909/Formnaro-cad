@@ -18,3 +18,27 @@ test('Actual scientific security wheels match their complete SHA and installed m
  }
  for(const file of fs.readdirSync(new URL('../python-runtime/packages/',import.meta.url)))assert.ok(!/^pillow-12\.|^setuptools-82\./.test(file));
 });
+
+test('Bundled Pyodide loads the corrected Pillow wheel and runs ImageMath', async () => {
+ const root = new URL('../python-runtime/', import.meta.url);
+ const {fileURLToPath} = await import('node:url');
+ const {loadPyodide} = await import(new URL('pyodide.mjs', root));
+ const lock = json('python-runtime/pyodide-lock.json');
+ const p = json('python-runtime/packages/manifest.json').packages.find(row => row.name === 'pillow');
+ const bytes = fs.readFileSync(new URL('packages/' + p.file, root));
+ assert.equal(bytes.length, p.bytes);
+ const contents = unzipSync(bytes);
+ const extension = 'PIL/_imagingmath.cpython-314-wasm32-emscripten.so';
+ const binary = contents[extension];
+ const hash = createHash('sha256').update(binary).digest('base64url');
+ const record = strFromU8(contents['pillow-13.0.0.dist-info/RECORD']);
+ assert.deepEqual(record.split(/\r?\n/).filter(row => row.startsWith(extension + ',')),
+  [extension + ',sha256=' + hash + ',' + binary.length]);
+ Object.assign(lock.packages.pillow, {version:p.version, file_name:p.file, sha256:p.sha256, depends:p.depends});
+ const py = await loadPyodide({
+  indexURL:fileURLToPath(root), packageBaseUrl:fileURLToPath(new URL('packages/', root)),
+  lockFileContents:JSON.stringify(lock),
+ });
+ await py.loadPackage('pillow');
+ py.runPython(fs.readFileSync(new URL('../scripts/verify-imagemath.py', import.meta.url), 'utf8'));
+});
