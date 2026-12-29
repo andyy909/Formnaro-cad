@@ -30,7 +30,9 @@ export function formatAIUsage(attempts, language = 'de') {
     en = language === 'en',
     n = (v) => v.toLocaleString(en ? 'en-US' : 'de-DE'),
     claudePro = attempts.every((a) => a.authMode === 'claude-code'),
-    parts = claudePro ? ['Claude Pro · ' + (en ? u.requests + ' request(s)' : u.requests + ' Anfrage(n)')] : [en ? `${u.requests} API request(s)` : `${u.requests} API-Anfrage(n)`];
+    parts = claudePro
+      ? ['Claude Pro · ' + (en ? u.requests + ' request(s)' : u.requests + ' Anfrage(n)')]
+      : [en ? `${u.requests} API request(s)` : `${u.requests} API-Anfrage(n)`];
   parts.push(
     u.inputTokens === null || u.outputTokens === null
       ? en

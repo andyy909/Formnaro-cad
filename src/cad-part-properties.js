@@ -214,7 +214,7 @@ export function explosionOffsets(explosion, project) {
  * A defined component groups by definition plus execution; a standalone part
  * remains one unique instance row. */
 export function partRowIdentity(row) {
-  if(row?.catalogId)return JSON.stringify(['purchase',row.catalogId]);
+  if (row?.catalogId) return JSON.stringify(['purchase', row.catalogId]);
   if (row?.definitionId) {
     // Defined component: group by definitionId + execution (partNumber, variant, material, density, recipe size)
     return JSON.stringify([
@@ -287,7 +287,7 @@ export function groupPartRows(rows) {
     groupedRows.push({
       id: first.definitionId ?? first.id,
       identityKey,
-      ...(first.catalogId?{catalogId:first.catalogId,manufacturer:first.manufacturer}:{}),
+      ...(first.catalogId ? { catalogId: first.catalogId, manufacturer: first.manufacturer } : {}),
       definitionId: first.definitionId ?? null,
       instanceIds,
       count,

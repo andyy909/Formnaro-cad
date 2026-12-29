@@ -441,10 +441,24 @@ export function createCadCommandRouter({
             dirtyGeometry = true;
             await verified();
             const mine = new Set(placed.ids);
-            const checkedPairs = checkPurchaseClearance(service,project.nodes.filter(n=>!mine.has(n.id)),project.nodes.filter(n=>mine.has(n.id)));
-            if(command.op==='catalog_mount')checkPurchaseSeat(service,project.nodes.find(n=>n.id===command.parentId),project.nodes.find(n=>n.id===placed.baseId));
-            alias(command,placed.baseId,aliases);
-            changeDetails[index]={...placed,checkedPairs,geometry:'envelope',scope:'CAD solids at current pose'};
+            const checkedPairs = checkPurchaseClearance(
+              service,
+              project.nodes.filter((n) => !mine.has(n.id)),
+              project.nodes.filter((n) => mine.has(n.id)),
+            );
+            if (command.op === 'catalog_mount')
+              checkPurchaseSeat(
+                service,
+                project.nodes.find((n) => n.id === command.parentId),
+                project.nodes.find((n) => n.id === placed.baseId),
+              );
+            alias(command, placed.baseId, aliases);
+            changeDetails[index] = {
+              ...placed,
+              checkedPairs,
+              geometry: 'envelope',
+              scope: 'CAD solids at current pose',
+            };
             break;
           }
           case 'modeling': {
@@ -1594,8 +1608,8 @@ export function createCadCommandRouter({
         break;
       }
       case 'catalogStep':
-        fields(operation,['kind','id','bytes','pos','inspect']);
-        purchaseReport=await importPurchaseStep(service,project,operation);
+        fields(operation, ['kind', 'id', 'bytes', 'pos', 'inspect']);
+        purchaseReport = await importPurchaseStep(service, project, operation);
         break;
       case 'importStepAssembly':
         fields(operation, ['kind', 'bytes', 'options']);
@@ -2146,7 +2160,7 @@ export function createCadCommandRouter({
     const rebuilt = await service.rebuild(project, { baseline, progress });
     if (drillDrawingRefresh)
       rebuilt.drawings = refreshCadDrillDrawings(rebuilt, drillDrawingRefresh, drillDrawingPath, signal);
-    return { project: rebuilt, ...(purchaseReport?{report:purchaseReport}:{}) };
+    return { project: rebuilt, ...(purchaseReport ? { report: purchaseReport } : {}) };
   }
   function scene(input, selection = [], rootIds = null) {
     const project = isCadProjectReadView(input) ? input : cadProjectSnapshot(input),

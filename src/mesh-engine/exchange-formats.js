@@ -61,7 +61,8 @@ function collector() {
     parts,
     warnings,
     add(part, matrix) {
-      if (parts.length >= EXCHANGE_LIMITS.parts) fail('Import unterstützt maximal ' + EXCHANGE_LIMITS.parts + ' Teile.');
+      if (parts.length >= EXCHANGE_LIMITS.parts)
+        fail('Import unterstützt maximal ' + EXCHANGE_LIMITS.parts + ' Teile.');
       const v = part.mesh.verts,
         t = part.mesh.triangles;
       if (!v.length || v.length % 3 || !t.length || t.length % 3) fail('Leeres oder ungültiges Dreiecksnetz.');

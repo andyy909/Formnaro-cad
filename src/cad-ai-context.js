@@ -27,14 +27,19 @@ import { SCHEMAS } from './parameters.js';
 import { COMMAND_SCHEMA, TARGET_SCHEMA, CAD_MODELING_COMMAND_SCHEMAS } from './command-schema.js';
 import { CAD_FONTS } from './cad-fonts.js';
 import { FORMNARO_VERSION } from './version.js';
-import { CABLE_PROJECT_VERSION, PROGRAM_PROJECT_VERSION, MOTION_CLIP_PROJECT_VERSION, isSupportedCadProjectVersion } from './cad-project.js';
+import {
+  CABLE_PROJECT_VERSION,
+  PROGRAM_PROJECT_VERSION,
+  MOTION_CLIP_PROJECT_VERSION,
+  isSupportedCadProjectVersion,
+} from './cad-project.js';
 import { MESH_AI_COMMAND_SCHEMAS, MESH_AI_SHAPE_IDS } from './cad-mixed-ai.js';
 import { AI_RESULT_CHECKS_SCHEMA } from './cad-ai-result-checks.js';
 import { AI_PROGRAM_SCHEMAS, AI_PROGRAM_TOOLS } from './cad-ai-program.js';
 import { mechanicalQueries } from './cad-mechanics.js';
 import { followCableSchemas } from './cad-follow-cable-commands.js';
 import { cableCommandSchema } from './cad-preview-patch.js';
-import { purchaseCommands,catalogApi,catalogDescriptions } from './cad-purchase-catalog.js';
+import { purchaseCommands, catalogApi, catalogDescriptions } from './cad-purchase-catalog.js';
 import { machinePartsSchema, machinePartsCatalog } from './cad-machine-parts.js';
 import { jointPathContract } from './cad-joint-path.js';
 import { AI_ANALYSIS_QUERIES } from './cad-ai-analysis.js';
@@ -509,20 +514,22 @@ export function cadAIContext(fonts = CAD_FONTS) {
     screenshotSchema,
     toolReference: structuredClone(TOOL_REFERENCE_CONTRACT),
     agentUI: { ...AGENT_UI_CONTRACT, available: false },
-    catalogApi:structuredClone(catalogApi),
-    catalogDescriptions:structuredClone(catalogDescriptions),
+    catalogApi: structuredClone(catalogApi),
+    catalogDescriptions: structuredClone(catalogDescriptions),
     endpoints: {
-      ...Object.fromEntries(Object.entries(catalogDescriptions).map(([k,v])=>['POST /v1/'+k,v])),
+      ...Object.fromEntries(Object.entries(catalogDescriptions).map(([k, v]) => ['POST /v1/' + k, v])),
       'GET /v1/command_info': 'Read compact command index.',
       'POST /v1/command_info': 'Read actual fields, limits and example for command/type/action/tool.',
       'POST /v1/context': 'Select full or compact command profile without changing validation.',
-      'POST /v1/scene': 'Read IDs, targets or rootsOnly with limit (1–200) and offset. For subsequent pages pass revision and scope.page.nextOffset as offset.',
+      'POST /v1/scene':
+        'Read IDs, targets or rootsOnly with limit (1–200) and offset. For subsequent pages pass revision and scope.page.nextOffset as offset.',
       'POST /v1/save':
         'Save the confirmed revision through the application and return a compact receipt. A new filename never overwrites an existing file.',
       'GET /v1/status': 'Read current calculations and ready previews immediately; unknown remaining duration is null.',
       'POST /v1/status': 'Read one jobId without entering the calculation queue.',
       'POST /v1/cancel': 'Cancel a pending calculation before commit and wait for confirmation.',
-      'POST /v1/execute': 'External tools only. Validate then commit one revision-bound batch with one Undo. Use ui for demonstrations.',
+      'POST /v1/execute':
+        'External tools only. Validate then commit one revision-bound batch with one Undo. Use ui for demonstrations.',
       'POST /v1/execute/start': 'Start a direct edit. Successful jobs commit automatically. Returns jobId.',
       'POST /v1/execute/result': 'Read state or receipt by jobId without repeating an edit.',
       'POST /v1/preview/start': 'Start an asynchronous preview and return jobId immediately.',
@@ -628,7 +635,13 @@ export function cadAIContext(fonts = CAD_FONTS) {
           enum: ['step', 'stl', 'obj', '3mf', 'gltf', 'glb', 'svg', 'drawing-svg', 'drawing-dxf', 'drawing-pdf'],
         },
         sheetId: { type: 'string', minLength: 1, maxLength: 200 },
-        ids: { type: 'array', minItems: 1, maxItems: CAPACITY.roots, uniqueItems: true, items: { type: 'string', minLength: 1 } },
+        ids: {
+          type: 'array',
+          minItems: 1,
+          maxItems: CAPACITY.roots,
+          uniqueItems: true,
+          items: { type: 'string', minLength: 1 },
+        },
         quality: {
           type: 'object',
           additionalProperties: false,

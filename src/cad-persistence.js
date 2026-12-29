@@ -84,7 +84,7 @@ function library(value) {
       if (ids.has(id)) throw Error('Doppelte CAD-Vorlagenkennung.');
       ids.add(id);
       let project = parseCadProject(item.project);
-      if (project.motionPrograms && value.version < 45) throw Error("Programme benötigen Bibliotheksversion 45.");
+      if (project.motionPrograms && value.version < 45) throw Error('Programme benötigen Bibliotheksversion 45.');
       if (project.followCables && value.version < 44)
         throw Error('Mitlaufende Leitungen benötigen Bibliotheksversion 44.');
       if (project.version >= MOTION_CLIP_PROJECT_VERSION && value.version < MOTION_CLIP_PROJECT_VERSION)

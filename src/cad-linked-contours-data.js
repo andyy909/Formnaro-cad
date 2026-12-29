@@ -787,7 +787,9 @@ export function cadContourSourceClosure(project, targets) {
       if (within(families[index], target)) families.splice(index, 1);
     if (families.length >= CAPACITY.roots)
       fail(
-        'Die benötigten Quellfamilien überschreiten die Grenze von ' + CAPACITY.roots + ' Projektwurzeln. Eine übergeordnete Gruppe oder weniger Teile wählen.',
+        'Die benötigten Quellfamilien überschreiten die Grenze von ' +
+          CAPACITY.roots +
+          ' Projektwurzeln. Eine übergeordnete Gruppe oder weniger Teile wählen.',
         'CONTOUR_SOURCE_CLOSURE_LIMIT',
       );
     families.push(structuredClone(target));

@@ -297,7 +297,8 @@ export function createCadInterfaceLibrary({
       'Persönliche Vorlagen',
       '<button id="library-purchases" class="primary">Kaufteile · Motoren, Getriebe und Lager</button><p>Fertige CAD- und Netzteile mit ihren Quellen, Farben und Maßen wiederverwenden.</p><div class="two-buttons"><button id="library-save">Auswahl speichern</button><button id="library-import">Bibliothek importieren</button><button id="library-export">Bibliothek exportieren</button></div><div id="sketch-template-examples"></div><div id="library-list"></div>',
     );
-    document.getElementById('library-purchases').onclick=()=>openPurchaseCatalog({controller,getSelection,modal,safe,toast,fit,close});
+    document.getElementById('library-purchases').onclick = () =>
+      openPurchaseCatalog({ controller, getSelection, modal, safe, toast, fit, close });
     document.getElementById('library-save').onclick = () => safe(saveSelection);
     document.getElementById('library-import').onclick = () => file.click();
     document.getElementById('library-export').onclick = () =>

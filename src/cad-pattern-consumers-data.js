@@ -50,7 +50,8 @@ export function planCadPatternConsumers(
   const copies = new Set(patterns.flatMap((pattern) => pattern.instances.map((item) => item.id))),
     byCopy = new Map(patterns.flatMap((pattern) => pattern.instances.map((item) => [item.id, pattern])));
   const sources = request.sources ?? [];
-  if (!Array.isArray(sources) || sources.length > CAPACITY.roots) fail('Höchstens ' + CAPACITY.roots + ' kopierte Quellen ausdrücklich zuordnen.');
+  if (!Array.isArray(sources) || sources.length > CAPACITY.roots)
+    fail('Höchstens ' + CAPACITY.roots + ' kopierte Quellen ausdrücklich zuordnen.');
   const seen = new Set(),
     sourceBindings = sources.map((binding) => {
       fields(binding, ['target', 'sourcePath']);

@@ -149,30 +149,45 @@ export function createCadRenderer({
       if (!motionTable) return;
       bed.visible = motionTable.userData.restoreBed;
       scene.remove(motionTable);
-      motionTable.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); });
+      motionTable.traverse((o) => {
+        o.geometry?.dispose();
+        o.material?.dispose();
+      });
       motionTable = undefined;
     } else {
       if (!motionTable) {
         motionTable = new THREE.Group();
         motionTable.userData.restoreBed = bed.visible;
         bed.visible = false;
-        const plane = new THREE.Mesh(new THREE.PlaneGeometry(1,1),
-          new THREE.MeshBasicMaterial({transparent:true,opacity:.18,side:THREE.DoubleSide,depthWrite:false,polygonOffset:true,polygonOffsetFactor:2,polygonOffsetUnits:2}));
-        const grid = new THREE.GridHelper(1,24,0xffffff,0xffffff);
-        grid.rotation.x = Math.PI/2;
+        const plane = new THREE.Mesh(
+          new THREE.PlaneGeometry(1, 1),
+          new THREE.MeshBasicMaterial({
+            transparent: true,
+            opacity: 0.18,
+            side: THREE.DoubleSide,
+            depthWrite: false,
+            polygonOffset: true,
+            polygonOffsetFactor: 2,
+            polygonOffsetUnits: 2,
+          }),
+        );
+        const grid = new THREE.GridHelper(1, 24, 0xffffff, 0xffffff);
+        grid.rotation.x = Math.PI / 2;
         grid.material.transparent = true;
-        grid.material.opacity = .35;
+        grid.material.opacity = 0.35;
         grid.material.depthWrite = false;
-        motionTable.add(plane,grid);
-        motionTable.traverse(o => {o.raycast=()=>{};});
+        motionTable.add(plane, grid);
+        motionTable.traverse((o) => {
+          o.raycast = () => {};
+        });
         scene.add(motionTable);
       }
-      const span = Math.max(1200,...size)*1.8;
-      if (motionTable.position.z===level && motionTable.userData.hit===hit && motionTable.scale.x===span) return;
-      motionTable.scale.set(span,span,1);
+      const span = Math.max(1200, ...size) * 1.8;
+      if (motionTable.position.z === level && motionTable.userData.hit === hit && motionTable.scale.x === span) return;
+      motionTable.scale.set(span, span, 1);
       motionTable.position.z = level;
       motionTable.userData.hit = hit;
-      for(const child of motionTable.children) child.material.color.set(hit?0xff513b:0x36bbb4);
+      for (const child of motionTable.children) child.material.color.set(hit ? 0xff513b : 0x36bbb4);
     }
     invalidate('view');
   }

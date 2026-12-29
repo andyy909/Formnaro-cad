@@ -1,6 +1,13 @@
-import {programAccess} from './cad-motion-program-api.js';
-import {availability,localSummary,acquireStep,stepOperation,catalogFavorite,catalogFavorites} from './cad-purchase-storage.js';
-import { catalogPage,catalogInfo } from './cad-purchase-catalog.js';
+import { programAccess } from './cad-motion-program-api.js';
+import {
+  availability,
+  localSummary,
+  acquireStep,
+  stepOperation,
+  catalogFavorite,
+  catalogFavorites,
+} from './cad-purchase-storage.js';
+import { catalogPage, catalogInfo } from './cad-purchase-catalog.js';
 import { continuePreview, expandMachineCommands, geometryPreview } from './cad-preview-patch.js';
 import { inspectionStatus } from './cad-inspection-state.js';
 import { inspectionPlan } from './cad-ai-inspection-options.js';
@@ -367,67 +374,79 @@ export function createCadAutomationAccess({
     const before = direct ? null : await controller.describe();
     let proposal;
     try {
-      const step=commands?.length===1&&commands[0]?.op==='catalog_insert_step'?commands[0]:null;
-      if(step&&(!direct||Object.keys(step).some(k=>!['op','id','pos'].includes(k))))throw Error('STEP separat mit ID, Mittelpunkt und aktueller Revision einsetzen.');
-      if(step)catalogInfo(step.id);
-      proposal = step ? await controller.preview(await stepOperation(step.id,step.pos),{revision,label:label??'Kaufteil · STEP',direct:true}):patch
-        ? await controller.preview(
-            { kind: 'batch', commands, initialAliases: patch.aliases },
-            {
-              revision,
-              project: structuredClone(patch.project),
-              label: label ?? 'KI-Entwurf fortsetzen',
-              intermediateDisplay: request.intermediateDisplay ?? 'final',
-              livePreview: !direct && getLivePreviewEnabled(),
-            },
-          )
-        : commands?.some((c) => c?.op === 'joint')
-          ? await previewCadJointCommands(controller, {
-              commands,
-              revision,
-              label,
-              livePreview: !direct && getLivePreviewEnabled(),
-              intermediateDisplay: request.intermediateDisplay,
-            })
-          : commands?.some((c) => c?.op === 'freecadRerun')
-            ? await previewCadFreeCADRerunCommands(controller, { commands, revision, label })
-            : commands?.some((c) => c?.op === 'linkedPattern')
-              ? await previewCadLinkedPatternCommands(controller, {
-                  commands,
-                  revision,
-                  label: label ?? 'KI-Körpermuster',
-                })
-              : commands?.some((c) => c?.op === 'feature')
-                ? await previewCadAIFeatureCommands(controller, { commands, revision, label, references: featureScope })
-                : commands?.some((c) => c?.op === 'contour')
-                  ? await previewCadContourCommands(controller, {
+      const step = commands?.length === 1 && commands[0]?.op === 'catalog_insert_step' ? commands[0] : null;
+      if (step && (!direct || Object.keys(step).some((k) => !['op', 'id', 'pos'].includes(k))))
+        throw Error('STEP separat mit ID, Mittelpunkt und aktueller Revision einsetzen.');
+      if (step) catalogInfo(step.id);
+      proposal = step
+        ? await controller.preview(await stepOperation(step.id, step.pos), {
+            revision,
+            label: label ?? 'Kaufteil · STEP',
+            direct: true,
+          })
+        : patch
+          ? await controller.preview(
+              { kind: 'batch', commands, initialAliases: patch.aliases },
+              {
+                revision,
+                project: structuredClone(patch.project),
+                label: label ?? 'KI-Entwurf fortsetzen',
+                intermediateDisplay: request.intermediateDisplay ?? 'final',
+                livePreview: !direct && getLivePreviewEnabled(),
+              },
+            )
+          : commands?.some((c) => c?.op === 'joint')
+            ? await previewCadJointCommands(controller, {
+                commands,
+                revision,
+                label,
+                livePreview: !direct && getLivePreviewEnabled(),
+                intermediateDisplay: request.intermediateDisplay,
+              })
+            : commands?.some((c) => c?.op === 'freecadRerun')
+              ? await previewCadFreeCADRerunCommands(controller, { commands, revision, label })
+              : commands?.some((c) => c?.op === 'linkedPattern')
+                ? await previewCadLinkedPatternCommands(controller, {
+                    commands,
+                    revision,
+                    label: label ?? 'KI-Körpermuster',
+                  })
+                : commands?.some((c) => c?.op === 'feature')
+                  ? await previewCadAIFeatureCommands(controller, {
                       commands,
                       revision,
-                      label: label ?? 'KI-Konturverknüpfung',
+                      label,
+                      references: featureScope,
                     })
-                  : commands?.some((c) => c?.op === 'parameter')
-                    ? await previewCadProjectParameterCommands(controller, {
+                  : commands?.some((c) => c?.op === 'contour')
+                    ? await previewCadContourCommands(controller, {
                         commands,
                         revision,
-                        label: label ?? 'KI-Projektmaße',
-                        automaticUpdate: direct,
+                        label: label ?? 'KI-Konturverknüpfung',
                       })
-                    : commands?.some((c) => c?.op === 'drawing')
-                      ? await previewCadDrawingCommands(controller, {
+                    : commands?.some((c) => c?.op === 'parameter')
+                      ? await previewCadProjectParameterCommands(controller, {
                           commands,
                           revision,
-                          label: label ?? 'KI-Zeichnungsänderung',
+                          label: label ?? 'KI-Projektmaße',
+                          automaticUpdate: direct,
                         })
-                      : await controller.preview(
-                          { kind: 'batch', commands },
-                          {
+                      : commands?.some((c) => c?.op === 'drawing')
+                        ? await previewCadDrawingCommands(controller, {
+                            commands,
                             revision,
-                            label: label ?? 'KI-Modelländerung',
-                            direct,
-                            livePreview: !direct && getLivePreviewEnabled(),
-                            intermediateDisplay: request.intermediateDisplay,
-                          },
-                        );
+                            label: label ?? 'KI-Zeichnungsänderung',
+                          })
+                        : await controller.preview(
+                            { kind: 'batch', commands },
+                            {
+                              revision,
+                              label: label ?? 'KI-Modelländerung',
+                              direct,
+                              livePreview: !direct && getLivePreviewEnabled(),
+                              intermediateDisplay: request.intermediateDisplay,
+                            },
+                          );
       checking.add(proposal.previewId);
       const verification = await verifyPreview(proposal.previewId, checks, retainFailedChecks, config),
         after = direct ? null : await controller.describe(proposal.project),
@@ -1026,26 +1045,47 @@ export function createCadAutomationAccess({
         return onUI(args);
       case 'motion_program':
         if (isBusy() || isDemonstrating()) throw Error('Bearbeitung zuerst abschließen.');
-        return programAccess(controller,args,motionView,signal);
+        return programAccess(controller, args, motionView, signal);
       case 'motion':
         if (isBusy()) throw Object.assign(Error('Laufende Bearbeitung zuerst abschließen.'), { code: 'BUSY' });
         return controller.motionSequence(args, { view: motionView });
-      case 'catalog_favorite':return catalogFavorite(args);
+      case 'catalog_favorite':
+        return catalogFavorite(args);
       case 'catalog_acquire':
-        if(isBusy()||isDemonstrating())throw Object.assign(Error('Andere Bearbeitung aktiv.'),{code:'BUSY'});
-        return acquireStep(controller,args,signal);
+        if (isBusy() || isDemonstrating()) throw Object.assign(Error('Andere Bearbeitung aktiv.'), { code: 'BUSY' });
+        return acquireStep(controller, args, signal);
       case 'catalog_search':
       case 'catalog_info': {
-        if(method==='catalog_info'&&(!args||Object.keys(args).length!==1))throw Error('Eine Katalogkennung angeben.');
-        const {entries}=await localSummary();
-        const favorites=catalogFavorites();
-        const describe=item=>({...item,...availability(item,entries.get(item.id)),favorite:favorites.has(item.id)});
-        if(method==='catalog_info')return describe(catalogInfo(args.id));
-        const page=catalogPage(args,entries,favorites);
-        return {...page,items:page.items.map(row=>{
-         const {inspection,checksum,path,...item}=describe(row);
-         return {...item,...(inspection?{geometry:{axis:inspection.axis,clearanceMm:inspection.clearanceMm,solids:inspection.solids,holeCount:inspection.holeCount}}:{})}
-        })};
+        if (method === 'catalog_info' && (!args || Object.keys(args).length !== 1))
+          throw Error('Eine Katalogkennung angeben.');
+        const { entries } = await localSummary();
+        const favorites = catalogFavorites();
+        const describe = (item) => ({
+          ...item,
+          ...availability(item, entries.get(item.id)),
+          favorite: favorites.has(item.id),
+        });
+        if (method === 'catalog_info') return describe(catalogInfo(args.id));
+        const page = catalogPage(args, entries, favorites);
+        return {
+          ...page,
+          items: page.items.map((row) => {
+            const { inspection, checksum, path, ...item } = describe(row);
+            return {
+              ...item,
+              ...(inspection
+                ? {
+                    geometry: {
+                      axis: inspection.axis,
+                      clearanceMm: inspection.clearanceMm,
+                      solids: inspection.solids,
+                      holeCount: inspection.holeCount,
+                    },
+                  }
+                : {}),
+            };
+          }),
+        };
       }
       case 'assembly':
         return assembly(args);

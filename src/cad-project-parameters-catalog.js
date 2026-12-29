@@ -18,7 +18,8 @@ const numeric = (value) => (cadParameterLiteral(value) ? Number(value) : null);
 export function cadProjectParameterCatalog(project, { targets } = {}) {
   if (targets === undefined)
     targets = (project.nodes ?? []).filter((n) => n.kind === 'cad').map((n) => ({ rootId: n.id, path: [] }));
-  if (!Array.isArray(targets) || targets.length > CAPACITY.roots) throw Error('Höchstens ' + CAPACITY.roots + ' Parameterziele auswählen.');
+  if (!Array.isArray(targets) || targets.length > CAPACITY.roots)
+    throw Error('Höchstens ' + CAPACITY.roots + ' Parameterziele auswählen.');
   return targets.map((target) => {
     const context = cadSelectionContext(project, target),
       { node } = context,

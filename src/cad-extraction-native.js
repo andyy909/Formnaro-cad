@@ -26,7 +26,8 @@ export function cadIndependentSolids(oc, input, { world = cadIdentity(), checkSe
       explorer.Next();
     }
     if (items.length < 2) fail('CAD_SINGLE_BODY', 'Dieses Teil enthält bereits nur einen nativen Volumenkörper.');
-    if (items.length > CAPACITY.roots) fail('CAD_SOLID_LIMIT', 'Mehr als ' + CAPACITY.roots + ' Körper können nicht einzeln herausgelöst werden.');
+    if (items.length > CAPACITY.roots)
+      fail('CAD_SOLID_LIMIT', 'Mehr als ' + CAPACITY.roots + ' Körper können nicht einzeln herausgelöst werden.');
     for (const item of items) {
       const proof = validateCadSolid(oc, item.shape);
       if (proof.solids !== 1)

@@ -587,9 +587,10 @@ export function createCadController({
           throw Object.assign(Error('Gelenkänderungen benötigen den unveränderten bestätigten Modellstand.'), {
             code: 'UNCONFIRMED_PROJECT',
           });
-        const report = context.operation.kind === 'motionProgram'
-            ? editPrograms(project, context.operation.request)
-            : applyCadJointRequest(project, context.operation.request),
+        const report =
+            context.operation.kind === 'motionProgram'
+              ? editPrograms(project, context.operation.request)
+              : applyCadJointRequest(project, context.operation.request),
           changedRoots = project.nodes
             .filter(
               (n) =>
@@ -1036,7 +1037,8 @@ export function createCadController({
               },
               convertModel: aiTask.convertModel,
               batchFreeCAD: directSequence === ticket,
-              runFreeCAD: ({ project, operation, signal, batch }) => freecadOperation(project, operation, signal, batch),
+              runFreeCAD: ({ project, operation, signal, batch }) =>
+                freecadOperation(project, operation, signal, batch),
               runPython: async (args) => {
                 try {
                   return await aiTask.runIsolated('python', args);
