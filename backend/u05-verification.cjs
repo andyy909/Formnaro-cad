@@ -43,7 +43,7 @@ exports.verifyU05 = async function verifyU05(win, { directory, files, baseline =
   }
   async function resize(width,height) {
     win.setMinimumSize(760,600);
-    win.setSize(width,height);
+    win.setContentSize(width,height);
     await until('Math.abs(innerWidth-'+width+')<=2','Window width '+width+' (actual '+await js('return innerWidth;')+')');
     await pause(100);
   }
@@ -281,9 +281,17 @@ exports.verifyU05 = async function verifyU05(win, { directory, files, baseline =
     await js("a.ui.settings.open();document.getElementById('settings-language').focus();");
     await key('S');
     assert.ok(await js("return !document.getElementById('solid-shortcuts')&&document.getElementById('modal').open;"));
-    await js("document.getElementById('modal').close();a.workbenchUI.setMode('fusion');a.view.canvas.focus();");
+    // Closing a native dialog restores focus asynchronously. Mode changes
+    // also schedule work and layout updates which can dismiss a new popup.
+    await js(`const dialog=document.getElementById('modal');
+      const closed=new Promise(resolve=>dialog.addEventListener('close',resolve,{once:true}));
+      dialog.close();await closed;
+      a.workbenchUI.setMode('fusion');await a.settled();await a.view.renderReady();
+      await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));
+      a.view.canvas.focus();`);
+    await until("document.body.dataset.workbenchMode==='fusion'&&document.activeElement===a.view.canvas&&!a.controller.state().busy&&!document.querySelector('dialog[open]')",'Fusion ready for keyboard input');
     await key('S');
-    assert.ok(await js("return document.getElementById('fusion-search')&&!document.getElementById('solid-shortcuts');"));
+    await until("document.activeElement?.matches('#fusion-search input')&&!document.getElementById('solid-shortcuts')",'S did not open the Fusion search');
     await type('Fillet');
     assert.ok(await js("return !!document.querySelector('#fusion-search [data-command-result=round]');"));
     await key('Escape');

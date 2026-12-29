@@ -83,6 +83,11 @@ exports.verifyCreationDomain=async function(win,{directory}={}){
   await shot('normal-dark-en');
   const beforeReload=await run('window.__cadTest.serialize()');await new Promise(r=>setTimeout(r,2300));
   await new Promise(r=>{win.webContents.once('did-finish-load',r);win.reload();});await until('!!window.__cadTest');await run('window.__cadTest.settled()');
+  // The welcome screen now offers recovery explicitly. Restore the saved project before comparing it.
+  await until("window.__cadReady && document.querySelector('[data-restore-autosave]:not([hidden])') !== null");
+  await click('[data-restore-autosave]');
+  await until("window.__cadTest.getModel().nodes.length > 0 && !document.querySelector('[data-restore-autosave]').disabled");
+  await run('window.__cadTest.settled()');
   if(await run('window.__cadTest.serialize()')!==beforeReload)throw Error('Reload changed the complete project');
   await proof('portable preference and complete project survive reload',`
    check(document.getElementById('creation-domain-mode').value==='mesh','preference lost');check(JSON.parse(a.storage.getItem('offlinecad-creation-domain-v1')).mode==='mesh','portable preference');check(a.getModel().nodes.some(n=>n.kind==='cad')&&a.getModel().nodes.some(n=>n.kind==='mesh'),'project recovery');

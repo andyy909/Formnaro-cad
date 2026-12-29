@@ -108,7 +108,7 @@ public:
     std::function<std::string(const TDF_Label&,const TopLoc_Location&,int,const std::string&,const std::string&)> visit;
     visit = [&](const TDF_Label& occurrence,const TopLoc_Location& parent,int depth,
                 const std::string& inherited,const std::string& parentPath) {
-      if (++count>1000 || depth>11) throw Standard_Failure("STEP assembly exceeds tree limits");
+      if (++count>4000 || depth>11) throw Standard_Failure("STEP assembly exceeds tree limits");
       TDF_Label definition=occurrence;
       const bool reference=shapes->GetReferredShape(occurrence,definition);
       TopLoc_Location location=parent;
@@ -137,7 +137,7 @@ public:
         for(int i=1;i<=children.Length();++i) {if(i>1)result+=",";result+=visit(children.Value(i),location,depth+1,style,occurrencePath);}
         result+="]";
       } else {
-        if(++leaves>500) throw Standard_Failure("STEP contains more than 500 parts");
+        if(++leaves>2000) throw Standard_Failure("STEP contains more than 2000 parts");
         // The definition shape exactly as authored. Its own XCAF location stays
         // part of this intrinsic pose; no occurrence placement is baked in.
         // Every occurrence carries only its localTransform, so the same

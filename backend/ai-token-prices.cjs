@@ -38,7 +38,9 @@ function rateFor(config,inputTokens,now=new Date(),resolvedModel){
  if(host==='api.mistral.ai'||host==='api.deepseek.com')rate=catalogRate(host,model)??(host==='api.mistral.ai'&&Object.hasOwn(MISTRAL,model)?MISTRAL[model]:null);
  else if(host==='api.openai.com'){
   const id=model==='gpt-5.6'?'gpt-5.6-sol':model;
-  const base=catalogRate(host,id)??(Object.hasOwn(OPENAI_RATES.models,id)?{...OPENAI_RATES.models[id],source:OPENAI_RATES.source,rateDate:OPENAI_RATES.rateDate}:null);
+  const astra63=/^gpt-6[.]3-astra(?:-20[0-9]{2}-[0-9]{2}-[0-9]{2})?$/.test(id)
+    ? row(8,40,.4,{write5:10,write60:20,source:'https://developers.openai.com/api/docs/models/gpt-6.3-astra',rateDate:'2026-12-29'}) : null;
+  const base=catalogRate(host,id)??astra63??(Object.hasOwn(OPENAI_RATES.models,id)?{...OPENAI_RATES.models[id],source:OPENAI_RATES.source,rateDate:OPENAI_RATES.rateDate}:null);
   if(base){
    const longContext=inputTokens>OPENAI_RATES.longContextThreshold;
    const im=longContext?OPENAI_RATES.longInputMultiplier:1,om=longContext?OPENAI_RATES.longOutputMultiplier:1;
@@ -79,7 +81,7 @@ function rateFor(config,inputTokens,now=new Date(),resolvedModel){
  return rate?{...rate,model,source:rate.source??source,rateDate:rate.rateDate??RATE_DATE}:null;
 }
 function estimateTokenCost(data,config,{inputTokens,outputTokens,cachedInputTokens},now=new Date()){
- const subscription=['chatgpt','mistral-vibe'].includes(config.authMode);
+ const subscription=['chatgpt','mistral-vibe','claude-code'].includes(config.authMode);
  const runtimeCost=()=>config.authMode==='mistral-vibe'&&config.customPricing?.model!==config.model&&Number.isFinite(data.vibeCostUSD)&&(data.vibeCostUSD>0||data.vibeCostUSD===0&&inputTokens===0&&outputTokens===0)
    ? {min:data.vibeCostUSD,max:data.vibeCostUSD,basis:'api-equivalent',subscription:true,source:'Mistral Vibe runtime',runtimeEstimate:true,cacheAssumed:false}:null;
  if(!Number.isFinite(inputTokens)||!Number.isFinite(outputTokens))return runtimeCost();

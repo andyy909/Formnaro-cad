@@ -535,6 +535,7 @@ export function createCadProgramAssistant({
     cancel,
     releasePractice,
     acceptPractice,
+    isActive: () => !!active || practiceActive,
     isProgramQuestion: programQuestion,
     lastReport: () => lastReport,
     dispose() {

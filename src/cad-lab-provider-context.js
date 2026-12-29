@@ -1,3 +1,4 @@
+import { jointPathContract } from './cad-joint-path.js';
 import { fittingSkill } from './cad-lab-fitting-plan.js';
 
 const allowed = new Set([
@@ -27,9 +28,9 @@ const geometry = new Set([
   'feature',
   'parameter',
 ]);
-const scopes = { drawing: new Set(['drawing']), geometry, motion: new Set([...geometry, 'joint']) };
+const scopes = { joint: new Set(['joint']), drawing: new Set(['drawing']), geometry, motion: new Set([...geometry, 'joint']) };
 
-export function compactLabCadRequest(args, scope, fittingVariant) {
+export function compactLabCadRequest(args, scope, fittingVariant, pathMode) {
   const source = args.context;
   const definitions = source?.commandSchema?.properties?.commands?.items?.oneOf;
   if (!Array.isArray(definitions)) return args;
@@ -66,7 +67,18 @@ export function compactLabCadRequest(args, scope, fittingVariant) {
           ...(drawing ? {} : { checks: properties.checks }),
         },
       },
-      ...(drawing
+      ...(scope === 'joint'
+        ? {
+            analysisContract: pathMode === 'manual' ? {
+              format:'To check your own path, reply with {revision,analysis:[{id:"path",engine:"app",kind:"planJointPath",options:{goal:[X,Y,A],points:[[X,Y,A],...],clearance,maxSteps}}]} alone. Include required stops and time limit. No commands or checks in this round.',
+              planJointPath:'Continuous clearance check only. Supply your complete path in points, excluding start and including goal. Automatic planning is disabled. Options stops?:[[X,Y,A]], speeds?:[mm/s,mm/s,deg/s], maxSeconds?. Only status clear certifies this path.',
+            } : {
+              format:'To plan or verify a path locally before committing to commands, reply with {revision,analysis:[{id:"path",engine:"app",kind:"planJointPath",options:{goal:[X,Y,A],clearance,maxSteps}}]} alone. Include required stops and time limit in options. No commands or checks in this round.',
+              planJointPath:jointPathContract,
+            },
+            benchmarkUnits:'After analysis, return ordered joint/move commands with values as an array of {jointId,value}. Each returned point is an absolute [X,Y,A] position in mm and degrees.',
+          }
+        : drawing
         ? {
             drawingWorkflow:
               'Use drawing-only command batches. Use put with a complete sheet definition, omitting projection data, then update to compute native views. Drawing positions are paper millimetres. Use dimension on a current sheet for native dimensions. Front is X/Z, side is Y/Z, top is X/Y. A section axis of 1 cuts at the given Y offset.',

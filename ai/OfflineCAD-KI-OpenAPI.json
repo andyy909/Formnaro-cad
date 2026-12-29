@@ -30,6 +30,575 @@
     }
   },
   "paths": {
+    "/v1/catalog_favorite": {
+      "post": {
+        "summary": "Pin or unpin a catalog ID in the local favorites list.",
+        "operationId": "post_v1_catalog_favorite",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "favorite": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "id",
+                  "favorite"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful JSON response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid command, geometry or parameters"
+          },
+          "401": {
+            "description": "Missing/invalid bearer token"
+          },
+          "409": {
+            "description": "STALE_REVISION — read scene and preview again"
+          }
+        }
+      }
+    },
+    "/v1/catalog_acquire": {
+      "post": {
+        "summary": "With explicit user intent, request a pinned original download to this local profile or open the manufacturer portal. No arbitrary URLs, sign-in or model changes.",
+        "operationId": "post_v1_catalog_acquire",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "portal",
+                      "download"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "action"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful JSON response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid command, geometry or parameters"
+          },
+          "401": {
+            "description": "Missing/invalid bearer token"
+          },
+          "409": {
+            "description": "STALE_REVISION — read scene and preview again"
+          }
+        }
+      }
+    },
+    "/v1/catalog_insert_step": {
+      "post": {
+        "summary": "Insert the locally assigned STEP by id, centered at pos in mm, using its source orientation. Requires current revision. Never downloads or invents joints.",
+        "operationId": "post_v1_catalog_insert_step",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "revision": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "pos": {
+                    "type": "array",
+                    "minItems": 3,
+                    "maxItems": 3,
+                    "items": {
+                      "type": "number",
+                      "minimum": -100000,
+                      "maximum": 100000
+                    }
+                  }
+                },
+                "required": [
+                  "id",
+                  "revision",
+                  "pos"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful JSON response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid command, geometry or parameters"
+          },
+          "401": {
+            "description": "Missing/invalid bearer token"
+          },
+          "409": {
+            "description": "STALE_REVISION — read scene and preview again"
+          }
+        }
+      }
+    },
+    "/v1/catalog_search": {
+      "post": {
+        "summary": "Search all indexed sources or section robot, manufacturers, favorites or local. Use offset and limit for pages. For robot models bore is a tested minimum. Units mm, g, Nm and rpm. Torque types are separate.",
+        "operationId": "post_v1_catalog_search",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "query": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "manufacturer": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "category": {
+                    "enum": [
+                      "actuator",
+                      "motor",
+                      "gear",
+                      "bearing",
+                      "gearmotor",
+                      "electronics",
+                      "power-transmission",
+                      "fastener",
+                      "stock",
+                      "mechanical-hardware",
+                      "motion",
+                      "spacer",
+                      "cad-helper",
+                      "enclosure",
+                      "thermal",
+                      "profile",
+                      "pin",
+                      "freecad"
+                    ]
+                  },
+                  "maxDiameter": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1000000
+                  },
+                  "minBore": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1000000
+                  },
+                  "minRpm": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1000000
+                  },
+                  "maxMassG": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1000000
+                  },
+                  "minStallNm": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1000000
+                  },
+                  "minRatedNm": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1000000
+                  },
+                  "minContinuousNm": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1000000
+                  },
+                  "minPeakNm": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1000000
+                  },
+                  "ratio": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1000000
+                  },
+                  "section": {
+                    "type": "string",
+                    "enum": [
+                      "all",
+                      "robot",
+                      "local",
+                      "favorites",
+                      "manufacturers"
+                    ]
+                  },
+                  "source": {
+                    "type": "string",
+                    "enum": [
+                      "all",
+                      "step",
+                      "freecad",
+                      "mosrac",
+                      "local"
+                    ]
+                  },
+                  "offset": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100
+                  }
+                },
+                "required": []
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful JSON response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid command, geometry or parameters"
+          },
+          "401": {
+            "description": "Missing/invalid bearer token"
+          },
+          "409": {
+            "description": "STALE_REVISION — read scene and preview again"
+          }
+        }
+      }
+    },
+    "/v1/catalog_info": {
+      "post": {
+        "summary": "Read a specific part number, source drawing, rating, dimensions, bolt circles and limitations.",
+        "operationId": "post_v1_catalog_info",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  }
+                },
+                "required": [
+                  "id"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful JSON response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid command, geometry or parameters"
+          },
+          "401": {
+            "description": "Missing/invalid bearer token"
+          },
+          "409": {
+            "description": "STALE_REVISION — read scene and preview again"
+          }
+        }
+      }
+    },
+    "/v1/catalog_insert": {
+      "post": {
+        "summary": "Insert one dimensional assembly directly at the mounting plane pos in mm. Optional axis defaults to +Z. Checked, undoable.",
+        "operationId": "post_v1_catalog_insert",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "pos": {
+                    "type": "array",
+                    "minItems": 3,
+                    "maxItems": 3,
+                    "items": {
+                      "type": "number",
+                      "minimum": -100000,
+                      "maximum": 100000
+                    }
+                  },
+                  "axis": {
+                    "type": "array",
+                    "minItems": 3,
+                    "maxItems": 3,
+                    "items": {
+                      "type": "number",
+                      "minimum": -100000,
+                      "maximum": 100000
+                    }
+                  },
+                  "as": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,63}$"
+                  },
+                  "revision": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  }
+                },
+                "required": [
+                  "revision",
+                  "id",
+                  "pos"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful JSON response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid command, geometry or parameters"
+          },
+          "401": {
+            "description": "Missing/invalid bearer token"
+          },
+          "409": {
+            "description": "STALE_REVISION — read scene and preview again"
+          }
+        }
+      }
+    },
+    "/v1/catalog_mount": {
+      "post": {
+        "summary": "Insert and attach a dimensional assembly at the local +Z bounding face centre of parentId. Check current CAD solids. Verify the bolt pattern separately.",
+        "operationId": "post_v1_catalog_mount",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "parentId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "as": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,63}$"
+                  },
+                  "revision": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  }
+                },
+                "required": [
+                  "revision",
+                  "id",
+                  "parentId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful JSON response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid command, geometry or parameters"
+          },
+          "401": {
+            "description": "Missing/invalid bearer token"
+          },
+          "409": {
+            "description": "STALE_REVISION — read scene and preview again"
+          }
+        }
+      }
+    },
+    "/v1/catalog_replace": {
+      "post": {
+        "summary": "Change a purchase variant of the same interface by root target ID. Preserves connections and position. Direct and undoable.",
+        "operationId": "post_v1_catalog_replace",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "target": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "revision": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  }
+                },
+                "required": [
+                  "revision",
+                  "id",
+                  "target"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful JSON response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid command, geometry or parameters"
+          },
+          "401": {
+            "description": "Missing/invalid bearer token"
+          },
+          "409": {
+            "description": "STALE_REVISION — read scene and preview again"
+          }
+        }
+      }
+    },
     "/v1/command_info": {
       "get": {
         "summary": "Read compact command index.",
@@ -188,7 +757,7 @@
     },
     "/v1/scene": {
       "post": {
-        "summary": "Read requested root IDs or exact source targets; omit unrequested sources.",
+        "summary": "Read IDs, targets or rootsOnly with limit (1–200) and offset. For subsequent pages pass revision and scope.page.nextOffset as offset.",
         "operationId": "post_v1_scene",
         "requestBody": {
           "required": true,
@@ -202,11 +771,29 @@
                   "rootsOnly": {
                     "const": true
                   },
+                  "offset": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2000,
+                    "description": "Start of the rootsOnly page."
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 200,
+                    "description": "Maximum roots per page. Use rootsOnly with no other selectors."
+                  },
+                  "revision": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "description": "Required after the first page. Restart if stale."
+                  },
                   "ids": {
                     "description": "Finished root IDs only; returns those root records. For source records use targets with the complete rootId/path.",
                     "type": "array",
                     "minItems": 1,
-                    "maxItems": 500,
+                    "maxItems": 2000,
                     "uniqueItems": true,
                     "items": {
                       "type": "string",
@@ -218,7 +805,7 @@
                     "description": "Exact source addresses copied from scene target fields; path contains every nested source ID from the root.",
                     "type": "array",
                     "minItems": 1,
-                    "maxItems": 500,
+                    "maxItems": 2000,
                     "items": {
                       "type": "object",
                       "additionalProperties": false,
@@ -425,8 +1012,172 @@
     },
     "/v1/cancel": {
       "post": {
-        "summary": "Cancel exactly the named preview, analysis or export job; wait for cancelled confirmation.",
+        "summary": "Cancel a pending calculation before commit and wait for confirmation.",
         "operationId": "post_v1_cancel",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "jobId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  }
+                },
+                "required": [
+                  "jobId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful JSON response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid command, geometry or parameters"
+          },
+          "401": {
+            "description": "Missing/invalid bearer token"
+          },
+          "409": {
+            "description": "STALE_REVISION — read scene and preview again"
+          }
+        }
+      }
+    },
+    "/v1/execute": {
+      "post": {
+        "summary": "External tools only. Validate then commit one revision-bound batch with one Undo. Use ui for demonstrations.",
+        "operationId": "post_v1_execute",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/paths/~1v1~1preview/post/requestBody/content/application~1json/schema"
+                  },
+                  {
+                    "not": {
+                      "anyOf": [
+                        {
+                          "required": [
+                            "patchPreviewId"
+                          ]
+                        },
+                        {
+                          "required": [
+                            "intermediateDisplay"
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                ],
+                "description": "Checked direct edit. Defaults to a summary. No apply call needed."
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful JSON response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid command, geometry or parameters"
+          },
+          "401": {
+            "description": "Missing/invalid bearer token"
+          },
+          "409": {
+            "description": "STALE_REVISION — read scene and preview again"
+          }
+        }
+      }
+    },
+    "/v1/execute/start": {
+      "post": {
+        "summary": "Start a direct edit. Successful jobs commit automatically. Returns jobId.",
+        "operationId": "post_v1_execute_start",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/paths/~1v1~1preview/post/requestBody/content/application~1json/schema"
+                  },
+                  {
+                    "not": {
+                      "anyOf": [
+                        {
+                          "required": [
+                            "patchPreviewId"
+                          ]
+                        },
+                        {
+                          "required": [
+                            "intermediateDisplay"
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                ],
+                "description": "Checked direct edit. Defaults to a summary. No apply call needed."
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful JSON response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid command, geometry or parameters"
+          },
+          "401": {
+            "description": "Missing/invalid bearer token"
+          },
+          "409": {
+            "description": "STALE_REVISION — read scene and preview again"
+          }
+        }
+      }
+    },
+    "/v1/execute/result": {
+      "post": {
+        "summary": "Read state or receipt by jobId without repeating an edit.",
+        "operationId": "post_v1_execute_result",
         "requestBody": {
           "required": true,
           "content": {
@@ -2678,6 +3429,79 @@
         }
       }
     },
+    "/v1/motion_program": {
+      "post": {
+        "summary": "Embedded offline joint programs. list returns programs and a template. save replaces or creates by program.id, remove deletes by id. check/play accept id or a temporary program. All except list require revision. PTP targets a named position, LIN moves in world Z mm, GRIP uses opening mm, WAIT seconds, PICK and DROP use rootId. No hardware commands.",
+        "operationId": "post_v1_motion_program",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "action"
+                ],
+                "description": "Embedded offline joint programs. list returns programs and a template. save replaces or creates by program.id, remove deletes by id. check/play accept id or a temporary program. All except list require revision. PTP targets a named position, LIN moves in world Z mm, GRIP uses opening mm, WAIT seconds, PICK and DROP use rootId. No hardware commands.",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "list",
+                      "check",
+                      "play",
+                      "save",
+                      "remove"
+                    ]
+                  },
+                  "revision": {
+                    "type": "string"
+                  },
+                  "tableZ": {
+                    "type": "number",
+                    "description": "Table height in world mm for check and play, default 0."
+                  },
+                  "tableGap": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "Minimum moving-part clearance in mm, default 0."
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "program": {
+                    "type": "object",
+                    "description": "Use template from list. positions [{name,q}] are in binding order in degrees/mm. steps [{kind,target?,value?,speed?,accel?,rootId?,disabled?}]. PTP, LIN and GRIP require speed and accel. tool {rootId,point:[x,y,z]} local mm. gripper {id,zero,scale} gives opening = zero + scale * joint value."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful JSON response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid command, geometry or parameters"
+          },
+          "401": {
+            "description": "Missing/invalid bearer token"
+          },
+          "409": {
+            "description": "STALE_REVISION — read scene and preview again"
+          }
+        }
+      }
+    },
     "/v1/motion": {
       "post": {
         "summary": "Evaluate joint rows on one revision. Optional fps plays them in the viewport and restores it. No model changes or collision test.",
@@ -2808,7 +3632,7 @@
                   "ids": {
                     "type": "array",
                     "minItems": 1,
-                    "maxItems": 500,
+                    "maxItems": 2000,
                     "uniqueItems": true,
                     "items": {
                       "type": "string",
@@ -2998,7 +3822,7 @@
                       "ids": {
                         "type": "array",
                         "minItems": 1,
-                        "maxItems": 500,
+                        "maxItems": 2000,
                         "uniqueItems": true,
                         "items": {
                           "type": "string",
@@ -3053,7 +3877,7 @@
                       "transparentIds": {
                         "type": "array",
                         "minItems": 1,
-                        "maxItems": 500,
+                        "maxItems": 2000,
                         "uniqueItems": true,
                         "items": {
                           "type": "string",
@@ -3885,7 +4709,7 @@
                                 ]
                               },
                               "minItems": 2,
-                              "maxItems": 500
+                              "maxItems": 2000
                             },
                             "as": {
                               "type": "string",
@@ -4062,7 +4886,7 @@
                                 ]
                               },
                               "minItems": 2,
-                              "maxItems": 500
+                              "maxItems": 2000
                             },
                             "reference": {
                               "oneOf": [
@@ -5619,6 +6443,101 @@
                                 }
                               }
                             }
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "properties": {
+                            "op": {
+                              "const": "catalog_insert"
+                            },
+                            "id": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "pos": {
+                              "type": "array",
+                              "minItems": 3,
+                              "maxItems": 3,
+                              "items": {
+                                "type": "number",
+                                "minimum": -100000,
+                                "maximum": 100000
+                              }
+                            },
+                            "axis": {
+                              "type": "array",
+                              "minItems": 3,
+                              "maxItems": 3,
+                              "items": {
+                                "type": "number",
+                                "minimum": -100000,
+                                "maximum": 100000
+                              }
+                            },
+                            "as": {
+                              "type": "string",
+                              "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,63}$"
+                            }
+                          },
+                          "required": [
+                            "op",
+                            "id",
+                            "pos"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "properties": {
+                            "op": {
+                              "const": "catalog_mount"
+                            },
+                            "id": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "parentId": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "as": {
+                              "type": "string",
+                              "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,63}$"
+                            }
+                          },
+                          "required": [
+                            "op",
+                            "id",
+                            "parentId"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "properties": {
+                            "op": {
+                              "const": "catalog_replace"
+                            },
+                            "id": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "target": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            }
+                          },
+                          "required": [
+                            "op",
+                            "id",
+                            "target"
                           ]
                         },
                         {
@@ -7817,7 +8736,7 @@
                                 },
                                 "freecad": {
                                   "type": "array",
-                                  "maxItems": 500,
+                                  "maxItems": 2000,
                                   "items": {
                                     "type": "object",
                                     "additionalProperties": false,
@@ -7938,7 +8857,7 @@
                                 },
                                 "bindings": {
                                   "type": "array",
-                                  "maxItems": 500,
+                                  "maxItems": 2000,
                                   "items": {
                                     "type": "object",
                                     "additionalProperties": false,
@@ -8049,7 +8968,7 @@
                                       },
                                       "states": {
                                         "type": "array",
-                                        "maxItems": 500,
+                                        "maxItems": 2000,
                                         "items": {
                                           "type": "object",
                                           "additionalProperties": false,
@@ -8119,7 +9038,7 @@
                                 },
                                 "baseStates": {
                                   "type": "array",
-                                  "maxItems": 500,
+                                  "maxItems": 2000,
                                   "description": "Read-only captured original flags. Omit on put; the existing values are preserved internally.",
                                   "items": {
                                     "type": "object",
@@ -36668,7 +37587,7 @@
                                 },
                                 "rootIds": {
                                   "type": "array",
-                                  "maxItems": 500,
+                                  "maxItems": 2000,
                                   "uniqueItems": true,
                                   "items": {
                                     "type": "string"
@@ -38416,7 +39335,7 @@
                   "ids": {
                     "type": "array",
                     "minItems": 1,
-                    "maxItems": 500,
+                    "maxItems": 2000,
                     "uniqueItems": true,
                     "items": {
                       "type": "string",

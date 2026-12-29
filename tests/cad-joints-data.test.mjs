@@ -46,9 +46,27 @@ test('A mixed ATLAS tree counts all fixed links independently of moving axes, in
   assert.equal(page.joints.length, 3);
   assert.deepEqual([page.total, page.fixedTotal, page.movingTotal], [286, 259, 27]);
   const estimate = await inspectMechanics(p, 'performance_estimate');
-  assert.deepEqual([estimate.fixedSlots, estimate.movingSlots, estimate.treeSlots], [240, 229, 213]);
+  assert.deepEqual([estimate.fixedSlots, estimate.movingSlots, estimate.treeSlots], [1740, 229, 1713]);
   assert.equal(validateCadJoints(assembly(499, 0).joints).joints.length, 499);
   assert.equal(validateCadJoints(assembly(243, 256).joints).joints.length, 499);
   assert.throws(() => validateCadJoints(assembly(1, 257).joints), /256 bewegliche/);
-  assert.throws(() => validateCadJoints(assembly(500, 0).joints), /499 Verbindungen/);
+  assert.throws(() => validateCadJoints(assembly(2000, 0).joints), /1999 Verbindungen/);
+});
+
+test('1999 links preserve every placement across 100 changes and reject a locked tip atomically',()=>{
+ const p=project(Array.from({length:2000},(_,i)=>node('b'+i)));
+ p.joints={version:1,bases:['b0'],joints:p.nodes.slice(1).map((child,i)=>({
+  id:'j'+i,parentId:'b'+i,childId:child.id,name:'j'+i,parentFrame:cadIdentity(),childFrame:cadIdentity(),value:0,
+  ...(i?{kind:'fixed'}:{kind:'prismatic',limits:{min:-10,max:10}})
+ }))};
+ const m=compileCadJointMotion(p);
+ for(let i=1;i<=100;i++){
+  const result=m.preview([{jointId:'j0',value:i/10}]);
+  assert.equal(result.placements.length,1999);
+  near(result.placements.at(-1).transform[14],i/10);
+ }
+ assert.equal(m.data().joints.at(-1).value,0);
+ assert.deepEqual(m.reset().placements,[]);
+ p.nodes.at(-1).locked=true;
+ assert.throws(()=>compileCadJointMotion(p).preview([{jointId:'j0',value:1}]),{code:'LOCKED_JOINT_TARGET'});
 });

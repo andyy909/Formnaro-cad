@@ -1,3 +1,4 @@
+import { assessment, stageMetrics, askForBlocker } from './cad-lab-assessment.js';
 import { showLabProject } from './cad-lab-preview-assets.js';
 import { recordLabReference } from './cad-lab-visual-record.js';
 import { compactLimits } from './cad-lab-compact-plan.js';
@@ -87,6 +88,12 @@ export function taskAt(domain, level, version = settings.version) {
   return linearTask(domain, level);
 }
 export async function runDomainTrial(domain, task, runtime, modeler, effort) {
+  if (task.check === 'design') return (await import('./cad-lab-design.js')).runDesign(task, runtime);
+  if (task.check === 'cell') return (await import('./cad-lab-cell.js')).runCell(task,runtime);
+  if (task.check === 'spatialArm') return (await import('./cad-lab-spatial-arm.js')).runSpatialArm(task, runtime);
+  if (task.check === 'route') return (await import('./cad-lab-routing.js')).runRoute(task, runtime);
+  if (task.check === 'engineering') return (await import('./cad-lab-engineering.js')).runEngineering(task, runtime);
+  if (task.check === 'project') return (await import('./cad-lab-projects.js')).runProject(task, runtime);
   if (task.check === 'fitting-pocket') {
     const { runLabFittingPocket } = await import('./cad-lab-fitting-pocket.js');
     return runLabFittingPocket(runtime);
@@ -105,7 +112,7 @@ export async function runDomainTrial(domain, task, runtime, modeler, effort) {
   }
   if (task.check === 'drawing') {
     const { runDrawingBenchmark } = await import('./cad-lab-drawing.js');
-    return runDrawingBenchmark(task.drawingStage, runtime);
+    return runDrawingBenchmark(task.drawingStage, { ...runtime, curveAccess: task.curves });
   }
   if (task.check === 'stl-challenge') {
     const { runStlChallenge } = await import('./cad-lab-converter-checks.js');
@@ -296,7 +303,7 @@ export async function runFrontier({
                 report.outputLimit = activeRuntime.outputLimit ?? null;
               }
               const stlChallenge = task.check === 'stl-challenge';
-              const measured = measureLabRequests(activeRuntime, row, { trackTiming: !!compact, detailed, captureContextSize: stlChallenge || !!task.fittingVariant });
+              const measured = measureLabRequests(activeRuntime, row, { trackTiming: !!compact, detailed, profileInput: !!compact?.studio, captureContextSize: stlChallenge || !!task.fittingVariant });
               if (stlChallenge) measured.modelCheckConfig = compact.modelCheckConfig;
               let lastReply;
               let constructionProposed = false;
@@ -304,6 +311,14 @@ export async function runFrontier({
                 Object.assign(row, { taskSteps: 0, analysisSteps: 0, bonusAnalysisSteps: 0, providerRequests: 0, providerRetries: 0 });
                 const latestRequest = () => row.requestEvidence.at(-1);
                 measured.benchmark = {
+                  recordCurveRequest(views) {
+                    const response = latestRequest();
+                    if (response) {
+                      response.responseKind = 'curve-request';
+                      response.curveViews = views;
+                      response.accepted = true;
+                    }
+                  },
                   recordCandidate(proposal) {
                     const response = latestRequest();
                     if (!response) return;
@@ -360,11 +375,13 @@ export async function runFrontier({
                 showReference?.(reference);
               } : undefined;
               const generate = measured.generate;
+              let lastArgs;
               if (generate && requestLimit) {
                 measured.generate = async (args) => {
+                  if (compact?.studio === 'diagnosis' || task.assembly || task.planar || task.route) lastArgs = args;
                   if (task.fittingVariant) args = compactLabCadRequest(args, 'geometry', task.fittingVariant);
                   else if (task.check === 'drawing') args = compactLabCadRequest(args, 'drawing');
-                  else if (compact && domain === 'Plattengrenze') {
+                  else if (compact && (domain === 'Plattengrenze' || task.check === 'fixture')) {
                     const scope = task.check === 'spatial-bores' ? 'geometry'
                       : task.check === 'fixture' && task.fixtureStage < 3 ? 'geometry'
                       : task.check === 'fixture' && task.fixtureStage < 6 ? 'motion'
@@ -394,6 +411,9 @@ export async function runFrontier({
                   const priceBudget = compact?.priceBudget;
                   if (compact?.claimRequest && !compact.claimRequest()) throw outOfRequests();
                   let usage;
+                  if(compact?.shared){
+                    try{compact.shared.before()}catch(error){row.priceBudgetReached=true;compact.stopTransport(error.message);throw error}
+                  }
                   let rejectedBeforeSend = false;
                   try {
                     if (detailed) {
@@ -401,7 +421,9 @@ export async function runFrontier({
                       args = {
                         ...args,
                         context: { ...args.context, benchmarkWithoutResearch: true },
-                        benchmarkModelRequests: compact.remainingProviderRequests(),
+                        // The provider accepts at most 63 dispatches per call. The run-wide
+                        // balance continues to be decremented by the actual dispatch count.
+                        benchmarkModelRequests: Math.min(['cell','spatialArm'].includes(task.check) ? 1 : 63, compact.remainingProviderRequests()),
                       };
                     }
                     if (priceBudget) args = {
@@ -431,6 +453,7 @@ export async function runFrontier({
                     }
                     throw error;
                   } finally {
+                    compact?.shared?.after(usage);
                     if (usage?.benchmarkPriceReserve) {
                       row.priceReserveUSD ??= { maximumUSD: 0, requests: 0, costEstimated: true };
                       row.priceReserveUSD.maximumUSD += usage.benchmarkPriceReserve.maximumUSD;
@@ -455,12 +478,15 @@ export async function runFrontier({
               Object.assign(row, result, { status: passed ? 'passed'
                 : row.requestBudgetReached || (!detailed && row.outputLimitReached) || row.priceBudgetReached ? 'error' : 'failed' });
               if (detailed && result.checks.some((check) => check.actual?.kind === 'unevaluable')) row.status = 'error';
+              if (lastArgs && row.status === 'failed' && !attemptSignal.aborted && row.taskSteps < requestLimit && !compact.exhausted())
+                await askForBlocker(measured.generate, lastArgs, row);
               if (domain === 'Vorführgrenze') row.modelMs = null;
             } catch (error) {
               const outputLimitReached = compact && error.code === 'AI_OUTPUT_INVALID' && /output was truncated/i.test(error.message);
               if (outputLimitReached) row.outputLimitReached = true;
               if (compact && attemptSignal.aborted) row.interruptedDuring ??= 'local';
               const invalidReply = !outputLimitReached && !row.requestBudgetReached && (
+                (task.match && ['JOINT_LIMIT','GEAR_CONFLICT'].includes(error.code)) ||
                 ['AI_OUTPUT_INVALID', 'AI_FEATURE_SCOPE_VIOLATION', 'STALE_CAD_REFERENCE', 'INVALID_SIZE_ANCHOR'].includes(error.code) ||
                 (Array.isArray(error.aiResponse?.commands) && /^(INVALID_|UNSUPPORTED_)/.test(error.code)));
               row.status = attemptSignal.aborted ? 'cancelled' : invalidReply ? 'failed' : 'error';
@@ -479,9 +505,12 @@ export async function runFrontier({
               const programFailure = row.programChecks?.some((check) => !check.passed) &&
                 row.requestEvidence?.some((response) => response.preview?.created);
               if (programFailure) row.status = 'error';
+              if (compact.studio && row.status === 'failed' &&
+                  row.requestEvidence?.findLast(e => !e.diagnostic)?.reply?.question) row.status = 'error';
               const cause = row.status === 'passed' ? 'passed'
                 : row.status === 'failed' ? row.preview?.passed === false || !row.errorCode ? 'local-check' : 'invalid-response'
                 : programFailure ? 'program-check'
+                : compact.studio && row.status === 'error' && row.requestEvidence?.findLast(e => !e.diagnostic)?.reply?.question ? 'question'
                 : row.priceBudgetReached ? 'price-limit' : row.providerBudgetReached ? 'provider-limit'
                 : row.requestBudgetReached ? 'task-step-limit'
                 : row.outputLimitReached && row.errorCode === 'AI_OUTPUT_INVALID' && /output was truncated/i.test(row.error)
@@ -496,6 +525,7 @@ export async function runFrontier({
                   : row.status === 'failed' || cause === 'no-candidate' ? 'model' : null;
               }
             }
+            if (compact?.studio) row.assessment = assessment(row);
             row.elapsedMs = Math.round(performance.now() - start);
             report.results.push(row);
             render(report);
@@ -511,6 +541,7 @@ export async function runFrontier({
             solved || (budgetPerLevel && stop.signal.aborted) ||
             (report.results.length === attempts && !combined.aborted)
           );
+          if (compact?.studio === 'adaptive' && all && !passed) remaining = false;
           report.status = signal.aborted ? 'cancelled' : (all || solved) ? 'completed' : 'interrupted';
           report.endedAt = new Date().toISOString();
           const lastPassed = history.findLast((row) => row.effort === effort && row.passed > 0);
@@ -523,7 +554,14 @@ export async function runFrontier({
           if (detailed) {
             report.outcome = passed ? 'passed' : all ? 'failed' : 'open';
             report.failureOwner = row?.failureOwner;
-            report.cause = row?.cause ?? 'task-time-limit';
+            if (compact.studio) {
+              report.metrics = stageMetrics(report.results);
+              if (passed) {
+                report.cause = 'passed';
+                report.failureOwner = undefined;
+              }
+            }
+            report.cause = report.cause ?? row?.cause ?? 'task-time-limit';
           }
           report.frontierNote = detailed
             ? (passed ? 'Stufe gelöst.' : all
@@ -568,6 +606,10 @@ export async function runFrontier({
                 : !getTask(level + 1)
                   ? 'Höchste vorbereitete Stufe gelöst. Grenze offen.'
                   : 'Nächste Stufe folgt.';
+          if (report.metrics) {
+            report.frontierNote = report.metrics.solved + '/' + report.metrics.evaluated + ' auswertbare Versuche gelöst' +
+              (all ? '.' : ' · ' + (attempts - finished.length) + ' offen.');
+          }
           const times = finished.map((r) => r.elapsedMs).sort((a, b) => a - b),
             n = times.length;
           const tokens = createTokenTotals();
@@ -590,6 +632,7 @@ export async function runFrontier({
               localMs: report.results.reduce((a, r) => a + Math.max(0, r.elapsedMs - (r.modelMs ?? 0)), 0),
             } : {}),
             ...(detailed ? { taskId: task.id, outcome: report.outcome, cause: report.cause, failureOwner: report.failureOwner } : {}),
+            ...(report.metrics ? { metrics: report.metrics } : {}),
             note: report.frontierNote,
             id,
           });

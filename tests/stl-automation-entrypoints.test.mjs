@@ -79,6 +79,31 @@ test('Datei → CAD und Netz → CAD-Kopie use the same repair-ready local plan'
   assert.equal(mesh.options.mode, file.options.mode);
 });
 
+test('Portable settings persist an explicit mesh repair opt-out across restart and reset', async (t) => {
+  const { createProgramStorage } = await import('../src/program-storage.js');
+  const { createProgramStore } = require('../backend/program-storage.cjs');
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'formnaro-repair-settings-'));
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const reopen = () => {
+    const store = createProgramStore(path.join(root, 'Daten'), { cadOnly: true });
+    const desktop = {
+      initializeProgramData: ({ values }) => store.initialize(values),
+      changeProgramData: (args) => ({ ...store.change(args), value: args.value }),
+    };
+    const storage = createProgramStorage(memory(), desktop, { cadOnly: true });
+    return createStlWorkflowSettings(createCadWorkflowSettings(storage), storage);
+  };
+  const initial = reopen();
+  assert.equal(initial.get().conversion.meshRepair, true);
+  initial.update({ conversion: { meshRepair: false } });
+  const saved = reopen();
+  assert.equal(saved.meshRepairExplicit(), true);
+  assert.equal(saved.get().conversion.meshRepair, false);
+  assert.equal(saved.get().conversion.repair, true);
+  saved.reset();
+  assert.equal(reopen().get().conversion.meshRepair, true);
+});
+
 test('An explicit mesh repair setting is an opt-out, while the untouched default stays repair-ready', () => {
   const storage = memory(),
     wrapped = createStlWorkflowSettings(createCadWorkflowSettings(storage), storage);

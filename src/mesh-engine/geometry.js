@@ -1,3 +1,4 @@
+import CAPACITY from '../../backend/cad-capacity.json' with { type: 'json' };
 // Geometry is independent of the UI so solid modelling can be verified directly.
 import { defaults, SCHEMAS, GENERATORS, validParameters } from './parameters.js';
 import { buildParametric } from './parametric-geometry.js';
@@ -626,7 +627,7 @@ export function validNode(n, depth = 0, { meshValidator = validMesh } = {}) {
   if (
     n.children &&
     (!Array.isArray(n.children) ||
-      n.children.length > 500 ||
+      n.children.length > CAPACITY.roots ||
       !n.children.every((c) => validNode(c, depth + 1, { meshValidator })) ||
       !Array.isArray(n.baseSize) ||
       n.baseSize.length !== 3 ||

@@ -10,6 +10,38 @@ on:
       - 'converter/**'
       - 'packaging/**'
       - 'scripts/package-windows.mjs'
+      - 'scripts/verify-windows-extended.mjs'
+      - 'scripts/verify-windows-runtime.mjs'
+      - 'scripts/verify-storage-failures.mjs'
+      - 'scripts/verify-storage-electron.cjs'
+      - 'scripts/storage-fault.cjs'
+      - 'scripts/verify-robot-motion.mjs'
+      - 'scripts/verify-motion-solids.mjs'
+      - 'scripts/verify-packed-motion.mjs'
+      - 'src/motion-presets/**'
+      - 'src/cad-motion*.js'
+      - 'backend/program-storage*.cjs'
+      - 'backend/fnpack*.cjs'
+      - 'backend/freecad*.cjs'
+      - 'tests/*freecad*.test.*'
+      - 'tests/cad-mesh-to-cad.test.mjs'
+      - 'scripts/verify-release-extras.mjs'
+      - 'scripts/verify-portable.mjs'
+      - 'scripts/verify-robot.py'
+      - 'scripts/release-inventory.mjs'
+      - 'backend/*verification*.cjs'
+      - 'backend/projects.cjs'
+      - 'electron.cjs'
+      - 'src/cad-welcome.js'
+      - 'src/cad-welcome.css'
+      - 'tests/manifest.json'
+      - 'tests/release-entrypoints.test.mjs'
+      - 'tests/cad-fonts.test.mjs'
+      - 'tests/*.test.py'
+      - 'tests/*-ui.test.cjs'
+      - 'src/app/recovery.js'
+      - 'src/cad-main.js'
+      - 'src/cad-screw-surfaces.js'
       - 'scripts/package-portable-zip.py'
       - 'scripts/setup-freecad-runtime.mjs'
       - 'scripts/setup-converter-runtime.py'
@@ -43,6 +75,22 @@ jobs:
       - run: npm run setup:converter-runtime
       - name: Build and verify the portable package
         run: npm run package:windows
+      - name: Keep acceptance summaries on success or failure
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: Windows-acceptance-${{ github.sha }}
+          path: |
+            output/checks-*/windows-runtime.json
+            output/checks-*/storage-source.json
+            output/checks-*/release-*/storage.json
+            output/checks-*/release-*/motion-summary.json
+            output/checks-*/release-*/result.json
+            output/checks-*/release-*/inventory.json
+            output/checks-*/release-*/*/steps.json
+            output/checks-*/release-*/*/Fortschritt.json
+          if-no-files-found: warn
+          retention-days: 7
       - name: Verify the build leaves tracked inputs untouched
         run: git diff --exit-code HEAD
       - name: Retain the checked binaries, corresponding FreeCAD source and checksums

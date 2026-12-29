@@ -11,7 +11,51 @@ async function readResult(job,name,code){
  if(!stat.isFile()||stat.isSymbolicLink()||stat.size>LIMIT||path.dirname(await fs.realpath(file))!==await fs.realpath(job))throw failure('Ungültige FreeCAD-Ergebnisdatei.',code);
  const bytes=await fs.readFile(file);if(bytes.length>LIMIT)throw failure('FreeCAD-Ergebnis überschreitet 32 MiB.',code);return bytes;
 }
-async function run({plan,script,inputs=[],inspectOnly=false,document}, {signal,exe=executable(),timeout=300000}={}){
+async function buildParts(scripts,offset,{exe,signal,timeout,budget}){
+ const job=await fs.mkdtemp(path.join(os.tmpdir(),'formnaro-freecad-'));
+ try{
+  await fs.mkdir(path.join(job,'user'));await fs.mkdir(path.join(job,'temp'));
+  await runPythonJob({job,exe,script:scripts[0],scripts,inputs:[],inspectOnly:false,signal,timeout});
+  const results=[];
+  for(const [i,script] of scripts.entries()){
+   signal.throwIfAborted();
+   const read=async name=>{
+    const bytes=await readResult(job,i+'-'+name,'FREECAD_PYTHON_FAILED');
+    budget.remaining-=bytes.length;
+    if(budget.remaining<0)throw failure('FreeCAD-Stapel überschreitet 64 MiB.','FREECAD_OUTPUT_LIMIT');
+    return bytes;
+   };
+   const result=JSON.parse(await read('result.json'));
+   if(!result.ok)throw Object.assign(failure('FreeCAD Teil '+(offset+i+1)+': '+result.error,'FREECAD_PYTHON_FAILED'),
+    {feedback:{commandIndex:offset+i+1,retryable:true,traceback:result.traceback}});
+   results.push({...result,script,stepBase64:(await read('result.step')).toString('base64'),documentBase64:(await read('result.FCStd')).toString('base64')});
+  }
+  return results;
+ }finally{await fs.rm(job,{recursive:true,force:true,maxRetries:3,retryDelay:50});}
+}
+async function run({plan,script,scripts,inputs=[],inspectOnly=false,document}, {signal,exe=executable(),timeout=300000}={}){
+ if(scripts!==undefined){
+  if(!Array.isArray(scripts)||scripts.length<2||scripts.length>8||plan!==undefined||script!==undefined||
+     document!==undefined||inspectOnly!==false||!Array.isArray(inputs)||inputs.length||Buffer.byteLength(JSON.stringify(scripts))>8*1024*1024)
+   throw failure('Zwei bis acht unabhängige Skripte ohne Eingabeteile erforderlich.','FREECAD_PLAN_INVALID');
+  scripts=scripts.map(validateScript);
+  if(scripts.some(s=>s.gui||Object.keys(s.modules??{}).length))
+   throw failure('GUI und Hilfsmodule nur einzeln verwenden.','FREECAD_PLAN_INVALID');
+  // One transaction owns at most two short-lived, isolated Windows workers.
+  if(!exe)throw failure(runtime.message,'FREECAD_UNAVAILABLE');
+  signal?.throwIfAborted();
+  await runtime.prepareRuntime(exe,{signal});
+  const stop=new AbortController(),combined=signal?AbortSignal.any([signal,stop.signal]):stop.signal;
+  const split=scripts.length>4?Math.ceil(scripts.length/2):scripts.length;
+  const parts=[],budget={remaining:LIMIT*2};
+  for(let offset=0;offset<scripts.length;offset+=split){
+   parts.push(buildParts(scripts.slice(offset,offset+split),offset,{exe,signal:combined,timeout,budget})
+    .catch(error=>{if(!stop.signal.aborted)stop.abort(error);throw error;}));
+  }
+  const done=await Promise.allSettled(parts);
+  combined.throwIfAborted();
+  return {results:done.flatMap(part=>part.value)};
+ }
  if(document!==undefined){if(plan!==undefined||script!==undefined||!Array.isArray(inputs)||inputs.length||inspectOnly!==false)throw failure('Dokumentmerkmale getrennt von Skript-/Planaufträgen bearbeiten.','FREECAD_DOCUMENT_INPUT');return require('./freecad-document.cjs').runDocument(document,{signal,exe,timeout});}
  if(typeof inspectOnly!=='boolean')throw failure('Ungültiger Prüfmodus.','FREECAD_PLAN_INVALID');
  if(!exe)throw failure(runtime.message,'FREECAD_UNAVAILABLE');

@@ -1,3 +1,4 @@
+import CAPACITY from '../backend/cad-capacity.json' with { type: 'json' };
 import { profilePointFields } from './cad-curves.js';
 import { FREECAD_PARAMETER_PREFIX } from './cad-freecad-parameter-data.js';
 import { SCHEMAS } from './parameters.js';
@@ -17,7 +18,7 @@ const numeric = (value) => (cadParameterLiteral(value) ? Number(value) : null);
 export function cadProjectParameterCatalog(project, { targets } = {}) {
   if (targets === undefined)
     targets = (project.nodes ?? []).filter((n) => n.kind === 'cad').map((n) => ({ rootId: n.id, path: [] }));
-  if (!Array.isArray(targets) || targets.length > 500) throw Error('Höchstens 500 Parameterziele auswählen.');
+  if (!Array.isArray(targets) || targets.length > CAPACITY.roots) throw Error('Höchstens ' + CAPACITY.roots + ' Parameterziele auswählen.');
   return targets.map((target) => {
     const context = cadSelectionContext(project, target),
       { node } = context,

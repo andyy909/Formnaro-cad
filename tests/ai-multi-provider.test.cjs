@@ -16,6 +16,49 @@ test('Eleven API families have distinct official origins; switching persists cre
  assert.throws(()=>validateConfig({authMode:'mistral-vibe',baseUrl:'https://other.example',protocol:'chat'}),/Mistral/);
 });
 
+test('Claude Code keeps the Pro login and selected model separate from Anthropic API credentials across restarts',()=>{
+ let stored;
+ const options={canEncrypt:()=>true,encrypt:x=>'encrypted-'+x,decrypt:x=>x.slice(10),persist:value=>{stored=value;}};
+ const profiles=createAIProfiles(options),api='https://api.anthropic.com';
+ profiles.selectProvider(api);
+ profiles.save({config:{...profiles.active().config,rememberKey:true,model:'api-model'},key:'api-secret'});
+ const selected=profiles.selectProvider('claude-code'),{config,key}=profiles.active();
+ assert.equal(selected.providerId,'claude-code');
+ assert.equal(config.model,'claude-sonnet-5-6');
+ assert.equal(config.protocol,'messages');
+ assert.equal(config.baseUrl,api+'/v1');
+ assert.equal(key,'');
+ assert.equal(selected.hasKey,false);
+ for(const invalid of [{protocol:'chat'},{baseUrl:'https://other.example/v1'},{rememberKey:true}])
+  assert.throws(()=>validateConfig({...config,...invalid}),/Claude Code/);
+ assert.throws(()=>profiles.save({config,key:'wrong-key'}),/Anmeld/);
+ assert.throws(()=>profiles.save({config,clearKey:true}),/Anmeld/);
+ profiles.selectModel('claude-opus-5-6');
+ for(const model of ['opus','fable','claude-fable-5-6','gpt-5'])
+  assert.throws(()=>profiles.selectModel(model),/Claude Code/);
+ assert.equal(profiles.active().config.model,'claude-opus-5-6');
+ assert.equal(stored.claudeCodeConfig.model,'claude-opus-5-6');
+ profiles.markUsed(profiles.active().config);
+ assert.equal(stored.config.authMode,'api-key');
+ const restored=createAIProfiles({...options,stored});
+ assert.equal(restored.publicSettings().providerId,'claude-code');
+ assert.equal(restored.active().config.model,'claude-opus-5-6');
+ assert.equal(restored.active().key,'');
+ assert.ok(restored.publicSettings().providers.find(p=>p.id==='claude-code').lastUsedAt);
+ restored.selectProvider(api);
+ assert.equal(restored.active().key,'api-secret');
+ assert.equal(restored.active().config.model,'api-model');
+ assert.ok(!JSON.stringify(restored.publicSettings()).includes('api-secret'));
+});
+
+test('Legacy Claude Code profiles migrate the Sonnet alias on load and serialize the full model ID',()=>{
+ const stored={selectedProviderId:'claude-code',claudeCodeConfig:{authMode:'claude-code',baseUrl:'https://api.anthropic.com/v1',protocol:'messages',model:'sonnet',rememberKey:false}};
+ const profiles=createAIProfiles({stored,canEncrypt:()=>false});
+ assert.equal(profiles.publicSettings().providerId,'claude-code');
+ assert.equal(profiles.active().config.model,'claude-sonnet-5-6');
+ assert.equal(profiles.serialize().claudeCodeConfig.model,'claude-sonnet-5-6');
+});
+
 for(const p of API_PROVIDERS)test(p.label+': normal chat carries real image bytes and only its own credential with the documented protocol',async()=>{
  const original=global.fetch,calls=[];global.fetch=async(url,options)=>{const body=JSON.parse(options.body);calls.push({url,options,body});const answer=JSON.stringify({message:'Geprüfte Antwort'});return new Response(JSON.stringify(p.protocol==='messages'?{content:[{type:'text',text:answer}],usage:{input_tokens:12,output_tokens:5}}:p.protocol==='responses'?{output:[{type:'message',content:[{type:'output_text',text:answer}]}],usage:{input_tokens:12,output_tokens:5}}:{choices:[{message:{content:answer}}],usage:{prompt_tokens:12,completion_tokens:5}}));};
  try{const config={...p,model:'model-fixture'},reply=await generate(config,'key-'+p.id,{...args,images:[image],history:[{role:'user',text:'Vorheriges Bild',images:[image]}]});assert.equal(reply.message,'Geprüfte Antwort');assert.equal(reply.usage.inputTokens,12);const c=calls[0];assert.equal(c.options.headers.Authorization,'Bearer key-'+p.id);assert.equal(c.url,p.baseUrl+(p.protocol==='messages'?'/messages':p.protocol==='responses'?'/responses':'/chat/completions'));assert.equal(c.options.redirect,'error');assert.ok(JSON.stringify(c.body).includes('iVBORw0KGgo='));

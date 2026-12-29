@@ -33,3 +33,28 @@ test('npm release commands select the current pipeline', () => {
   assert.equal(scripts.package, 'node scripts/current-release.mjs package');
   assert.equal(scripts['test:cad-release'], 'node scripts/current-release.mjs test');
 });
+
+test('Windows acceptance rejects removed tools, routes, examples and test coverage', async () => {
+  const {compareCapabilities} = await import('../scripts/release-inventory.mjs');
+  const previous = {tools:['fillet'], operations:['POST /preview'], node:['save'], other:['desktop'], examples:{robot:500}};
+  const current = {...previous,tools:['fillet','chamfer'],examples:{robot:500,lathe:475}};
+  assert.deepEqual(compareCapabilities(previous,current).tools.added,['chamfer']);
+  for (const field of ['tools','operations','node','other']) {
+    assert.throws(()=>compareCapabilities(previous,{...current,[field]:[]}), /Entfallen/);
+  }
+  assert.throws(()=>compareCapabilities(previous,{...current,examples:{robot:499}}), /verkleinert/);
+  assert.throws(()=>compareCapabilities(previous,{...current,node:[],other:['desktop','save']}), /Entfallen/);
+});
+
+test('STL verification rejects missing faces, wrong orientation and wrong dimensions', async () => {
+  const {checkSTL} = await import('../backend/release-verification.cjs');
+  const side = Math.cbrt(6 * 5337.855);
+  const pts = [[0,0,0],[side,0,0],[0,side,0],[0,0,side]];
+  const faces = [[0,2,1],[0,1,3],[0,3,2],[1,2,3]];
+  const text = (list, scale = 1) => list.flat().map(i => 'vertex ' + pts[i].map(x => x * scale).join(' ')).join('\n');
+  assert.equal(checkSTL(text(faces)).triangles,4);
+  assert.throws(()=>checkSTL(text(faces.slice(1))),/STL-Kante/);
+  assert.throws(()=>checkSTL(text([[0,1,2],...faces.slice(1)])),/STL-Kante/);
+  assert.throws(()=>checkSTL(text(faces,2)),/Muttervolumen/);
+  assert.throws(()=>checkSTL(''));
+});

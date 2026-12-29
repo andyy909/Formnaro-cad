@@ -6,7 +6,8 @@ const {benchmarkRunsFromReports}=require('../ai/lab-benchmark-overview.mjs');
 const cases=new Set(require('../ai/lab-supplemental-cases.json').map(test=>test.id));
 const receipt=/^Zusatzpruefung-[a-f0-9-]{36}\.json$/;
 const maxReportBytes=1572864;
-const receiptByteLimit=report=>report.simpleRun?.kind==='stl-challenge'?maxReportBytes:['detailed','cad-fitting-skill'].includes(report.simpleRun?.kind)?524288:262144;
+const studio=run=>['standard','constructorTest', 'motionCell', 'motionArm','motionMatch', 'motionFinal','adaptive','diagnosis','catalogue'].includes(run?.kind);
+const receiptByteLimit=report=>studio(report.simpleRun)||report.simpleRun?.kind==='stl-challenge'?maxReportBytes:['detailed','cad-fitting-skill'].includes(report.simpleRun?.kind)?524288:262144;
 const statuses=new Set(['passed','failed','error','cancelled']);
 
 function createSupplementalEvidence(directory, { provenance } = {}){
@@ -31,7 +32,7 @@ function createSupplementalEvidence(directory, { provenance } = {}){
  return {
   save(report){
    if(!report||!/^[a-f0-9-]{36}$/.test(report.id??'')||!['completed','cancelled','interrupted'].includes(report.status)||
-      !Array.isArray(report.caseIds)||!report.caseIds.length||report.caseIds.some(id=>report.campaign && ['Plattengrenze','Vorführgrenze','Fotogrenze','Zeichnungsgrenze','STL-Grenze'].includes(report.benchmark?.id) ? !/^ladder-[1-9][0-9]{0,4}-[1-8]$/.test(id) : report.benchmark?.id==='Plattengrenze' ? !/^plate-frontier-[1-9][0-9]{0,4}-[ab]$/.test(id) : !cases.has(id))||
+      !Array.isArray(report.caseIds)||!report.caseIds.length||report.caseIds.some(id=>report.campaign && (studio(report.simpleRun) || ['Plattengrenze','Vorführgrenze','Fotogrenze','Zeichnungsgrenze','STL-Grenze'].includes(report.benchmark?.id)) ? !/^ladder-[1-9][0-9]{0,4}-[1-8]$/.test(id) : report.benchmark?.id==='Plattengrenze' ? !/^plate-frontier-[1-9][0-9]{0,4}-[ab]$/.test(id) : !cases.has(id))||
       new Set(report.caseIds).size!==report.caseIds.length||
       !Array.isArray(report.results)||report.results.length>report.caseIds.length||
       (report.status==='completed'&&report.results.length!==report.caseIds.length&&
@@ -62,15 +63,15 @@ function createSupplementalEvidence(directory, { provenance } = {}){
     if(seen.has(id))return [];
     if(report.simpleRun?!settled(report.simpleRun):report.status==='cancelled')return [];
     seen.add(id);
-    const run=report.simpleRun, budget=['compact','detailed'].includes(run?.kind)&&Number.isFinite(run.priceLimitEUR)&&
+    const run=report.simpleRun, budget=(studio(run)||['compact','detailed'].includes(run?.kind))&&Number.isFinite(run.priceLimitEUR)&&
       run.plan?.domains&&Array.isArray(run.efforts)&&Array.isArray(run.domains)&&Number.isFinite(run.elapsedMs)
-      ? {eur:run.priceLimitEUR,basis:run.priceBudgetBasis??'api',version:run.plan.version,efforts:run.efforts,
+      ? {eur:run.priceLimitEUR,...(studio(run)?{planLabel:run.plan.label,source:report.program?.sourceHash}:{}),basis:run.priceBudgetBasis??'api',version:run.plan.version,efforts:run.efforts,
          stages:Object.values(run.plan.domains).reduce((sum,area)=>sum+(area.tasks?.length??0),0),
          solved:run.efforts.map(effort=>run.domains.reduce((sum,area)=>sum+(area.results?.[effort]?.solvedStages??0),0)),
          elapsedMs:run.elapsedMs,tokens:run.tokens,exchangeRate:run.exchangeRate,priceStopReason:run.priceStopReason}
       : null;
     return [{id:report.id, model:report.connection?.model??run?.model,
-      provider:report.connection?.providerId,label:run?.plan?.label??(run?.kind==='detailed'?'Ausführlicher Vergleichslauf (v14)':run?.kind==='compact'?'Standardtest':report.benchmark?.label??'Zusatzprüfung'),
+      provider:report.connection?.providerId,label:run?.plan?.label??(run?.kind==='detailed'?'Ausführlicher Vergleichslauf (v14)':run?.kind==='compact'?'Schnelltest':report.benchmark?.label??'Zusatzprüfung'),
       endedAt:end(report),...(budget?{budget}:{})}];
    });
   },

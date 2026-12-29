@@ -1,3 +1,4 @@
+import CAPACITY from '../backend/cad-capacity.json' with { type: 'json' };
 import { cadFinishAmountOperation } from './cad-finish-command.js';
 import { CAD_PRECISE_TOOL_SCHEMAS } from './cad-precise-tools.js';
 import { rejectStaleCadReferences } from './cad-ai-reference-guard.js';
@@ -23,6 +24,7 @@ import { prepareSketchAttachment, checkSketchAttachment, attachmentNativeCommand
 import { cadSketchFaceHit } from './cad-sketch-attachment-native.js';
 import { prepareTabletFaceCut } from './cad-tablet-face-cut.js';
 import { flags } from './organization.js';
+import { applyPurchase, checkPurchaseSeat, checkPurchaseClearance, importPurchaseStep } from './cad-purchase-native.js';
 import { meshToCadNative } from './cad-mesh-to-cad-native.js';
 import { parametricSceneMetadata } from './cad-parametric-data.js';
 import { cadMeshCopyNative } from './cad-mesh-copy-native.js';
@@ -386,7 +388,7 @@ export function createCadCommandRouter({
     const validAliasValue = (value, depth = 0) =>
       depth < 3 &&
       ((typeof value === 'string' && value.length > 0 && value.length <= 200) ||
-        (Array.isArray(value) && value.length <= 500 && value.every((v) => validAliasValue(v, depth + 1))) ||
+        (Array.isArray(value) && value.length <= CAPACITY.roots && value.every((v) => validAliasValue(v, depth + 1))) ||
         (value &&
           Object.getPrototypeOf(value) === Object.prototype &&
           Object.keys(value).every((k) => ['rootId', 'path'].includes(k)) &&
@@ -431,6 +433,20 @@ export function createCadCommandRouter({
         rejectStaleCadReferences(command, index > 0);
         if (!command || typeof command.op !== 'string') fail('INVALID_COMMAND', 'Befehlsname fehlt.');
         switch (command.op) {
+          case 'catalog_insert':
+          case 'catalog_mount':
+          case 'catalog_replace': {
+            await verified();
+            const placed = applyPurchase(service, project, command);
+            dirtyGeometry = true;
+            await verified();
+            const mine = new Set(placed.ids);
+            const checkedPairs = checkPurchaseClearance(service,project.nodes.filter(n=>!mine.has(n.id)),project.nodes.filter(n=>mine.has(n.id)));
+            if(command.op==='catalog_mount')checkPurchaseSeat(service,project.nodes.find(n=>n.id===command.parentId),project.nodes.find(n=>n.id===placed.baseId));
+            alias(command,placed.baseId,aliases);
+            changeDetails[index]={...placed,checkedPairs,geometry:'envelope',scope:'CAD solids at current pose'};
+            break;
+          }
           case 'modeling': {
             fields(command, ['op', 'target', 'operation', 'as']);
             await verified();
@@ -1461,7 +1477,7 @@ export function createCadCommandRouter({
     { baseline = input, progress, signal, freecadRun, collectConsumerChoices = false } = {},
   ) {
     const project = cadProjectSnapshot(input);
-    let drillDrawingRefresh, drillDrawingPath;
+    let drillDrawingRefresh, drillDrawingPath, purchaseReport;
     if (!operation || typeof operation.kind !== 'string') fail('INVALID_COMMAND', 'CAD-Auftrag fehlt.');
     switch (operation.kind) {
       case 'referenceRebind':
@@ -1577,6 +1593,10 @@ export function createCadCommandRouter({
         project.nodes.push(meshToCadNative(service, project, operation));
         break;
       }
+      case 'catalogStep':
+        fields(operation,['kind','id','bytes','pos','inspect']);
+        purchaseReport=await importPurchaseStep(service,project,operation);
+        break;
       case 'importStepAssembly':
         fields(operation, ['kind', 'bytes', 'options']);
         service.stepAssembly(project, operation.bytes, operation.options);
@@ -2126,7 +2146,7 @@ export function createCadCommandRouter({
     const rebuilt = await service.rebuild(project, { baseline, progress });
     if (drillDrawingRefresh)
       rebuilt.drawings = refreshCadDrillDrawings(rebuilt, drillDrawingRefresh, drillDrawingPath, signal);
-    return { project: rebuilt };
+    return { project: rebuilt, ...(purchaseReport?{report:purchaseReport}:{}) };
   }
   function scene(input, selection = [], rootIds = null) {
     const project = isCadProjectReadView(input) ? input : cadProjectSnapshot(input),

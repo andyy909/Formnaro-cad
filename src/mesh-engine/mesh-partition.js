@@ -1,3 +1,4 @@
+import CAPACITY from '../../backend/cad-capacity.json' with { type: 'json' };
 // Plane cuts and disconnected material bodies use the same Manifold kernel as
 // ordinary modelling. All returned nodes are independent normalized world meshes.
 import { fromMesh, makeNode, meshData, validNode, worldManifold, composeManifoldShells } from './geometry.js';
@@ -127,7 +128,7 @@ function materialBodies(m, s) {
     else voids.push({ shell, volume: -shell.volume(), bounds: shell.boundingBox() });
   }
   if (!solids.length) throw Error('Das Netz enthält keinen positiven Materialkörper.');
-  if (solids.length > 500 || shells.length > 2000)
+  if (solids.length > CAPACITY.roots || shells.length > 2000)
     throw Error('Zu viele einzelne Körper oder Hohlraumschalen. Das Netz zuerst in kleinere Teile aufteilen.');
   // Decompose separates surfaces, not material. Assign every negative shell to
   // its smallest containing positive shell. Thus solid islands inside a cavity,

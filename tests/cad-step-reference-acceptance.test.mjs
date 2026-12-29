@@ -488,3 +488,17 @@ test('Foreign sample: FreeCAD-written plate keeps analytic bounds and volume', a
   nearVector(leaf.stats.bounds.max, expected.bounds.max, 'FreeCAD-Maximum');
   assert.equal(leaf.stats.solids, expected.solidCount);
 });
+
+test('STEP/XCAF round trip retains 2000 placements of one definition',()=>{
+ const shape=buildCadRecipe(oc,{type:'box',size:[2,2,2]});
+ try{
+  const parts=Array.from({length:2000},(_,i)=>({shape,name:'Block',color:'#2277cc',opacity:1,
+    definitionId:'block',placement:{translation:[(i%50)*4,Math.floor(i/50)*4,0],rotationZ:0}}));
+  const assemblyTree={name:'Grid',children:parts.map((_,partIndex)=>({partIndex}))};
+  const bytes=exportCadStep(oc,parts,{assemblyTree});
+  const result=importCadStepAssembly(oc,bytes);
+  assert.equal(result[0].children.length,2000);
+  assertBody(result[0].children.at(-1),{min:[195,155,-1],max:[197,157,1],volume:8,origin:[196,156,0]},'Last block');
+  assert.throws(()=>exportCadStep(oc,[...parts,parts[0]],{assemblyTree}));
+ }finally{shape.delete();}
+});

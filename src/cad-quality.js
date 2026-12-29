@@ -60,3 +60,32 @@ export function isSimplifiedCadDisplay(quality) {
     quality.deflection === SIMPLIFIED_DISPLAY.deflection && quality.angleDegrees === SIMPLIFIED_DISPLAY.angleDegrees
   );
 }
+
+// This transient preset never writes preferences or changes export tolerances.
+export function createDisplayPressurePolicy() {
+  let reduced = false,
+    healthySince = null;
+  return {
+    quality(settings) {
+      return reduced ? cadDisplayPreset(settings, 'simplified').display : settings.display;
+    },
+    sample({ reserved = 0, freeBytes, totalBytes, retired = false }, now) {
+      const ratio = Number.isFinite(freeBytes) && totalBytes > 0 ? freeBytes / totalBytes : null;
+      if (retired || reserved >= 1280 * 1024 ** 2 || (ratio !== null && ratio < 0.15)) {
+        healthySince = null;
+        if (!reduced) {
+          reduced = true;
+          return 'reduce';
+        }
+      } else if (reduced) {
+        if (reserved >= 1024 ** 3 || (ratio !== null && ratio < 0.2)) healthySince = null;
+        else if (now - (healthySince ??= now) >= 30000) {
+          reduced = false;
+          healthySince = null;
+          return 'restore';
+        }
+      }
+      return null;
+    },
+  };
+}

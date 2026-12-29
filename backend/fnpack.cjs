@@ -1,7 +1,8 @@
+const CAPACITY=require('./cad-capacity.json');
 // Indexed local container. Opening reads the header/index only; geometry reads
 // and copying are explicit, bounded range operations independent of STEP files.
 const fs=require('node:fs/promises'),path=require('node:path'),crypto=require('node:crypto');
-const MAGIC=Buffer.from('FNPACK\r\n'),HEADER=64,MAX_INDEX=16*1024*1024,MAX_PACK=2*1024*1024*1024,CHUNK=1024*1024;
+const MAGIC=Buffer.from('FNPACK\r\n'),HEADER=64,MAX_INDEX=CAPACITY.indexMiB*1024*1024,MAX_PACK=2*1024*1024*1024,CHUNK=1024*1024;
 const sha=bytes=>crypto.createHash('sha256').update(bytes).digest('hex');
 const need=(value,message)=>{if(!value)throw Object.assign(Error(message),{code:'FNPACK_INVALID'});};
 const fnpackStamp=stat=>[stat.dev,stat.ino,stat.size,stat.mtimeMs,stat.ctimeMs].join('/');
@@ -20,7 +21,7 @@ function refs(value,result=new Map(),depth=0){
  return result;
 }
 function validateIndex(index,fileSize){
- need(index&&Object.keys(index).sort().join(',')==='blocks,format,project,version'&&index.format==='FormnaroPackage'&&index.version===1&&index.project?.format==='OfflineCAD'&&[17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,34,35,36,37,38,39,40,41,42,44].includes(index.project.version)&&Array.isArray(index.project.nodes)&&index.project.nodes.length<=500&&Array.isArray(index.blocks)&&index.blocks.length<=20000,'Ungültiger Paketindex.');
+ need(index&&Object.keys(index).sort().join(',')==='blocks,format,project,version'&&index.format==='FormnaroPackage'&&index.version===1&&index.project?.format==='OfflineCAD'&&[17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,34,35,36,37,38,39,40,41,42,44,45].includes(index.project.version)&&Array.isArray(index.project.nodes)&&index.project.nodes.length<=CAPACITY.roots&&Array.isArray(index.blocks)&&index.blocks.length<=CAPACITY.blocks,'Ungültiger Paketindex.');
  const referenced=refs(index.project),seen=new Set();let end=0;
  for(const b of index.blocks){need(b&&Object.keys(b).sort().join(',')==='bytes,kind,offset,sha256'&&/^[a-f0-9]{64}$/.test(b.sha256)&&!seen.has(b.sha256)&&Number.isSafeInteger(b.offset)&&b.offset===end&&Number.isSafeInteger(b.bytes)&&b.bytes>0,'Ungültiger oder überlappender Geometrieblock.');const ref=referenced.get(b.sha256);need(ref&&ref.kind===b.kind&&ref.bytes===b.bytes,'Geometrieblock stimmt nicht mit Katalog überein.');seen.add(b.sha256);end+=b.bytes;need(Number.isSafeInteger(end)&&end<=MAX_PACK,'Paket ist zu groß.');}
  need(referenced.size===seen.size,'Geometrieblock fehlt im Index.');if(fileSize!==undefined)need(end===fileSize,'Paketgröße stimmt nicht mit Index überein.');return index;
@@ -37,7 +38,7 @@ async function openFnpack(file,{onRead=()=>{}}={}){
   async function range(operation){alive();const file=sourcePath,task=(async()=>{const input=await fs.open(file,'r');try{return await operation(input);}finally{await input.close();}})();pending.add(task);try{return await task;}finally{pending.delete(task);}}
   async function read(hash){return range(async input=>{const block=byHash.get(hash);need(block,'Geometrieblock ist nicht im Paket enthalten.');const bytes=await readExact(input,block.bytes,base+block.offset);onRead({kind:'geometry',sha256:hash,bytes:bytes.length});need(sha(bytes)===hash,'Geometrieblock-Prüfsumme stimmt nicht.');return bytes;});}
   async function copy(hash,target,{signal}={}){return range(async input=>{const block=byHash.get(hash);need(block,'Ungeladener Geometrieblock fehlt.');const digest=crypto.createHash('sha256');let copied=0;while(copied<block.bytes){if(signal?.aborted)throw new DOMException('Paketausgabe abgebrochen.','AbortError');const bytes=await readExact(input,Math.min(CHUNK,block.bytes-copied),base+block.offset+copied);digest.update(bytes);await target.writeFile(bytes);copied+=bytes.length;}onRead({kind:'copy',sha256:hash,bytes:copied});need(digest.digest('hex')===hash,'Ungeladener Geometrieblock ist beschädigt.');});}
-  return {index:structuredClone(index),identity:{bytes:stat.size,indexSha256:sha(raw)},read,copy,sourcePath:()=>sourcePath,retarget:file=>{alive();sourcePath=path.resolve(file);},close:async()=>{closed=true;await Promise.allSettled([...pending]);}};
+  return {index:structuredClone(index),indexBytes:raw.length,identity:{bytes:stat.size,indexSha256:sha(raw)},read,copy,sourcePath:()=>sourcePath,retarget:file=>{alive();sourcePath=path.resolve(file);},close:async()=>{closed=true;await Promise.allSettled([...pending]);}};
  }catch(error){await handle.close().catch(()=>{});throw error;}
 }
 async function writeFnpack(file,{project,blocks=[],source,signal,createOnly=false,shouldCommit=()=>true,rename=fs.rename}={}){

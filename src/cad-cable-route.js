@@ -1,3 +1,4 @@
+import CAPACITY from '../backend/cad-capacity.json' with { type: 'json' };
 import { cadPoint } from './cad-affine.js';
 import { cadInterfaceLocalBounds } from './cad-interface-state.js';
 import { compileCadJointMotion } from './cad-joints-data.js';
@@ -153,7 +154,7 @@ export function planCableRoute(project, options = {}) {
   if ([leftId, rightId].some((v) => v !== undefined && !isId(v))) fail('Ungültige Anschlusskennung.');
   if (
     !Array.isArray(ignoreIds) ||
-    ignoreIds.length > 500 ||
+    ignoreIds.length > CAPACITY.roots ||
     !ignoreIds.every(isId) ||
     new Set(ignoreIds).size !== ignoreIds.length
   )

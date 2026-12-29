@@ -21,7 +21,7 @@ async function execute(exe,args,{cwd,env,signal,timeout=300000}={}){
  const clean=()=>{clearTimeout(timer);signal?.removeEventListener('abort',abort);};child.once('error',e=>{clean();reject(e);});child.once('close',code=>{clean();if(signal?.aborted)reject(failure('FreeCAD-Python abgebrochen.','ABORTED'));else if(timedOut)reject(failure('FreeCAD-Python-Zeitlimit erreicht.','FREECAD_TIMEOUT'));else if(code!==0)reject(failure('FreeCAD-Python-Prozess ('+code+'): '+log,'FREECAD_PYTHON_FAILED'));else resolve(log);});
  });
 }
-async function runPythonJob({job,exe,script,inputs,inspectOnly,signal,timeout,documentJob,planJob}){
+async function runPythonJob({job,exe,script,scripts,inputs,inspectOnly,signal,timeout,documentJob,planJob}){
  if(process.platform!=='win32')throw failure('Die vollständige lokale FreeCAD-Python-Umgebung benötigt zurzeit Windows. Die vorhandenen CAD-Pläne bleiben verfügbar.','FREECAD_PYTHON_UNAVAILABLE');
  const host=await fs.mkdtemp(path.join(path.dirname(job),'formnaro-cad-host-'));
  try{
@@ -39,7 +39,10 @@ async function runPythonJob({job,exe,script,inputs,inspectOnly,signal,timeout,do
  const workerName=planJob?'freecad-worker.py':documentJob?'freecad-document-worker.py':'freecad-python-worker.py';
  for(const file of [workerName,'formnaro_freecad.py'])await fs.writeFile(path.join(job,file===workerName?'worker.py':file),await fs.readFile(path.join(__dirname,file)));
  for(const [name,code]of Object.entries(script.modules??{}))await fs.writeFile(path.join(job,name),code);
- await fs.writeFile(path.join(job,'user.py'),script.code);await fs.writeFile(path.join(job,'input.json'),JSON.stringify(planJob??(documentJob?{documentJob}:{script,inspectOnly,inputs})));
+ if(scripts){
+  for(const [i,part] of scripts.entries())await fs.writeFile(path.join(job,i+'-user.py'),part.code);
+ }else await fs.writeFile(path.join(job,'user.py'),script.code);
+ await fs.writeFile(path.join(job,'input.json'),JSON.stringify(planJob??(documentJob?{documentJob}:scripts?{scripts}:{script,inspectOnly,inputs})));
  // Deliberately create a fresh minimal environment: provider credentials and
  // unrelated application variables never reach the native Python process.
  const env={};for(const k of ['SystemRoot','WINDIR','SystemDrive','ComSpec','ProgramData','ProgramFiles','ProgramFiles(x86)','LOCALAPPDATA','USERPROFILE','USERNAME','USERDOMAIN','OS','PROCESSOR_ARCHITECTURE','NUMBER_OF_PROCESSORS','PATHEXT'])if(process.env[k])env[k]=process.env[k];

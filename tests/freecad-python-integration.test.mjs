@@ -31,3 +31,29 @@ test('Native Python travels through real workers, read-only analysis, archive, s
   assert.equal(tools.request({action:'search',search:'Failed native source'}).total,1);assert.equal(cad.serialize(),saved);
  }finally{cad.dispose();globalThis.offlinecadDesktop=previous;fs.rmSync(dir,{recursive:true,force:true});}
 });
+
+test('direct FreeCAD group has independent editable documents, one import transaction and no partial commit', {skip:!freecad.executable()||process.platform!=='win32'}, async t=>{
+ const {createCadAutomationAccess}=await import('../src/cad-automation-access.js');
+ const previous=globalThis.offlinecadDesktop,cad=createCadController({createWorker:factory}),calls=[];
+ t.after(()=>{globalThis.offlinecadDesktop=previous;cad.dispose();});
+ globalThis.offlinecadDesktop={runFreeCADReply:async args=>{
+  calls.push(args);
+  return {ok:true,value:await freecad.run(args)};
+ },cancelFreeCAD:async()=>true};
+ const access=createCadAutomationAccess({controller:cad});
+ const commands=[2,4,6].map(d=>({op:'tool',engine:'freecad',as:'part'+d,operation:{kind:'build',script:{version:1,name:'Box '+d,parameters:{d},code:"assert not doc.Objects\nresult=Part.makeBox(parameters['d'],10,10)"}}}));
+ const before=cad.serialize(),revision=cad.revision();
+ const broken=structuredClone(commands);broken[1].operation.script.code='raise ValueError("invalid")';
+ await assert.rejects(access.dispatch('execute',{revision,commands:broken}),e=>e.feedback?.commandIndex===2);
+ assert.equal(cad.serialize(),before);assert.equal(calls.length,1);
+ const result=await access.dispatch('execute',{revision,commands});
+ assert.equal(result.applied,true);assert.equal(calls.length,2);assert.equal(calls[1].scripts.length,3);
+ const nodes=parseCadProject(cad.serialize()).nodes;
+ assert.equal(nodes.length,3);
+ for(const [i,node] of nodes.entries()){
+  assert(node.metadata.freecadSource.documentBase64);
+  assert.equal(node.metadata.freecadSource.script.parameters.d,2*i+2);
+  assert(Math.abs(node.stats.volume-(2*i+2)*100)<1e-5);
+ }
+ cad.undo();assert.equal(cad.serialize(),before);
+});

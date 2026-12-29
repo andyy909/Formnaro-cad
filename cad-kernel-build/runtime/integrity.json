@@ -7,8 +7,8 @@
   },
   "proof": {
     "file": "tests/cad-kernel-proof-extended.test.mjs",
-    "sha256": "f85529ad46848349feaef6d80fdf601a2dd4af51968c5d99373647230df08b88",
-    "tests": 6,
+    "sha256": "c98fe825304faa715475c603dfc5650ddc396a234b809f34ab8ef708d1513acc",
+    "tests": 7,
     "exitCode": 0
   },
   "files": {
@@ -17,24 +17,24 @@
       "sha256": "79431b159386e28ee8d3946d2f8a6f749740c8ae9fc2764acd9bab8c7f4f54f1"
     },
     "formnaro_cad.wasm": {
-      "bytes": 23396732,
-      "sha256": "105395ab74112ac18d4b8a7046de5f0205f3aedce7eb26ab8041a41e807bfd71"
+      "bytes": 23396741,
+      "sha256": "7de3c6da86de95a13b0bcfd07fb302b49c81abf32e8e2aeb301c37323238b835"
     },
     "formnaro_cad.d.ts": {
       "bytes": 1628417,
       "sha256": "c9a46d2b2e6289a8cd8d5fa922961bc180e2e1977a45131b01bf02dbbb4fc896"
     },
     "formnaro_cad.provenance.json": {
-      "bytes": 7612,
-      "sha256": "75d21e37f3c8d4fd6a39d59d13941d8ff059309b728f501d694a93375f975c7a"
+      "bytes": 7611,
+      "sha256": "9988e1f1073d73d0e961342b3fb5dfed49f28a924795a499d03e47bc6010bae5"
     },
     "formnaro_cad.build-manifest.json": {
       "bytes": 483836,
-      "sha256": "69a6218fd9c3e9d2d7daa04fc2f731fcfdfe3781d332fbe19e06e3811abada9c"
+      "sha256": "3a753abbafda26eccc5baafe34acd0be8563750617ae9b34e20ddba8ba2af0bc"
     },
     "build-inputs.json": {
       "bytes": 3575,
-      "sha256": "b3e71434e009e35fd2e4b060354b692cb2ad8214e1ce152172cc49d85c392927"
+      "sha256": "896148094399df8933b57162098d597fab7aa3db23694f4839c6cc0b7f6a8d7b"
     },
     "licenses/compiler-rt.txt": {
       "bytes": 16708,

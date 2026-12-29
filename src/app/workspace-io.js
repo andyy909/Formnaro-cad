@@ -4,6 +4,7 @@ import { cadWorkspaceStoredProjectVersion, validateCadWorkspace } from '../cad-w
 
 export function createWorkspaceIO({
   window,
+  taskFeedback,
   fetch,
   $,
   t,
@@ -91,7 +92,7 @@ export function createWorkspaceIO({
     filename: requestedFilename,
     allowPartPreview = false,
   } = {}) {
-    readyForFile({allowPartPreview});
+    readyForFile({ allowPartPreview });
     const release = automation
       ? controller.holdRevision(expectedRevision, { message: 'Projekt wird gespeichert.' })
       : () => {};
@@ -148,8 +149,17 @@ export function createWorkspaceIO({
         const prior = runtime.activeProjectFile?.id;
         runtime.activeProjectFile = result.file ? { ...result.file, projectVersion: storedVersion } : null;
         let warning = result.warning;
-        try { onProjectSaved?.(prior, runtime.activeProjectFile?.id); }
-        catch (error) { warning = 'Projekt gespeichert. Tablet-Notizen konnten nicht mitkopiert werden. ' + error.message; }
+        if (exceedsLegacyCapacity(project()) || (pack && result.fnpack?.indexBytes > 16 * 1024 * 1024)) {
+          warning = [warning, 'Große Baugruppe gespeichert. Zum Öffnen ist Formnaro 0.163 oder neuer erforderlich.']
+            .filter(Boolean)
+            .join(' ');
+          result = { ...result, warning };
+        }
+        try {
+          onProjectSaved?.(prior, runtime.activeProjectFile?.id);
+        } catch (error) {
+          warning = 'Projekt gespeichert. Tablet-Notizen konnten nicht mitkopiert werden. ' + error.message;
+        }
         toast(warning ?? 'Projekt gespeichert.');
         if (pack && result.file) cacheWelcomePackageThumbnail(result.file);
       }
@@ -218,58 +228,71 @@ export function createWorkspaceIO({
   }
 
   async function openEncoded(encoded, file = null, { allowCatalog = false } = {}) {
-    runtime.partPropertiesUI?.close();
-    runtime.partPropertiesUI?.suspendExplosion();
-    const prepared = await controller.readProject(encoded),
-      checked = prepared.project,
-      state = checked.workspace;
-    if (hasGeometryRefs(checked) && !allowCatalog)
-      throw Error('Geometrieverweise benötigen ein vollständiges .fnpack-Paket.');
-    delete checked.workspace;
-    const oldLoadSet = assemblyDisplay.ids(project());
-    runtime.assemblyOpening = true;
-    assemblyDisplay.restore(state?.loadSet ?? null, checked);
-    const assemblySetChanged = JSON.stringify(oldLoadSet) !== JSON.stringify(assemblyDisplay.ids(checked));
-    if (assemblySetChanged) controller.invalidateDisplayView();
+    const operation = taskFeedback?.begin('open', 'read');
     try {
-      await controller.open(checked);
-    } catch (error) {
-      assemblyDisplay.restore(oldLoadSet, project());
-      throw error;
+      runtime.partPropertiesUI?.close();
+      runtime.partPropertiesUI?.suspendExplosion();
+      const prepared = await controller.readProject(encoded),
+        checked = prepared.project,
+        state = checked.workspace;
+      if (hasGeometryRefs(checked) && !allowCatalog)
+        throw Error('Geometrieverweise benötigen ein vollständiges .fnpack-Paket.');
+      delete checked.workspace;
+      const oldLoadSet = assemblyDisplay.ids(project());
+      runtime.assemblyOpening = true;
+      assemblyDisplay.restore(state?.loadSet ?? null, checked);
+      const assemblySetChanged = JSON.stringify(oldLoadSet) !== JSON.stringify(assemblyDisplay.ids(checked));
+      if (assemblySetChanged) controller.invalidateDisplayView();
+      try {
+        operation?.stage('geometry');
+        await controller.open(checked);
+      } catch (error) {
+        assemblyDisplay.restore(oldLoadSet, project());
+        throw error;
+      } finally {
+        runtime.assemblyOpening = false;
+      }
+      operation?.stage('render');
+      refreshTablet?.();
+      runtime.assemblyScope = controller.projectScope();
+      runtime.assemblyKnownIds = new Set(project().nodes.map((n) => n.id));
+      runtime.nextImportIndex = 0;
+      runtime.isolation.end();
+      updateIsolation();
+      if (assemblySetChanged) {
+        runtime.lastDisplayed = null;
+        await scheduleRefresh();
+      } else await runtime.refreshTask;
+      runtime.activeProjectFile = prepared.migration ? null : file ? { ...file, projectVersion: checked.version } : null;
+      if (prepared.warnings.length) toast(prepared.warnings.join(' '));
+      runtime.savedRevision = controller.revision();
+      runtime.cleanRevision = runtime.savedRevision;
+      runtime.recoveredProject = false;
+      operation?.stage('layout');
+      await restoreWorkspace(state);
+      runtime.savedWorkspaceSignature = workspaceSignature();
+      runtime.cleanWorkspaceSignature = runtime.savedWorkspaceSignature;
+      updateState();
     } finally {
-      runtime.assemblyOpening = false;
+      operation?.finish();
     }
-    refreshTablet?.();
-    runtime.assemblyScope = controller.projectScope();
-    runtime.assemblyKnownIds = new Set(project().nodes.map((n) => n.id));
-    runtime.nextImportIndex = 0;
-    runtime.isolation.end();
-    updateIsolation();
-    if (assemblySetChanged) {
-      runtime.lastDisplayed = null;
-      await scheduleRefresh();
-    } else await runtime.refreshTask;
-    runtime.activeProjectFile = prepared.migration ? null : file ? { ...file, projectVersion: checked.version } : null;
-    if (prepared.warnings.length) toast(prepared.warnings.join(' '));
-    runtime.savedRevision = controller.revision();
-    runtime.cleanRevision = runtime.savedRevision;
-    runtime.recoveredProject = false;
-    await restoreWorkspace(state);
-    runtime.savedWorkspaceSignature = workspaceSignature();
-    runtime.cleanWorkspaceSignature = runtime.savedWorkspaceSignature;
-    updateState();
   }
 
   async function openFile(file) {
     if (file.name.toLowerCase().endsWith('.fnpack'))
       throw Error('Geometriepakete über Projekt öffnen in der portablen Anwendung laden.');
     if (file.size > CAD_PROJECT_LIMITS.bytes) throw Error('Projektdatei ist größer als 50 MB.');
-    await openEncoded(new Uint8Array(await file.arrayBuffer()));
+    const activity = taskFeedback?.begin('open', 'file');
+    try {
+      await openEncoded(new Uint8Array(await file.arrayBuffer()));
+    } finally {
+      activity?.finish();
+    }
   }
 
   async function openProject(id) {
-    readyForFile({allowPartPreview:true});
-    if (!(await confirmProjectChange({allowPartPreview:true}))) return;
+    readyForFile({ allowPartPreview: true });
+    if (!(await confirmProjectChange({ allowPartPreview: true }))) return;
 
     if (!window.offlinecadDesktop?.openProject) {
       $('modal').close();
@@ -277,9 +300,12 @@ export function createWorkspaceIO({
       return;
     }
 
+    const activity = taskFeedback?.begin('open', 'file');
     runtime.fileBusy = true;
     try {
-      const result = await window.offlinecadDesktop.openProject(id ? { id } : { language: runtime.preferences.language });
+      const result = await window.offlinecadDesktop.openProject(
+        id ? { id } : { language: runtime.preferences.language },
+      );
       if (result.opened) {
         packFiles.register(result.fnpack);
         const beforeFormat = runtime.preferredProjectFormat;
@@ -297,6 +323,7 @@ export function createWorkspaceIO({
       }
     } finally {
       runtime.fileBusy = false;
+      activity?.finish();
     }
   }
 
@@ -304,6 +331,7 @@ export function createWorkspaceIO({
     readyForFile();
     if (!(await confirmProjectChange())) return false;
     if (activeEasyKind()) runtime.workbenchUI.setMode('normal');
+    const activity = taskFeedback?.begin('open', 'file');
     runtime.fileBusy = true;
     try {
       if (window.offlinecadDesktop?.openProject) {
@@ -322,6 +350,7 @@ export function createWorkspaceIO({
       return true;
     } finally {
       runtime.fileBusy = false;
+      activity?.finish();
     }
   }
 
@@ -336,4 +365,23 @@ export function createWorkspaceIO({
     openProject,
     openWelcomeExample,
   };
+}
+
+function exceedsLegacyCapacity(project) {
+  const params = project.projectParameters;
+  if (
+    project.nodes.length > 500 ||
+    project.componentDefinitions?.definitions?.length > 1000 ||
+    project.joints?.joints?.length > 499 ||
+    project.joints?.bases?.length > 500 ||
+    params?.bindings?.length > 500 ||
+    params?.baseStates?.length > 500 ||
+    params?.variants?.some((variant) => variant.states?.length > 500)
+  )
+    return true;
+  let count = 0;
+  function exceeds(node) {
+    return ++count > 5000 || node.children?.length > 500 || node.children?.some(exceeds);
+  }
+  return project.nodes.some(exceeds);
 }

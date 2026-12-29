@@ -1,3 +1,4 @@
+import CAPACITY from '../../backend/cad-capacity.json' with { type: 'json' };
 import { booleanManifold, fromMesh, meshData, normalizeMesh, matrixArray, validNode } from './geometry.js';
 import { meshNodeJSON } from './mesh-project-json.js';
 import { partitionManifold } from './mesh-partition-recipe.js';
@@ -210,8 +211,8 @@ export function synchronizeHistory(nodes, { upgrade = false } = {}) {
     return !!node.edgeFinish || node.operation === 'partition' || node.children?.some(advanced);
   }
   function visit(node, depth, preserve = false) {
-    if (++count > 5000 || depth > 12)
-      throw new Error('Die Modellhistorie unterstützt maximal 5000 Formen und 12 Gruppenebenen.');
+    if (++count > CAPACITY.nodes || depth > 12)
+      throw new Error('Die Modellhistorie unterstützt maximal 20000 Formen und 12 Gruppenebenen.');
     if (allIds.has(node.id)) throw new Error('Doppelte Formkennung im Projekt.');
     allIds.add(node.id);
     if (!validNode(node, depth)) throw new Error('Ungültige Form in der Modellhistorie.');

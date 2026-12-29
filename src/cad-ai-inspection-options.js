@@ -1,3 +1,4 @@
+import CAPACITY from '../backend/cad-capacity.json' with { type: 'json' };
 import { cadPermanentlyVisible } from './cad-isolation.js';
 import { projectObjectIsHole } from './project-objects.js';
 import { CAD_QUALITY_DEFAULTS, cadDisplayPreset } from './cad-quality.js';
@@ -9,7 +10,7 @@ const vector = {
   maxItems: 3,
   items: { type: 'number', minimum: -100000, maximum: 100000 },
 };
-const ids = { type: 'array', minItems: 1, maxItems: 500, uniqueItems: true, items: rootId };
+const ids = { type: 'array', minItems: 1, maxItems: CAPACITY.roots, uniqueItems: true, items: rootId };
 export const inspectionSchema = {
   type: 'object',
   additionalProperties: false,
@@ -81,7 +82,7 @@ export function inspectionPlan(project, options) {
       invalid(k);
     if (
       ['ids', 'transparentIds'].includes(k) &&
-      (!Array.isArray(v) || !v.length || v.length > 500 || !v.every(id) || new Set(v).size !== v.length)
+      (!Array.isArray(v) || !v.length || v.length > CAPACITY.roots || !v.every(id) || new Set(v).size !== v.length)
     )
       invalid(k);
     if (

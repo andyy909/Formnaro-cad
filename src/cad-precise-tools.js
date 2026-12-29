@@ -1,7 +1,8 @@
+import CAPACITY from '../backend/cad-capacity.json' with { type: 'json' };
 const id = { type: 'string', minLength: 1, maxLength: 200 },
   number = { type: 'number' },
   vec = { type: 'array', minItems: 3, maxItems: 3, items: number },
-  ids = { type: 'array', minItems: 1, maxItems: 500, uniqueItems: true, items: id },
+  ids = { type: 'array', minItems: 1, maxItems: CAPACITY.roots, uniqueItems: true, items: id },
   bool = { type: 'boolean' },
   frame = { type: 'array', minItems: 16, maxItems: 16, items: number };
 export const CAD_NATIVE_RAY_SCHEMA = {

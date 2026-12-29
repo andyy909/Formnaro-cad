@@ -1,3 +1,4 @@
+import CAPACITY from '../backend/cad-capacity.json' with { type: 'json' };
 import { cadProjectSnapshot } from './cad-project.js';
 import { hasGeometryRefs } from './cad-geometry-ref.js';
 import { cadGeometryDigest } from './cad-geometry-digest.js';
@@ -59,7 +60,7 @@ export function validateTaskCandidate(value, aliases = {}) {
   for (const [name, target] of Object.entries(aliases))
     if (
       !/^[A-Za-z][A-Za-z0-9_-]{0,63}$/.test(name) ||
-      (Array.isArray(target) ? !target.length || target.length > 500 || !target.every(exists) : !exists(target))
+      (Array.isArray(target) ? !target.length || target.length > CAPACITY.roots || !target.every(exists) : !exists(target))
     )
       invalid('Ein gespeicherter Ergebnisbezug hat keine vorhandene Quelle.');
   return { project, aliases: structuredClone(aliases) };

@@ -29,7 +29,8 @@ export function formatAIUsage(attempts, language = 'de') {
   const u = summarizeAIUsage(attempts),
     en = language === 'en',
     n = (v) => v.toLocaleString(en ? 'en-US' : 'de-DE'),
-    parts = [en ? `${u.requests} API request(s)` : `${u.requests} API-Anfrage(n)`];
+    claudePro = attempts.every((a) => a.authMode === 'claude-code'),
+    parts = claudePro ? ['Claude Pro · ' + (en ? u.requests + ' request(s)' : u.requests + ' Anfrage(n)')] : [en ? `${u.requests} API request(s)` : `${u.requests} API-Anfrage(n)`];
   parts.push(
     u.inputTokens === null || u.outputTokens === null
       ? en
@@ -47,6 +48,7 @@ export function formatAIUsage(attempts, language = 'de') {
     parts.push(en ? `${n(u.reasoningTokens)} reasoning tokens included` : `davon ${n(u.reasoningTokens)} Denk-Tokens`);
   if (u.elapsedMs !== null)
     parts.push((u.elapsedMs / 1000).toLocaleString(en ? 'en-US' : 'de-DE', { maximumFractionDigits: 1 }) + ' s');
+  if (claudePro) return parts.join(' · ');
   if (u.estimatedCostUSD) {
     const c = u.estimatedCostUSD;
     parts.push(

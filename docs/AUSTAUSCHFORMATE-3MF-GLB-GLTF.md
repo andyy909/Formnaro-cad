@@ -51,7 +51,7 @@ benötigen mindestens CAD 0.23.
   ihre Ausgangsstellung. Unterschiedliche Materialien innerhalb eines glTF-Netzes
   werden als getrennte Teile übernommen; in Netz müssen diese geschlossen sein.
 
-Die bestehenden Arbeitsbereichsgrenzen bleiben erhalten. Höchstens 500 Teile
+Die Arbeitsbereichsgrenze liegt bei 2.000 Teilen
 pro Projekt, 1,5 Millionen importierte Punkte und 2 Millionen Dreiecke im
 Dateileser; CAD-Referenzen und CAD-Export haben zusätzlich ihre bisherigen
 Puffergrenzen. Dateien: Netz 30 MiB, CAD 50 MiB; entpackte 3MF-Pakete und

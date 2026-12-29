@@ -1,3 +1,4 @@
+import CAPACITY from '../backend/cad-capacity.json' with { type: 'json' };
 // Pure STEP import tree. The native XCAF bridge returns either an older
 // world-baked document (name, style and BRep per leaf) or the occurrence
 // contract (definitionId, occurrencePath and one local 3x4 placement per node,
@@ -6,9 +7,9 @@
 // with a Formnaro column-major world transform, and each distinct definition
 // geometry listed once. No OCCT handle, BRep or project state enters here;
 // cad-step-io.js reads the definitions natively afterwards.
-const MAX_STEP_ENTRIES = 1000,
+const MAX_STEP_ENTRIES = CAPACITY.stepEntries,
   MAX_STEP_LEVELS = 12,
-  MAX_STEP_PARTS = 500,
+  MAX_STEP_PARTS = CAPACITY.roots,
   MAX_STEP_NAME = 200,
   MAX_STEP_DEFINITION_ID = 1000,
   MAX_STEP_OCCURRENCE_PATH = 4096,
@@ -176,7 +177,7 @@ function registerDefinition(state, definitionId, brep, definitionName) {
 
 function visit(node, path, depth, parentTransform, state) {
   if (++state.entries > MAX_STEP_ENTRIES)
-    throw Error('STEP-Baum überschreitet die Projektgrenzen (1000 Einträge, 12 Ebenen, Namen bis 200 Zeichen).');
+    throw Error('STEP-Baum überschreitet die Projektgrenzen (' + MAX_STEP_ENTRIES + ' Einträge, 12 Ebenen, Namen bis 200 Zeichen).');
   if (depth >= MAX_STEP_LEVELS) throw Error(`STEP-Baum überschreitet ${MAX_STEP_LEVELS} Ebenen.`);
   if (!node || typeof node !== 'object' || Array.isArray(node))
     throw Error('STEP-Baum enthält einen ungültigen Eintrag.');
@@ -208,7 +209,7 @@ function visit(node, path, depth, parentTransform, state) {
       children: node.children.map((child, index) => visit(child, [...path, index], depth + 1, placement, state)),
     };
   }
-  if (++state.parts > MAX_STEP_PARTS) throw Error('STEP-Datei enthält mehr als 500 Körper.');
+  if (++state.parts > MAX_STEP_PARTS) throw Error('STEP-Datei enthält mehr als ' + MAX_STEP_PARTS + ' Körper.');
   if (node.brep !== undefined && (typeof node.brep !== 'string' || !node.brep.length))
     throw Error(`STEP-Körper "${name}" besitzt keine Geometrie.`);
   if (node.brepVersion !== undefined && node.brepVersion !== 1 && node.brepVersion !== 2)
@@ -255,7 +256,7 @@ export function planCadStepImportTree(document) {
   const { roots, geometry } = stepDocument(document);
   if (!roots.length) throw Error('STEP-Datei enthält keine Bauteile.');
   if (roots.length > MAX_STEP_ENTRIES)
-    throw Error('STEP-Baum überschreitet die Projektgrenzen (1000 Einträge, 12 Ebenen, Namen bis 200 Zeichen).');
+    throw Error('STEP-Baum überschreitet die Projektgrenzen (' + MAX_STEP_ENTRIES + ' Einträge, 12 Ebenen, Namen bis 200 Zeichen).');
   const state = {
     geometry,
     explicitGeometry: geometry,

@@ -1,3 +1,4 @@
+import CAPACITY from '../backend/cad-capacity.json' with { type: 'json' };
 import { meshPartProperties } from './mesh-part-properties.js';
 import { performMeshSurgery, bridgeMeshNodes, meshSurgeryCatalog, validateMeshSurgeryOptions } from './mesh-surgery.js';
 import { prepareConstrainedSketch } from './sketch-constraints-solver.js';
@@ -151,7 +152,7 @@ export function createMeshEngineAdapter({ kernel } = {}) {
       input.format !== 'OfflineCAD' ||
       ![1, 2, 3, 4, 6].includes(input.version) ||
       !Array.isArray(input.nodes) ||
-      input.nodes.length > 500 ||
+      input.nodes.length > CAPACITY.roots ||
       !input.nodes.every((n) => validNode(n)) ||
       !Array.isArray(input.bed) ||
       input.bed.length !== 2 ||
@@ -1842,7 +1843,7 @@ export function createMeshEngineAdapter({ kernel } = {}) {
       ['mesh-group', 'mesh-connectors'].includes(op.type) || (op.type === 'mesh-surgery' && op.ids !== undefined)
         ? op.ids
         : [op.id];
-    if (!Array.isArray(ids) || !ids.length || ids.length > 500 || new Set(ids).size !== ids.length)
+    if (!Array.isArray(ids) || !ids.length || ids.length > CAPACITY.roots || new Set(ids).size !== ids.length)
       throw Error('Netzteile eindeutig auswählen.');
     const sources = ids.map((id) => {
       const node = draft.nodes.find((n) => n.id === id);

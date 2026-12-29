@@ -246,13 +246,13 @@ test('Tree, name, style and budget limits reject the document before any native 
     plan({ geometry: 'world', roots: [{ ...leaf(), geometry: 'definition' }] }),
     /gemischte Geometrieverträge/,
   );
-  // 500 bodies and 1000 entries are the documented project limits.
+  // 2000 bodies and 4000 entries are the documented project limits.
   const bodies = (count) => Array.from({ length: count }, (_, index) => leaf({ name: `Teil ${index}`, brep: 'x' }));
-  assert.equal(planCadStepImportTree(bodies(500)).counts.parts, 500);
-  assert.throws(plan(bodies(501)), /mehr als 500 Körper/);
+  assert.equal(planCadStepImportTree(bodies(2000)).counts.parts, 2000);
+  assert.throws(plan(bodies(2001)), /mehr als 2000 Körper/);
   const branches = {
     name: 'Wurzel',
-    children: Array.from({ length: 1000 }, (_, index) => ({ name: `Ast ${index}`, children: [leaf()] })),
+    children: Array.from({ length: 2000 }, (_, index) => ({ name: `Ast ${index}`, children: [leaf()] })),
   };
   assert.throws(plan([branches]), /Projektgrenzen/);
   const nest = (depth) => {

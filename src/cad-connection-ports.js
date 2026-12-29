@@ -1,3 +1,4 @@
+import { catalogTag, catalogGeometryMatches } from './cad-purchase-catalog.js';
 import { Vector3, Matrix4, Quaternion, Euler, Ray } from 'three';
 import { cadPoint, inverseCadMatrix, multiplyCadMatrices } from './cad-affine.js';
 import { identifyFit, fitFeatures } from './cad-mechanical-fit-sources.js';
@@ -13,6 +14,29 @@ export function connectionPorts(project, id, records) {
   const part = project.nodes.find((n) => n.id === id);
   if (!part || part.suppressed) return [];
   const all = [];
+  const purchase = catalogTag(part);
+  if (purchase?.source === 'model' && catalogGeometryMatches(part)) {
+    const { role, item } = purchase;
+    const axis = role === 'body' ? part.transform.slice(4, 7) : part.transform.slice(8, 11);
+    const port = (name, kind, local, diameter) =>
+      all.push({ name, kind, point: cadPoint(part.transform, local), local, diameter, axis });
+    if (role === 'body') port('Motorleitung · radial (schematisch)', 'wire', [0, item.bodyDiameter / 2, item.provider === 'mini' ? -14 : -28], 8);
+    if (role === 'base' || role === 'output') {
+      const z = part.stats.bounds[role === 'base' ? 'min' : 'max'][2];
+      port(role === 'base' ? 'Montage · Bohrung' : 'Abtrieb · Bohrung', 'axis', [0, 0, z], item.bore);
+      const circle = role === 'base' ? item.housing : item.output;
+      if (circle)
+        for (let i = 0; i < circle.count; i++) {
+          const a = (i * 2 * Math.PI) / circle.count;
+          port(
+            circle.thread + ' · Loch ' + (i + 1),
+            'axis',
+            [(circle.pcd / 2) * Math.cos(a), (circle.pcd / 2) * Math.sin(a), z],
+            circle.bore,
+          );
+        }
+    }
+  }
   for (const d of project.followCables ?? []) {
     for (const [owner, p, side] of [
       [d.leftId, d.startLocal, 'Start'],

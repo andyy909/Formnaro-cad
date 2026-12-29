@@ -193,7 +193,10 @@ export async function inspectMotion(project, sequence, records, options = {}) {
         candidate = clusters(moves);
       sweep(pose.boxes, groups, moving, (a, b) => {
         if (apart(a.id, b.id)) return;
-        const key = JSON.stringify([a.id, b.id]);
+        const held = sequence?.contacts?.[frame-1];
+        const gripping=!!held&&((held===a.id&&sequence.fingers.includes(b.id))||(held===b.id&&sequence.fingers.includes(a.id)));
+        // A planned grasp is still checked. Never suppress a possible penetration.
+        const key = JSON.stringify([a.id, b.id,gripping]);
         const was = pairs.get(key);
         result.bodySamples++;
         const overlap = a.lo.map((v, k) => Math.min(a.hi[k], b.hi[k]) - Math.max(v, b.lo[k]));
@@ -229,7 +232,7 @@ export async function inspectMotion(project, sequence, records, options = {}) {
           frame,
           depth,
           text:
-            a.name + ' / ' + b.name + (initial ? ' · Hüllboxen auch in Grundstellung' : ' · neue Hüllboxüberdeckung'),
+            a.name + ' / ' + b.name + (gripping ? ' · Greifkontakt geplant, Durchdringung prüfen' : initial ? ' · Hüllboxen auch in Grundstellung' : ' · neue Hüllboxüberdeckung'),
         });
       });
       result.frames++;

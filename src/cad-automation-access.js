@@ -1,3 +1,6 @@
+import {programAccess} from './cad-motion-program-api.js';
+import {availability,localSummary,acquireStep,stepOperation,catalogFavorite,catalogFavorites} from './cad-purchase-storage.js';
+import { catalogPage,catalogInfo } from './cad-purchase-catalog.js';
 import { continuePreview, expandMachineCommands, geometryPreview } from './cad-preview-patch.js';
 import { inspectionStatus } from './cad-inspection-state.js';
 import { inspectionPlan } from './cad-ai-inspection-options.js';
@@ -11,6 +14,7 @@ import { AGENT_UI_CONTRACT } from './cad-agent-ui-policy.js';
 import { validateCadAssemblyRequest } from './cad-assembly-automation.js';
 import { previewCadFreeCADRerunCommands, cadFreeCADRerunCatalog } from './cad-freecad-rerun-automation.js';
 import { captureAITaskBasis } from './cad-ai-task-basis.js';
+import { cadJointProblems } from './cad-joints-data.js';
 import { previewCadJointCommands, cadJointsSummary } from './cad-joints-automation.js';
 import { cadAIContext } from './cad-ai-context.js';
 import { validateAIResultChecks } from './cad-ai-result-checks.js';
@@ -52,6 +56,7 @@ export function createCadAutomationAccess({
   screenshot = () => '',
   fitView,
   isBusy = () => false,
+  isDemonstrating = () => false,
   getModelChecksEnabled = () => true,
   getModelCheckConfig = () => undefined,
   getLivePreviewEnabled = () => true,
@@ -237,6 +242,7 @@ export function createCadAutomationAccess({
   async function preview(
     request,
     {
+      direct = false,
       retainFailedChecks = false,
       featureScope,
       allowIntermediate = false,
@@ -268,10 +274,12 @@ export function createCadAutomationAccess({
     const config = modelCheckConfig ? validateModelCheckConfig(modelCheckConfig) : null,
       modelChecks = config ? config.mode === 'checked' : getModelChecksEnabled() !== false,
       patch = continuePreview({ request, controller, results, checking, patches, featureScope }),
-      raw = modelChecks ? validateAIResultChecks(request.checks) : [],
-      checks = modelChecks
-        ? selectModelChecks(patch ? validateAIResultChecks([...patch.checks, ...raw]) : raw, config)
-        : [],
+      raw = direct || modelChecks ? validateAIResultChecks(request.checks) : [],
+      checks = direct
+        ? raw
+        : modelChecks
+          ? selectModelChecks(patch ? validateAIResultChecks([...patch.checks, ...raw]) : raw, config)
+          : [],
       revision = request.revision,
       label = request.label,
       commands = expandMachineCommands(structuredClone(request.commands), patch?.project ?? summaryBefore);
@@ -320,7 +328,7 @@ export function createCadAutomationAccess({
           commands,
           revision,
           label: label ?? 'KI-Gelenke',
-          livePreview: getLivePreviewEnabled(),
+          livePreview: !direct && getLivePreviewEnabled(),
           intermediateDisplay: request.intermediateDisplay,
         });
         checking.add(proposal.previewId);
@@ -356,10 +364,13 @@ export function createCadAutomationAccess({
         if (proposal) checking.delete(proposal.previewId);
       }
     }
-    const before = await controller.describe();
+    const before = direct ? null : await controller.describe();
     let proposal;
     try {
-      proposal = patch
+      const step=commands?.length===1&&commands[0]?.op==='catalog_insert_step'?commands[0]:null;
+      if(step&&(!direct||Object.keys(step).some(k=>!['op','id','pos'].includes(k))))throw Error('STEP separat mit ID, Mittelpunkt und aktueller Revision einsetzen.');
+      if(step)catalogInfo(step.id);
+      proposal = step ? await controller.preview(await stepOperation(step.id,step.pos),{revision,label:label??'Kaufteil · STEP',direct:true}):patch
         ? await controller.preview(
             { kind: 'batch', commands, initialAliases: patch.aliases },
             {
@@ -367,7 +378,7 @@ export function createCadAutomationAccess({
               project: structuredClone(patch.project),
               label: label ?? 'KI-Entwurf fortsetzen',
               intermediateDisplay: request.intermediateDisplay ?? 'final',
-              livePreview: getLivePreviewEnabled(),
+              livePreview: !direct && getLivePreviewEnabled(),
             },
           )
         : commands?.some((c) => c?.op === 'joint')
@@ -375,7 +386,7 @@ export function createCadAutomationAccess({
               commands,
               revision,
               label,
-              livePreview: getLivePreviewEnabled(),
+              livePreview: !direct && getLivePreviewEnabled(),
               intermediateDisplay: request.intermediateDisplay,
             })
           : commands?.some((c) => c?.op === 'freecadRerun')
@@ -399,6 +410,7 @@ export function createCadAutomationAccess({
                         commands,
                         revision,
                         label: label ?? 'KI-Projektmaße',
+                        automaticUpdate: direct,
                       })
                     : commands?.some((c) => c?.op === 'drawing')
                       ? await previewCadDrawingCommands(controller, {
@@ -411,13 +423,14 @@ export function createCadAutomationAccess({
                           {
                             revision,
                             label: label ?? 'KI-Modelländerung',
-                            livePreview: getLivePreviewEnabled(),
+                            direct,
+                            livePreview: !direct && getLivePreviewEnabled(),
                             intermediateDisplay: request.intermediateDisplay,
                           },
                         );
       checking.add(proposal.previewId);
       const verification = await verifyPreview(proposal.previewId, checks, retainFailedChecks, config),
-        after = await controller.describe(proposal.project),
+        after = direct ? null : await controller.describe(proposal.project),
         response = {
           previewId: proposal.previewId,
           revision: proposal.revision,
@@ -425,9 +438,7 @@ export function createCadAutomationAccess({
           aliases: proposal.aliases,
           changes: proposal.changes,
           warnings: proposal.warnings,
-          before: measurements(before),
-          after: measurements(after),
-          scene: after,
+          ...(!direct ? { before: measurements(before), after: measurements(after), scene: after } : {}),
           verification,
           ...(commands?.some((c) => c?.op === 'linkedPattern')
             ? { linkedPatterns: cadLinkedPatternsSummary(proposal.project) }
@@ -754,8 +765,8 @@ export function createCadAutomationAccess({
       updateError = result.refresh?.error;
     try {
       await refresh();
-      currentScene = scene();
-      if (currentScene.revision !== receipt.revision)
+      if (responseDetail === 'full') currentScene = scene();
+      if ((currentScene?.revision ?? controller.revision()) !== receipt.revision)
         throw Object.assign(Error('Modell nach der Übernahme erneut geändert.'), { code: 'STALE_REVISION' });
     } catch (error) {
       updateError = aiFeedback(error, { phase: 'refresh' });
@@ -943,16 +954,99 @@ export function createCadAutomationAccess({
       ...structuredClone(getAssemblyDisplay()),
     };
   }
-  async function dispatch(method, args) {
+  // Only external modelling uses this path. Practice/guide and chat still own their previews.
+  async function execute(request, signal) {
+    if (isDemonstrating()) throw Object.assign(Error('Vorführung zuerst abschließen.'), { code: 'BUSY' });
+    if (
+      !request ||
+      !Array.isArray(request.commands) ||
+      !request.commands.length ||
+      request.commands.length > 200 ||
+      Object.keys(request).some((k) => !['revision', 'commands', 'label', 'checks', 'responseDetail'].includes(k))
+    )
+      throw Object.assign(Error('Direktauftrag benötigt revision und 1 bis 200 Befehle.'), { code: 'INVALID_EXECUTE' });
+    if (request.revision !== controller.revision())
+      throw Object.assign(Error('Modell geändert. Aktuelle Szene einlesen.'), { code: 'STALE_REVISION' });
+    const scope = controller.projectScope?.();
+    signal?.throwIfAborted();
+    let candidate;
+    try {
+      candidate = await preview(
+        { ...request, intermediateDisplay: 'final', responseDetail: 'summary' },
+        { direct: true, retainFailedChecks: true },
+      );
+      signal?.throwIfAborted();
+      if (scope !== controller.projectScope?.() || request.revision !== controller.revision())
+        throw Object.assign(Error('Projekt oder Modellstand geändert.'), { code: 'STALE_REVISION' });
+      if (isDemonstrating() || isBusy({ previewId: candidate.previewId }))
+        throw Object.assign(Error('Eine andere Bearbeitung ist aktiv.'), { code: 'BUSY' });
+      const failure = candidate.verification?.checks?.find((c) => c.passed === false);
+      if (failure || candidate.verification?.passed === false)
+        throw Object.assign(Error(failure?.error?.message ?? 'Ergebnisprüfung fehlgeschlagen.'), {
+          code: failure?.error?.code ?? 'AI_RESULT_MISMATCH',
+          feedback: failure?.feedback,
+        });
+      const draft = controller.getPreview(candidate.previewId);
+      if (!draft?.project) throw Object.assign(Error('Entwurf fehlt.'), { code: 'PREVIEW_MISSING' });
+      const problems = cadJointProblems(draft.project);
+      if (problems.length) {
+        const previous = new Set(cadJointProblems(controller.readSnapshot()).map((p) => JSON.stringify(p)));
+        const issue = problems.find((p) => !previous.has(JSON.stringify(p)));
+        if (issue)
+          throw Object.assign(Error(issue.message + (issue.rootId ? ' [' + issue.rootId + ']' : '')), {
+            code: issue.code || 'JOINT_INVALID',
+          });
+      }
+      const result = await apply({
+        revision: request.revision,
+        previewId: candidate.previewId,
+        responseDetail: request.responseDetail ?? 'summary',
+      });
+      if (result.refresh?.status === 'failed') {
+        result.refresh = { ...result.refresh, nextAction: 'scene', retryable: false };
+        result.warnings = [...(candidate.warnings ?? []), 'Modell übernommen. Aktuelle Szene erneut lesen.'];
+        if (result.summary) result.summary.warnings = result.warnings;
+      }
+      return {
+        ...result,
+        ...(candidate.verification?.checks?.length ? { verification: candidate.verification } : {}),
+        ...(candidate.followCable ? { followCable: candidate.followCable } : {}),
+        ...(candidate.inspection ? { inspection: candidate.inspection } : {}),
+      };
+    } finally {
+      if (candidate && results.has(candidate.previewId)) discard(candidate.previewId);
+    }
+  }
+  async function dispatch(method, args, signal) {
     switch (method) {
       case 'save':
         return saveRequest(args);
       case 'ui':
         if (!onUI) throw Error('Begrenzte UI-Steuerung ist hier nicht verfügbar.');
         return onUI(args);
+      case 'motion_program':
+        if (isBusy() || isDemonstrating()) throw Error('Bearbeitung zuerst abschließen.');
+        return programAccess(controller,args,motionView,signal);
       case 'motion':
         if (isBusy()) throw Object.assign(Error('Laufende Bearbeitung zuerst abschließen.'), { code: 'BUSY' });
         return controller.motionSequence(args, { view: motionView });
+      case 'catalog_favorite':return catalogFavorite(args);
+      case 'catalog_acquire':
+        if(isBusy()||isDemonstrating())throw Object.assign(Error('Andere Bearbeitung aktiv.'),{code:'BUSY'});
+        return acquireStep(controller,args,signal);
+      case 'catalog_search':
+      case 'catalog_info': {
+        if(method==='catalog_info'&&(!args||Object.keys(args).length!==1))throw Error('Eine Katalogkennung angeben.');
+        const {entries}=await localSummary();
+        const favorites=catalogFavorites();
+        const describe=item=>({...item,...availability(item,entries.get(item.id)),favorite:favorites.has(item.id)});
+        if(method==='catalog_info')return describe(catalogInfo(args.id));
+        const page=catalogPage(args,entries,favorites);
+        return {...page,items:page.items.map(row=>{
+         const {inspection,checksum,path,...item}=describe(row);
+         return {...item,...(inspection?{geometry:{axis:inspection.axis,clearanceMm:inspection.clearanceMm,solids:inspection.solids,holeCount:inspection.holeCount}}:{})}
+        })};
+      }
       case 'assembly':
         return assembly(args);
       case 'context':
@@ -970,6 +1064,8 @@ export function createCadAutomationAccess({
         return controller.snapshot();
       case 'screenshot':
         return captureScreenshot(args);
+      case 'execute':
+        return execute(args, signal);
       case 'preview':
         return preview(args);
       case 'discard':

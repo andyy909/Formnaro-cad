@@ -1,3 +1,4 @@
+import CAPACITY from '../backend/cad-capacity.json' with { type: 'json' };
 import {
   isFreeCADParameterField,
   freeCADParameterValue,
@@ -12,9 +13,9 @@ import { isCadDrillScalarField } from './cad-drill-parameter-fields.js';
 // CAD/mesh kernel or schedules work during table input, selection or camera use.
 export const CAD_PROJECT_PARAMETER_LIMITS = Object.freeze({
   parameters: 100,
-  bindings: 500,
+  bindings: CAPACITY.roots,
   variants: 32,
-  states: 500,
+  states: CAPACITY.roots,
   variantValues: 100,
 });
 const BAD = new Set(['__proto__', 'constructor', 'prototype', 'sind', 'cosd']),
@@ -222,7 +223,7 @@ export function validateCadProjectParameters(value) {
       fields(p, ['id', 'name', 'value']);
       return { id: identifier(p.id), name: name(p.name), value: expression(p.value) };
     }),
-    bindings: array(value.bindings, 500).map((b) => {
+    bindings: array(value.bindings, CAPACITY.roots).map((b) => {
       fields(b, ['id', 'parameterId', 'target', 'field']);
       return {
         id: identifier(b.id),
@@ -235,7 +236,7 @@ export function validateCadProjectParameters(value) {
     activeVariantId: value.activeVariantId === null ? null : identifier(value.activeVariantId),
   };
   if (value.version === 2) {
-    data.freecad = array(value.freecad, 500).map((run) => {
+    data.freecad = array(value.freecad, CAPACITY.roots).map((run) => {
       fields(run, ['target', 'inputs']);
       const target = validateCadProjectParameterTarget(run.target),
         inputs = array(run.inputs, 8).map((input) => {
@@ -284,7 +285,7 @@ export function validateCadProjectParameters(value) {
         if (!parameterIds.has(p.parameterId)) fail('Variantenparameter fehlt.');
         return { parameterId: p.parameterId, value: expression(p.value) };
       }),
-      states: array(v.states, 500).map((s) => state(s)),
+      states: array(v.states, CAPACITY.roots).map((s) => state(s)),
     };
     unique(
       out.values.map((p) => p.parameterId),
@@ -304,10 +305,10 @@ export function validateCadProjectParameters(value) {
     data.variants.map((v) => v.name),
     'Variantennamen',
   );
-  if (new Set(data.variants.flatMap((v) => v.states.map((s) => targetKey(s.target)))).size > 500)
-    fail('Höchstens 500 verschiedene Variantenstatusziele.');
+  if (new Set(data.variants.flatMap((v) => v.states.map((s) => targetKey(s.target)))).size > CAPACITY.roots)
+    fail('Höchstens ' + CAPACITY.roots + ' verschiedene Variantenstatusziele.');
   if (value.baseStates !== undefined) {
-    data.baseStates = array(value.baseStates, 500).map((s) => state(s, true));
+    data.baseStates = array(value.baseStates, CAPACITY.roots).map((s) => state(s, true));
     unique(
       data.baseStates.map((s) => targetKey(s.target)),
       'Basisstatusziele',
@@ -320,7 +321,7 @@ export function validateCadProjectParameters(value) {
     data.applied = {
       version: 1,
       effectSignature: signature(a.effectSignature),
-      inputs: array(a.inputs, 500).map((i) => {
+      inputs: array(a.inputs, CAPACITY.roots).map((i) => {
         fields(i, ['bindingId', 'signature', ...(value.version === 2 ? ['freecadSignature'] : [])]);
         return {
           bindingId: identifier(i.bindingId),

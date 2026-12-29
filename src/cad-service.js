@@ -1,3 +1,4 @@
+import CAPACITY from '../backend/cad-capacity.json' with { type: 'json' };
 import {cadNativeMemory} from './cad-native-memory.js';
 import {hasOriginalThreadChamfer} from './cad-screw-surfaces.js';
 import {buildAssociativeStepDrill} from './cad-step-drill.js';
@@ -37,11 +38,14 @@ import { exportCadExchangeProject } from './cad-exchange-project-export.js';
 
 // This independent service is not enabled in the v4 application. Unsupported
 // construction or transformation fails instead of entering a mesh code path.
-export function createCadService({oc,maxEntries=128,maxBytes=64*1024*1024,finish,onConstruct}={}){
+export function createCadService({oc,maxEntries:entryLimit,maxBytes=64*1024*1024,finish,onConstruct}={}){
   if(!oc)throw new TypeError('OpenCascade-Modul fehlt.');
+  // Keep the native handle limit independent of the byte-bounded display and
+  // inspection caches. Both need room for a full scene to avoid LRU thrashing.
+  const maxEntries=entryLimit??128;
   const groupFusion=createCadGroupFusion(oc,{maxEntries,maxBytes});
   const annotationValidator=createCadAnnotationValidator(oc),displayEnvelope=createCadDisplayEncoder();
-  const utf8=new TextEncoder(),cache=createCadCache({maxEntries,maxBytes,dispose:entry=>entry.shape.delete()}),displayCache=createCadCache({maxEntries,maxBytes}),inspectionCache=createCadCache({maxEntries,maxBytes}),colorRegionCache=createCadCache({maxEntries,maxBytes}),exportMeshCache=createCadCache({maxEntries,maxBytes}),sourceProofs=createCadCache({maxEntries:5000,maxBytes:4*1024*1024}),constructions=new Map();let disposed=false;
+  const utf8=new TextEncoder(),cache=createCadCache({maxEntries,maxBytes,dispose:entry=>entry.shape.delete()}),displayCache=createCadCache({maxEntries:entryLimit??CAPACITY.roots,maxBytes}),inspectionCache=createCadCache({maxEntries:entryLimit??CAPACITY.roots,maxBytes}),colorRegionCache=createCadCache({maxEntries,maxBytes}),exportMeshCache=createCadCache({maxEntries,maxBytes}),sourceProofs=createCadCache({maxEntries:5000,maxBytes:4*1024*1024}),constructions=new Map();let disposed=false;
   function alive(signal){if(disposed)throw Error('CAD-Dienst geschlossen.');if(signal?.aborted){const error=Error('CAD-Berechnung abgebrochen.');error.name='AbortError';throw error;}}
   function referenceBounds(node){
     const {min,max}=cadVertexBounds(node.transform,node.mesh.verts,{checkFloat32:true});
@@ -198,6 +202,24 @@ export function createCadService({oc,maxEntries=128,maxBytes=64*1024*1024,finish
     if(entry?.brep!==node.brep.data)entry=cache.get(key+'-separate-chamfer');
     if(entry?.brep===node.brep.data)return entry;
   }
+  function linearPart(world) {
+    const linear=[...world];
+    linear[12]=linear[13]=linear[14]=0;
+    return linear;
+  }
+  function isTranslation(linear) {
+    return linear.every((value,index)=>value===(index%5===0?1:0));
+  }
+  function inspectionKey(data,linear) {
+    // Reuse the immutable BRep string instead of keeping a second, JSON-escaped
+    // copy for translations. Reserve the JSON array prefix for all other keys.
+    return isTranslation(linear) && typeof data==='string' && !data.startsWith('[')
+      ? data : JSON.stringify([data,linear]);
+  }
+  function localInspection({bounds:{min,max},volume,solids}) {
+    const localBounds={min:[...min],max:[...max],size:min.map((v,i)=>max[i]-v),center:min.map((v,i)=>(max[i]+v)/2)};
+    return {localBounds,worldBounds:{...localBounds},volume,solids};
+  }
   function inspectRigidPlacement(node,world,linear,validated){
     if(!cadDisplayIsometry(linear))return;
     const determinant=linear[0]*(linear[5]*linear[10]-linear[9]*linear[6])
@@ -211,10 +233,9 @@ export function createCadService({oc,maxEntries=128,maxBytes=64*1024*1024,finish
     const {shape:local, stats}=cached??readValidatedCadBrep(oc,node.brep.data);
     let transform,builder,placed;
     try{
-      const {bounds,volume,solids}=stats;
-      const {min,max}=bounds;
-      const localBounds={min,max,size:min.map((v,i)=>max[i]-v),center:min.map((v,i)=>(max[i]+v)/2)};
-      if(linear.every((value,index)=>value===(index%5===0?1:0)))return {localBounds,worldBounds:{...localBounds},volume,solids};
+      const record=localInspection(stats);
+      if(isTranslation(linear))return record;
+      const {localBounds,volume,solids}=record;
       transform=new oc.gp_Trsf();
       transform.SetValues(...[0,1,2].flatMap(row=>[linear[row],linear[4+row],linear[8+row],0]));
       builder=new oc.BRepBuilderAPI_Transform(local,transform,false,false);
@@ -228,8 +249,9 @@ export function createCadService({oc,maxEntries=128,maxBytes=64*1024*1024,finish
     // Translation preserves native topology, volume and exact extrema. Cache
     // only native proofs, keyed by the full BRep bytes and linear
     // map; caller-supplied stats never establish a geometry proof.
-    const linear=[...world];linear[12]=linear[13]=linear[14]=0;
-    const key=JSON.stringify([node.brep.data,linear]);let record=inspectionCache.get(key);
+    const linear=linearPart(world);
+    const key=inspectionKey(node.brep.data,linear);
+    let record=inspectionCache.get(key);
     // Keep a compact translation-independent proof for large rebuilds across
     // normal worker retirement. A different linear map or BRep must miss.
     // The namespace is disjoint from recipe construction proof keys.
@@ -250,6 +272,23 @@ export function createCadService({oc,maxEntries=128,maxBytes=64*1024*1024,finish
     const result=structuredClone(record),bounds=result.worldBounds;
     bounds.min=bounds.min.map((v,k)=>v+world[12+k]);bounds.max=bounds.max.map((v,k)=>v+world[12+k]);bounds.center=bounds.center.map((v,k)=>v+world[12+k]);
     return result;
+  }
+  // Private to rebuild: visit() has just replaced the supplied stats with
+  // native evidence for these exact bytes. Public inspect() must never trust
+  // a caller's stats. Pure translations need no second OCCT read or digest.
+  function rebuiltBounds(built,retainPlacement) {
+    const linear=linearPart(built.transform);
+    if(!isTranslation(linear))return inspect(built,built.transform,retainPlacement).worldBounds;
+    cadNativeMemory(oc).check('inspection');
+    const key=inspectionKey(built.brep.data,linear);
+    let record=inspectionCache.get(key);
+    if(!record){
+      record=localInspection(built.stats);
+      inspectionCache.set(key,record,utf8.encode(key).length+512);
+    }
+    const {min,max,size}=record.localBounds;
+    const translate=(v,k)=>v+built.transform[12+k];
+    return {min:min.map(translate),max:max.map(translate),size};
   }
   function checkAttachedSketchFace(project, baseline) {
     const attachment=project.attachedSketch;
@@ -282,9 +321,7 @@ export function createCadService({oc,maxEntries=128,maxBytes=64*1024*1024,finish
       // placed BRep and recipe. Never seed the recipe-construction proof cache.
       const promoted = promotedThreads?.get(node.id);
       if (promoted && JSON.stringify(promoted) === JSON.stringify(node)) {
-        const linear = [...world];
-        linear[12] = linear[13] = linear[14] = 0;
-        if (inspectionCache.get(JSON.stringify([node.brep.data, linear]))) {
+        if (inspectionCache.get(inspectionKey(node.brep.data, linearPart(world)))) {
           const {localBounds, volume, solids} = inspect(node, cadIdentity());
           return {...node, stats: {bounds: {min: localBounds.min, max: localBounds.max}, volume, solids}};
         }
@@ -306,8 +343,8 @@ export function createCadService({oc,maxEntries=128,maxBytes=64*1024*1024,finish
       }
       const built=visit(node,cadIdentity());
       if(built.kind==='cad'){
-        const checked=inspect(built,built.transform,total>maxEntries);
-        if([...checked.worldBounds.min,...checked.worldBounds.max].some(v=>Math.abs(v)>100000)||checked.worldBounds.size.some(v=>v<.01||v>10000))
+        const bounds=rebuiltBounds(built,total>maxEntries);
+        if([...bounds.min,...bounds.max].some(v=>Math.abs(v)>100000)||bounds.size.some(v=>v<.01||v>10000))
           throw Error('CAD-Körper überschreitet den zulässigen Arbeitsbereich.');
       }
       nodes.push(annotationValidator.rebindRoot(built));progress?.(++completed/Math.max(1,total));await Promise.resolve();
@@ -362,8 +399,8 @@ export function createCadService({oc,maxEntries=128,maxBytes=64*1024*1024,finish
   }
   function display(project,quality={deflection:.02,angleDegrees:8},{colored=false,knownMeshes,ids,timings,primeScene=false}={}){
     alive();cadNativeMemory(oc).check('display');const draft=isCadProjectReadView(project)?project:cadProjectSnapshot(project),result=[];
-    if(knownMeshes!==undefined&&(!Array.isArray(knownMeshes)||knownMeshes.length>128||knownMeshes.some(t=>typeof t!=='string'||!/^cad-mesh-[1-9]\d{0,15}$/.test(t))))throw Error('Ungültige CAD-Anzeigeverweise.');
-    if(ids!==undefined&&(!Array.isArray(ids)||ids.length>500||new Set(ids).size!==ids.length||ids.some(id=>typeof id!=='string'||!draft.nodes.some(n=>n.id===id))))throw Error('Ungültige Teilauswahl für die Darstellung.');
+    if(knownMeshes!==undefined&&(!Array.isArray(knownMeshes)||knownMeshes.length>CAPACITY.roots||knownMeshes.some(t=>typeof t!=='string'||!/^cad-mesh-[1-9]\d{0,15}$/.test(t))))throw Error('Ungültige CAD-Anzeigeverweise.');
+    if(ids!==undefined&&(!Array.isArray(ids)||ids.length>CAPACITY.roots||new Set(ids).size!==ids.length||ids.some(id=>typeof id!=='string'||!draft.nodes.some(n=>n.id===id))))throw Error('Ungültige Teilauswahl für die Darstellung.');
     const mark=()=>timings?performance.now():0;
     const record=(name,start)=>{if(timings)timings[name]=(timings[name]??0)+performance.now()-start;};
     const known=knownMeshes===undefined?null:new Set(knownMeshes),included=ids===undefined?null:new Set(ids);
@@ -416,11 +453,11 @@ export function createCadService({oc,maxEntries=128,maxBytes=64*1024*1024,finish
           // Opening a package also needs exact bounds. Record the native
           // result before tessellation, using the same key as inspect().
           if(primeScene){
-            const linear=[...node.transform];linear[12]=linear[13]=linear[14]=0;
+            const linear=linearPart(node.transform);
             const record=inspectRigidPlacement(node,node.transform,linear,validated);
             if(record){
-              const inspectionKey=JSON.stringify([node.brep.data,linear]);
-              inspectionCache.set(inspectionKey,record,utf8.encode(inspectionKey).length+512);
+              const placementKey=inspectionKey(node.brep.data,linear);
+              inspectionCache.set(placementKey,record,utf8.encode(placementKey).length+512);
             }
           }
           const tessStart=mark();mesh=cadDisplayMesh(oc,shape,localQuality);record('tessellationMs',tessStart);

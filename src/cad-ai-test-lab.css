@@ -113,6 +113,14 @@
 [data-theme=dark] .lab-plate-hole { border-color: #b5cbd5; }
 [data-theme=dark] .lab-plate-hole-changed { border-color: #ffbc7d; }
 
+.lab-studio:not([hidden]) { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,165px),1fr)); gap: 8px 14px; }
+.lab-studio { min-width: 0; margin: 10px 0; padding: 10px 14px; border: 1px solid #87999c66; border-radius: 8px; }
+.lab-studio legend { font-weight: 600; }
+.lab-studio details { grid-column: 1 / -1; }
+.lab-studio ol { max-height: 225px; overflow-y: auto; line-height: 1.65; }
+#ai-diagnostics .lab-benchmark-options [hidden], #ai-diagnostics .lab-field[hidden] { display: none; }
+[data-simple-run-summary] meter { width: min(150px, 100%); vertical-align: middle; }
+[data-simple-run-summary] li { margin-block: 6px; overflow-wrap: anywhere; }
 .lab-simple-efforts { padding: 0; border: 0; margin: 8px 0 12px; min-width: 0; }
 .lab-simple-efforts legend { padding: 0; margin-bottom: 3px; font-weight: 600; }
 
@@ -222,7 +230,7 @@
 .lab-ov-tick { fill: var(--ov-muted); font-size: 12px; }
 .lab-ov-axis-label { fill: var(--ov-muted); font-size: 12px; }
 .lab-ov-point-label { fill: var(--ov-text); font-size: 13px; font-weight: 600; paint-order: stroke; stroke: #161e29; stroke-width: 4px; }
-.lab-ov-domains { display: grid; grid-template-columns: minmax(120px, 190px) repeat(var(--domains), 1fr); gap: 9px 16px; align-items: center; }
+.lab-ov-domains { overflow-x: auto; display: grid; grid-template-columns: minmax(120px, 190px) repeat(var(--domains), 1fr); gap: 9px 16px; align-items: center; }
 .lab-ov-domain-head { font-size: 11px; color: var(--ov-muted); }
 .lab-ov-share { display: flex; flex-direction: column; gap: 3px; }
 .lab-ov-share small { color: var(--ov-muted); font-size: 10.5px; }

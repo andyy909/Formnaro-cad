@@ -42,14 +42,18 @@ export function providerAccessNote(settings, language = 'de') {
     return en
       ? 'Mistral browser sign-in uses your plan, allowance and pay-as-you-go settings.'
       : 'Die Mistral-Browseranmeldung nutzt deinen Tarif, dessen Kontingent und deine Einstellungen für Zusatzverbrauch.';
+  if (settings.authMode === 'claude-code')
+    return en
+      ? 'Claude Code uses your local Claude Pro sign-in. Disable extra usage in your Claude account to stay within the plan allowance.'
+      : 'Claude Code nutzt deine lokale Anmeldung für Claude Pro. Deaktiviere die Zusatznutzung im Claude-Konto, um beim Abo-Kontingent zu bleiben.';
   if (host === 'generativelanguage.googleapis.com')
     return en
       ? 'Google AI Pro/Ultra is not an API credential. Google does not support embedding its consumer Antigravity login in third-party apps. Use a Gemini API key here.'
       : 'Google AI Pro/Ultra ist kein API-Zugang. Google unterstützt die Einbettung seiner privaten Antigravity-Anmeldung in Drittanbieter-Apps nicht. Hier einen Gemini-API-Schlüssel verwenden.';
   if (host === 'api.anthropic.com')
     return en
-      ? 'Claude.ai sign-in for third-party apps is not permitted; use a Claude API key here.'
-      : 'Eine Claude.ai-Anmeldung in Drittanbieter-Apps ist nicht freigegeben; hier einen Claude-API-Schlüssel verwenden.';
+      ? 'Enter an Anthropic API key here. For a Pro subscription, select Claude Code.'
+      : 'Hier den Anthropic-API-Schlüssel eintragen. Für das Pro-Abo wähle Claude Code.';
   if (/aliyuncs\.com$/.test(host))
     return en
       ? 'Qwen: API endpoint and key must belong to the same region. Use the address from your Alibaba Model Studio workspace.'

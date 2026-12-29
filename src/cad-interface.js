@@ -1,3 +1,4 @@
+import CAPACITY from '../backend/cad-capacity.json' with { type: 'json' };
 import { installCadLibraryDrag } from './cad-library-drag.js';
 import { formatUiNumber, preserveUiNumber } from './ui-numbers.js';
 import { meshColorsEnabled, setMeshColors } from './mesh-appearance.js';
@@ -350,7 +351,7 @@ export function createCadInterface({
     const values = state?.expanded ?? [];
     if (
       !Array.isArray(values) ||
-      values.length > 5000 ||
+      values.length > CAPACITY.nodes ||
       values.some(
         (value) =>
           !value ||
@@ -474,7 +475,7 @@ export function createCadInterface({
     function expansion(row, key) {
       const open = expanded.has(key),
         button = smallButton(open ? '▾' : '▸', open ? 'Quellen zuklappen' : 'Quellen aufklappen', () => {
-          if (!open && getTreeState().expanded.length >= 5000) {
+          if (!open && getTreeState().expanded.length >= CAPACITY.nodes) {
             toast('Höchstens 5.000 aufgeklappte Einträge im Objektbaum.');
             return;
           }

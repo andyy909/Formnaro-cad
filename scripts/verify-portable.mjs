@@ -3,12 +3,15 @@
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {spawn} from 'node:child_process';
-const [exe,...args]=process.argv.slice(2);
+const [exe,...options]=process.argv.slice(2);
+const visible=options.includes('--visible'), extended=options.includes('--extended');
+const args=options.filter(a=>!['--visible','--extended'].includes(a));
+if(extended&&!args.some(a=>a.startsWith('--verify-u05=')))throw Error('Extended verification requires a U05 report path.');
 if(!exe||!args.some(a=>/^--verify-[a-z0-9-]+=/.test(a)))throw Error('Expected packaged executable and explicit verification flag.');
 const source=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const archive=path.join(path.dirname(path.resolve(exe)),'resources/app.asar');
 const env={...process.env};delete env.ELECTRON_RUN_AS_NODE;
-const child=spawn(exe,['--inspect-brk=127.0.0.1:0',...args],{cwd:path.dirname(path.resolve(exe)),env,windowsHide:true,stdio:['ignore','pipe','pipe']});
+const child=spawn(exe,['--inspect-brk=127.0.0.1:0',...args],{cwd:path.dirname(path.resolve(exe)),env,windowsHide:!visible,stdio:['ignore','pipe','pipe']});
 child.stdout.pipe(process.stdout);let attached=false,stderr='';
 const done=new Promise((resolve,reject)=>{child.once('error',reject);child.once('close',resolve);});
 const timer=setTimeout(()=>{console.error('Portable verification timed out.');child.kill();},35*60*1000);
@@ -31,12 +34,31 @@ async function attach(url){
      if(fs.existsSync(appFile))return appFile;
     }
     if(inside(candidate,path.join(archive,'backend'))&&!fs.existsSync(candidate)){
-     const external=path.join(source,path.relative(archive,candidate));
+     const external=${extended} && candidate===path.join(archive,'backend','u05-verification.cjs')
+       ?path.join(source,'backend','release-verification.cjs')
+       :path.join(source,path.relative(archive,candidate));
      if(/verification|fixture|all-functions/.test(path.basename(candidate))&&fs.existsSync(external))return external;
     }
    }
    return resolve.call(this,request,parent,...rest);
   };
+  // The installed r14 and r2 test windows default to offscreen. Restrict
+  // this opt-in to the first BrowserWindow import in the test entry point.
+  if(${visible}){
+    const load=Module._load;
+    Module._load=function(request,parent,...args){
+      const value=load.call(this,request,parent,...args);
+      if(request!=='electron'||parent?.filename!==path.join(archive,'electron.cjs'))return value;
+      Module._load=load;
+      class VisibleWindow extends value.BrowserWindow{
+        constructor(options){
+          super({...options,webPreferences:{...options.webPreferences,offscreen:false}});
+          this.once('ready-to-show',()=>this.show());
+        }
+      }
+      return Object.defineProperty(Object.create(value),'BrowserWindow',{value:VisibleWindow});
+    };
+  }
   process.__formnaroExternalVerification=true;
   return true;
  })()`;

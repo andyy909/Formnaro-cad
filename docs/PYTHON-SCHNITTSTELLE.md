@@ -10,6 +10,31 @@ gleiche Vorschau über `offlinecad_python` oder die lokale API aufrufen.
 Der CAD-Kern, seine Genauigkeit und die vorhandenen Bearbeitungsgrenzen bleiben
 dieselben wie bei den jeweiligen interaktiven Werkzeugen.
 
+## Direkter Modellierauftrag
+
+Für eine gewünschte Änderung zuerst `offlinecad_context` und `offlinecad_scene`
+lesen. Unterstützt die lokale Brücke `offlinecad_execute`, nimmt sie `revision`,
+`commands` sowie optional `label`, `checks` und `responseDetail` entgegen.
+Ein erfolgreicher Aufruf übernimmt die gesamte Änderung in einem Schritt.
+Die Kurzantwort enthält den neuen Stand. Mit `responseDetail: "full"`
+kommt die Szene dazu. Bei `applied: true` und fehlgeschlagener Anzeige nur
+die Szene erneut lesen. Erneutes Ausführen kann eine weitere Änderung erzeugen.
+
+- Für lange Berechnungen liefert `offlinecad_execute_start` eine `jobId`.
+  Mit `offlinecad_execute_result` das Ergebnis abfragen. Ein Abbruch über
+  `offlinecad_cancel` ist bis zur Übernahme möglich. Den Endzustand abwarten.
+- Parameteraufträge aktualisieren explizite Bindungen automatisch. Ungültige
+  Bezüge und fehlgeschlagene Prüfungen verhindern die Übernahme.
+- Zwei bis acht aufeinanderfolgende FreeCAD-Python-Befehle ohne Eingabeteile,
+  GUI, Aliase in Parametern oder Hilfsmodule können gemeinsam laufen. Sie
+  erhalten eigene Dokumente und getrennte STEP-Prüfungen. Pro Gruppe laufen
+  höchstens zwei isolierte Prozesse. Skripte innerhalb eines Prozesses teilen
+  die Python-Laufzeit. Für getrennte Laufzeiten eigene Aufträge verwenden.
+- Für eine Vorschau bleiben `offlinecad_preview` und `offlinecad_apply`
+  verfügbar. Für sichtbare Anleitungen mit Mauszeiger dient `offlinecad_ui`.
+  Im Chat fordert „Mach mir das vor“ eine Anleitung an. Konstruktionsübungen
+  laufen im Übungsfenster.
+
 ## In der Anwendung
 
 1. Die große **KI-Werkstatt** öffnen.

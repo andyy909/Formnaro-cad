@@ -42,6 +42,7 @@ app.whenReady().then(async () => {
       ['[data-example="atlas"] strong', 'ATLAS-5 milling machine', 'ATLAS-5-Fräse'],
       ['[data-example="atlas"] span', 'Motor spindle and feed bearings', 'Motorspindel und Vorschublager'],
       ['[data-example="robot"] strong', 'ATLAS R6 PRO', 'ATLAS R6 PRO'],
+      ['[data-example="lathe"] strong', 'ATLAS T6 · CNC lathe', 'ATLAS T6 · Drehbank'],
       ['[data-example="robot"] span', 'Camera C and arm cabling', 'Kamera C und Armleitungen'],
       ['[data-example="vise"] strong', 'Precision vise', 'Präzisionsschraubstock'],
       ['[data-example="vise"] span', 'Tr12×3 lead screw', 'Trapezspindel Tr12×3'],

@@ -1,3 +1,5 @@
+import CAPACITY from '../backend/cad-capacity.json' with { type: 'json' };
+import { purchaseRows, catalogTag, catalogGeometryMatches } from './cad-purchase-catalog.js';
 import { flags } from './organization.js';
 import { partSurfaceDigest, partSurfaceState, summarizeParts } from './cad-part-properties.js';
 /** Bounded cache belongs to this live controller/engine session. Full geometry,
@@ -11,7 +13,7 @@ export function createPartPropertiesService(controller) {
       ids !== null &&
       (!Array.isArray(ids) ||
         !ids.length ||
-        ids.length > 500 ||
+        ids.length > CAPACITY.roots ||
         new Set(ids).size !== ids.length ||
         ids.some((id) => typeof id !== 'string' || !controller.readSnapshot().nodes.some((n) => n.id === id)))
     )
@@ -52,6 +54,13 @@ export function createPartPropertiesService(controller) {
         status: 'Nicht geprüft',
         surfaceGroups: partSurfaceState(node),
       };
+      // A manufacturer's mass is for the purchased assembly. Its centroid
+      // cannot be inferred from the volume of a simplified envelope.
+      if (catalogTag(node) && catalogGeometryMatches(node)) {
+        row.volumeMm3 = node.stats?.volume ?? null;
+        rows.push(row);
+        continue;
+      }
       try {
         const key = JSON.stringify([
           'part-properties-v1',
@@ -85,7 +94,7 @@ export function createPartPropertiesService(controller) {
       rows.push(row);
     }
     if (controller.revision() !== revision) throw Error('Projekt während der Teileprüfung geändert.');
-    return { ...summarizeParts(rows, { grouped, mode }), revision };
+    return { ...summarizeParts(purchaseRows(rows, source.nodes), { grouped, mode }), revision };
   }
   return {
     measure,

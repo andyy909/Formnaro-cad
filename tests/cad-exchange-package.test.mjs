@@ -768,8 +768,8 @@ test('Joint IDs and occurrence references survive renames, reordering and limit 
     [(m) => (m.joints[1].limits.min = -100001), /Bewegungsbereich/],
     [
       (m) =>
-        (m.joints = Array.from({ length: 500 }, (_, index) => ({ ...structuredClone(m.joints[2]), id: 'j' + index }))),
-      /höchstens 499/,
+        (m.joints = Array.from({ length: 2000 }, (_, index) => ({ ...structuredClone(m.joints[2]), id: 'j' + index }))),
+      /höchstens 1999/,
     ],
     [
       (m) =>
@@ -1084,7 +1084,7 @@ test('The package reader decodes a strict UTF-8 manifest and applies the v1 vali
         manifestBytesOf({ ...valid, units: { length: 'in', angle: 'rad' } }),
         /Nicht unterstützte CAD-Austauscheinheiten/,
       ],
-      [manifestBytesOf({ ...valid, occurrences: [] }), /Vorkommen im CAD-Austauschmanifest erfordern 1 bis 500/],
+      [manifestBytesOf({ ...valid, occurrences: [] }), /Vorkommen im CAD-Austauschmanifest erfordern 1 bis 2000/],
     ];
   for (const [manifestBytes, error] of cases)
     await assert.rejects(importCadExchangePackage(null, syntheticArchive(manifestBytes)), error);

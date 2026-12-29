@@ -1,3 +1,4 @@
+import CAPACITY from '../backend/cad-capacity.json' with { type: 'json' };
 import { Matrix4, Quaternion, Vector3 } from 'three';
 
 export const CAD_MOTION_LIMITS = Object.freeze({
@@ -61,7 +62,7 @@ export function validateCadMotionClips(value) {
       !scene.nodes.length ||
       !Array.isArray(scene.bindings) ||
       !scene.bindings.length ||
-      scene.bindings.length > 500 ||
+      scene.bindings.length > CAPACITY.roots ||
       !Array.isArray(scene.clips) ||
       !scene.clips.length
     )

@@ -15,6 +15,7 @@ const API_PROVIDERS=[
 const {LOCAL_PROVIDER}=require('./portable-ai.cjs');
 const BUILTIN_PROVIDERS=[
  {id:'chatgpt',label:'ChatGPT-Abo',authMode:'chatgpt',baseUrl:'https://api.openai.com/v1',protocol:'responses',model:''},
+ {id:'claude-code',label:'Claude Code · Pro-Abo',authMode:'claude-code',baseUrl:'https://api.anthropic.com/v1',protocol:'messages',model:require('./claude-code.cjs').defaultModel},
  {id:'mistral-vibe',label:'Mistral Vibe · Anmeldung',authMode:'mistral-vibe',baseUrl:'https://api.mistral.ai/v1',protocol:'chat',model:'vibe-default'},
  LOCAL_PROVIDER,
  ...API_PROVIDERS

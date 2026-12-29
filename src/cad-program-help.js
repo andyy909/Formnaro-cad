@@ -376,6 +376,32 @@ export const PROGRAM_ASSISTANT_CONTRACT = {
     ...(values ? { values } : {}),
   })),
 };
+// Explicit demonstrations keep the pointer visible. A model-building lesson
+// uses the isolated practice window; menu guidance remains in the main window.
+export function demonstrationMode(prompt) {
+  const text = String(prompt ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+  if (
+    /\b(?:nicht|kein\w*|ohne)\s+(?:bitte\s+)?(?:vormach\w*|zeig\w*|computer[ -]?use|vorfuhr\w*|mauszeiger)\b/.test(text)
+  )
+    return null;
+  const explicit =
+    /\b(?:vormach\w*|mach(?:e|st)?\b[^.!?]{0,100}\bvor|fuhr(?:e|st)?\b[^.!?]{0,100}\bvor|computer[ -]?use(?:[ -]?modus)?|mit (?:dem )?mauszeiger)\b/.test(
+      text,
+    );
+  const showing = /\b(?:zeig\w*|vorfuhr\w*|vorfuehr\w*|demonstrier\w*|show me)\b/.test(text);
+  if (!explicit && !showing) return null;
+  if (/\b(?:mach\w*|fuhr\w*)\b[^.!?]{0,80}\bnicht (?:mehr )?vor\b/.test(text)) return null;
+  if (
+    !/\b(?:menu\w*|einstellung\w*)\b/.test(text) &&
+    /\b(?:aufbau\w*|bau(?:e|en|st|t)?|konstru\w*|modellier\w*|erstell\w*|build|create)\b/.test(text)
+  )
+    return 'practice';
+  return explicit || /\bzeig\w* mir(?: bitte)?[,]? wie\b/.test(text) ? 'guide' : null;
+}
+
 export function programQuestion(prompt) {
   const text = String(prompt ?? '')
     .normalize('NFD')
@@ -392,7 +418,7 @@ export function programQuestion(prompt) {
     )
   )
     return false;
-  if (/erklar|explain/.test(text)) return true;
+  if (demonstrationMode(prompt) === 'guide' || /erklar|explain/.test(text)) return true;
   const navigation = /\b(?:wo|where|wie|how|zeig\w*|show|fuhre|fuhr|navigate)\b/.test(text),
     control =
       /(?:menu|find|einstell|werkzeug|button|schaltfl|bedien|schnittansicht|section view|raster|grid|verbrauch|usage|kontext|context|projektparameter|project parameter|netz in cad|cad in netz|export|import|vorfuhrung|wiedergabe|playback|modellbaum|model tree|ansicht|view)/.test(

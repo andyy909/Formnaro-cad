@@ -7,6 +7,24 @@ test('Subscription view counts local account-provider usage without claiming an 
   const missing=subscriptionUsage({config,statistics:{available:false,rows:[],warning:'Unreadable'}});assert.equal(missing.local.inputTokens,null);assert.equal(missing.local.requests,null);
  }finally{fs.rmSync(directory,{recursive:true,force:true});}
 });
+test('Claude Code usage survives reload as a subscription with an API-equivalent estimate for the resolved model',t=>{
+ const directory=fs.mkdtempSync(path.join(os.tmpdir(),'formnaro-claude-'));
+ t.after(()=>fs.rmSync(directory,{recursive:true,force:true}));
+ const file=path.join(directory,'usage.json'),config={authMode:'claude-code',model:'sonnet',protocol:'messages',baseUrl:'https://api.anthropic.com/v1'};
+ const usage=require('../backend/ai-usage.cjs').aiUsage({model:'claude-sonnet-4-6',usage:{input_tokens:100,output_tokens:20}},config,500);
+ assert.equal(usage.estimatedCostUSD.basis,'api-equivalent');
+ assert.equal(usage.model,'claude-sonnet-4-6');
+ assert.equal(createAIUsageLedger({file}).record({config,provider:'claude-code',usage}),true);
+ const statistics=createAIUsageLedger({file}).statistics({provider:'claude-code'});
+ const result=subscriptionUsage({config,statistics});
+ assert.equal(result.label,'Claude Code');
+ assert.equal(result.local.requests,1);
+ assert.equal(result.local.inputTokens,100);
+ assert.equal(result.local.estimatedAPICostUSD.max,usage.estimatedCostUSD.max);
+ assert.equal(result.quota.status,'not-reported');
+ assert.ok(statistics.rows.every(row=>row.api.requests===0));
+});
+
 test('Mistral plan reads are explicit, contain no key preview or action URL and never prompt a model or attach CAD tools',async t=>{
  t.mock.method(Date.prototype,'toISOString',()=> '2026-12-10T08:14:15.999Z');
  const directory=fs.mkdtempSync(path.join(os.tmpdir(),'formnaro-sub-plan-')),calls=[];let bad=false;

@@ -1,3 +1,4 @@
+import CAPACITY from '../backend/cad-capacity.json' with { type: 'json' };
 import { INSPECTION_COMMAND_SCHEMAS } from './cad-inspection-state.js';
 import { CAD_NATIVE_RAY_SCHEMA, CAD_NATIVE_REFERENCE_SCHEMA } from './cad-precise-tools.js';
 import {
@@ -15,6 +16,7 @@ import { discardSchema, analysisSchema, screenshotSchema } from './cad-external-
 import DESIGN_FREEDOM from '../ai/FORMNARO-MODELLIERFREIRAUM.json' with { type: 'json' };
 import { AGENT_UI_CONTRACT } from './cad-agent-ui-policy.js';
 import { TOOL_REFERENCE_CONTRACT } from './cad-tool-reference.js';
+import { PROGRAM_SCHEMA } from './cad-motion-program-api.js';
 import { CAD_MOTION_SCHEMA } from './cad-motion-sequence.js';
 import { CAD_ASSEMBLY_DISPLAY_SCHEMA } from './cad-assembly-automation.js';
 import { CAD_FREECAD_RERUN_COMMAND_SCHEMA } from './cad-freecad-rerun-automation.js';
@@ -25,14 +27,16 @@ import { SCHEMAS } from './parameters.js';
 import { COMMAND_SCHEMA, TARGET_SCHEMA, CAD_MODELING_COMMAND_SCHEMAS } from './command-schema.js';
 import { CAD_FONTS } from './cad-fonts.js';
 import { FORMNARO_VERSION } from './version.js';
-import { CABLE_PROJECT_VERSION, MOTION_CLIP_PROJECT_VERSION, isSupportedCadProjectVersion } from './cad-project.js';
+import { CABLE_PROJECT_VERSION, PROGRAM_PROJECT_VERSION, MOTION_CLIP_PROJECT_VERSION, isSupportedCadProjectVersion } from './cad-project.js';
 import { MESH_AI_COMMAND_SCHEMAS, MESH_AI_SHAPE_IDS } from './cad-mixed-ai.js';
 import { AI_RESULT_CHECKS_SCHEMA } from './cad-ai-result-checks.js';
 import { AI_PROGRAM_SCHEMAS, AI_PROGRAM_TOOLS } from './cad-ai-program.js';
 import { mechanicalQueries } from './cad-mechanics.js';
 import { followCableSchemas } from './cad-follow-cable-commands.js';
 import { cableCommandSchema } from './cad-preview-patch.js';
+import { purchaseCommands,catalogApi,catalogDescriptions } from './cad-purchase-catalog.js';
 import { machinePartsSchema, machinePartsCatalog } from './cad-machine-parts.js';
+import { jointPathContract } from './cad-joint-path.js';
 import { AI_ANALYSIS_QUERIES } from './cad-ai-analysis.js';
 import { CAD_DRAWING_COMMAND_SCHEMAS } from './cad-drawing-automation.js';
 import { CAD_PROJECT_PARAMETER_COMMAND_SCHEMAS } from './cad-project-parameters-automation.js';
@@ -44,13 +48,14 @@ import { CAD_AI_FEATURE_COMMAND_SCHEMA } from './cad-ai-feature-automation.js';
 const supportedProjectVersions = Array.from({ length: MOTION_CLIP_PROJECT_VERSION }, (_, index) => index + 1).filter(
   isSupportedCadProjectVersion,
 );
-supportedProjectVersions.push(CABLE_PROJECT_VERSION);
+supportedProjectVersions.push(CABLE_PROJECT_VERSION, PROGRAM_PROJECT_VERSION);
 
 export function cadAIContext(fonts = CAD_FONTS) {
   const commandSchema = structuredClone(COMMAND_SCHEMA);
   commandSchema.properties.commands.items.oneOf.push(
     ...structuredClone(CAD_MODELING_COMMAND_SCHEMAS),
     structuredClone(machinePartsSchema),
+    ...structuredClone(purchaseCommands),
     structuredClone(cableCommandSchema),
     ...structuredClone(followCableSchemas),
   );
@@ -366,11 +371,12 @@ export function cadAIContext(fonts = CAD_FONTS) {
     designFreedom: structuredClone(DESIGN_FREEDOM),
     programAssistant: structuredClone(PROGRAM_ASSISTANT_CONTRACT),
     motionSchema: structuredClone(CAD_MOTION_SCHEMA),
+    motionProgramSchema: structuredClone(PROGRAM_SCHEMA),
     assemblyDisplaySchema: structuredClone(CAD_ASSEMBLY_DISPLAY_SCHEMA),
     application: 'Formnaro',
     version: FORMNARO_VERSION,
     apiVersion: 1,
-    projectVersion: CABLE_PROJECT_VERSION,
+    projectVersion: PROGRAM_PROJECT_VERSION,
     supportedProjectVersions: [...supportedProjectVersions],
     units: 'mm',
     programTools: structuredClone(AI_PROGRAM_TOOLS),
@@ -503,20 +509,27 @@ export function cadAIContext(fonts = CAD_FONTS) {
     screenshotSchema,
     toolReference: structuredClone(TOOL_REFERENCE_CONTRACT),
     agentUI: { ...AGENT_UI_CONTRACT, available: false },
+    catalogApi:structuredClone(catalogApi),
+    catalogDescriptions:structuredClone(catalogDescriptions),
     endpoints: {
+      ...Object.fromEntries(Object.entries(catalogDescriptions).map(([k,v])=>['POST /v1/'+k,v])),
       'GET /v1/command_info': 'Read compact command index.',
       'POST /v1/command_info': 'Read actual fields, limits and example for command/type/action/tool.',
       'POST /v1/context': 'Select full or compact command profile without changing validation.',
-      'POST /v1/scene': 'Read requested root IDs or exact source targets; omit unrequested sources.',
+      'POST /v1/scene': 'Read IDs, targets or rootsOnly with limit (1–200) and offset. For subsequent pages pass revision and scope.page.nextOffset as offset.',
       'POST /v1/save':
         'Save the confirmed revision through the application and return a compact receipt. A new filename never overwrites an existing file.',
       'GET /v1/status': 'Read current calculations and ready previews immediately; unknown remaining duration is null.',
       'POST /v1/status': 'Read one jobId without entering the calculation queue.',
-      'POST /v1/cancel': 'Cancel exactly the named preview, analysis or export job; wait for cancelled confirmation.',
+      'POST /v1/cancel': 'Cancel a pending calculation before commit and wait for confirmation.',
+      'POST /v1/execute': 'External tools only. Validate then commit one revision-bound batch with one Undo. Use ui for demonstrations.',
+      'POST /v1/execute/start': 'Start a direct edit. Successful jobs commit automatically. Returns jobId.',
+      'POST /v1/execute/result': 'Read state or receipt by jobId without repeating an edit.',
       'POST /v1/preview/start': 'Start an asynchronous preview and return jobId immediately.',
       'POST /v1/preview/result': 'Retrieve a preview result or its current state by jobId.',
       'POST /v1/ui':
         'Registered Formnaro-only UI guidance and isolated practice jobs; check agentUI.available in the live context.',
+      'POST /v1/motion_program': PROGRAM_SCHEMA.description,
       'POST /v1/motion':
         'Evaluate joint rows on one revision. Optional fps plays them in the viewport and restores it. No model changes or collision test.',
       'POST /v1/assembly':
@@ -543,6 +556,7 @@ export function cadAIContext(fonts = CAD_FONTS) {
       format:
         '{revision,analysis:[{id,engine,kind,options,report?}]} without commands or checks. At most8 read-only queries per round. If the initial scene omits sources, use app sceneScope with options.ids or options.targets for exact records. Photo measure/grid queries require a current calibrated context.photoReferences supplied by the internal chat; without it no photo access is available. Follow context.agentWorkflow for the current total request budget; measure again between constructions when useful. Legacy callers without agentWorkflow support2 rounds. Results are returned as analysisResults with the next request; the model and Undo remain unchanged. Use measurements to choose targets/parameters, then return ordinary commands/checks. Python/JavaScript analysis programs and task-local workspace/tools queries are documented in programTools.computation. No host file paths, provider configuration or OS access. Mesh query options are {id,options?}; native queries use existing options and current project only. Large computation results and oversized atomic contours are saved intact as workspaceResult.path in local task files. Read and select them locally using Python workspace.read_json; Python result payloads are under .value. Do not repeat successful measurements merely to reduce output. Successful source is retained under results[].program.path. Other reports are automatically paged to fit feedback limits. Optional query report:{detail:"compact"|"full",collection:"profiles",offset:0,limit:4} selects a top-level list page. value.reportPage.pages gives collection,total,offset,returned,nextOffset; null nextOffset means complete. Repeat the same geometry query and use nextOffset before claiming a complete catalogue. Omitted lists are disclosed; array lengths on pages are not total counts. Numeric vectors stay intact. Full is best-effort within budget; the effective mode is disclosed. Reports remain bound to the current revision; no stateful cursors. Extended workflows allow256000 JSON characters of aggregate measurement feedback; legacy callers allow32000. Full user context and modelling notes remain intact. Model revision/selection changes or cancellation stop the sequence.',
       queries: structuredClone(AI_ANALYSIS_QUERIES),
+      planJointPath: jointPathContract,
     },
     resultChecks: {
       version: 1,
@@ -614,7 +628,7 @@ export function cadAIContext(fonts = CAD_FONTS) {
           enum: ['step', 'stl', 'obj', '3mf', 'gltf', 'glb', 'svg', 'drawing-svg', 'drawing-dxf', 'drawing-pdf'],
         },
         sheetId: { type: 'string', minLength: 1, maxLength: 200 },
-        ids: { type: 'array', minItems: 1, maxItems: 500, uniqueItems: true, items: { type: 'string', minLength: 1 } },
+        ids: { type: 'array', minItems: 1, maxItems: CAPACITY.roots, uniqueItems: true, items: { type: 'string', minLength: 1 } },
         quality: {
           type: 'object',
           additionalProperties: false,

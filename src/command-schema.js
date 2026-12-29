@@ -1,3 +1,4 @@
+import CAPACITY from '../backend/cad-capacity.json' with { type: 'json' };
 import { CAD_SIZE_ANCHOR_SCHEMA } from './cad-size-anchor.js';
 const string = { type: 'string' },
   name = { type: 'string', minLength: 1, maxLength: 200 },
@@ -17,7 +18,7 @@ export const TARGET_SCHEMA = {
     },
   ],
 };
-const targets = { type: 'array', items: TARGET_SCHEMA, minItems: 2, maxItems: 500 },
+const targets = { type: 'array', items: TARGET_SCHEMA, minItems: 2, maxItems: CAPACITY.roots },
   params = {
     type: 'object',
     description: 'Native parameter keys and constraints are listed per shape in GET /v1/context.',

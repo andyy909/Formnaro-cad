@@ -1,3 +1,4 @@
+import CAPACITY from '../backend/cad-capacity.json' with { type: 'json' };
 import { validateExplosion } from './cad-part-properties.js';
 import { validateCadQuality } from './cad-quality.js';
 import { validateLayout } from './layout-preferences.js';
@@ -60,7 +61,7 @@ export function validateCadWorkspace(value) {
     !['translate', 'scale', 'rotate'].includes(value.mode) ||
     ![0, 0.1, 0.25, 0.5, 1, 2, 5].includes(value.snap) ||
     !Array.isArray(value.selection) ||
-    value.selection.length > 500
+    value.selection.length > CAPACITY.roots
   )
     throw Error('Ungültiger gespeicherter Arbeitsplatz.');
   const selection = value.selection.map((v) => {
@@ -87,7 +88,7 @@ export function validateCadWorkspace(value) {
   };
   if (value.version >= 2) {
     object(value.tree, ['expanded']);
-    if (!Array.isArray(value.tree.expanded) || value.tree.expanded.length > 5000)
+    if (!Array.isArray(value.tree.expanded) || value.tree.expanded.length > CAPACITY.nodes)
       throw Error('Ungültiger gespeicherter Objektbaum.');
     const seen = new Set();
     result.tree = {
@@ -123,7 +124,7 @@ export function validateCadWorkspace(value) {
       !['positive', 'negative'].includes(section.side) ||
       !Array.isArray(section.ids) ||
       !section.ids.length ||
-      section.ids.length > 500 ||
+      section.ids.length > CAPACITY.roots ||
       new Set(section.ids).size !== section.ids.length ||
       section.ids.some((id) => typeof id !== 'string' || !id || id.length > 200)
     )

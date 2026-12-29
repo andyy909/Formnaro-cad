@@ -11,6 +11,7 @@ Einstellungen → KI / API → KI-Anbieter. Vorhandene Zugänge bleiben erhalten
 | OpenAI / GPT | vorhandene ChatGPT-Anmeldung oder eigener OpenAI-API-Schlüssel |
 | Mistral | Vibe-Browseranmeldung oder eigener Mistral-API-Schlüssel |
 | Claude / Anthropic | eigener API-Schlüssel, natives Messages-Format |
+| Claude Code · Pro-Abo | lokales Originalprogramm in ~/.local/bin, Claude-Pro-Anmeldung, versionierte Auswahl von Sonnet, Opus und Haiku |
 | Gemini / Google | eigener Gemini-API-Schlüssel, kompatible Chat-API |
 | DeepSeek | eigener API-Schlüssel |
 | Grok / xAI | eigener API-Schlüssel |
@@ -144,7 +145,7 @@ Die Anbieterlisten in Einstellungen, normalem Chat und Agenten-Chat kennzeichnen
 
 Denkaufwand ist in allen drei Ansichten sichtbar. OpenAI, Mistral und DeepSeek behalten ihre getrennten Einstellungen. Gemini, Claude und Grok bieten die für bekannte Modelle dokumentierten Stufen; ausgewählte Qwen-, Kimi- und GLM-Modelle bieten An/Aus. Bei unbekannten oder nicht einstellbaren Modellen bleibt Automatisch mit Erklärung. Modellwechsel setzen die zusätzliche Anbieterwahl auf Automatisch zurück. Claude verwendet output_config.effort und bei adaptiven Modellen thinking.type=adaptive; Gemini/Grok reasoning_effort, Qwen enable_thinking, Kimi/GLM thinking.type. Keine erfundenen Stufen für stets denkende Modelle.
 
-Abo-Anmeldung bleibt für die vorhandenen ChatGPT- und Mistral-Zugänge verfügbar. Google unterstützt die Einbettung privater Antigravity-Abos in Drittanbieter-Apps nicht; die ältere Gemini-CLI-Anleitung enthält einen Umstellungshinweis. Anthropic erlaubt Drittanbieter-Apps keine eigene Claude.ai-Anmeldung. Hier bleiben diese Anbieter API-Zugänge. Andere integrierte Anbieter werden weiterhin als API-Zugänge dargestellt; daraus folgt keine Aussage über alle gesonderten Coding-Tarife oder externen Agenten.
+Abo-Anmeldung bleibt für die vorhandenen ChatGPT- und Mistral-Zugänge verfügbar. Google unterstützt die Einbettung privater Antigravity-Abos in Drittanbieter-Apps nicht; die ältere Gemini-CLI-Anleitung enthält einen Umstellungshinweis. Anthropic erlaubt Drittanbieter-Apps keine eigene Claude.ai-Anmeldung. Der separate lokale Testzugang startet Claude Code mit vorhandener Pro-Anmeldung (claude auth login), ohne Übernahme von Anmeldedaten. Vor der Nutzung das Nutzungsguthaben unter https://claude.ai/settings/usage deaktivieren. Die CLI meldet diesen Schalter nicht über den Anmeldestatus. Formnaro prüft vor jeder Anfrage den Zugang, ohne API-Fallback. Der Agent nutzt die Formnaro-Werkzeuge über den lokalen MCP-Client. Eine öffentliche Bereitstellung ist noch ungeklärt. Andere integrierte Anbieter werden weiterhin als API-Zugänge dargestellt; daraus folgt keine Aussage über alle gesonderten Coding-Tarife oder externen Agenten.
 
 Geprüfte offizielle Quellen:
 - [Google: Antigravity und Drittanbieter](https://antigravity.google/docs/faq)

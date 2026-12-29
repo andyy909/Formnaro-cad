@@ -22,7 +22,7 @@ function createAIUsageLedger({file,now=()=>new Date(),write=writeAtomicSync,reda
   if(cache)return cache;
   try{const st=fs.lstatSync(file);if(!st.isFile()||st.isSymbolicLink()||st.size>MAX_BYTES)throw Error();const data=JSON.parse(fs.readFileSync(file,'utf8'));
    if(data.format!=='Formnaro-KI-Verbrauch'||data.version!==1||!Array.isArray(data.rows)||data.rows.length>20000)throw Error();
-   for(const r of data.rows){if(!/^\d{4}-\d{2}-\d{2}$/.test(r.day)||typeof r.provider!=='string'||r.provider.length>500||typeof r.model!=='string'||r.model.length>200||!['api-key','chatgpt','mistral-vibe'].includes(r.authMode)||!CATEGORIES.includes(r.category)||Object.keys(r).some(k=>!['day','provider','model','authMode','category',...Object.keys(empty())].includes(k))||Object.keys(empty()).some(k=>!finite(r[k])||!k.startsWith('cost')&&!Number.isSafeInteger(r[k])))throw Error();}
+   for(const r of data.rows){if(!/^\d{4}-\d{2}-\d{2}$/.test(r.day)||typeof r.provider!=='string'||r.provider.length>500||typeof r.model!=='string'||r.model.length>200||!['api-key','chatgpt','mistral-vibe','claude-code'].includes(r.authMode)||!CATEGORIES.includes(r.category)||Object.keys(r).some(k=>!['day','provider','model','authMode','category',...Object.keys(empty())].includes(k))||Object.keys(empty()).some(k=>!finite(r[k])||!k.startsWith('cost')&&!Number.isSafeInteger(r[k])))throw Error();}
    return cache=data;
   }catch(e){if(e.code==='ENOENT')return cache={format:'Formnaro-KI-Verbrauch',version:1,since:now().toISOString(),rows:[]};warning='Verbrauchsstatistik konnte nicht gelesen werden. Vorhandene Datei bleibt erhalten.';throw Error(warning);}
  }
@@ -46,7 +46,7 @@ function createAIUsageLedger({file,now=()=>new Date(),write=writeAtomicSync,reda
   const models=new Map();
   for(const r of data.rows){
    if(r.day<from||provider&&r.provider!==provider)continue;
-   const target=rows.find(x=>x.category===r.category)[['chatgpt','mistral-vibe'].includes(r.authMode)?'subscription':'api'];
+   const target=rows.find(x=>x.category===r.category)[['chatgpt','mistral-vibe','claude-code'].includes(r.authMode)?'subscription':'api'];
    const key=JSON.stringify([r.provider,r.model]);
    if(!models.has(key))models.set(key,{provider:r.provider,model:r.model,requests:0,inputTokens:0,outputTokens:0,inputMissing:0,outputMissing:0});
    const model=models.get(key);

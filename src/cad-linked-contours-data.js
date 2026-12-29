@@ -1,3 +1,4 @@
+import CAPACITY from '../backend/cad-capacity.json' with { type: 'json' };
 import { applyCadContourProfileBindings, cadContourTargetProfileBindings } from './cad-contour-profile-bindings.js';
 import { cadGeometryDigest, cadSourceGeometryDigest } from './cad-geometry-digest.js';
 import {
@@ -784,9 +785,9 @@ export function cadContourSourceClosure(project, targets) {
     if (families.some((family) => within(target, family))) return false;
     for (let index = families.length - 1; index >= 0; index--)
       if (within(families[index], target)) families.splice(index, 1);
-    if (families.length >= 500)
+    if (families.length >= CAPACITY.roots)
       fail(
-        'Die benötigten Quellfamilien überschreiten die Grenze von 500 Projektwurzeln. Eine übergeordnete Gruppe oder weniger Teile wählen.',
+        'Die benötigten Quellfamilien überschreiten die Grenze von ' + CAPACITY.roots + ' Projektwurzeln. Eine übergeordnete Gruppe oder weniger Teile wählen.',
         'CONTOUR_SOURCE_CLOSURE_LIMIT',
       );
     families.push(structuredClone(target));

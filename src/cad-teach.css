@@ -1,0 +1,249 @@
+#cad-motion-player .ct-open {
+  background: #1b4052;
+  color: #a8f4ec;
+  border: 1px solid #337884;
+  padding: 4px 12px;
+}
+#viewport .cad-teach {
+  position: fixed;
+  right: 6px;
+  top: var(--teach-top, 135px);
+  bottom: 6px;
+  width: min(354px, calc(100vw - 12px));
+  display: flex;
+  flex-direction: column;
+  background: #132432;
+  color: #d9e7f2;
+  border: 1px solid #455b6e;
+  box-shadow: 0 6px 24px #08161f66;
+  z-index: 32;
+  border-radius: 12px;
+  overflow: hidden;
+  font: 13px/1.36 system-ui;
+  user-select: none;
+  overscroll-behavior: contain;
+}
+#viewport .cad-teach[hidden] {
+  display: none;
+}
+.cad-teach * {
+  box-sizing: border-box;
+  min-width: 0;
+}
+.cad-teach .ct-head,
+.cad-teach .ct-row,
+.cad-teach .ct-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.cad-teach .ct-head {
+  padding: 9px 13px;
+  background: #1f3849;
+  font-size: 15px;
+  justify-content: space-between;
+}
+.cad-teach .ct-heading,
+.cad-teach .ct-foot {
+  padding: 7px 12px;
+}
+.cad-teach .ct-body {
+  padding: 8px 12px;
+  flex: 1;
+  overflow: auto;
+  scrollbar-color: #50687a #132432;
+}
+.cad-teach .ct-row {
+  margin: 5px 0;
+}
+.cad-teach .ct-tabs {
+  padding: 0 12px 9px;
+  border-bottom: 1px solid #3c5264;
+}
+.cad-teach .ct-tabs button {
+  flex: 1 1 auto;
+}
+.cad-teach .ct-foot button {
+  flex: 1;
+}
+.cad-teach .ct-foot {
+  border-top: 1px solid #395164;
+  background: #192d3c;
+}
+#viewport .cad-teach :is(button, input, select) {
+  margin: 0;
+  padding: 5px 7px;
+  font: inherit;
+  color: #e4edf5;
+  background: #223c4f;
+  border: 1px solid #425f73;
+  border-radius: 6px;
+  min-height: 29px;
+  max-width: 100%;
+  height: auto;
+  accent-color: #18c3bb;
+}
+#viewport .cad-teach :is(select, input) {
+  flex: 1;
+  background: #0e202e;
+}
+#viewport .cad-teach button {
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#viewport .cad-teach button:hover {
+  border-color: #5ce1da;
+  background: #2c5366;
+}
+#viewport .cad-teach button:is(.chosen, .ct-primary) {
+  background: #046d79;
+  border-color: #1ba6ae;
+  color: white;
+  font-weight: 600;
+}
+#viewport .cad-teach input[type='checkbox'] {
+  flex: none;
+  width: 16px;
+  min-height: 16px;
+}
+#viewport .cad-teach input[type='range'] {
+  padding: 0;
+  border: none;
+  cursor: pointer;
+}
+#viewport .cad-teach .ct-axis {
+  width: 55px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#viewport .cad-teach .ct-axis ~ input[type='number'] {
+  flex: 0 0 71px;
+  font-variant-numeric: tabular-nums;
+}
+.cad-teach .ct-wide {
+  flex: 1;
+  text-align: left;
+}
+.cad-teach .ct-field {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: 3px;
+  color: #b1c8d8;
+  margin: 5px 0;
+  font-size: 12px;
+}
+.cad-teach .ct-list {
+  max-height: clamp(124px, 28vh, 360px);
+  overflow: auto;
+  position: relative;
+  scrollbar-color: #4b6a7c #132432;
+}
+#viewport .cad-teach .ct-list button {
+  display: grid;
+  grid-template-columns: 24px 103px 1fr;
+  width: 100%;
+  text-align: left;
+  align-items: center;
+  margin-bottom: 3px;
+  border-color: transparent;
+}
+.cad-teach .ct-list span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cad-teach small {
+  opacity: 0.75;
+}
+.cad-teach .inactive {
+  opacity: 0.52;
+  text-decoration: line-through;
+}
+.cad-teach .playing {
+  box-shadow: inset 4px 0 #ffae45;
+}
+.cad-teach .ct-time,
+.cad-teach .ct-coords {
+  font-variant-numeric: tabular-nums;
+  color: #7fe4dc;
+}
+.cad-teach .ct-note,
+.cad-teach .ct-error {
+  color: #ffd697;
+  font-size: 12px;
+  max-height: 62px;
+  overflow: auto;
+}
+.cad-teach h4 {
+  margin: 13px 0 6px;
+}
+#viewport:has(.cad-teach:not([hidden])) #cad-motion-player button:not(.ct-open),
+#viewport:has(.cad-teach:not([hidden])) #cad-motion-player :is(select, output) {
+  display: none;
+}
+@media (max-height: 700px) {
+  #viewport .cad-teach {
+    top: var(--teach-top, 135px);
+    bottom: 10px;
+    overflow: auto;
+  }
+  .cad-teach .ct-body {
+    min-height: 155px;
+  }
+}
+
+.cad-teach .ct-table label {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 4px;
+  flex: 1;
+  white-space: nowrap;
+  font-size: 12px;
+}
+.cad-teach .ct-table-status {
+  color: #81e7d3;
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cad-teach .ct-table-status.ct-hit {
+  color: #ff997e;
+  font-weight: 600;
+}
+
+.cad-teach .ct-path .ct-muted {
+  color: #b1c8d8;
+  font-size: 12px;
+  margin: 7px 0;
+}
+.cad-teach .ct-path-result:not(:empty) {
+  padding: 10px;
+  border-radius: 8px;
+  background: #0e202e;
+  margin: 10px 0;
+  line-height: 1.55;
+}
+.cad-teach .ct-path-result table {
+  width: 100%;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+}
+.cad-teach .ct-path-result tr:first-child {
+  color: #a8f4ec;
+}
+.cad-teach .ct-path-result tr:nth-child(even) {
+  background: #1b3242;
+}
+
+.cad-teach.ct-planning .ct-heading,
+.cad-teach.ct-planning .ct-foot > :not(.ct-note) {
+  display: none;
+}
+.cad-teach.ct-planning .ct-tabs {
+  padding-top: 9px;
+}

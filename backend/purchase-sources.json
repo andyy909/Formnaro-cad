@@ -1,0 +1,28 @@
+{
+  "mini": {
+    "portal": "https://harmonicdrive.de/de/produkte/servoantriebe-mit-hohlwelle/fha-c-mini"
+  },
+  "fha": {
+    "portal": "https://harmonicdrive.de/de/produkte/servoantriebe-mit-hohlwelle/fha-c"
+  },
+  "shg": {
+    "portal": "https://harmonicdrive.de/de/produkte/getriebe-mit-abtriebslager/shg-2uh-2so-2sh"
+  },
+  "tbm": {
+    "portal": "https://www.kollmorgen.com/en-us/service-and-support/technical/3d-models"
+  },
+  "ru": {
+    "portal": "https://www.thk.com/us/en/products/cross_roller_ring/cross_roller_ring/ru/ru/"
+  },
+  "pololu": {
+    "portal": "https://www.pololu.com/product/4745/resources",
+    "direct": {
+      "id": "Pololu-4745",
+      "url": "https://www.pololu.com/file/0J1868/37d-gearmotor-3d-models.zip",
+      "archiveSHA256": "a4baf9f61a7d4f461324d9b853996a0adde648408862630e3a6b047d8a29c455",
+      "entry": "37d-gearmotor-100-131-150.step",
+      "stepSHA256": "81de958b50b814c446368c1e65d6ad4ae7a47dfa9d4e2ba7960853a876346ce7",
+      "size": 6688120
+    }
+  }
+}

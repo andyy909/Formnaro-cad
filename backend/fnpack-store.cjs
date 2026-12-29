@@ -1,3 +1,4 @@
+const CAPACITY=require('./cad-capacity.json');
 const fs=require('node:fs/promises'),path=require('node:path'),crypto=require('node:crypto');
 const {openFnpack,writeFnpack,geometryReferences,combineFnpackSources,fnpackStamp:stamp,fnpackPathStamp}=require('./fnpack.cjs');
 const {runStorageWorker}=require('./run-storage-worker.cjs');
@@ -18,7 +19,7 @@ function createFnpackStore({recoveryFile,sourceDirectory=path.join(path.dirname(
   if(!reusable&&sources.size>=128){await reader.close();throw Error('Höchstens 128 verschiedene Paketquellen je Sitzung. Projekt speichern und Anwendung neu öffnen.');}
   const sourceId=reusable?.[0]??crypto.randomUUID(),previous=reusable?.[1].reader,previousPath=previous?.sourcePath();sources.set(sourceId,{reader,file,stamp:stamp(after)});used=true;
   if(previous){await previous.close();if(backups.includes(previousPath)&&![...sources.values()].some(r=>r.reader.sourcePath()===previousPath)){await fs.rm(previousPath,{force:true});backups.splice(backups.indexOf(previousPath),1);}}
-  return {project:structuredClone(reader.index.project),fnpack:{sourceId,blocks:reader.index.blocks.map(({sha256,kind,bytes})=>({sha256,kind,bytes})),identity:reader.identity}};
+  return {project:structuredClone(reader.index.project),fnpack:{sourceId,indexBytes:reader.indexBytes,blocks:reader.index.blocks.map(({sha256,kind,bytes})=>({sha256,kind,bytes})),identity:reader.identity}};
  }
  function sourceReaders(ids=[]){
   if(!Array.isArray(ids)||ids.length>128||new Set(ids).size!==ids.length)throw Error('Ungültige Paketquellen.');
@@ -26,7 +27,7 @@ function createFnpackStore({recoveryFile,sourceDirectory=path.join(path.dirname(
  }
  const source=ids=>combineFnpackSources(sourceReaders(ids));
  async function save(file,args){
-  if(!args||!Array.isArray(args.blocks)||args.blocks.length>20000)throw Error('Ungültige Paketdaten.');
+  if(!args||!Array.isArray(args.blocks)||args.blocks.length>CAPACITY.blocks)throw Error('Ungültige Paketdaten.');
   return serial(async()=>{const refs=geometryReferences(args.project),reuse=[...sources.values()].some(record=>path.resolve(record.file)===path.resolve(file)&&record.reader.index.blocks.every(b=>refs.get(b.sha256)?.bytes===b.bytes&&refs.get(b.sha256)?.kind===b.kind));if(!reuse&&sources.size>=128)throw Error('Höchstens 128 verschiedene Paketquellen je Sitzung. Projekt als vollständige .ocad-Datei speichern und Anwendung neu öffnen.');await preserve(file);await writeFnpack(file,{project:args.project,blocks:args.blocks,source:source(args.sourceIds),signal:args.signal,createOnly:args.createOnly===true,shouldCommit:args.shouldCommit});return openInternal(file);});
  }
  async function readBlock(args){if(typeof args?.sha256!=='string'||!/^[a-f0-9]{64}$/.test(args.sha256))throw Error('Geöffneten Geometrieblock auswählen.');return serial(async()=>{const record=sources.get(args.sourceId);if(!record)throw Error('Geöffneten Geometrieblock auswählen.');return new Uint8Array(await record.reader.read(args.sha256));});}

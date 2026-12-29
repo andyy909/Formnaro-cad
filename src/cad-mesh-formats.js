@@ -1,3 +1,4 @@
+import CAPACITY from '../backend/cad-capacity.json' with { type: 'json' };
 import { zipSync, strToU8 } from 'fflate';
 import { Color } from 'three';
 import { cadExportTriangleNormal } from './cad-export-triangles.js';
@@ -10,7 +11,7 @@ const xml = (value) =>
     (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[c],
   );
 function valid(parts) {
-  if (!Array.isArray(parts) || !parts.length || parts.length > 5000) throw Error('Keine CAD-Exportteile.');
+  if (!Array.isArray(parts) || !parts.length || parts.length > CAPACITY.nodes) throw Error('Keine CAD-Exportteile.');
   let vertices = 0,
     indices = 0;
   for (const part of parts) {

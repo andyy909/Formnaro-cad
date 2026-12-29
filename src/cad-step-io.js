@@ -1,3 +1,4 @@
+import CAPACITY from '../backend/cad-capacity.json' with { type: 'json' };
 import { validateCadSolid, writeCadBrep, readCadBrep } from './cad-native-kernel.js';
 import { planCadStepImportTree } from './cad-step-import-tree.js';
 
@@ -67,7 +68,9 @@ export function importCadStepAssembly(oc, bytes) {
       document = oc.FormnaroCadBridge.ReadStepAssemblyJson(path);
     } catch {
       throw Error(
-        'STEP-Baugruppe konnte nicht vollständig gelesen werden. Unterstützt werden eigenständige Dateien mit geschlossenen CAD-Teilen, bis 500 Teilen und 12 Ebenen. Externe STEP-Referenzen bitte vorher in eine Datei einbetten.',
+        'STEP-Baugruppe konnte nicht vollständig gelesen werden. Unterstützt werden eigenständige Dateien mit geschlossenen CAD-Teilen, bis ' +
+          CAPACITY.roots +
+          ' Teilen und 12 Ebenen. Externe STEP-Referenzen bitte vorher in eine Datei einbetten.',
       );
     }
     let raw;
@@ -477,7 +480,9 @@ function validateAssemblyTree(parts, tree) {
 // and every occurrence carries its own local TopLoc_Location. Assembly nodes
 // themselves keep the D3 identity location.
 export function exportCadStep(oc, parts, { assemblyName, assemblyTree } = {}) {
-  if (!Array.isArray(parts) || !parts.length || parts.length > 500)
+  if (Array.isArray(parts) && parts.length > CAPACITY.roots)
+    throw Error('STEP-Export unterstützt höchstens ' + CAPACITY.roots + ' Teile.');
+  if (!Array.isArray(parts) || !parts.length)
     throw Error('STEP-Export benötigt mindestens einen sichtbaren CAD-Körper.');
   if (
     assemblyName !== undefined &&

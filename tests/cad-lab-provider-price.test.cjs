@@ -156,3 +156,38 @@ test('an explicitly rate-rejected dispatch releases its reserve before the retry
   assert.equal(reply.data.benchmarkUsage.benchmarkPriceReserve, undefined);
   assert(reply.data.benchmarkUsage.estimatedCostUSD.max > 0);
 });
+
+test('Astra 6.3 · CAD-Vertrag vor Nutzdaten und API-Gegenwert einschließlich Schreibvorgängen', async t => {
+  const sent = [];
+  const chatgpt = { ...config, authMode:'chatgpt', protocol:'responses', baseUrl:'https://api.openai.com/v1', model:'gpt-6.3-astra' };
+  t.mock.method(global, 'fetch', async (_url, options) => {
+    sent.push(JSON.parse(options.body));
+    const response = { status:'completed', model:chatgpt.model,
+      output: [{ type:'message', content:[{ type:'output_text', text:'{"message":"ok"}' }] }],
+      usage: { input_tokens: 10000, output_tokens: 200, input_tokens_details: {
+        cached_tokens: 7000, cache_write_tokens: 2000, cache_write_tokens_details:{ ttl_12h_tokens:500 },
+      } },
+    };
+    return new Response('data: ' + JSON.stringify({type:'response.completed',response}) + '\n\n');
+  });
+  const result = await completeModel(chatgpt, 'fixture', envelope, undefined, {benchmarkModelRequests:63});
+  const u = result.data.benchmarkUsage;
+  assert.equal(sent[0].input[0].role, 'developer');
+  assert.ok(sent[0].input[0].content[0].text.includes(envelope.system));
+  assert.equal(sent[0].input[1].role,'user');
+  assert.equal(u.cacheWriteTokens,2000);
+  assert.equal(u.cacheWrite12hTokens,500);
+  assert.equal(u.estimatedCostUSD.max,(1000*8+7000*.4+1500*10+500*20+200*40)/1e6);
+  assert.equal(u.estimatedCostUSD.basis,'api-equivalent');
+  await completeModel(chatgpt, 'fixture', envelope);
+  assert.equal(sent[1].input[0].role,'user');
+});
+
+test('Cache-Schreibwerte werden nur bei vollständiger Meldung summiert', () => {
+  const { benchmarkUsageTotals } = require('../backend/ai-benchmark-price.cjs');
+  const row = { cacheWriteTokens: 2000, cacheWrite12hTokens: 500 };
+  assert.equal(benchmarkUsageTotals([row, row]).cacheWriteTokens, 4000);
+  assert.equal(benchmarkUsageTotals([row, row]).cacheWrite12hTokens, 1000);
+  assert.equal(benchmarkUsageTotals([{}, row]).cacheWriteTokens, undefined);
+  assert.equal(benchmarkUsageTotals([row, {}]).cacheWrite12hTokens, undefined);
+});

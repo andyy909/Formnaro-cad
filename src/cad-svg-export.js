@@ -1,3 +1,4 @@
+import CAPACITY from '../backend/cad-capacity.json' with { type: 'json' };
 import { cadIdentity } from './cad-affine.js';
 import { cadPermanentlyVisible } from './cad-isolation.js';
 import { commonFrame } from './common-tool-operations.js';
@@ -20,7 +21,7 @@ export async function exportCadProjectSvg(controller, { ids, quality = { deflect
     ids !== undefined &&
     (!Array.isArray(ids) ||
       !ids.length ||
-      ids.length > 500 ||
+      ids.length > CAPACITY.roots ||
       ids.some((id) => typeof id !== 'string' || !project.nodes.some((n) => n.id === id)) ||
       new Set(ids).size !== ids.length)
   )

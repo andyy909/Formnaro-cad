@@ -1,3 +1,4 @@
+import CAPACITY from '../backend/cad-capacity.json' with { type: 'json' };
 import { CAD_JOINT_LIMITS } from './cad-joint-limits.js';
 
 const FORMAT = 'formnaro-cad-exchange',
@@ -5,7 +6,7 @@ const FORMAT = 'formnaro-cad-exchange',
   MOTION_VERSION = 2,
   UNITS = Object.freeze({ length: 'mm', angle: 'rad' }),
   COORDINATES = Object.freeze({ handedness: 'right', up: '+Z' }),
-  MAX_RECORDS = 500,
+  MAX_RECORDS = CAPACITY.roots,
   MAX_JOINTS = CAD_JOINT_LIMITS.moving,
   // The stored motion ranges of the native joint data: 36000° (100 turns) in
   // rad and 100000 mm. A package outside them could not be reconstructed.
@@ -158,7 +159,7 @@ function readEntries(source, label, max = MAX_RECORDS) {
 
 function readParameters(source) {
   const ids = new Set();
-  return Array.from(readEntries(source, 'Parameter'), (entry, index) => {
+  return Array.from(readEntries(source, 'Parameter', 500), (entry, index) => {
     const value = fields(entry, ['id', 'name', 'value'], 'Parameter, Eintrag ' + (index + 1)),
       id = readId(value.id, 'Ungültige Parameterkennung im CAD-Austauschmanifest.'),
       name = readName(value.name, 'Ungültiger Parametername im CAD-Austauschmanifest.');
@@ -220,7 +221,7 @@ function readFeatures(source, sketches, definitionIds, parameterIds) {
     return parameterId;
   }
 
-  return Array.from(readEntries(source, 'Features'), (entry, index) => {
+  return Array.from(readEntries(source, 'Features', 500), (entry, index) => {
     const label = 'Features, Eintrag ' + (index + 1);
     if (!entry || typeof entry !== 'object' || !['extrude', 'hole'].includes(entry.type))
       throw Error('Nicht unterstützter Featuretyp im CAD-Austauschmanifest (' + label + ').');
@@ -444,7 +445,7 @@ function readJointRecords(source, endpointIds, labels, limits) {
     if (!entry || typeof entry !== 'object' || !JOINT_KINDS.includes(entry.kind))
       throw Error('Nicht unterstützte Gelenkart im CAD-Austauschmanifest (' + label + ').');
     if (entry.kind === 'fixed') {
-      if (++fixed > CAD_JOINT_LIMITS.fixed) throw Error('Austauschmanifest erlaubt höchstens 499 feste Verbindungen.');
+      if (++fixed > CAD_JOINT_LIMITS.fixed) throw Error('Austauschmanifest erlaubt höchstens ' + CAD_JOINT_LIMITS.fixed + ' feste Verbindungen.');
     } else if (++moving > CAD_JOINT_LIMITS.moving)
       throw Error('Austauschmanifest erlaubt höchstens 256 bewegliche Gelenke.');
     const kind = entry.kind,

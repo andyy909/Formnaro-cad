@@ -27,6 +27,8 @@ test('Advanced drawing measurements load from the portable main-process layout',
  fs.writeFileSync(path.join(stage,'package.json'),JSON.stringify({type:'module'}));
  const evaluator=path.join(stage,'backend','ai-benchmark-advanced-evaluate.cjs');
  fs.mkdirSync(path.dirname(evaluator));
+ // copyPortableApp ships the shared capacity table alongside the evaluator.
+ fs.copyFileSync(path.join(source,'backend','cad-capacity.json'),path.join(stage,'backend','cad-capacity.json'));
  fs.copyFileSync(path.join(source,'backend','ai-benchmark-advanced-evaluate.cjs'),evaluator);
  const {evaluateAdvanced}=(await import(pathToFileURL(evaluator).href)).default;
  const original={id:'body',name:'Aufgabenteil'},project={nodes:[original,{id:'guard'}]};

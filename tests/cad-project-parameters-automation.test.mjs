@@ -93,5 +93,18 @@ test('all local model and drawing exports reject stale bound results while unrel
 });
 
 test('published local AI schemas include strict parameter commands, read-only queries and project format13',()=>{
- const context=cadAIContext(),openapi=JSON.parse(readFileSync(new URL('../ai/OfflineCAD-KI-OpenAPI.json',import.meta.url)));assert.equal(context.projectVersion,44);assert.ok(context.supportedProjectVersions.includes(13));assert.deepEqual(context.commandSchema.properties.commands.items.oneOf.filter(s=>s.properties.op.const==='parameter'),CAD_PROJECT_PARAMETER_COMMAND_SCHEMAS);for(const kind of ['projectParameters','projectParameterCatalog']){assert.ok(context.programTools.queries.app.includes(kind));assert.ok(context.analysisContract.queries.app.includes(kind));}assert.deepEqual(openapi.paths['/v1/preview'].post.requestBody.content['application/json'].schema,context.requestSchema);assert.match(context.projectParametersContract,/final explicit update/);assert.match(context.projectParametersContract,/read-only internal/);
+ const context=cadAIContext(),openapi=JSON.parse(readFileSync(new URL('../ai/OfflineCAD-KI-OpenAPI.json',import.meta.url)));assert.equal(context.projectVersion,45);assert.ok(context.supportedProjectVersions.includes(13));assert.deepEqual(context.commandSchema.properties.commands.items.oneOf.filter(s=>s.properties.op.const==='parameter'),CAD_PROJECT_PARAMETER_COMMAND_SCHEMAS);for(const kind of ['projectParameters','projectParameterCatalog']){assert.ok(context.programTools.queries.app.includes(kind));assert.ok(context.analysisContract.queries.app.includes(kind));}assert.deepEqual(openapi.paths['/v1/preview'].post.requestBody.content['application/json'].schema,context.requestSchema);assert.match(context.projectParametersContract,/final explicit update/);assert.match(context.projectParametersContract,/read-only internal/);
+});
+
+test('direct edit rebuilds only bound geometry and rejects failed checks without committing',async t=>{
+ const {cad,access,posts}=await fixture();t.after(()=>cad.dispose());
+ const before=cad.serialize(),undo=cad.state().undo,untouched=cad.snapshot().nodes[1];
+ const request={revision:cad.revision(),commands:[put(definition())]};
+ await assert.rejects(access.dispatch('execute',{...request,checks:[{kind:'volume',target:'body',expected:1,tolerance:0.01}]}),{code:'AI_RESULT_MISMATCH'});
+ assert.equal(cad.serialize(),before);assert.equal(cad.state().undo,undo);posts.length=0;
+ const receipt=await access.dispatch('execute',request);
+ assert.equal(receipt.applied,true);assert.equal(nativeEdits(posts).length,1);
+ assert.deepEqual(receipt.parameterReport.affectedIds,['body']);assert.deepEqual(cad.snapshot().nodes[1],untouched);
+ assert.equal(cad.snapshot().nodes[0].recipe.params.floor,2);
+ assert.equal(cad.state().undo,undo+1);cad.undo();assert.equal(cad.serialize(),before);
 });

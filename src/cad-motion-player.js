@@ -1,3 +1,4 @@
+import {mountTeach} from './cad-teach.js';
 import { compileMotionTracks } from './cad-motion-tracks.js';
 import {openMotionInspection} from './cad-motion-inspection-ui.js';
 import { validateMotionSequence } from './cad-motion-sequence.js';
@@ -40,12 +41,14 @@ export function mountMotionPlayer({ host, welcome, controller, view, open, ready
   let custom, selected, running, current, starting = false, demo;
   const seconds = value => Math.floor(value / 60) + ':' + String(Math.floor(value % 60)).padStart(2, '0');
 
+  const teach=mountTeach({host,panel,controller,view,ready,toast,t,active:()=>running||starting,openInspection:sequence=>openMotionInspection({view,controller,sequence,host})});
   function update() {
+    teach.update();
     const project = controller.readSnapshot();
     if (current !== project) {
       current = project;
       const joints = project.joints?.joints ?? [];
-      panel.hidden = !joints.some(j => j.kind !== 'fixed');
+      panel.hidden = !project.motionPrograms?.length && !joints.some(j => j.kind !== 'fixed');
       const byId = new Map(joints.map(j => [j.id, j]));
       selected = [custom, ...presets].find(p => p &&
         (!p.tracks || p.tracks.every(track => project.nodes.some(n => n.id === track.rootId))) && p.bindings.every(([id, kind, a, b]) => {
@@ -179,5 +182,5 @@ export function mountMotionPlayer({ host, welcome, controller, view, open, ready
     };
   }
   update();
-  return { update, sequence:()=>{update();return selected;} };
+  return { update, sequence:()=>{update();return teach.sequence()??selected;} };
 }

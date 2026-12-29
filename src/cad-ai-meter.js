@@ -380,7 +380,7 @@ export function createAIUsagePanel({ desktop, getContext, language = () => 'de',
         card(
           say('Eingabekosten je Anfrage', 'Input cost per request'),
           formatAIMeterCost(metrics.total.estimatedInputCostUSD, lang()),
-          ['chatgpt', 'mistral-vibe'].includes(metrics.provider)
+          ['chatgpt', 'mistral-vibe', 'claude-code'].includes(metrics.provider)
             ? say('API-Gegenwert beim Abo', 'Subscription API equivalent')
             : say('Ohne Cache-Rabatt', 'Before cache discounts'),
         ),

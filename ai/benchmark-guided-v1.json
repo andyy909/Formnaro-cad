@@ -1,7 +1,7 @@
 {
   "id": "formnaro-practice-guided",
   "label": "Vormachen",
-  "version": "1.0.17",
+  "version": "1.0.22",
   "ladder": true,
   "knownDevelopmentTasks": true,
   "limits": {
@@ -100,7 +100,7 @@
     },
     {
       "path": "src/cad-service.js",
-      "sha256": "87c771bfe2a95ab36fa5a0dc0bd61781e7dff9ecbf8867f487676f44d698939c"
+      "sha256": "7dba0d10867c0530893e126d75c2339a69ecd783a0cccadc36c1ce9c19260251"
     },
     {
       "path": "src/cad-drill-stock-native.js",
@@ -108,7 +108,7 @@
     },
     {
       "path": "src/cad-bore-check-native.js",
-      "sha256": "49a4b406e488b8366cabd701df29add54079c6939c2cdb2220a12006cae241e5"
+      "sha256": "e7ecd1fe5ffbf00a6be626b8f4d929119cea6f299fcacdac0ef45a65219e57ac"
     },
     {
       "path": "src/cad-practice-model-ui.js",
@@ -144,7 +144,7 @@
     },
     {
       "path": "backend/desktop-ai.cjs",
-      "sha256": "dc8967c2c8c46558e68904811ace32318ab7b9cb595f994d3699050b641b991d"
+      "sha256": "67d372cd8c56422af7770fb34c601fd62b87cf908a6fcdd1667dd4ab154fa9f4"
     },
     {
       "path": "backend/ai-lab-storage.cjs",
@@ -168,7 +168,7 @@
     },
     {
       "path": "src/cad-ai-analysis.js",
-      "sha256": "5387581c5f7e332489a0df1f3f185e899be15bf5674f166d9ee177521b3c3339"
+      "sha256": "414be285212924907b8a52777c1b5b114f177ffb688b122aa83a55c2cebfba2f"
     },
     {
       "path": "src/cad-ai-result-checks.js",
@@ -199,5 +199,5 @@
       "sha256": "c31d01cdb10c1dd8180886b289640eb4bcdda619e2d5ac128fb1f0cd59b2c20b"
     }
   ],
-  "revisionReason": "Expose motion sequences and separate moving joints from rigid assembly connections."
+  "revisionReason": "Reuse verified bounds of translated parts during assembly rebuilds. Tasks and native predicates unchanged."
 }

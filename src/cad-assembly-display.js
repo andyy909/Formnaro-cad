@@ -1,3 +1,4 @@
+import CAPACITY from '../backend/cad-capacity.json' with { type: 'json' };
 import { cadPoint } from './cad-affine.js';
 import { flags } from './organization.js';
 import { hasGeometryRefs } from './cad-geometry-ref.js';
@@ -6,7 +7,7 @@ export function validateCadLoadSet(value) {
   if (value === null) return null;
   if (
     !Array.isArray(value) ||
-    value.length > 500 ||
+    value.length > CAPACITY.roots ||
     new Set(value).size !== value.length ||
     value.some((id) => typeof id !== 'string' || !id || id.length > 200)
   )

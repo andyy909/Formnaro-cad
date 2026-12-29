@@ -7,6 +7,44 @@ function cylinder(oc,s,origin,axis,radius,depth){
  const p=s.keep(new oc.gp_Pnt(...origin)),d=s.keep(new oc.gp_Dir(...axis)),a=s.keep(new oc.gp_Ax2(p,d));
  return s.keep(s.keep(new oc.BRepPrimAPI_MakeCylinder(a,radius,depth)).Shape());
 }
+// A Boolean union may split one circular rim into several analytic arcs.
+// Require exactly one turn at each end, with no gaps, overlaps or side cuts.
+function completeRims(oc, f, face, loc, dir, radius, v0, v1) {
+  const tau = 2 * Math.PI, eps = 1e-7;
+  const normal = new Vector3(...dir);
+  const x = normal.clone().cross(Math.abs(dir[0]) < 0.8 ? new Vector3(1, 0, 0) : new Vector3(0, 1, 0)).normalize();
+  const y = normal.clone().cross(x);
+  const centers = [v0, v1].map(v => new Vector3(...loc).addScaledVector(normal, v));
+  const rims = [[], []];
+  const edges = f.keep(new oc.TopExp_Explorer(face, oc.TopAbs_ShapeEnum.TopAbs_EDGE));
+  for (; edges.More(); edges.Next()) {
+    const edge = f.keep(oc.TopoDS.Edge(f.keep(edges.Current())));
+    if (oc.BRep_Tool.IsClosed(edge, face)) continue;
+    const curve = f.keep(new oc.BRepAdaptor_Curve(edge));
+    if (ev(curve.GetType()) !== ev(oc.GeomAbs_CurveType.GeomAbs_Circle)) return false;
+    const circle = f.keep(curve.Circle());
+    const center = new Vector3(...xyz(f.keep(circle.Location())));
+    const end = centers.findIndex(c => c.distanceTo(center) <= eps);
+    const axis = new Vector3(...xyz(f.keep(f.keep(circle.Axis()).Direction())));
+    const first = curve.FirstParameter(), last = curve.LastParameter(), span = last - first;
+    if (end < 0 || Math.abs(radius - circle.Radius()) > eps || axis.cross(normal).length() > eps ||
+        !Number.isFinite(span) || span <= 0 || span > tau + eps) return false;
+    // The midpoint plus angular span avoids depending on edge orientation or seam.
+    const mid = new Vector3(...xyz(f.keep(curve.Value((first + last) / 2)))).sub(center);
+    const start = (Math.atan2(mid.dot(y), mid.dot(x)) - span / 2 + 2 * tau) % tau;
+    if (!Number.isFinite(start)) return false;
+    rims[end].push([start, Math.min(tau, start + span)]);
+    if (start + span > tau) rims[end].push([0, start + span - tau]);
+  }
+  return rims.every(intervals => {
+    let cursor = 0;
+    for (const [start, end] of intervals.sort((a, b) => a[0] - b[0])) {
+      if (Math.abs(start - cursor) > eps) return false;
+      cursor = end;
+    }
+    return Math.abs(cursor - tau) <= eps;
+  });
+}
 // Analytic full cylindrical walls only. No triangle fitting or source-size
 // inference. Rigid/mirrored/uniform world placement preserves native circles.
 export function measureCadBore({oc,project,object,check}){
@@ -25,13 +63,7 @@ export function measureCadBore({oc,project,object,check}){
     if(![r,v0,v1].every(Number.isFinite)||r<=0||v1-v0<1e-5||Math.abs(ad.LastUParameter()-ad.FirstUParameter()-2*Math.PI)>1e-7)continue;
     // Full circular rims exclude interrupted holes and rectangular UV bounds
     // that would otherwise conceal trimmed-away wall regions.
-    const edges=f.keep(new oc.TopExp_Explorer(face,oc.TopAbs_ShapeEnum.TopAbs_EDGE));let rings=0,complete=true;
-    while(edges.More()){
-     const e=f.keep(oc.TopoDS.Edge(f.keep(edges.Current())));if(!oc.BRep_Tool.IsClosed(e,face)){
-      const c=f.keep(new oc.BRepAdaptor_Curve(e));if(ev(c.GetType())!==ev(oc.GeomAbs_CurveType.GeomAbs_Circle)||!c.IsClosed()||Math.abs(c.LastParameter()-c.FirstParameter()-2*Math.PI)>1e-7)complete=false;else rings++;
-     }edges.Next();
-    }
-    if(!complete||rings!==2)continue;
+    if(!completeRims(oc,f,face,loc,dir,r,v0,v1))continue;
     const a=loc.map((x,i)=>x+dir[i]*v0),b=loc.map((x,i)=>x+dir[i]*v1),mid=a.map((x,i)=>(x+b[i])/2);
     if(cadClassifyPoint(oc,shape,mid)!=='outside')continue; // excludes bosses
     // On a tube the axis is outside BOTH cylindrical walls. Test the material
@@ -60,7 +92,7 @@ export function measureCadBore({oc,project,object,check}){
    const gap=s.keep(cadBoolean(oc,'difference',plug,shape,{allowEmpty:true}));
    bottom={bottomPresent:!gap,minBottom:check.minBottom};
   }
-  const {a,dir,r,score,...actual}=best;delete actual.length;
+  const actual={...best};for(const key of ['a','dir','r','score','length'])delete actual[key];
   return {...actual,...bottom,clear:!occupied,surroundingMaterial:!!ring&&!missing,minWall,radialAllowance:tolerance,method:'analytic-cylinder-and-native-boolean-ring',scope:'Full cylindrical wall and continuous surrounding ring, excluding the reported axial/radial allowance. Endpoints measure the cylindrical portion, not countersinks or drill-tip cones.'};
  }finally{s.close();}
 }

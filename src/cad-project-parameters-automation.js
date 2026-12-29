@@ -1,3 +1,4 @@
+import CAPACITY from '../backend/cad-capacity.json' with { type: 'json' };
 import {
   createCadProjectParameters,
   validateCadProjectParameters,
@@ -39,7 +40,7 @@ const definitionSchema = {
     version: { enum: [1, 2] },
     freecad: {
       type: 'array',
-      maxItems: 500,
+      maxItems: CAPACITY.roots,
       items: {
         type: 'object',
         additionalProperties: false,
@@ -79,7 +80,7 @@ const definitionSchema = {
     },
     bindings: {
       type: 'array',
-      maxItems: 500,
+      maxItems: CAPACITY.roots,
       items: {
         type: 'object',
         additionalProperties: false,
@@ -112,14 +113,14 @@ const definitionSchema = {
               properties: { parameterId: idSchema, value: valueSchema },
             },
           },
-          states: { type: 'array', maxItems: 500, items: stateSchema },
+          states: { type: 'array', maxItems: CAPACITY.roots, items: stateSchema },
         },
       },
     },
     activeVariantId: { oneOf: [idSchema, { type: 'null' }] },
     baseStates: {
       type: 'array',
-      maxItems: 500,
+      maxItems: CAPACITY.roots,
       description: 'Read-only captured original flags. Omit on put; the existing values are preserved internally.',
       items: stateSchema,
     },
@@ -191,7 +192,7 @@ export function validateCadProjectParameterCommands(commands) {
 }
 export async function previewCadProjectParameterCommands(
   controller,
-  { commands, revision, label = 'Projektparameter und Varianten ändern' } = {},
+  { commands, revision, automaticUpdate = false, label = 'Projektparameter und Varianten ändern' } = {},
 ) {
   const validated = validateCadProjectParameterCommands(commands),
     current = () => {
@@ -220,7 +221,7 @@ export async function previewCadProjectParameterCommands(
   const plan = planCadProjectParameters(project, data);
   if (plan.problems.length)
     throw Object.assign(Error(plan.problems[0].message), { code: plan.problems[0].code, problems: plan.problems });
-  if (plan.requiresGeometry && !explicitUpdate)
+  if (plan.requiresGeometry && !explicitUpdate && !automaticUpdate)
     fail(
       'Gebundene Maße oder Varianten benötigen einen abschließenden ausdrücklichen „update“-Befehl.',
       'PARAMETERS_UPDATE_REQUIRED',
@@ -341,7 +342,7 @@ export function cadProjectParameterCatalogSummary(project, options = {}) {
   if (
     !plain(options) ||
     Object.keys(options).some((k) => k !== 'targets') ||
-    (options.targets !== undefined && (!Array.isArray(options.targets) || options.targets.length > 500))
+    (options.targets !== undefined && (!Array.isArray(options.targets) || options.targets.length > CAPACITY.roots))
   )
     fail('Katalog benötigt eine begrenzte Zielauswahl.');
   const allTargets =

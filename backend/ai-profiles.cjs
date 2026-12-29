@@ -2,13 +2,14 @@ const {DEFAULT_CONFIG,validateConfig}=require('./ai-provider.cjs');
 const {BUILTIN_PROVIDERS}=require('./ai-models.cjs');
 // Secrets never cross IPC. Profiles are scoped to their validated API origin.
 function createAIProfiles({stored,encrypt,decrypt,canEncrypt,persist}){
- let config={...DEFAULT_CONFIG},profiles=new Map();const usedProviders=new Map(Object.entries(stored?.usedProviders||{}).filter(([id,date])=>typeof date==='string'&&Number.isFinite(Date.parse(date))&&(BUILTIN_PROVIDERS.some(p=>p.id===id)||/^https?:\/\//.test(id))));const origin=c=>['chatgpt','mistral-vibe'].includes(c.authMode)?c.authMode:new URL(c.baseUrl).origin;
+ let config={...DEFAULT_CONFIG},profiles=new Map();const usedProviders=new Map(Object.entries(stored?.usedProviders||{}).filter(([id,date])=>typeof date==='string'&&Number.isFinite(Date.parse(date))&&(BUILTIN_PROVIDERS.some(p=>p.id===id)||/^https?:\/\//.test(id))));const origin=c=>['chatgpt','mistral-vibe','claude-code'].includes(c.authMode)?c.authMode:new URL(c.baseUrl).origin;
  function load(entry){const c=validateConfig(entry.config);
   // Each new desktop session starts DeepSeek on its Flash preset. Manual selections apply immediately.
   if(origin(c)==='https://api.deepseek.com')c.model=BUILTIN_PROVIDERS.find(p=>p.id===origin(c)).model;
   let key='',encryptedKey=c.rememberKey&&typeof entry.encryptedKey==='string'?entry.encryptedKey:'';if(encryptedKey){try{key=decrypt(encryptedKey);}catch{/* Keep unavailable encrypted credentials recoverable. */}}profiles.set(origin(c),{config:c,key,encryptedKey});return c;}
  if(stored){for(const entry of Array.isArray(stored.profiles)?stored.profiles:[]){try{load(entry);}catch{/* Ignore malformed inactive profiles. */}}try{config=load(stored);}catch{/* Keep valid inactive profiles. */}}
  let lastAPIConfig={...config};
+ if(stored?.claudeCodeConfig){try{const c=validateConfig(stored.claudeCodeConfig);if(c.authMode==='claude-code'){profiles.set('claude-code',{config:c,key:'',encryptedKey:''});if(stored.selectedProviderId==='claude-code')config=c;}}catch{}}
  if(stored?.vibeConfig){try{const c=validateConfig(stored.vibeConfig);if(c.authMode==='mistral-vibe'){profiles.set('mistral-vibe',{config:c,key:'',encryptedKey:''});if(stored.selectedProviderId==='mistral-vibe')config=c;}}catch{}}
  if(stored?.chatgptConfig){try{const c=validateConfig(stored.chatgptConfig);if(c.authMode==='chatgpt'){profiles.set('chatgpt',{config:c,key:'',encryptedKey:''});if(stored.selectedProviderId==='chatgpt')config=c;}}catch{}}
  const active=()=>({config:{...config},key:profiles.get(origin(config))?.key||''});
@@ -17,7 +18,7 @@ function createAIProfiles({stored,encrypt,decrypt,canEncrypt,persist}){
   // Keep legacy readers on an API profile; never place an empty OAuth entry at the API-key origin.
   const compatible=nextConfig.authMode!=='api-key'?lastAPIConfig:nextConfig,legacyConfig={...compatible,bridgeEnabled:nextConfig.bridgeEnabled};
   const entries=[...nextProfiles.values()].filter(p=>p.config.authMode==='api-key').map(p=>({config:{...p.config,bridgeEnabled:nextConfig.bridgeEnabled},...(p.config.rememberKey&&p.encryptedKey?{encryptedKey:p.encryptedKey}:{})})),selected=nextProfiles.get(origin(legacyConfig));
-  return {version:2,usedProviders:Object.fromEntries(usedProviders),config:legacyConfig,selectedProviderId:origin(nextConfig),...(nextProfiles.has('mistral-vibe')?{vibeConfig:{...nextProfiles.get('mistral-vibe').config,bridgeEnabled:nextConfig.bridgeEnabled}}:{}),...(nextProfiles.has('chatgpt')?{chatgptConfig:{...nextProfiles.get('chatgpt').config,bridgeEnabled:nextConfig.bridgeEnabled}}:{}),...(legacyConfig.rememberKey&&selected?.encryptedKey?{encryptedKey:selected.encryptedKey}:{}),profiles:entries};
+  return {version:2,usedProviders:Object.fromEntries(usedProviders),config:legacyConfig,selectedProviderId:origin(nextConfig),...(nextProfiles.has('claude-code')?{claudeCodeConfig:{...nextProfiles.get('claude-code').config,bridgeEnabled:nextConfig.bridgeEnabled}}:{}),...(nextProfiles.has('mistral-vibe')?{vibeConfig:{...nextProfiles.get('mistral-vibe').config,bridgeEnabled:nextConfig.bridgeEnabled}}:{}),...(nextProfiles.has('chatgpt')?{chatgptConfig:{...nextProfiles.get('chatgpt').config,bridgeEnabled:nextConfig.bridgeEnabled}}:{}),...(legacyConfig.rememberKey&&selected?.encryptedKey?{encryptedKey:selected.encryptedKey}:{}),profiles:entries};
  }
  function save(value){
   if(!value||typeof value!=='object')throw Error('Invalid AI settings.');const next=validateConfig(value.config),id=origin(next),previous=profiles.get(id),newKey=typeof value.key==='string'&&!!value.key;
