@@ -167,6 +167,7 @@
     "prebuild": "node scripts/setup-windows-dictation.mjs",
     "module:graph": "node scripts/module-graph.mjs",
     "setup:cad-runtime:linux": "node scripts/setup-freecad-runtime-linux.mjs",
+    "setup:converter-runtime:linux": "(cd converter && UV_PROJECT_ENVIRONMENT=.venv-linux uv sync --locked --extra dev --no-install-project) && converter/.venv-linux/bin/python -B scripts/setup-converter-runtime-linux.py",
     "package:linux": "node scripts/package-linux.mjs",
     "verify:linux-package": "node scripts/verify-linux-package.mjs"
   },

@@ -177,6 +177,15 @@ Die [Arbeitsregeln](../AGENTS.md) gelten für Änderungen am Repository.
   getrennte Assets zur Veröffentlichung. Die
   [Paketregel](PORTABLE-PAKETE.md) und die
   [Windows-Signaturhinweise](WINDOWS-SIGNATUR.md) regeln die Paketprüfung.
+- Die native Linux-Ausgabe wird mit `scripts/setup-freecad-runtime-linux.mjs`,
+  `scripts/setup-converter-runtime-linux.py`, `scripts/package-linux.mjs` und
+  `scripts/verify-linux-package.mjs` gebaut und geprüft. Die FreeCAD-Laufzeit
+  nutzt ein eigenes Linux-Manifest mit SHA-256-Pin und läuft mit Bubblewrap,
+  sofern unprivilegierte Namespaces verfügbar sind; sonst isoliert sie nur
+  über ein temporäres Benutzerverzeichnis. Der Linux-Konverter bindet Quellen
+  und Dateien über `source-build.json` und eine eigene Laufzeit-Provenance.
+  OrcaSlicer ist auf Linux mit portabler AppImage und Linux-Profilen
+  unterstützt; das lokale GGUF-Modell bleibt Windows x64 vorbehalten.
 - Die [öffentlichen Ausgaben](AKTUELLER-STAND.md) verweisen auf Downloads
   und Prüfstatus. Persönliche Modelle, Profile, Schlüssel und lokale
   Arbeitsbelege bleiben außerhalb der Veröffentlichung.

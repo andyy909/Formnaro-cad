@@ -7,7 +7,7 @@ function createOnlineSpeech({directory,safeStorage,fetcher=(...args)=>globalThis
  function save({key,clear}={}){
   if(clear===true){if(fs.existsSync(file))fs.unlinkSync(file);encrypted='';return status();}
   if(typeof key!=='string'||!key.trim()||key.length>512||/[\r\n\x00-\x1f]/.test(key))throw Error('Bitte einen gültigen Deepgram-Schlüssel eingeben.');
-  if(!safeStorage?.isEncryptionAvailable())throw Error('Windows-Verschlüsselung für den Sprachschlüssel ist nicht verfügbar.');
+  if(!safeStorage?.isEncryptionAvailable())throw Error('Sichere Verschlüsselung für den Sprachschlüssel ist nicht verfügbar.');
   const next=safeStorage.encryptString(key.trim()).toString('base64');fs.mkdirSync(directory,{recursive:true});write(file,JSON.stringify({version:1,encryptedKey:next})+'\n');encrypted=next;return status();
  }
  async function transcribe({bytes,language,signal}){

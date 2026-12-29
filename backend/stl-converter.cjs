@@ -61,6 +61,8 @@ function runtimeDirectory({packaged=false,resourcesPath=process.resourcesPath,ro
  if(packaged){if(typeof resourcesPath!=='string')throw Error('Portable resources directory missing');return path.join(resourcesPath,'converter');}
  const meta=JSON.parse(require('node:fs').readFileSync(path.join(root,'converter/provenance.json'),'utf8'));
  if(!/^runtime-v010(?:-[a-z0-9]+)*$/.test(meta.runtimeDirectory))throw Error('Invalid converter runtime directory');
+ const linux=path.join(root,'converter','runtime-v010-linux');
+ if(process.platform==='linux'&&require('node:fs').existsSync(linux))return linux;
  return path.join(root,'converter',meta.runtimeDirectory);
 }
 async function readArtifacts(directory,descriptors){

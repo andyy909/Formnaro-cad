@@ -42,7 +42,7 @@ function environment(runtime,job,gui){
  if(py)env.PYTHONHOME=py;
  if(libs.length)env.LD_LIBRARY_PATH=libs.join(':');
  const hasDisplay=!!(env.DISPLAY||env.WAYLAND_DISPLAY);
- Object.assign(env,{QT_QPA_PLATFORM:gui?(hasDisplay?'xcb':'offscreen'):'offscreen'});
+ Object.assign(env,{QT_QPA_PLATFORM:gui?(env.DISPLAY?'xcb':env.WAYLAND_DISPLAY?'wayland':'offscreen'):'offscreen'});
  return {env,home,temp};
 }
 function sandboxArgs(runtime,job,exe,worker){

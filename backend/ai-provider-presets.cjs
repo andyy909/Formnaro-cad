@@ -13,11 +13,12 @@ const API_PROVIDERS=[
  {id:'https://api.minimax.io',label:'MiniMax',baseUrl:'https://api.minimax.io/v1',protocol:'chat',jsonMode:false,docs:'https://platform.minimax.io/docs/api-reference/text-openai-api'}
 ].map(p=>({model:'',authMode:'api-key',...p}));
 const {LOCAL_PROVIDER}=require('./portable-ai.cjs');
+const LOCAL_SUPPORTED=process.platform==='win32'&&process.arch==='x64';
 const BUILTIN_PROVIDERS=[
  {id:'chatgpt',label:'ChatGPT-Abo',authMode:'chatgpt',baseUrl:'https://api.openai.com/v1',protocol:'responses',model:''},
  {id:'claude-code',label:'Claude Code · Pro-Abo',authMode:'claude-code',baseUrl:'https://api.anthropic.com/v1',protocol:'messages',model:require('./claude-code.cjs').defaultModel},
  {id:'mistral-vibe',label:'Mistral Vibe · Anmeldung',authMode:'mistral-vibe',baseUrl:'https://api.mistral.ai/v1',protocol:'chat',model:'vibe-default'},
- LOCAL_PROVIDER,
+ ...(LOCAL_SUPPORTED?[LOCAL_PROVIDER]:[]),
  ...API_PROVIDERS
 ];
 function preset(config){const url=new URL(config.baseUrl);return API_PROVIDERS.find(p=>p.id===url.origin)||(/^[a-z0-9-]+\.[a-z0-9-]+\.maas\.aliyuncs\.com$/i.test(url.hostname)?API_PROVIDERS.find(p=>p.id==='https://dashscope-intl.aliyuncs.com'):undefined);}

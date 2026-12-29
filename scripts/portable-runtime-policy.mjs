@@ -137,7 +137,8 @@ export function trimElectronLocales(runtime){
  const directory=path.join(runtime,'locales'),keep=new Set(['de.pak','en-US.pak','en-GB.pak']);
  // Only a newly assembled runtime may call this helper. Never recurse through
  // links or apply a name-based deletion to a user-selected directory.
- if(!fs.existsSync(path.join(runtime,'Formnaro.exe'))||!fs.existsSync(path.join(runtime,'resources/app.asar'))||fs.lstatSync(directory).isSymbolicLink()||path.dirname(fs.realpathSync(directory))!==fs.realpathSync(runtime))throw Error('Expected a freshly packaged Electron runtime');
+ const executable=['Formnaro.exe','Formnaro'].some(name=>fs.existsSync(path.join(runtime,name)));
+ if(!executable||!fs.existsSync(path.join(runtime,'resources/app.asar'))||fs.lstatSync(directory).isSymbolicLink()||path.dirname(fs.realpathSync(directory))!==fs.realpathSync(runtime))throw Error('Expected a freshly packaged Electron runtime');
  for(const name of ['de.pak','en-US.pak'])if(!fs.existsSync(path.join(directory,name)))throw Error('Required Electron locale missing: '+name);
  const removed=[];
  for(const entry of fs.readdirSync(directory,{withFileTypes:true})){

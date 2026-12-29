@@ -18,7 +18,7 @@ function createMCPAgent({directory,connectionFile,node=process.execPath,Client=A
   if(!config.model)throw Error('Zuerst ein Modell für diesen Anbieter auswählen.');
   if(!fs.existsSync(connectionFile))throw Error('Zuerst die lokale KI-Schnittstelle in den Einstellungen aktivieren.');
   fs.mkdirSync(directory,{recursive:true});const script=path.join(directory,'mcp.cjs');fs.writeFileSync(script,fs.readFileSync(path.join(__dirname,'mistral-mcp.cjs')));
-  const env={ELECTRON_RUN_AS_NODE:'1'};for(const k of ['SystemRoot','WINDIR','SystemDrive','TEMP','TMP'])if(process.env[k])env[k]=process.env[k];
+  const env={ELECTRON_RUN_AS_NODE:'1'};for(const k of ['SystemRoot','WINDIR','SystemDrive','TEMP','TMP','TMPDIR','HOME','PATH','LANG','LC_ALL','LANGUAGE','TZ','XDG_CONFIG_HOME','XDG_CACHE_HOME','XDG_DATA_HOME','XDG_RUNTIME_DIR','LD_LIBRARY_PATH'])if(process.env[k])env[k]=process.env[k];
   const client=new Client({command:node,args:[script,connectionFile,path.join(__dirname,'../ai/FORMNARO-MODELLIERFREIRAUM.json'),'--profile=compact'],cwd:directory,env});current=client;
   const previews=new Map(),jobs=new Map(),committed=new Set(),uncertainApplies=new Set();
   let applied=0,toolSequence=0,checkedConfirmed=false,lastCommitRevision;
