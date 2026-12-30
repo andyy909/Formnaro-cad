@@ -1,6 +1,6 @@
 {
   "id": "formnaro-practice-core",
-  "version": "1.0.45",
+  "version": "1.0.46",
   "knownDevelopmentTasks": true,
   "limits": {
     "seconds": 360,
@@ -98,7 +98,7 @@
     },
     {
       "path": "src/cad-service.js",
-      "sha256": "7dba0d10867c0530893e126d75c2339a69ecd783a0cccadc36c1ce9c19260251"
+      "sha256": "9a3d98eef9345ee8bb1b4abfd394862a0fde602fe3285eb7444c2a387af7e2a6"
     },
     {
       "path": "src/cad-drill-stock-native.js",
@@ -177,5 +177,5 @@
       "sha256": "6f5021d8c0879156ca11022879c222248496a0b681322b8fb86199563833f038"
     }
   ],
-  "revisionReason": "Linux GUI environment for isolated practice windows"
+  "revisionReason": "STL export uses multi-solid fallback for large assemblies"
 }

@@ -102,3 +102,59 @@ test('3MF export joins the exact face seams of a native plate with two through h
     service.dispose();
   }
 });
+
+test('STL export falls back to separate solids when unifying CAD bodies exceeds the boolean budget', async () => {
+  const service = createCadService({ oc });
+  const original = oc.BRepAlgoAPI_Fuse.prototype.Build;
+  try {
+    const a = service.nativeNode({ type: 'box', size: [10, 10, 10] }, { id: 'box-a', name: 'Box A' });
+    const b = service.nativeNode({ type: 'box', size: [10, 10, 10] }, { id: 'box-b', name: 'Box B' });
+    b.transform[12] = 4;
+    const project = await service.rebuild(createCadProject({ nodes: [a, b] }));
+    const before = serializeCadProject(project);
+    let buildCalls = 0;
+    oc.BRepAlgoAPI_Fuse.prototype.Build = function (...args) {
+      buildCalls++;
+      throw Error('Speicherbudget im Test');
+    };
+    const exported = service.exportModel(project, {
+      format: 'stl',
+      quality: { deflection: 0.5, angleDegrees: 30 },
+    });
+    const text = new TextDecoder().decode(exported.data);
+    assert.ok(buildCalls > 0);
+    assert.equal((text.match(/^solid /gm) || []).length, 2);
+    assert.equal((text.match(/facet normal/g) || []).length, 24);
+    assert.equal(serializeCadProject(project), before);
+  } finally {
+    oc.BRepAlgoAPI_Fuse.prototype.Build = original;
+    service.dispose();
+  }
+});
+
+test('large STL assembly avoids single-body fusion above the bounded body limit', async () => {
+  const service = createCadService({ oc });
+  const original = oc.BRepAlgoAPI_Fuse.prototype.Build;
+  try {
+    const nodes = Array.from({ length: 65 }, (_, index) =>
+      service.nativeNode({ type: 'box', size: [10, 10, 10] }, { id: 'box-' + index, name: 'Box ' + index }),
+    );
+    const project = await service.rebuild(createCadProject({ nodes }));
+    let buildCalls = 0;
+    oc.BRepAlgoAPI_Fuse.prototype.Build = function (...args) {
+      buildCalls++;
+      return original.apply(this, args);
+    };
+    const exported = service.exportModel(project, {
+      format: 'stl',
+      quality: { deflection: 0.5, angleDegrees: 30 },
+    });
+    const text = new TextDecoder().decode(exported.data);
+    assert.equal(buildCalls, 0);
+    assert.equal((text.match(/^solid /gm) || []).length, 65);
+    assert.equal((text.match(/facet normal/g) || []).length, 65 * 12);
+  } finally {
+    oc.BRepAlgoAPI_Fuse.prototype.Build = original;
+    service.dispose();
+  }
+});
