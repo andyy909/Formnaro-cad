@@ -1,7 +1,7 @@
 {
   "id": "formnaro-practice-advanced",
   "label": "Aufbaubenchmark",
-  "version": "2.0.41",
+  "version": "2.0.43",
   "knownDevelopmentTasks": true,
   "limits": {
     "seconds": 600,
@@ -127,7 +127,7 @@
     },
     {
       "path": "src/cad-service.js",
-      "sha256": "7dba0d10867c0530893e126d75c2339a69ecd783a0cccadc36c1ce9c19260251"
+      "sha256": "9a3d98eef9345ee8bb1b4abfd394862a0fde602fe3285eb7444c2a387af7e2a6"
     },
     {
       "path": "src/cad-drill-stock-native.js",
@@ -155,7 +155,7 @@
     },
     {
       "path": "backend/practice-runner.cjs",
-      "sha256": "80f5d56fe7f36f2622f07c2911aa3ef559c1eb9c3cf9de30bdc722d1287599b7"
+      "sha256": "65c9ec9868f77d2cf995e8de49a48aca929586a1eee0b945afb737313f0c99e3"
     },
     {
       "path": "src/cad-agent-ui-policy.js",
@@ -206,5 +206,5 @@
     "negativeNative": 24,
     "providerRequests": 0
   },
-  "revisionReason": "Allow long, cancellable motion program checks and playback over the desktop bridge."
+  "revisionReason": "Combine Linux runtime and multi-solid STL export with cancellable desktop motion checks."
 }

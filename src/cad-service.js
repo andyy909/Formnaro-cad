@@ -43,6 +43,11 @@ export function createCadService({oc,maxEntries:entryLimit,maxBytes=64*1024*1024
   // Keep the native handle limit independent of the byte-bounded display and
   // inspection caches. Both need room for a full scene to avoid LRU thrashing.
   const maxEntries=entryLimit??128;
+  // STL can carry multiple solids. Unifying very large assemblies into one
+  // boolean body exceeds the bounded OCCT working set, so use direct per-body
+  // tessellation above this limit and keep single-solid unification for
+  // ordinary models.
+  const STL_FUSE_BODY_LIMIT=64;
   const groupFusion=createCadGroupFusion(oc,{maxEntries,maxBytes});
   const annotationValidator=createCadAnnotationValidator(oc),displayEnvelope=createCadDisplayEncoder();
   const utf8=new TextEncoder(),cache=createCadCache({maxEntries,maxBytes,dispose:entry=>entry.shape.delete()}),displayCache=createCadCache({maxEntries:entryLimit??CAPACITY.roots,maxBytes}),inspectionCache=createCadCache({maxEntries:entryLimit??CAPACITY.roots,maxBytes}),colorRegionCache=createCadCache({maxEntries,maxBytes}),exportMeshCache=createCadCache({maxEntries,maxBytes}),sourceProofs=createCadCache({maxEntries:5000,maxBytes:4*1024*1024}),constructions=new Map();let disposed=false;
@@ -535,7 +540,29 @@ export function createCadService({oc,maxEntries:entryLimit,maxBytes=64*1024*1024
     let parts;
     if(format==='stl'){
       let combined;const shapes=[];
-      try{for(const node of productionNodes(project,{ids}))shapes.push(worldShape(node));parts=meshExportParts(project,{ids});if(shapes.length){combined=cadFuseMany(oc,shapes);parts.unshift({name:project.name,color:'#bbbbbb',opacity:1,mesh:cadExportMesh(oc,combined,quality)});}if(!parts.length)throw Error('Keine sichtbaren CAD-Körper oder Netzteile für den Export.');}
+      try{
+        const cadNodes=productionNodes(project,{ids});
+        parts=meshExportParts(project,{ids});
+        if(cadNodes.length<=STL_FUSE_BODY_LIMIT){
+          for(const node of cadNodes)shapes.push(worldShape(node));
+          if(shapes.length){
+            try{
+              combined=cadFuseMany(oc,shapes);
+              parts.unshift({name:project.name,color:'#bbbbbb',opacity:1,mesh:cadExportMesh(oc,combined,quality)});
+            }catch{
+              // STL supports multiple solids. If unification exceeds a boolean
+              // budget, export the confirmed production bodies separately instead
+              // of failing the whole assembly.
+              combined?.delete();combined=undefined;
+              shapes.splice(0).forEach(shape=>shape.delete());
+              parts.unshift(...exportMeshes(project,quality,{ids}));
+            }
+          }
+        }else{
+          parts.unshift(...exportMeshes(project,quality,{ids}));
+        }
+        if(!parts.length)throw Error('Keine sichtbaren CAD-Körper oder Netzteile für den Export.');
+      }
       finally{combined?.delete();shapes.forEach(shape=>shape.delete());}
     }else{
       // glTF position attributes are float32. Reserve half of the requested

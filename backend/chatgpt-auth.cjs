@@ -23,7 +23,7 @@ function createChatGPTAuth({directory,encrypt,decrypt,canEncrypt,openExternal,fe
  const file=path.join(directory,'accounts.enc'),lockFile=path.join(directory,'session.lock');
  let state={version:1,hostId:'',active:'',accounts:[]},pending=null,refreshing=null,message='',localBusy=false;
  function read(){if(fs.existsSync(file)){try{state=JSON.parse(decrypt(fs.readFileSync(file,'utf8')));if(state.version!==1||!Array.isArray(state.accounts)||!/^urn:uuid:/.test(state.hostId))throw Error();}catch{throw Error('ChatGPT-Anmeldung kann auf diesem PC nicht entschlüsselt werden.');}}}
- function persist(){if(!canEncrypt())throw Error('Sichere Windows-Anmeldespeicherung ist nicht verfügbar.');fs.mkdirSync(directory,{recursive:true});writeAtomicSync(file,encrypt(JSON.stringify(state)));}
+ function persist(){if(!canEncrypt())throw Error('Sichere Anmeldespeicherung ist nicht verfügbar.');fs.mkdirSync(directory,{recursive:true});writeAtomicSync(file,encrypt(JSON.stringify(state)));}
  function lock(){
   if(localBusy)throw Error('ChatGPT-Anmeldung wird bereits bearbeitet.');fs.mkdirSync(directory,{recursive:true});
   let acquired=false;
@@ -57,7 +57,7 @@ function createChatGPTAuth({directory,encrypt,decrypt,canEncrypt,openExternal,fe
  }
  function finish(p,error){if(pending!==p)return;pending=null;clearTimeout(p.timer);p.abort.abort();p.server.close();p.server.closeAllConnections?.();message=error||'ChatGPT-Anmeldung erfolgreich.';unlock();}
  async function start({accountId}={}){
-  if(pending)throw Error('Eine Anmeldung läuft bereits.');if(!canEncrypt())throw Error('Sichere Windows-Anmeldespeicherung ist nicht verfügbar.');lock();
+  if(pending)throw Error('Eine Anmeldung läuft bereits.');if(!canEncrypt())throw Error('Sichere Anmeldespeicherung ist nicht verfügbar.');lock();
   try{
    const account=accountId?state.accounts.find(a=>a.id===accountId):null;if(accountId&&!account)throw Error('Unbekanntes ChatGPT-Konto.');
    if(!state.hostId){state.hostId='urn:uuid:'+crypto.randomUUID();persist();}

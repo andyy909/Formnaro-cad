@@ -359,9 +359,19 @@ def emit(value):
     sys.stdout.flush()
 
 
+def default_connection_path():
+    if sys.platform == 'win32':
+        base = Path(os.environ.get('APPDATA', str(Path.home())))
+    elif sys.platform == 'darwin':
+        base = Path.home() / 'Library' / 'Application Support'
+    else:
+        base = Path(os.environ.get('XDG_CONFIG_HOME', str(Path.home() / '.config')))
+    return base / 'offlinecad' / 'ai-bridge.json'
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    default = Path(os.environ.get('APPDATA', str(Path.home()))) / 'offlinecad' / 'ai-bridge.json'
+    default = default_connection_path()
     parser.add_argument('--connection', default=str(default), help='Connection file path shown in Formnaro AI settings')
     parser.add_argument('--profile', choices=['full', 'compact'], default='full', help='Legacy full or new compact discovery profile; validation stays identical')
     parser.add_argument('--mcp', action='store_true', help='Run an MCP stdio server')

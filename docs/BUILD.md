@@ -1,4 +1,4 @@
-# Aktuelle Windows-Ausgabe bauen
+# Windows- und Linux-Ausgabe bauen
 
 ## Frischer Windows-Klon
 
@@ -29,6 +29,77 @@ Er prüft die CAD-Laufzeit, einen STL-zu-STEP-Probelauf, native Abhängigkeiten,
 die paketierte App mit isoliertem Profil und regulärem Fensterschluss sowie die
 entpackten Bytes aller ZIP-Einträge. Das Artefakt ist unsigniert. Die umfassende
 Release-Abnahme und die Veröffentlichung sind separate Schritte.
+
+## Native Linux-Ausgabe
+
+Formnaro baut auf Linux x64 ohne Wine ein eigenes Paket mit nativer
+FreeCAD-1.1.4-Laufzeit, nativer Bubblewrap-Sandbox und nativem STL-Konverter.
+Benötigt werden Node aus `.node-version`, Python 3.11 bis 3.13, `uv`, `curl`,
+`tar` und für die volle CAD-Isolation `bubblewrap` (`bwrap`). Ohne `bwrap`
+läuft FreeCAD in einem isolierten temporären Benutzerverzeichnis ohne
+Netzwerk- und Dateisystem-Sandbox; der Status nennt dann `linux-subprocess`.
+
+```bash
+npm ci
+npm run setup:cad-runtime:linux
+# Konverter-Umgebung einmalig vorbereiten (PyInstaller und gesperrte Pakete):
+(cd converter && UV_PROJECT_ENVIRONMENT=.venv-linux uv sync --locked --extra dev --no-install-project)
+converter/.venv-linux/bin/python -B scripts/setup-converter-runtime-linux.py
+npm run package:linux -- r13
+```
+
+`npm run setup:converter-runtime:linux` fasst die beiden Konverter-Schritte
+zusammen. Die Linux-Buildnummer steht wie bei den früheren Linux-Ausgaben im
+Argument (zum Beispiel `r13`); Fenster und Anleitung zeigen dann
+**Formnaro 0.172.0 · Linux Build 13**. Die Laufzeit liegt unter
+`freecad-runtime/linux/`, der Konverter samt Quell- und Dateinachweis unter
+`converter/runtime-v010-linux/`. Die Ausgabe liegt unter
+`output/Formnaro-v<VERSION>-<REVISION>-Linux/`, zusätzlich entstehen das
+portable `Formnaro-v<VERSION>-<REVISION>-Linux-x64.tar.gz`, seine
+`.sha256`-Datei und ein Baubericht.
+
+Der Paketbau prüft den CAD-WASM-Kern, die vier Beispielprojekte, die
+FreeCAD-Laufzeit samt Manifest und Quellarchiv, die FreeCAD-Worker-Importe,
+den Konverter-Quellbau und das Electron-Archiv. Die Laufzeit wird über
+`backend/freecad-runtime-pin.json` an das gebündelte Manifest gebunden.
+Das Quellenarchiv `Formnaro-FreeCAD-Quellen-1.1.4-Linux.zip` liegt getrennt
+neben dem Paket.
+
+### Entpacktes Paket prüfen
+
+```bash
+node scripts/verify-linux-package.mjs "<Pfad mit Leerzeichen>/Formnaro-v0.172.0-r13-Linux" \
+  --report work/linux-build/r13/verifikation.json
+cd "<Pfad mit Leerzeichen>/Formnaro-v0.172.0-r13-Linux"
+sha256sum -c SHA256SUMS.txt
+```
+
+Der Prüfer liest `BUILD-LINUX.json`, prüft jede Datei und jeden relativen
+FreeCAD-Symlink gegen das Manifest, die Beispielmanifeste, den Konverter samt
+Provenance und Quellbau-Manifest, die Begleitdateien, das Anwendungsarchiv
+inklusive Laufzeit-Pin sowie das Quellenarchiv und `SHA256SUMS.txt`.
+
+### OrcaSlicer unter Linux
+
+Die 3D-Druck-Vorbereitung nutzt unter Linux dieselbe Brücke wie unter Windows.
+„OrcaSlicer portabel einrichten“ lädt die offizielle Linux-AppImage von GitHub,
+prüft die SHA-256-Prüfsumme und entpackt sie unter `tools/orca-slicer`. Eine
+vorhandene Installation oder eine ausgewählte AppImage kann ebenfalls verwendet
+werden. Slicing läuft headless mit `QT_QPA_PLATFORM=offscreen`; das Öffnen des
+Modells startet OrcaSlicer normal. Eine bereits vorhandene AppImage wird für
+die Profilerkennung einmalig nach `Daten/orca-resources` entpackt.
+
+Die AppImage benötigt die Systembibliothek WebKitGTK 4.1. Unter Debian/Ubuntu:
+`libwebkit2gtk-4.1-0` und `libopengl0`, unter Fedora `webkit2gtk4.1`, unter Arch
+`webkit2gtk-4.1`. Fehlt sie, zeigt Formnaro die konkreten Paketnamen an und
+blockiert das Slicen, bis die Bibliothek installiert ist. Nach dem
+Einrichtungsassistenten in OrcaSlicer „Profile neu laden“ wählen.
+
+Das lokale GGUF-Modell bleibt auf Windows x64 beschränkt; für Linux werden in
+der Anbieterauswahl nur die freien Online-Anbieter, Claude Code und Mistral
+Vibe angeboten. Der Python-MCP-Client findet die lokale Bridge unter Linux
+über `$XDG_CONFIG_HOME/offlinecad/ai-bridge.json` (Standard:
+`~/.config/offlinecad/ai-bridge.json`).
 
 ## Historische Windows-Ausgabe 0.158.3-r1
 

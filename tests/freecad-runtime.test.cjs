@@ -1,5 +1,5 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),{createHash}=require('node:crypto');
-const {resolveRuntime,verifyRuntime}=require('../backend/freecad-runtime.cjs');
+const {resolveRuntime,verifyRuntime,runtimeRoot}=require('../backend/freecad-runtime.cjs');
 function fixture(t){const root=fs.mkdtempSync(path.join(os.tmpdir(),'formnaro-cad-ä runtime-'));t.after(()=>fs.rmSync(root,{recursive:true,force:true}));const files=['bin/FreeCADCmd.exe','bin/FreeCAD.exe','bin/FreeCAD.pyd','bin/FreeCADApp.dll','bin/FreeCADBase.dll','bin/FreeCADGui.dll','bin/FreeCADGui.pyd','bin/python3.dll','bin/python311.dll','lib/Part.pyd','lib/Sketcher.pyd','lib/Mesh.pyd','lib/MeshPart.pyd','lib/Import.pyd','lib/Surface.pyd','formnaro-container.exe','Mod/helper.py'].map(file=>{const data=Buffer.from(file);fs.mkdirSync(path.dirname(path.join(root,file)),{recursive:true});fs.writeFileSync(path.join(root,file),data);return {file,size:data.length,sha256:createHash('sha256').update(data).digest('hex')};});const m={schema:1,version:'1.1.4',files};fs.writeFileSync(path.join(root,'manifest.json'),JSON.stringify(m));return {root,m};}
 test('Integrated CAD wins over an installed external runtime, including Unicode paths',t=>{const {root}=fixture(t);let searched=0;const r=resolveRuntime({root,packaged:true,findExternal:()=>{searched++;return 'external.exe'}});assert.equal(searched,0);assert(r.available&&r.bundled&&!r.externalInstallation);assert.equal(r.executable,path.join(root,'bin/FreeCADCmd.exe'));});
 test('Missing packaged runtime never searches external FreeCAD',t=>{const {root}=fixture(t);fs.rmSync(root,{recursive:true});let searched=0;const r=resolveRuntime({root,packaged:true,findExternal:()=>{searched++;return 'external.exe'}});assert.equal(searched,0);assert.equal(r.available,false);assert.equal(r.code,'FREECAD_RUNTIME_INVALID');assert.match(r.error,/neu entpacken/);});
@@ -16,3 +16,13 @@ test('An integrity child that cannot enter Node mode exits before loading Electr
 test('Ordinary startup checks core binaries while complete acceptance also checks optional module files',async t=>{const {root}=fixture(t),core=await verifyRuntime(root,{startupOnly:true});assert.equal(core.scope,'startup-core');assert.equal(core.files,16);assert.equal(core.totalFiles,17);fs.writeFileSync(path.join(root,'Mod/helper.py'),'bad');assert((await verifyRuntime(root,{startupOnly:true})).ok);await assert.rejects(verifyRuntime(root),{code:'FREECAD_RUNTIME_INVALID'});});
 test('A damaged core interpreter is rejected by the normal startup check',async t=>{const {root}=fixture(t);fs.writeFileSync(path.join(root,'bin/python311.dll'),'bad');await assert.rejects(verifyRuntime(root,{startupOnly:true,background:true}),{code:'FREECAD_RUNTIME_INVALID'});});
 test('Startup verification requires each of the sixteen distinct core entries in development manifests',async t=>{const {root,m}=fixture(t);for(const files of [m.files.slice(0,1),m.files.filter(row=>row.file!=='lib/Surface.pyd'),[...m.files.filter(row=>row.file!=='lib/Surface.pyd'),m.files[0]]]){fs.writeFileSync(path.join(root,'manifest.json'),JSON.stringify({...m,files}));await assert.rejects(verifyRuntime(root,{startupOnly:true}),{code:'FREECAD_RUNTIME_INVALID'});}});
+test('Windows keeps its managed FreeCAD path even with a Linux development override',{skip:process.platform!=='win32'},()=>{
+ const previous=process.env.FORMNARO_FREECAD_RUNTIME;
+ try{
+  process.env.FORMNARO_FREECAD_RUNTIME=os.tmpdir();
+  assert.equal(runtimeRoot(),path.resolve(__dirname,'../freecad-runtime/runtime'));
+ }finally{
+  if(previous===undefined)delete process.env.FORMNARO_FREECAD_RUNTIME;
+  else process.env.FORMNARO_FREECAD_RUNTIME=previous;
+ }
+});

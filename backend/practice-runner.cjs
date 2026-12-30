@@ -111,7 +111,7 @@ function installPracticeRunner(win,{ipcMain,app,spawnChild=spawn,timeoutMs=18000
   retainedResult=null;
   const nonce = randomBytes(24).toString('hex');
   const observers=require('./practice-observations.cjs').practiceObservers(win);let observationInFlight=false,lastObservationId=0;
-  const env={};for(const key of ['SystemRoot','SYSTEMROOT','WINDIR','ComSpec','COMSPEC','TEMP','TMP','PATH','PATHEXT','USERPROFILE','APPDATA','LOCALAPPDATA','PROGRAMDATA','ProgramFiles','ProgramFiles(x86)'])if(process.env[key])env[key]=process.env[key];
+  const env={};for(const key of ['SystemRoot','SYSTEMROOT','WINDIR','ComSpec','COMSPEC','TEMP','TMP','TMPDIR','PATH','PATHEXT','USERPROFILE','APPDATA','LOCALAPPDATA','PROGRAMDATA','ProgramFiles','ProgramFiles(x86)','HOME','DISPLAY','WAYLAND_DISPLAY','XAUTHORITY','XDG_RUNTIME_DIR','XDG_SESSION_TYPE','XDG_CURRENT_DESKTOP','XDG_CONFIG_HOME','XDG_CACHE_HOME','XDG_DATA_HOME','DBUS_SESSION_BUS_ADDRESS','LD_LIBRARY_PATH','LANG','LC_ALL','LANGUAGE','TZ'])if(process.env[key])env[key]=process.env[key];
   const auditSession=auditDirectory&&projectCopy&&quality?path.join(auditDirectory,'session-'+randomBytes(6).toString('hex')):null;
   if(auditSession)env.FORMNARO_PRACTICE_AUDIT='1';
   const args=app.isPackaged?['--formnaro-practice-child']: [app.getAppPath(),'--formnaro-practice-child'];

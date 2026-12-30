@@ -22,7 +22,21 @@ async function execute(exe,args,{cwd,env,signal,timeout=300000}={}){
  });
 }
 async function runPythonJob({job,exe,script,scripts,inputs,inspectOnly,signal,timeout,documentJob,planJob}){
- if(process.platform!=='win32')throw failure('Die vollständige lokale FreeCAD-Python-Umgebung benötigt zurzeit Windows. Die vorhandenen CAD-Pläne bleiben verfügbar.','FREECAD_PYTHON_UNAVAILABLE');
+ if(!['win32','linux'].includes(process.platform))throw failure('Die vollständige lokale FreeCAD-Python-Umgebung benötigt zurzeit Windows oder Linux. Die vorhandenen CAD-Pläne bleiben verfügbar.','FREECAD_PYTHON_UNAVAILABLE');
+ if(process.platform==='linux'){
+  const runtime=await require('./freecad-runtime.cjs').prepareRuntime(exe,{signal});
+  const workerName=planJob?'freecad-worker.py':documentJob?'freecad-document-worker.py':'freecad-python-worker.py';
+  for(const file of [workerName,'formnaro_freecad.py'])await fs.writeFile(path.join(job,file===workerName?'worker.py':file),await fs.readFile(path.join(__dirname,file)));
+  for(const [name,code]of Object.entries(script.modules??{}))await fs.writeFile(path.join(job,name),code);
+  if(scripts){
+   for(const [i,part] of scripts.entries())await fs.writeFile(path.join(job,i+'-user.py'),part.code);
+  }else await fs.writeFile(path.join(job,'user.py'),script.code);
+  await fs.writeFile(path.join(job,'input.json'),JSON.stringify(planJob??(documentJob?{documentJob}:scripts?{scripts}:{script,inspectOnly,inputs})));
+  let worker=path.join(job,'worker.py');
+  if(script.gui){exe=path.join(runtime.root,'usr/bin/freecad');worker=path.join(job,'worker.FCMacro');await fs.writeFile(worker,"from pathlib import Path\nimport sys\nsys.path.insert(0,str(Path.cwd()))\nimport FreeCADGui\nfrom PySide import QtCore\ntry:\n exec(compile((Path.cwd()/'worker.py').read_text(encoding='utf-8'),str(Path.cwd()/'worker.py'),'exec'),{'__file__':str(Path.cwd()/'worker.py'),'__name__':'__main__'})\nfinally:\n QtCore.QTimer.singleShot(0,FreeCADGui.getMainWindow().close)\n");}
+  await require('./freecad-linux.cjs').run({exe,runtime,job,worker,gui:!!script.gui,signal,timeout});
+  return;
+ }
  const host=await fs.mkdtemp(path.join(path.dirname(job),'formnaro-cad-host-'));
  try{
  const runtime=await require('./freecad-runtime.cjs').prepareRuntime(exe,{signal});
