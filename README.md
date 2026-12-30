@@ -6,7 +6,7 @@
 
 <p align="center">
   <a href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.172.1-r2/Formnaro-v0.172.1-r2-Windows.zip"><img src="https://img.shields.io/badge/Download_for_Windows-0.172.1--r2-C8892B?style=for-the-badge&logo=windows&logoColor=white&labelColor=1D2329" alt="Download Formnaro 0.172.1-r2 for Windows"></a>
-  <a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.1-r12"><img src="https://img.shields.io/badge/Linux_pre--release-Build_12-3B6C5B?style=for-the-badge&logo=linux&logoColor=white&labelColor=1D2329" alt="Formnaro Linux Build 12 pre-release"></a>
+  <a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.172.0-r14"><img src="https://img.shields.io/badge/Linux_pre--release-0.172.0--r14-3B6C5B?style=for-the-badge&logo=linux&logoColor=white&labelColor=1D2329" alt="Formnaro Linux 0.172.0-r14 pre-release"></a>
   <a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.1-macos-r9103-r9202-test"><img src="https://img.shields.io/badge/macOS_test_builds-ARM64%20%7C%20Intel-505C78?style=for-the-badge&logo=apple&logoColor=white&labelColor=1D2329" alt="Formnaro macOS test builds for Apple Silicon and Intel"></a>
   <a href="https://play.google.com/store/apps/details?id=de.formnaro.cad.tabletpilot"><img src="https://img.shields.io/badge/Android-Google_Play-2F5D8C?style=for-the-badge&logo=android&logoColor=white&labelColor=1D2329" alt="Android on Google Play"></a>
 </p>
@@ -48,7 +48,7 @@ Windows 0.172.1-r2 uses project format 45. Back up existing projects before savi
 | --- | --- | --- |
 | **0.172.1-r2** · stable | 4 example projects and motion playback | **[Windows x64 ZIP](https://github.com/andyy909/Formnaro-cad/releases/download/v0.172.1-r2/Formnaro-v0.172.1-r2-Windows.zip)** · [Release notes](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.172.1-r2) · [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v0.172.1-r2/SHA256SUMS.txt) |
 | **0.161.0-r14** · previous | 3 example projects and motion playback | **[Windows x64 ZIP](https://github.com/andyy909/Formnaro-cad/releases/download/v0.161.0-r14/Formnaro-v0.161.0-r14-Windows.zip)** · [Release notes](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.161.0-r14) · [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v0.161.0-r14/SHA256SUMS.txt) |
-| **0.157.1 · Linux Build 12** · pre-release | Debian 13 (x86-64), improved project recovery and faster STEP export for the gearbox drive shaft | **[Linux x64 .tar.gz](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r12/Formnaro-v0.157.1-r12-Linux-x64.tar.gz)** · [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r12/Formnaro-v0.157.1-r12-Linux-x64.tar.gz.sha256) · [Debian 13 quick-start guide (German)](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r12/Formnaro-Linux-Build-12-Start-Debian-13.md) · [Release notes](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.1-r12) |
+| **Linux x64 · 0.172.0-r14** · pre-release | Export large assemblies as multi-body STL files | **[Linux x64 .tar.gz · 1.33 GB](https://github.com/andyy909/Formnaro-cad/releases/download/v0.172.0-r14/Formnaro-v0.172.0-r14-Linux-x64.tar.gz)** · [Release notes and SHA-256](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.172.0-r14) |
 | **0.157.1 · macOS r9103/r9202** · test build | Apple Silicon (ARM64), Intel (x64) | [Choose Mac download](#macos) |
 | **Android · GitHub 0.12.4** | Technical drawings and photo relief with manually entered heights | **[Google Play](https://play.google.com/store/apps/details?id=de.formnaro.cad.tabletpilot)** · [GitHub APK 0.12.4](https://github.com/andyy909/Formnaro-Android/releases/download/v0.12.4/Formnaro-CAD-0.12.4-GitHub.apk) · [Release notes](https://github.com/andyy909/Formnaro-Android/releases/tag/v0.12.4) |
 
@@ -56,7 +56,7 @@ Windows 0.172.1-r2 uses project format 45. Back up existing projects before savi
 
 Extract the whole Windows ZIP into a writable folder and open **Formnaro starten**. [All releases](https://github.com/andyy909/Formnaro-cad/releases) · [Releases and verification](docs/AKTUELLER-STAND.md) · [Packaging policy](docs/PORTABLE-PAKETE.md)
 
-**Linux test status:** tested on the Dell and in a Debian 13 VM. Testing on the Acer is still pending.
+**Linux Build 14** · If there are more than 64 visible top-level CAD objects or the union fails, Formnaro writes the solids separately into a single ASCII STL file.
 
 ### macOS
 
@@ -177,7 +177,7 @@ An open gearbox concept, for example for a slow rotary table. Only the input sha
 
 | | |
 | --- | --- |
-| **Public releases** | Formnaro 0.172.1-r2 for Windows x64 · Linux Build 12 pre-release · Android via Google Play or GitHub APK 0.12.4 (see update note above) |
+| **Public releases** | Formnaro 0.172.1-r2 for Windows x64 · Linux x64 0.172.0-r14 pre-release · Android via Google Play or GitHub APK 0.12.4 (see update note above) |
 | **Installation** | None. Portable ZIP for Windows or portable `.tar.gz` for Linux. |
 | **Internet** | Modelling works offline. Cloud AI and Windows voice typing require internet access. |
 | **Price** | Free and open source (MIT), no account |
@@ -189,7 +189,16 @@ An open gearbox concept, for example for a slow rotary table. Only the input sha
 2. Keep all subfolders together and open **Formnaro starten**.
 3. Pick an example on the welcome screen, or use **Open** to load a project. An autosave can be restored from the welcome screen.
 
-**Debian 13:** Follow the [quick-start guide (German)](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r12/Formnaro-Linux-Build-12-Start-Debian-13.md) to verify the checksum, extract the archive and run `Formnaro starten.sh`.
+**Linux x64** · Open a terminal in the download directory. Compare the output of the first command with the [SHA-256 checksum on GitHub](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.172.0-r14). Extract and run Formnaro only if the values match.
+
+```sh
+sha256sum Formnaro-v0.172.0-r14-Linux-x64.tar.gz
+```
+
+```sh
+tar -xzf Formnaro-v0.172.0-r14-Linux-x64.tar.gz
+cd Formnaro-v0.172.0-r14-Linux/Formnaro-linux-x64 && ./Formnaro
+```
 
 The [user guide](docs/USER-GUIDE.md) covers project files, workspace modes and portable updates. Voice input options are described in the [speech guide](docs/SPRACHEINGABE.md).
 
