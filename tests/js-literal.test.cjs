@@ -19,3 +19,22 @@ test('jsLiteral escapes HTML/script-breaking and line-separator characters while
   }
   assert.equal(jsLiteral(undefined), 'undefined');
 });
+
+test('maintenance renderer scripts encode the saved model, example ID and navigation URL', () => {
+  const { verifyMaintenance } = require('../backend/maintenance-verification.cjs');
+  // Guard the call sites too. Testing the encoder alone cannot catch a bypass.
+  const source = verifyMaintenance.toString();
+  assert.match(source, /serialize\(\)===\s*['"]\s*\+\s*jsLiteral\(beforeFailedSave\)/);
+  assert.match(source, /example:\s*\$\{jsLiteral\(id\)\}/);
+  assert.match(source, /location\.assign\(\$\{jsLiteral\(target\.href\)\}/);
+
+  for (const value of [
+    JSON.stringify({ name: 'Platte <A/B> "links"\u2028oben' }),
+    'atlas/5\u2029"R6"',
+    'file:///Formnaro/blocked-audit-navigation.html?part=A%20B',
+  ]) {
+    const literal = jsLiteral(value);
+    assert.doesNotMatch(literal, /[<>/\u2028\u2029]/);
+    assert.equal(JSON.parse(literal), value);
+  }
+});
