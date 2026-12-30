@@ -18,7 +18,7 @@ faces=[Part.Face(Part.makePolygon([p[i] for i in ids]+[p[ids[0]]])) for ids in i
 result=sew_solid(faces)
 measurements={'inside':inside(result,[(6,5,4),(20,5,4),(0,0,0)]),'api':api('Part','BSplineSurface')}
 `)});
- assert.equal(r.report.solids,1);assert.equal(r.report.volume,960);assert.equal(r.stepReadback.check,'passed');assert.match(r.isolation,/^(?:windows-appcontainer|linux-(?:bwrap|subprocess))$/);assert.deepEqual(r.measurements.inside,[true,false,true]);assert(r.measurements.api.members.some(m=>m.name==='BSplineSurface'));assert(r.documentBase64.startsWith('UEs'));
+ assert.equal(r.report.solids,1);assert.equal(r.report.volume,960);assert.equal(r.stepReadback.check,'passed');assert.equal(r.isolation,process.platform==='linux'?require('../backend/freecad-linux.cjs').isolation():'windows-appcontainer');assert.deepEqual(r.measurements.inside,[true,false,true]);assert(r.measurements.api.members.some(m=>m.name==='BSplineSurface'));assert(r.documentBase64.startsWith('UEs'));
 });
 test('Real dependency objects remain parametrically editable after FCStd reopen',async()=>{
  const r=await freecad.run({script:script(`base=doc.addObject('Part::Box','Base');base.Length=30;base.Width=20;base.Height=6

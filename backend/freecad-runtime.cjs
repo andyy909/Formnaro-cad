@@ -7,7 +7,7 @@ function readManifest(root){const bytes=fs.readFileSync(path.join(root,'manifest
 function isPackaged(){return !!process.versions.electron&&!!require('electron').app?.isPackaged;}
 function runtimeRoot(){
  const override=process.env.FORMNARO_FREECAD_RUNTIME;
- if(override)return path.resolve(override);
+ if(process.platform==='linux'&&!isPackaged()&&override)return path.resolve(override);
  return isPackaged()?path.join(process.resourcesPath,'freecad'):path.resolve(__dirname,process.platform==='linux'?'../freecad-runtime/linux':'../freecad-runtime/runtime');
 }
 function external(){
