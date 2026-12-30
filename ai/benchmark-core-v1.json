@@ -1,6 +1,6 @@
 {
   "id": "formnaro-practice-core",
-  "version": "1.0.44",
+  "version": "1.0.45",
   "knownDevelopmentTasks": true,
   "limits": {
     "seconds": 360,
@@ -134,7 +134,7 @@
     },
     {
       "path": "backend/practice-runner.cjs",
-      "sha256": "80f5d56fe7f36f2622f07c2911aa3ef559c1eb9c3cf9de30bdc722d1287599b7"
+      "sha256": "65c9ec9868f77d2cf995e8de49a48aca929586a1eee0b945afb737313f0c99e3"
     },
     {
       "path": "src/cad-agent-ui-policy.js",
@@ -177,5 +177,5 @@
       "sha256": "6f5021d8c0879156ca11022879c222248496a0b681322b8fb86199563833f038"
     }
   ],
-  "revisionReason": "Reuse verified bounds of translated parts during assembly rebuilds. Tasks and native predicates unchanged."
+  "revisionReason": "Linux GUI environment for isolated practice windows"
 }
