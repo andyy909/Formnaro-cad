@@ -64,37 +64,94 @@
 (()=>{
  const launch=document.querySelector('.k31-start'),modal=document.getElementById('k31-window');
  if(!launch||!modal?.showModal)return;
- const stage=modal.querySelector('.k31-stage');
- const loading=stage.querySelector('[role=status]');
- const fit=()=>stage.querySelector('iframe')?.contentWindow?.postMessage({
-   type:'k31-size',width:stage.clientWidth,height:stage.clientHeight
- },'*');
+ const stage=modal.querySelector('.k31-stage'),loading=stage.querySelector('[role=status]');
+ const en=document.documentElement.lang==='en';
+ const message=document.createElement('span'),bar=document.createElement('progress'),retry=document.createElement('button');
+ const title=modal.getAttribute('aria-label');
+ const steps=en?['Starting 3D viewer','Loading robot geometry','Building the inspection line','Preparing workpieces','Rendering the first frame']:
+  ['3D-Ansicht starten','Roboter aufbauen','Prüflinie aufbauen','Werkstücke vorbereiten','Erstes Bild berechnen'];
+ loading.style.cssText='position:absolute;inset:0;z-index:1;text-align:center;padding:25dvh 18px 0;background:#0b1c29';
+ bar.style.cssText='display:block;width:min(65vw,320px);margin:14px auto;accent-color:#58d4c2';
+ retry.type='button';retry.className='primary';retry.textContent=en?'Try again':'Erneut versuchen';
+ retry.style.cssText='margin-top:16px';
+ loading.replaceChildren(message,bar,retry);
+ let frame,controller,timer;
+ const fit=()=>frame?.contentWindow?.postMessage({type:'k31-size',width:stage.clientWidth,height:stage.clientHeight},'*');
  const observer=new ResizeObserver(fit);
- const release=()=>{
-   observer.disconnect();
-   stage.querySelector('iframe')?.remove();
-   loading.hidden=false;
- };
- launch.addEventListener('click',e=>{
-   if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||e.button!==0)return;
-   e.preventDefault();
-   release();
-   const frame=document.createElement('iframe');
-   frame.title=modal.getAttribute('aria-label');
-   frame.sandbox='allow-scripts allow-downloads';
-   frame.addEventListener('load',()=>{
-     if(!frame.isConnected)return;
-     fit();
-     observer.observe(stage);
-     loading.hidden=true;
-     frame.style.visibility='visible';
-   },{once:true});
-   frame.style.visibility='hidden';
-   frame.src=launch.href;
-   modal.showModal();
-   stage.append(frame);
+ function release(){
+  clearTimeout(timer);observer.disconnect();controller?.abort();controller=null;
+  frame?.remove();frame=null;
+ }
+ function failed(webgl=false){
+  release();
+  loading.hidden=false;
+  message.textContent=webgl?
+   (en?'The 3D view could not start. Check WebGL 2 or open the demo in a new tab.':'Die 3D-Ansicht startet nicht. Prüfe WebGL 2 oder öffne die Demo in einem neuen Tab.'):
+   (en?'Loading stopped. Check your connection or open the demo in a new tab.':'Der Ladevorgang wurde unterbrochen. Prüfe die Verbindung oder öffne die Demo in einem neuen Tab.');
+  bar.style.display='none';retry.style.display='inline-flex';
+ }
+ function watch(){
+  clearTimeout(timer);
+  timer=setTimeout(()=>failed(),45000);
+ }
+ window.addEventListener('message',e=>{
+  if(!frame||e.source!==frame.contentWindow||!modal.open)return;
+  const {type,step}=e.data||{};
+  if(type==='k31-failed')return failed(true);
+  if(type==='k31-step'&&Number.isInteger(step)&&steps[step]){
+   watch();fit();message.textContent=steps[step]+' …';bar.value=75+step*5;
+  }
+  if(type==='k31-ready'){
+   clearTimeout(timer);loading.hidden=true;frame.inert=false;fit();
+  }
  });
- modal.querySelector('button').onclick=()=>modal.close();
+ async function start(){
+  release();
+  loading.hidden=false;bar.style.display='block';retry.style.display='none';
+  message.textContent=en?'Loading 3D data…':'3D-Daten laden …';
+  bar.max=100;bar.removeAttribute('value');
+  controller=new AbortController();
+  const {signal}=controller;
+  watch();
+  try{
+   let page;
+   if(location.protocol!=='file:'){
+    const request=new URL(launch.href);
+    request.searchParams.set('v',launch.dataset.bytes||'k31-2');
+    const response=await fetch(request,{signal,mode:'same-origin'});
+    if(!response.ok||!response.headers.get('content-type')?.includes('text/html'))throw Error('K31 response');
+    const total=Number(launch.dataset.bytes)||0,reader=response.body.getReader(),chunks=[];
+    let loaded=0,last=0;
+    for(;;){
+     const {value,done}=await reader.read();
+     if(done)break;
+     chunks.push(value);loaded+=value.length;
+     if(performance.now()-last>100){
+      watch();last=performance.now();
+      if(total)bar.value=Math.min(74,75*loaded/total);
+      const mb=(loaded/1e6).toFixed(1);
+      message.textContent=(en?'Loading 3D data · ':'3D-Daten laden · ')+(en?mb:mb.replace('.',','))+' MB';
+     }
+    }
+    if(signal.aborted)return;
+    if(!loaded)throw Error('K31 empty');
+    page=await new Blob(chunks).text();
+    if(!page.includes('k31-ready'))throw Error('K31 version');
+   }
+   if(signal.aborted)return;
+   message.textContent=steps[0]+' …';bar.value=75;watch();
+   frame=document.createElement('iframe');frame.title=title;
+   frame.sandbox='allow-scripts allow-downloads';frame.inert=true;
+   frame.addEventListener('load',fit);if(page)frame.srcdoc=page;else frame.src=launch.href;
+   stage.append(frame);observer.observe(stage);
+  }catch(err){if(!signal.aborted)failed()}
+ }
+ launch.addEventListener('click',e=>{
+  if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||e.button!==0)return;
+  e.preventDefault();modal.showModal();start();
+ });
+ retry.onclick=start;
+ modal.querySelector('.k31-head button').onclick=()=>modal.close();
  modal.addEventListener('close',release);
  window.addEventListener('pagehide',()=>{if(modal.open)modal.close();release()});
 })();
