@@ -1,4 +1,4 @@
-import { compileProgram, newProgram, programAxes, toolSolver } from './cad-motion-program.js';
+import { compileProgram, jogProgramAxis, newProgram, programAxes, toolSolver } from './cad-motion-program.js';
 import { compileCadJointMotion } from './cad-joints-data.js';
 import { compileMotionTracks } from './cad-motion-tracks.js';
 import { inspectTable, tableProbe, tableText, tableHit } from './cad-motion-table.js';
@@ -245,6 +245,7 @@ export function mountTeach({ host, panel, controller, view, ready, toast, t, act
     }
     if (restore) {
       frame = 0;
+      solver?.reset();
       q = axes.map((j) => j.value);
       slider.value = 0;
       clock.textContent = '0,0 s';
@@ -359,7 +360,9 @@ export function mountTeach({ host, panel, controller, view, ready, toast, t, act
   header.append(el('strong', '', 'Robotersteuerung'), btn('×', close, '', 'Schließen'));
   function draw() {
     const values = q.map((value, i) => ({ value, jointId: axes[i].id }));
-    const pose = solver.preview(values);
+    showPose(solver.preview(values));
+  }
+  function showPose(pose) {
     view.setJointPreview(pose.placements);
     showTable(pose.placements);
     preview = true;
@@ -368,15 +371,9 @@ export function mountTeach({ host, panel, controller, view, ready, toast, t, act
     check();
     stop(false);
     message('');
-    const prev = q;
-    q = [...q];
-    q[i] = value;
-    try {
-      draw();
-    } catch (e) {
-      q = prev;
-      throw e;
-    }
+    const pose = jogProgramAxis(solver, axes, i, value);
+    q = pose.q;
+    showPose(pose);
   }
   function axisTab() {
     if (error) return;
@@ -395,9 +392,11 @@ export function mountTeach({ host, panel, controller, view, ready, toast, t, act
       num.min = min;
       num.max = max;
       function change(v) {
-        jog(i, remote(Math.max(min, Math.min(max, v))));
-        bar.value = display(q[i]);
-        num.value = round(display(q[i]));
+        try {
+          jog(i, remote(Math.max(min, Math.min(max, v))));
+        } finally {
+          syncAxisInputs();
+        }
       }
       wire(bar, 'input', () => change(+bar.value));
       bar.dataset.axis = j.id;
@@ -868,13 +867,15 @@ export function mountTeach({ host, panel, controller, view, ready, toast, t, act
           b.parentElement.scrollTop = Math.max(0, b.offsetTop - b.parentElement.clientHeight / 2);
         }
       }
-    } else if (tab === 0)
-      body.querySelectorAll('input[type=range]').forEach((bar, i) => {
-        const g = draft.gripper?.id === axes[i].id ? draft.gripper : null;
-        const v = g ? g.zero + q[i] * g.scale : q[i];
-        bar.value = v;
-        bar.parentElement.querySelector('input[type=number]').value = round(v);
-      });
+    } else if (tab === 0) syncAxisInputs();
+  }
+  function syncAxisInputs() {
+    body.querySelectorAll('input[type=range]').forEach((bar, i) => {
+      const g = draft.gripper?.id === axes[i].id ? draft.gripper : null;
+      const v = g ? g.zero + q[i] * g.scale : q[i];
+      bar.value = v;
+      bar.parentElement.querySelector('input[type=number]').value = round(v);
+    });
   }
   function tick(now) {
     if (!playing) return;

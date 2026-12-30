@@ -29,6 +29,12 @@ export function programAxes(p, a) {
     return j;
   });
 }
+// The staged solver retains independent axes and computes coupled followers.
+export function jogProgramAxis(solver, axes, index, value) {
+  const pose = solver.preview([{ jointId: axes[index].id, value }]);
+  const resolved = new Map(pose.values.map((j) => [j.jointId, j.value]));
+  return { placements: pose.placements, q: axes.map((j) => resolved.get(j.id)) };
+}
 export function editPrograms(p, request) {
   const list = [...(p.motionPrograms ?? [])];
   if (request.action === 'remove') {

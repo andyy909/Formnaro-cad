@@ -40,7 +40,8 @@ test('R6 · räumlicher Planer, echte Zahnradgruppen, Schlitten und native Stell
   assert.ok(programSeconds>report.seconds);
   assert.ok(report.points.length>1);
   assert.equal(report.scope.cablesExcluded,true);
-  assert.equal(report.scope.movingBodies,282);
+  // The two fixed cable outlets travel with the upper arm and A5 support.
+  assert.equal(report.scope.movingBodies,284);
   assert.equal(draft.steps.length,report.points.length);
   assert.deepEqual(report.points.at(-1),opt.goal);
   assert.equal((await planJointPath(p,{...opt,points:report.points})).status,'clear');

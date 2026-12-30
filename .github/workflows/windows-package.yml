@@ -49,6 +49,9 @@ on:
       - 'scripts/current-release.mjs'
       - 'scripts/package-freecad-python.mjs'
       - 'scripts/portable-runtime-policy.mjs'
+      - 'scripts/verify-imagemath.py'
+      - 'python-runtime/security-pillow/**'
+      - 'python-runtime/packages/pillow-*.whl'
       - '.github/workflows/windows-package.yml'
 
 permissions:

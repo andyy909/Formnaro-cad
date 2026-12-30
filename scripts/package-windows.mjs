@@ -39,6 +39,7 @@ console.log('Checking and preparing FreeCAD');
 await cadRuntime.verifyRuntime(cad);
 run(path.join(cad,'bin/python.exe'), ['-B','scripts/audit-freecad-imports.py','--root',root,'--output',path.join(proof,'imports.json')]);
 copyPortableCAD(cad, portable);
+run(path.join(portable, 'bin/python.exe'), ['-I', '-B', 'scripts/verify-imagemath.py']);
 writeCADSourceAsset(cad, out);
 console.log('Assembling the Electron application');
 copyPortableApp(root,stage);

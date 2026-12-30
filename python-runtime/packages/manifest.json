@@ -115,9 +115,9 @@
       "name": "pillow",
       "version": "13.0.0",
       "file": "pillow-13.0.0-cp314-cp314-pyemscripten_2026_0_wasm32.whl",
-      "sha256": "c045e1d6d8732aad11eeaf8307b8195a5a63eef542bed93c2ef0c72de30df2c2",
-      "bytes": 1057265,
-      "url": "formnaro-build:pillow-13.0.0-pyodide314.0.7",
+      "sha256": "7cda6182fae2476cf5d67e10a5a23c546fc0fc4e9e281c1b921127bbaeb00a58",
+      "bytes": 1057879,
+      "url": "formnaro-build:pillow-13.0.0-pyodide314.0.7-f1d7ae1",
       "depends": [],
       "provenance": "../security-pillow/source-lock.json"
     },

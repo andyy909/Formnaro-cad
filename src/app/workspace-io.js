@@ -214,7 +214,7 @@ export function createWorkspaceIO({
       runtime.view.fit();
       return;
     }
-    await setQuality(state.quality);
+    await setQuality(state.quality, { fromWorkspace: true });
     setPreferences({ ...runtime.preferences, snap: state.snap });
     await runtime.layoutUI.restore(state.layout);
     setMode(state.mode);

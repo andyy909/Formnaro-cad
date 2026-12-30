@@ -1,6 +1,6 @@
 {
   "id": "formnaro-practice-core",
-  "version": "1.0.46",
+  "version": "1.0.47",
   "knownDevelopmentTasks": true,
   "limits": {
     "seconds": 360,
@@ -142,7 +142,7 @@
     },
     {
       "path": "backend/desktop-ai.cjs",
-      "sha256": "67d372cd8c56422af7770fb34c601fd62b87cf908a6fcdd1667dd4ab154fa9f4"
+      "sha256": "dbaebb2ab774f62f647bc721f55790a28b6b9114e41a7c11a9d3b6c4ba774287"
     },
     {
       "path": "backend/ai-lab-storage.cjs",
@@ -177,5 +177,5 @@
       "sha256": "6f5021d8c0879156ca11022879c222248496a0b681322b8fb86199563833f038"
     }
   ],
-  "revisionReason": "STL export uses multi-solid fallback for large assemblies"
+  "revisionReason": "Combine Linux runtime and multi-solid STL export with cancellable desktop motion checks."
 }

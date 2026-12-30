@@ -34,22 +34,53 @@ export function cadExclusion(file){
  if(/^lib\/qt6\/(?:cmake_automoc_parser|lprodump|lrelease-pro|lupdate-pro|moc|qlalr|qmlaotstats|qmljsrootgen|qmltyperegistrar|qtattributionsscanner|qvkgen|syncqt|tracegen|tracepointgen)\.exe$/.test(n))return 'qt-development-tool';
  return null;
 }
-export function sourceAssetNotice(manifest){return `Formnaro integrated CAD runtime: FreeCAD ${manifest.version}, Windows x64 / Python ${manifest.python}.\nRuntime file contents are unchanged; developer tools, build metadata and debug symbols are omitted.\nFreeCAD is a separate executable and retains its upstream licenses.\nLicenses: doc/LICENSE.html, doc/ThirdPartyLibraries.html, share/doc and Python package notices.\nCorresponding FreeCAD source and Formnaro launcher source are supplied separately in Formnaro-FreeCAD-Quellen-${manifest.version}.zip alongside this portable package.\nUpstream source archive: ${manifest.source.url}\nSource SHA256: ${manifest.source.sha256}\nDependency package/build versions: packages.txt; recipes: https://github.com/conda-forge/feedstocks\nBundle build: https://github.com/FreeCAD/FreeCAD-Bundle\nNo FreeCAD or Python installation is required on the user's computer.\n`;}
+export function sourceAssetNotice(manifest){return `Formnaro integrated CAD runtime: FreeCAD ${manifest.version}, Windows x64 / Python ${manifest.python}.\nDeveloper tools, build metadata and debug symbols are omitted.\nFormnaro replaces Pillow 12.0.0 _imagingmath and updates RECORD for CVE-2026-137940.\nPatch: https://github.com/python-pillow/Pillow/commit/f1d7ae17507a9131ee5f7599dd045a6ef4d40e08\nBuild instructions: python-runtime/security-pillow/README.md in the Formnaro source package.\nFreeCAD is a separate executable and retains its upstream licenses.\nLicenses: doc/LICENSE.html, doc/ThirdPartyLibraries.html, share/doc and Python package notices.\nCorresponding FreeCAD source and Formnaro launcher source are supplied separately in Formnaro-FreeCAD-Quellen-${manifest.version}.zip alongside this portable package.\nUpstream source archive: ${manifest.source.url}\nSource SHA256: ${manifest.source.sha256}\nDependency package/build versions: packages.txt; recipes: https://github.com/conda-forge/feedstocks\nBundle build: https://github.com/FreeCAD/FreeCAD-Bundle\nNo FreeCAD or Python installation is required on the user's computer.\n`;}
+// Apply the backport only to the portable output, after verifying the upstream inputs.
+const site = 'bin/Lib/site-packages/';
+const extension = '_imagingmath.cp311-win_amd64.pyd';
+const imageMath = site + 'PIL/' + extension;
+const record = site + 'pillow-12.0.0.dist-info/RECORD';
+const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
+
+function pillowReplacements() {
+ const binary = fs.readFileSync(new URL('../python-runtime/security-pillow/' + extension, import.meta.url));
+ const digest = sha256(binary);
+ if (digest !== '5f92bf413b9b8b01c698cb7dcb36ed7206e931314630e9407f4613be069ca845')
+  throw Error('Unexpected Pillow security build');
+ const row = 'PIL/' + extension + ',sha256=';
+ return new Map([
+  [imageMath, {input:'86ca9921887add1b42fb2d13f1dacf88ac8f63267f2086f79181e358b0697156', apply:()=>binary}],
+  [record, {
+   input:'eaf9158329b720c3c5d11ee3f5d241d5692b42264e2b3260f7a1a276534916f6',
+   apply:bytes=>Buffer.from(bytes.toString().replace(
+    row + 'hsqZIYh63RtC-y0T8drPiKyPYyZ_IIb3kYHjWLBpcVY,25088',
+    row + Buffer.from(digest,'hex').toString('base64url') + ',' + binary.length)),
+  }],
+ ]);
+}
+
 export function copyPortableCAD(from,to){
  if(fs.existsSync(to))throw Error('CAD output must be a new directory.');
  const original=JSON.parse(fs.readFileSync(path.join(from,'manifest.json'))),removed=[],files=[];
- const hash=b=>createHash('sha256').update(b).digest('hex');
+ const replacements=pillowReplacements();
  for(const row of original.files){
   if(typeof row.file!=='string'||row.file.split('/').some(part=>!part||part==='.'||part==='..'||/[\\:\0]/.test(part)))throw Error('Unsafe CAD manifest path');
   const nativeRule=nativeExclusions.get(row.file.toLowerCase());if(nativeRule&&nativeRule.sha256!==row.sha256)throw Error('Native exclusion needs a new dependency audit: '+row.file);
   const pySource=row.file.replace(/\/__pycache__\/([^/]+)\.cpython-[^.]+(?:\.opt-\d+)?\.pyc$/, '/$1.py').replace(/\.pyc$/,'.py');
   const reason=row.file.endsWith('.pyc')&&pySource!==row.file&&fs.existsSync(path.join(from,pySource))?'python-bytecode-cache':cadExclusion(row.file);if(reason){removed.push({...row,reason});continue;}
   const input=path.join(from,row.file),output=path.join(to,row.file);fs.mkdirSync(path.dirname(output),{recursive:true});
-  const bytes=row.file==='SOURCE-NOTICE.txt'?Buffer.from(sourceAssetNotice(original)):fs.readFileSync(input);
-  if(row.file!=='SOURCE-NOTICE.txt'&&(bytes.length!==row.size||hash(bytes)!==row.sha256))throw Error('CAD input damaged: '+row.file);
-  fs.writeFileSync(output,bytes);files.push({file:row.file,size:bytes.length,sha256:hash(bytes)});
+  let bytes=row.file==='SOURCE-NOTICE.txt'?Buffer.from(sourceAssetNotice(original)):fs.readFileSync(input);
+  if(row.file!=='SOURCE-NOTICE.txt'&&(bytes.length!==row.size||sha256(bytes)!==row.sha256))throw Error('CAD input damaged: '+row.file);
+  const replacement=replacements.get(row.file);
+  if(replacement){
+   if(row.sha256!==replacement.input)throw Error('Review changed FreeCAD Pillow input: '+row.file);
+   bytes=replacement.apply(bytes);
+   replacements.delete(row.file);
+  }else if(/\/_imagingmath.*\.pyd$/i.test(row.file))throw Error('Unexpected extra ImageMath extension: '+row.file);
+  fs.writeFileSync(output,bytes);files.push({file:row.file,size:bytes.length,sha256:sha256(bytes)});
  }
- const manifest={...original,scope:'Portable runtime; developer tools, build metadata and debug symbols omitted. Corresponding source supplied separately.',files};
+ if(replacements.size)throw Error('Missing FreeCAD Pillow inputs: '+[...replacements.keys()].join(', '));
+ const manifest={...original,scope:'Portable runtime with Pillow ImageMath fix f1d7ae1; developer tools, build metadata and debug symbols omitted. Corresponding source supplied separately.',files};
  fs.writeFileSync(path.join(to,'manifest.json'),JSON.stringify(manifest,null,2));
  return {files:files.length,removedFiles:removed.length,savedBytes:removed.reduce((a,r)=>a+r.size,0),removed};
 }

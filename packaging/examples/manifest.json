@@ -30,14 +30,14 @@
       "id": "robot",
       "file": "atlas-r6.fnpack",
       "name": "ATLAS R6 PRO · Kamera C und Armleitungen",
-      "bytes": 26306321,
-      "sha256": "57bf5fa2e2b66f1525b0918529499f3bd114b4498051f7e2dc4909be7a1cfb53",
-      "nodes": 500,
-      "joints": 322,
+      "bytes": 26327921,
+      "sha256": "a60d8c320ab6d7f47e69467dae5beb54d130c68b25d62238388158f854745c87",
+      "nodes": 502,
+      "joints": 324,
       "drives": 2,
       "gears": 12,
       "followCables": 9,
-      "blocks": 340
+      "blocks": 342
     },
     {
       "id": "vise",
