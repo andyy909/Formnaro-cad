@@ -82,9 +82,12 @@ export function copyBenchmarkSources(source,stage){
 export function copyPortableApp(source,stage){
  const docs=new Set(['Formnaro-CAD-Handbuch-DE.txt']);
  for(const n of ['backend','ai','licenses','dist','electron.cjs','preload.cjs','package.json','LICENSE.txt','LIES-MICH.txt','THIRD-PARTY-LICENSES.txt'])fs.cpSync(path.join(source,n),path.join(stage,n),{recursive:true,filter:file=>{
+  const name=path.basename(file);
+  // Local Python imports must never leak bytecode caches into the archive.
+  if(name==='__pycache__'||/\.py[co]$/.test(name))return false;
   // The web build fetches bundled examples. Desktop reads the checked templates in Projekte/Beispiele.
   if(n==='dist'&&file.endsWith('.fnpack'))return false;
-  return n!=='backend'||!(/verification|fixture|^all-functions|^\./.test(path.basename(file))||file.endsWith('.cs'));
+  return n!=='backend'||!(/verification|fixture|^all-functions|^\./.test(name)||file.endsWith('.cs'));
  }});
  for(const n of docs){const input=path.join(source,'docs',n);if(fs.existsSync(input)){fs.mkdirSync(path.join(stage,'docs'),{recursive:true});fs.copyFileSync(input,path.join(stage,'docs',n));}}
  copyBenchmarkSources(source,stage);
