@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {createCadProject,serializeCadProject,parseCadProject} from '../src/cad-project.js';
 import {createCadJoint,applyCadJointRequest,compileCadJointMotion,remapCadJoints,mergeCadJoints} from '../src/cad-joints-data.js';
 import {cadTemplateSelection} from '../src/cad-persistence.js';
+import {newProgram,programAxes,jogProgramAxis,compileProgram} from '../src/cad-motion-program.js';
 const mat=x=>[1,0,0,0,0,1,0,0,0,0,1,0,x,0,0,1];
 function fixture(){
  const p=createCadProject({nodes:['base','a','b','c'].map((id,i)=>({id,name:id,kind:'mesh',meshRole:'solid',mesh:{verts:[0,0,0,1,0,0,0,1,0],triangles:[0,1,2]},transform:mat(i*30)}))});
@@ -11,6 +12,22 @@ function fixture(){
  applyCadJointRequest(p,{action:'gear-create',gear:{id:'bc',jointA:'jb',jointB:'jc',teethA:40,teethB:20}});return p;
 }
 const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-7);
+test('teaching a coupled gear resolves all bindings, keeps independent axes and plays the saved pose',()=>{
+ const p=fixture();
+ applyCadJointRequest(p,{action:'gear-remove',gearId:'bc'});
+ const program=newProgram(p),solver=compileCadJointMotion(p);
+ program.bindings.reverse();
+ const axes=programAxes(p,program);
+ jogProgramAxis(solver,axes,0,15);
+ const pose=jogProgramAxis(solver,axes,2,90);
+ assert.deepEqual(pose.q,[15,-45,90]);
+ program.positions.push({name:'Target',q:pose.q});
+ program.steps.push({kind:'PTP',target:'Target',speed:100,accel:200});
+ assert.deepEqual(compileProgram(p,program).frames.at(-1),pose.q);
+ assert.deepEqual(jogProgramAxis(solver,axes,1,30).q,[15,30,-60]);
+ solver.reset();
+ assert.deepEqual(jogProgramAxis(solver,axes,1,30).q,[0,30,-60]);
+});
 test('persisted gear train is driven bidirectionally without moving centres or original geometry',()=>{
  const p=fixture(),before=JSON.stringify(p),motion=compileCadJointMotion(p),r=motion.preview([{jointId:'ja',value:90}]);
  assert.deepEqual(r.values.map(j=>j.value),[90,-45,90]);for(const n of r.placements)near(n.transform[12],p.nodes.find(x=>x.id===n.rootId).transform[12]);
