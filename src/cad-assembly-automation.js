@@ -1,3 +1,4 @@
+import CAPACITY from '../backend/cad-capacity.json' with { type: 'json' };
 import { validateCadLoadSet } from './cad-assembly-display.js';
 export const CAD_ASSEMBLY_DISPLAY_SCHEMA = {
   type: 'object',
@@ -9,7 +10,7 @@ export const CAD_ASSEMBLY_DISPLAY_SCHEMA = {
     ids: {
       type: 'array',
       minItems: 1,
-      maxItems: 500,
+      maxItems: CAPACITY.roots,
       uniqueItems: true,
       items: { type: 'string', minLength: 1, maxLength: 200 },
     },

@@ -191,6 +191,33 @@ function expectedViews(sheet, sourceIds, withSection) {
   );
 }
 
+// Keep projections local. A read uses the same revision and counts as a model
+// step. Only the next reply receives the selected views, never the whole file.
+export async function generateDrawing(runtime, args, sheets) {
+  const scene = {
+    revision: args.scene.revision,
+    objects: args.scene.objects.filter(o => !o.target.path.length)
+      .map(({ id, name, worldBounds }) => ({ id, name, worldBounds })),
+    drawings: sheets.map(definition),
+  };
+  const views = runtime.curveAccess ? sheets.flatMap(sheet => sheet.views
+    .filter(view => view.projection?.curves?.length)
+    .map(view => ({ sheetId: sheet.id, viewId: view.id, curves: view.projection.curves }))) : [];
+  if (!views.length) return runtime.generate({ ...args, scene });
+  const available = views.map(({ sheetId, viewId, curves }, i) => ({ index: i + 1, sheetId, viewId, count: curves.length }));
+  const curveAccess = {
+    views: available,
+    request: 'Only if needed, return just {"question":"curves 1"} with one or two listed indices separated by spaces. The selected native curves follow once.',
+  };
+  const answer = await runtime.generate({ ...args, scene: { ...scene, curveAccess } });
+  if (answer.commands?.length || answer.analysis || !/^curves [1-9]\d*(?: [1-9]\d*)?$/.test(answer.question ?? '')) return answer;
+  const indices = [...new Set(answer.question.split(' ').slice(1).map(Number))];
+  if (indices.some(i => i > views.length)) return answer;
+  runtime.signal.throwIfAborted();
+  runtime.benchmark?.recordCurveRequest?.(indices.map(i => available[i - 1]));
+  return runtime.generate({ ...args, requestId: undefined, scene: { ...scene, projectionCurves: indices.map(i => views[i - 1]) } });
+}
+
 export async function runDrawingBenchmark(level, runtime) {
   const cad = runtime.createController();
   const { signal } = runtime;
@@ -238,17 +265,7 @@ export async function runDrawingBenchmark(level, runtime) {
       ...runtime,
       ...(runtime.generate
         ? {
-            generate: (args) =>
-              runtime.generate({
-                ...args,
-                scene: {
-                  revision: args.scene.revision,
-                  objects: args.scene.objects
-                    .filter((o) => !o.target.path.length)
-                    .map(({ id, name, worldBounds }) => ({ id, name, worldBounds })),
-                  drawings: (cad.snapshot().drawings?.sheets ?? []).map(definition),
-                },
-              }),
+            generate: (args) => generateDrawing(runtime, args, cad.snapshot().drawings?.sheets ?? []),
           }
         : {}),
     };

@@ -15,6 +15,8 @@ npm run setup:converter-runtime
 npm run package:windows
 ```
 
+Die [erweiterte Windows-Abnahme](WINDOWS-ABNAHME.md) lässt sich auch an einer installierten EXE ausführen.
+
 Der [Windows-Paketworkflow](../.github/workflows/windows-package.yml) führt diese
 Schritte auf GitHub bei Änderungen auf main, v-Tags, paketbezogenen Pull Requests
 und manuell aus. Er stellt das portable Windows-ZIP, die zugehörigen FreeCAD-Quellen

@@ -165,5 +165,11 @@ if(current)fs.writeFileSync(out+'/Starten.txt','Formnaro '+version+' – integri
 if(candidateOnly)fs.copyFileSync(runtime+'/NICHT-FREIGEGEBEN.txt',out+'/NICHT-FREIGEGEBEN.txt');
 console.log(JSON.stringify({ok:true,candidateOnly,releaseReady:false,runtime,results,protectedFiles:protectedFiles.length}));
 
+if(current){
+  await execute('windows-runtime',process.execPath,[path.join(root,'scripts/verify-windows-runtime.mjs'),'--prepared',proof],root);
+  const {verifyWindows}=await import('./verify-windows-extended.mjs');
+  verifyWindows({exe:path.join(runtime,'Formnaro.exe'),version,revision,proof,staged:true,
+    buildLabel:process.env.FORMNARO_RELEASE_LABEL});
+}
 // End-user archive creation happens only after the packaged acceptance above.
 if(current)await execute('portable-zip',path.join(runtime,'resources/freecad/bin/python.exe'),['-B',source+'/scripts/package-portable-zip.py','--runtime',runtime,'--version',version,'--revision',revision,'--output',out,'--report',proof+'/portable-zip.json'],source);

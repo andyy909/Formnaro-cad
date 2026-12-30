@@ -1,3 +1,4 @@
+import CAPACITY from '../backend/cad-capacity.json' with { type: 'json' };
 import { createFnpackResolver, encodeFnpackProject } from './cad-fnpack-data.js';
 import { geometryRefs } from './cad-geometry-ref.js';
 import { validateAITaskBasis } from './cad-ai-task-basis.js';
@@ -31,7 +32,7 @@ export function createFnpackFiles(desktop) {
       typeof value.sourceId !== 'string' ||
       !/^[a-zA-Z0-9-]{1,100}$/.test(value.sourceId) ||
       !Array.isArray(value.blocks) ||
-      value.blocks.length > 20000 ||
+      value.blocks.length > CAPACITY.blocks ||
       (sources.size >= 128 && !sources.has(value.sourceId))
     )
       throw Error('Zu viele oder ungültige geöffnete Geometriepakete.');

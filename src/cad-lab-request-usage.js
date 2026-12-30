@@ -7,7 +7,7 @@ function brief(value, limit, indent) {
 
 const jsonBytes = (value) => new TextEncoder().encode(JSON.stringify(value ?? null)).byteLength;
 
-export function measureLabRequests(runtime, row, { trackTiming = false, detailed = false, captureContextSize = false } = {}) {
+export function measureLabRequests(runtime, row, { trackTiming = false, detailed = false, captureContextSize = false, profileInput = false } = {}) {
   row.tokens = createTokenTotals();
   if (trackTiming) row.requestEvidence = [];
   return {
@@ -19,6 +19,12 @@ export function measureLabRequests(runtime, row, { trackTiming = false, detailed
         let rejectedBeforeSend = false;
         const evidence = trackTiming && row.requestEvidence.length < (detailed ? 12 : 8) ? {
           ...(args.context?.activeSkill ? { skill: { id: args.context.activeSkill.id, version: args.context.activeSkill.version } } : {}),
+          ...(profileInput ? { inputBytes: {
+            Szene: jsonBytes(args.scene), Werkzeuge: jsonBytes(args.context?.commandSchema),
+            Kontext: jsonBytes({ ...args.context, commandSchema: undefined }),
+            Auftrag: jsonBytes(args.prompt), Verlauf: jsonBytes(args.history),
+            Analyse: jsonBytes(args.analysisResults), Rückmeldung: jsonBytes(args.correction),
+          } } : {}),
           prompt: brief(args.prompt, 3000), correction: brief(args.correction, 1800),
           images: args.images?.length, sceneRevision: args.scene?.revision,
           ...(captureContextSize ? { contextBytes: jsonBytes(args.context), sceneBytes: jsonBytes(args.scene) } : {}),

@@ -1,7 +1,7 @@
 {
   "name": "formnaro",
   "productName": "Formnaro",
-  "version": "0.161.0",
+  "version": "0.172.1",
   "private": true,
   "author": "Andreas Klisch",
   "license": "MIT",
@@ -75,6 +75,10 @@
     "test:cad-localization": "npm run build:cad-app-proof && node --test tests/cad-app-localization-desktop.test.cjs",
     "test:cad-app": "npm run build:cad-app-proof && electron tests/cad-app-desktop.cjs && electron tests/cad-app-imports-desktop.cjs && electron tests/cad-app-gestures-desktop.cjs && electron tests/cad-app-tools-desktop.cjs && electron tests/cad-app-placement-desktop.cjs && electron tests/cad-app-editing-desktop.cjs",
     "test:cad-interface": "vite build --config tests/cad-interface-proof.config.mjs && electron tests/cad-interface-browser.cjs",
+    "test:release-windows": "node scripts/verify-windows-extended.mjs",
+    "test:storage-failures": "node scripts/verify-storage-failures.mjs",
+    "test:windows-runtime": "node scripts/verify-windows-runtime.mjs",
+    "test:release-extras": "node scripts/verify-release-extras.mjs",
     "test:cad-release": "node scripts/current-release.mjs test",
     "test:cad-move": "node --test tests/cad-move-performance.test.mjs",
     "test:cad-move-ui": "npm run build:cad-app-proof && electron tests/cad-app-move-desktop.cjs",
@@ -173,6 +177,7 @@
   "devDependencies": {
     "@electron/packager": "20.3.0",
     "@xmldom/xmldom": "0.9.12",
+    "acorn": "8.19.0",
     "electron": "44.10.0",
     "eslint": "10.15.0",
     "globals": "17.14.0",

@@ -1,3 +1,5 @@
+export const studioPlanVersion = version => Number.isInteger(version) && version >= 18 && version <= 28;
+
 export function frontierChartRow(report) {
   if (!report || typeof report !== 'object') return null;
   const { benchmark, connection, history, caseIds, campaign, task } = report;
@@ -12,6 +14,8 @@ export function frontierChartRow(report) {
     provider: connection.providerId ?? '', model: connection.model, effort: row.effort, level: row.level,
     task, attempts: caseIds.length, passed: row.passed, finished: row.finished, date: report.startedAt,
     minutes: report.minutes ?? null, budgetScope: report.simpleRun ? 'task' : 'effort',
+    ...(studioPlanVersion(report.simpleRun?.plan?.version) ? { studio: report.simpleRun.kind, planLabel: report.simpleRun.plan.label,
+      source: report.program?.sourceHash, priceLimit: report.simpleRun.priceLimitEUR } : {}),
     quickBenchmark: report.simpleRun?.kind === 'quick',
     compactBenchmark: report.simpleRun?.kind === 'compact',
     ...(report.simpleRun?.kind === 'detailed' ? { detailedBenchmark: true, contextVariant: report.results?.[0]?.context?.variant } : {}),
@@ -33,6 +37,7 @@ const conditionKey = (row) => JSON.stringify([
   row.domain, row.version, row.level, row.task, row.effort, row.attempts, row.minutes, row.budgetScope,
   row.stopAfterSuccess, row.quickBenchmark === true, row.compactBenchmark === true,
   ...(row.compactBenchmark || row.detailedBenchmark || row.fittingVariant ? [row.requestLimit, row.outputLimit, row.effortCount] : []),
+  ...(row.studio ? [row.planLabel, row.source, row.priceLimit, row.outputLimit] : []),
   ...(row.detailedBenchmark ? [row.contextVariant] : []),
   ...(row.fittingVariant ? [row.fittingVariant] : []),
   ...(row.modelCheckProfile ? [row.modelCheckProfile, row.requestLimit, row.outputLimit] : []),

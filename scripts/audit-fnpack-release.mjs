@@ -13,7 +13,7 @@ const PRIOR=path.resolve('F:/Formnaro-Ausgaben/CAD-Werkzeuge-v0.81.0');
 const PIN={exe:'2211ad3224d793b384e6eef57c7ce3aaf40991b517651c5c04dbe25e438243ab',asar:'adac03a54d007b8f5cc3802a5a7f15901da4fbce65f1650a57eaf0737e6f2a72'};
 const PREVIOUS=path.resolve('F:/Formnaro-Ausgaben/Baugruppenanzeige-v0.87.0');
 const PREVIOUS_PIN={exe:'6b2024344a0addf7d2076081a8f9423a171d23c3a360b7aeee8bb0e66cd530c7',asar:'9e59ede02b3781a53439ad6b06058f937e7eabb2c2d47cd08b83e0a884771efb'};
-const GATES={fnpack:21,'fnpack-recovery':4,'fnpack-close':3,'assembly-display':18,joints:21,'sketch-constraints':17,'linked-contours':48,'project-parameters':38,drawings:31,modeling:28,'working-speed':11,'sketch-upgrade':103,workbench:14,'easy-complete':98,'hole-groups':28,'rotation-ring':55,'move-dimensions':45,'number-display':14,'mesh-display':17,'mesh-import':20,'mesh-selection':59,'mesh-inspector':24};
+const GATES={fnpack:21,'fnpack-recovery':5,'fnpack-close':3,'assembly-display':18,joints:21,'sketch-constraints':17,'linked-contours':48,'project-parameters':38,drawings:31,modeling:28,'working-speed':11,'sketch-upgrade':103,workbench:14,'easy-complete':98,'hole-groups':28,'rotation-ring':55,'move-dimensions':45,'number-display':14,'mesh-display':17,'mesh-import':20,'mesh-selection':59,'mesh-inspector':24};
 const TASKS=['selection','move','rotate','zoom','save','reopen','preview','export.step','export.stl','cold.reopen','cold.export.step','cold.export.stl'];
 const LEGACY_HARNESS=['backend/working-speed-verification.cjs','backend/easy-performance-verification.cjs','backend/cad-mini-performance-verification.cjs','backend/working-speed-sketch-scenario.cjs','backend/cad-mini-performance-fixture.cjs'];
 const CHECKS=[],EVIDENCE=[];

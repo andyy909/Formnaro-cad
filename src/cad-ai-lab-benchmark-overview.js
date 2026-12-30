@@ -39,7 +39,7 @@ function headerBlock(overview) {
     <p class="lab-ov-eyebrow">Formnaro KI-Labor · ${taskCount} Aufgaben · ${runWord(runs.length)}</p>
     <h3 class="lab-ov-title">${esc(headline.text)}</h3>
     <p class="lab-ov-lead">${parts.join(' ')}</p>
-    <p class="lab-ov-note">Plan ${esc(planText(plan))} · ${esc(kindLabels[plan.kind] ?? plan.kind)}. Läufe anderer Plan-Versionen haben andere Budgets oder Aufgabentexte und sind nur getrennt auswählbar. Kosten sind die Obergrenze der API-Schätzung in US-Dollar.</p>
+    <p class="lab-ov-note">Plan ${esc(planText(plan))} · ${esc(plan.label ?? kindLabels[plan.kind] ?? plan.kind)}. Läufe anderer Plan-Versionen haben andere Budgets oder Aufgabentexte und sind nur getrennt auswählbar. Kosten sind die Obergrenze der API-Schätzung in US-Dollar.</p>
   </header>`;
 }
 
@@ -143,7 +143,27 @@ function scatterBlock(overview) {
   </section>`;
 }
 
+function motionTable(overview) {
+  const heads=overview.domains.map(d=>'<th>'+esc(d.label)+'</th>').join('');
+  const rows=overview.groups.map(group=>{
+    const tasks=group.runs.flatMap(r=>r.tasks);
+    const cells=overview.domains.map(d=>{
+      const tier=tasks.filter(t=>t.domain===d.id);
+      const sum=key=>tier.reduce((v,t)=>v+(t.metrics?.[key]??0),0);
+      const evaluated=sum('evaluated'), open=tier.reduce((v,t)=>v+(t.attempts??1),0)-evaluated;
+      if (!evaluated) return '<td>– · '+open+' offen</td>';
+      return '<td>'+sum('solved')+' / '+evaluated+(open ? ' · '+open+' offen' : '')+'</td>';
+    }).join('');
+    return '<tr><td>'+esc(groupName(group))+' · '+esc(effortLabel(group.effort))+'</td>'+cells+'</tr>';
+  }).join('');
+  return '<section class="lab-ov-card" data-motion-match><h4>Treffer je Schwierigkeitsstufe</h4>'+
+    '<p>Gelöste von auswertbaren Versuchen. Jeder Versuch zählt einzeln. Offene Versuche sind separat ausgewiesen.</p>'+
+    '<div class="lab-table-wrap"><table class="lab-table"><thead><tr><th>Modell</th>'+heads+
+    '</tr></thead><tbody>'+rows+'</tbody></table></div></section>';
+}
+
 function domainBlock(overview) {
+  if (['motionMatch','motionFinal','motionArm','motionCell'].includes(overview.plan.kind)) return motionTable(overview);
   const heads = overview.domains.map((domain) => `<span class="lab-ov-domain-head">${esc(domain.label)}</span>`).join('');
   const rows = overview.groups.map((group) => `<div class="lab-ov-name"><strong>${esc(groupName(group))}</strong><small>${esc(effortLabel(group.effort))} · ${esc(planText(overview.plan))}</small></div>` +
     group.domainShares.map((share) => Number.isFinite(share.share)
@@ -177,12 +197,31 @@ function landscapeBlock(overview) {
   </section>`;
 }
 
+function trialsBlock(overview) {
+  if (!overview.plan.label) return '';
+  const rows = overview.groups.map(group => {
+    const trials = group.runs.flatMap(run => run.trials ?? []);
+    const planned = group.runs.reduce((n,r) => n + r.plannedTrials, 0);
+    const sum = key => trials.reduce((n,t) => n + t[key], 0);
+    const first = trials.filter(t => ['passed', 'failed'].includes(t.first));
+    const rate = (n, total) => total ? n + '/' + total + ' · ' + de(100 * n / total) + ' %' : '–';
+    const evaluated = sum('evaluated');
+    const score = evaluated ? de(trials.reduce((n,t) => n + t.mean * t.evaluated, 0) / evaluated, 1) : '–';
+    return '<tr>' + [legendName(group, overview), rate(first.filter(t => t.first === 'passed').length, first.length),
+      rate(sum('solved'), evaluated), sum('corrected'), planned - evaluated, score].map(v => '<td>' + esc(v) + '</td>').join('') + '</tr>';
+  });
+  return '<section class="lab-ov-card"><h4>Verlässlichkeit je Modell</h4>' +
+    '<p>Quoten beziehen sich auf auswertbare Versuche. Eine Korrektur erfolgt innerhalb eines Versuchs. Offen umfasst auch übersprungene Aufgaben.</p>' +
+    '<div class="lab-table-wrap"><table class="lab-table"><thead><tr><th>Modell</th><th>Erstversuch</th><th>Alle Versuche</th>' +
+    '<th>Nach Korrektur gelöst</th><th>Offen</th><th>Ø Punkte</th></tr></thead><tbody>' + rows.join('') + '</tbody></table></div></section>';
+}
+
 export function renderBenchmarkOverview(container, overview) {
   if (!overview?.plan || !overview.groups.length) {
-    container.innerHTML = `<p class="lab-ov-empty" data-overview-empty>Noch keine abgeschlossenen Benchmark-Läufe. Starte oben einen Standardtest oder einen ausführlichen Vergleichslauf. Die Auswertung erscheint danach hier.</p>`;
+    container.innerHTML = `<p class="lab-ov-empty" data-overview-empty>Noch keine abgeschlossenen Benchmark-Läufe. Starte oben einen Schnelltest oder einen ausführlichen Vergleichslauf. Die Auswertung erscheint danach hier.</p>`;
     return;
   }
-  container.innerHTML = headerBlock(overview) + solvedBlock(overview) + costBlock(overview) +
+  container.innerHTML = headerBlock(overview) + solvedBlock(overview) + trialsBlock(overview) + costBlock(overview) +
     scatterBlock(overview) + domainBlock(overview) + landscapeBlock(overview);
 }
 
@@ -204,7 +243,7 @@ export function mountBenchmarkOverview({ host, desktop, before = null }) {
     const overview = benchmarkOverview(runs, select.value);
     const previous = select.value;
     select.replaceChildren(...overview.plans.map((plan) => new Option(
-      'Plan v' + (plan.version ?? '?') + ' · ' + (kindLabels[plan.kind] ?? plan.kind) + ' · ' + runWord(plan.runs), plan.key)));
+      'Plan v' + (plan.version ?? '?') + ' · ' + (plan.label ?? kindLabels[plan.kind] ?? plan.kind) + ' · ' + runWord(plan.runs), plan.key)));
     select.value = overview.plans.some((plan) => plan.key === previous) ? previous : overview.plan?.key ?? '';
     select.parentElement.hidden = overview.plans.length < 2;
     renderBenchmarkOverview(body, overview);

@@ -15,15 +15,18 @@ export function createCadAutomationSession({
       const task = {
         id,
         method,
+        abort: new AbortController(),
         cancelled: false,
         cancellable:
-          ['preview', 'analysis', 'motion', 'export'].includes(method) ||
+          ['execute', 'preview', 'analysis', 'motion', 'export'].includes(method) ||
+          (method === 'motion_program' && ['play', 'check'].includes(args?.action)) ||
           (method === 'screenshot' && !!args?.previewId),
       };
       active = task;
       try {
         onStart(method, id);
-        const result = await dispatch(method, args);
+        const result = await dispatch(method, args, task.abort.signal);
+        if (method === 'execute' && result?.applied) return result;
         if (!task.cancelled && method === 'preview' && result?.previewId) await completedPreview(result, id);
         if (task.cancelled) {
           if (method === 'preview' && result?.previewId) discard(result.previewId);
@@ -39,10 +42,11 @@ export function createCadAutomationSession({
     },
     previewRequestId: () => (active?.method === 'preview' ? active.id : null),
     currentRequestId: () => active?.id ?? null,
-    applyRequestId: () => (active?.method === 'apply' ? active.id : null),
+    applyRequestId: () => (active?.method === 'apply' || active?.method === 'execute' ? active.id : null),
     cancel(id) {
       if (!active || active.id !== id || !active.cancellable || active.cancelled) return false;
       active.cancelled = true;
+      active.abort.abort(aborted());
       cancel(active.method);
       return true;
     },

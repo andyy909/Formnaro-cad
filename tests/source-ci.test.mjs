@@ -131,3 +131,14 @@ test('a group cannot pass with missing, duplicate or unexpected files even at th
     message: 'test group:\nduplicate a\nunexpected d\nmissing b\nmissing c',
   });
 });
+
+test('Windows runtime cases are selected by the native job, never by source-only shards', () => {
+  const cases = manifest.filter(t => t.status === 'windows-runtime');
+  assert.ok(cases.length >= 30);
+  const discovered = cases.map(({file,kind}) => ({file,kind}));
+  assert.deepEqual(validateInventory(discovered,cases).active, []);
+  for (const platform of ['linux','win32']) {
+    assert.deepEqual(selectNodeTests(cases,{platform,includeFailing:true}).tests, []);
+  }
+  assert.throws(() => validateInventory(discovered,[{...cases[0],os:undefined},...cases.slice(1)]), /Invalid Windows/);
+});

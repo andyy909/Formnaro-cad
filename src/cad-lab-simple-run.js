@@ -1,3 +1,5 @@
+import { cellBudget } from './cad-lab-cell-budget.js';
+import { studioKind, studioPlan } from './cad-lab-studio.js';
 import { createTokenTotals, mergeTokenTotals } from '../ai/lab-token-totals.mjs';
 import { compactLadders, compactLimits, detailedLadders, detailedLimits } from './cad-lab-compact-plan.js';
 import { stlChallengeKind, stlChallengeLabel, stlChallengeLimits, stlChallengeLadders, stlChallengeModelChecks } from './cad-lab-stl-challenge-plan.js';
@@ -31,16 +33,17 @@ export function defaultQuickEffort(efforts) {
 
 export async function runSimpleBenchmark({
   modeler, model, selectedEfforts, kind = 'frontier', signal, desktop, makeRuntime, render, status, showSummary, showTask, showReference,
-  run = runFrontier, trial, priceLimitEUR = null, modelCheckProfile = 'lab',
+  run = runFrontier, trial, studioOptions, priceLimitEUR = null, modelCheckProfile = 'lab',
 }) {
   const supported = supportedSimpleEfforts(model, modeler.providerId);
   const quick = kind === 'quick';
   const compact = kind === 'compact';
   const stlChallenge = kind === stlChallengeKind;
   const fitting = kind === fittingKind;
-  const detailed = kind === 'detailed' || stlChallenge || fitting;
-  const limits = fitting ? fittingLimits : stlChallenge ? stlChallengeLimits : detailedLimits;
-  const detailedAreas = fitting ? fittingLadders : stlChallenge ? stlChallengeLadders : detailedLadders;
+  const studio = studioKind(kind) ? await studioPlan(kind, studioOptions) : null;
+  const detailed = !!studio || kind === 'detailed' || stlChallenge || fitting;
+  const limits = studio ? studio.limits : fitting ? fittingLimits : stlChallenge ? stlChallengeLimits : detailedLimits;
+  const detailedAreas = studio ? studio.ladders : fitting ? fittingLadders : stlChallenge ? stlChallengeLadders : detailedLadders;
   const checks = stlChallenge ? { modelCheckProfile, modelCheckConfig: stlChallengeModelChecks(modelCheckProfile) } : {};
   const budgeted = compact || detailed;
   const efforts = selectedEfforts === undefined
@@ -49,10 +52,10 @@ export async function runSimpleBenchmark({
   if (quick && efforts.length !== 1) throw Error('Wähle für den Kurztest genau eine Denkstufe.');
   if (detailed && efforts.length !== 1) throw Error('Wähle genau eine Denkstufe für den Vergleichslauf.');
   if (detailed && modeler.providerId === 'mistral-vibe')
-    throw Error('Der Vergleichslauf benötigt einen Zugang mit zählbaren Modellaufrufen. Für Mistral Vibe ist der Standardtest verfügbar.');
+    throw Error('Der Vergleichslauf benötigt einen Zugang mit zählbaren Modellaufrufen. Für Mistral Vibe ist der Schnelltest verfügbar.');
   if (!efforts.length) throw Error('Wähle mindestens eine Denkstufe.');
   if (modeler.providerId === 'mistral-vibe') await checkVibeBenchmarkEfforts(desktop, modeler, efforts, signal);
-  const exchangeRate = budgeted && priceLimitEUR !== null ? await desktop.getAIExchangeRate() : null;
+  const exchangeRate = budgeted && (priceLimitEUR !== null || kind==='motionCell') ? await desktop.getAIExchangeRate() : null;
   signal.throwIfAborted();
   const priceBudget = budgeted ? createLabPriceBudget(priceLimitEUR, exchangeRate, model.price, modeler.providerId) : null;
   const priceSettings = priceBudget ? { priceLimitEUR, priceBudgetBasis: priceBudget.basis } : {};
@@ -68,7 +71,7 @@ export async function runSimpleBenchmark({
     kind,
     status: 'running',
     ...priceSettings,
-    ...(priceBudget ? { exchangeRate } : {}),
+    ...(exchangeRate ? { exchangeRate } : {}),
     ...(compact ? { plan: { ...compactLimits, ...priceSettings, domains: Object.fromEntries(compactLadders) } } : {}),
     ...(detailed ? {
       plan: { ...limits, ...checks, ...priceSettings, domains: Object.fromEntries(detailedAreas) },
@@ -81,6 +84,7 @@ export async function runSimpleBenchmark({
       id, label: budgeted ? value.label : value, status: 'pending', results: {},
     })),
   };
+  const shared = kind==='motionCell' ? cellBudget({rate:exchangeRate,price:model.price,model:modeler.providerId+'/'+modeler.model,run:simpleRun.id,seed:limits.seed+'-'+limits.area,effort:efforts[0]}) : null;
   const start = performance.now();
   let lastReport;
   async function runArea(domain, efforts, areaSignal, compactPlan) {
@@ -109,7 +113,7 @@ export async function runSimpleBenchmark({
             failedStages: report.history.filter((stage) => detailed ? stage.outcome === 'failed' : stage.finished > 0 && stage.passed === 0).length,
             ...(detailed ? {
               openStages: compactPlan.tasks.length - report.history.filter((stage) => stage.outcome === 'passed' || stage.outcome === 'failed').length,
-              stages: report.history.map(({ id, level, task, taskId, outcome, cause, failureOwner, note }) => ({ id, level, task, taskId, outcome, cause, failureOwner, note })),
+              stages: report.history.map(({ id, level, task, taskId, outcome, cause, failureOwner, note, metrics }) => ({ id, level, task, taskId, outcome, cause, failureOwner, note, ...(metrics ? { metrics } : {}) })),
             } : {}),
             modelMs: report.history.reduce((sum, stage) => sum + stage.modelMs, 0),
             localMs: report.history.reduce((sum, stage) => sum + stage.localMs, 0),
@@ -146,8 +150,8 @@ export async function runSimpleBenchmark({
         const ladder = detailedAreas.get(domain.id);
         const exhausted = () => !!stopReason();
         await runArea(domain, [effort], combined, {
-          ...ladder, ...checks, ...(stlChallenge ? { independentAttempts: limits.attempts } : {}),
-          version: limits.version, detailed: true, exhausted, priceBudget, remainingProviderRequests,
+          ...ladder, ...checks, ...(studio ? { studio: kind } : {}), ...(stlChallenge || studio ? { independentAttempts: limits.attempts } : {}),
+          version: limits.version, detailed: true, exhausted, priceBudget,shared, remainingProviderRequests,
           stopTransport(message) { transportStop = message; },
           recordTransport(usage) {
             simpleRun.providerRequests += usage?.benchmarkModelRequests ?? 0;
@@ -156,13 +160,14 @@ export async function runSimpleBenchmark({
         });
         const result = domain.results[effort];
         if (!result) {
-          domain.status = domain.status === 'error' ? 'error' : 'open';
+          if (domain.status !== 'skipped') domain.status = domain.status === 'error' ? 'error' : 'open';
           domain.openEfforts = { [effort]: domain.reason || stopReason() || 'Aufgaben konnten nicht gestartet werden.' };
         }
+        const frontierReached = kind === 'adaptive' && result?.stages.at(-1)?.outcome === 'failed';
         domain.stages = ladder.tasks.map((task, index) => result?.stages[index] ?? {
           taskId: task.id, task: task.label, level: index + 1, outcome: 'open',
-          cause: 'not-started', ...(priceBudget?.reason ? { blockingCause: 'price-limit' } : {}),
-          note: domain.reason || (priceBudget?.reason ? 'Nicht bewertet · Preis. ' + priceBudget.reason : stopReason())
+          cause: frontierReached ? 'frontier' : 'not-started', ...(priceBudget?.reason ? { blockingCause: 'price-limit' } : {}),
+          note: frontierReached ? 'Leistungsgrenze erreicht.' : domain.reason || (priceBudget?.reason ? 'Nicht bewertet · Preis. ' + priceBudget.reason : stopReason())
             || 'Aufgabe konnte nicht gestartet werden.',
         });
       }
@@ -280,7 +285,7 @@ export async function runSimpleBenchmark({
   } else {
     showSummary(simpleRun);
   }
-  const label = fitting ? fittingLabel : stlChallenge ? stlChallengeLabel : detailed ? 'Ausführlicher Vergleichslauf' : quick ? 'Kurztest' : compact ? 'Kompakter Stufenbenchmark' : 'Leistungsgrenze';
+  const label = studio ? limits.label : fitting ? fittingLabel : stlChallenge ? stlChallengeLabel : detailed ? 'Ausführlicher Vergleichslauf' : quick ? 'Kurztest' : compact ? 'Schnelltest' : 'Leistungsgrenze';
   status(label + (signal.aborted ? ' abgebrochen.' : simpleRun.timedOut ? ' · Gesamtzeitbudget erreicht.' :
     incomplete ? ' · unvollständig.' : ' beendet.'));
   return simpleRun;

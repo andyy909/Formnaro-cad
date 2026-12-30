@@ -1,3 +1,4 @@
+import CAPACITY from '../backend/cad-capacity.json' with { type: 'json' };
 import { buildCadDependencyGraph, cadDependencyAffected, cadDependencyNodeId } from './cad-dependency-graph.js';
 import { cadSelectionContext } from './cad-interface-state.js';
 import { freeCADSourceDigest } from './cad-freecad-source.js';
@@ -49,7 +50,8 @@ export function planCadPatternConsumers(
   const copies = new Set(patterns.flatMap((pattern) => pattern.instances.map((item) => item.id))),
     byCopy = new Map(patterns.flatMap((pattern) => pattern.instances.map((item) => [item.id, pattern])));
   const sources = request.sources ?? [];
-  if (!Array.isArray(sources) || sources.length > 500) fail('Höchstens 500 kopierte Quellen ausdrücklich zuordnen.');
+  if (!Array.isArray(sources) || sources.length > CAPACITY.roots)
+    fail('Höchstens ' + CAPACITY.roots + ' kopierte Quellen ausdrücklich zuordnen.');
   const seen = new Set(),
     sourceBindings = sources.map((binding) => {
       fields(binding, ['target', 'sourcePath']);

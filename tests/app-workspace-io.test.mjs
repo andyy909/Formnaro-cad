@@ -7,7 +7,7 @@ import { createCadAssemblyDisplay } from '../src/cad-assembly-display.js';
 import { CAD_QUALITY_DEFAULTS } from '../src/cad-quality.js';
 import { defaultLayout } from '../src/layout-preferences.js';
 
-function fixture() {
+function fixture(taskFeedback) {
   const model = createCadProject();
   const camera = {
     projection: 'perspective',
@@ -48,6 +48,7 @@ function fixture() {
     },
   };
   const io = createWorkspaceIO({
+    taskFeedback,
     window: { offlinecadDesktop: desktop },
     runtime,
     controller,
@@ -142,7 +143,18 @@ test('cancel and a structured save error retain the file session and release aut
 });
 
 test('an opened package registers its catalog before reading and only switches the file session on success', async () => {
-  const { io, runtime, desktop, controller, calls, assemblyDisplay, model } = fixture();
+  const lifecycle = [];
+  const taskFeedback = {
+    begin(task, phase) {
+      assert.equal(task, 'open');
+      lifecycle.push(phase);
+      return {
+        stage: (next) => lifecycle.push(next),
+        finish: () => lifecycle.push('done-' + phase),
+      };
+    },
+  };
+  const { io, runtime, desktop, controller, calls, assemblyDisplay, model } = fixture(taskFeedback);
   const workspace = { ...io.workspace(), version: 5, tree: { expanded: [] }, loadSet: [] };
   const packed = encodeFnpackProject({ ...createCadProject(), workspace }).project;
   const file = { id: 'ready', path: '/ready.fnpack' };
@@ -153,6 +165,7 @@ test('an opened package registers its catalog before reading and only switches t
     return reply;
   };
   assert.equal(await io.openProject(file.id), undefined);
+  assert.deepEqual(lifecycle.splice(0), ['file', 'done-file']);
   assert.deepEqual(calls, []);
   reply = { opened: true, file, project: packed, fnpack: { sourceId: 'catalog' } };
   controller.readProject = async (value) => {
@@ -170,6 +183,7 @@ test('an opened package registers its catalog before reading and only switches t
     throw Error('Cannot open');
   };
   await assert.rejects(io.openProject(file.id), /Cannot open/);
+  assert.deepEqual(lifecycle.splice(0), ['file', 'read', 'geometry', 'done-read', 'done-file']);
   assert.equal(runtime.preferredProjectFormat, 'ocad');
   assert.equal(runtime.activeProjectFile, null);
   assert.equal(runtime.fileBusy, false);
@@ -180,6 +194,7 @@ test('an opened package registers its catalog before reading and only switches t
     assert.equal(Object.hasOwn(value, 'workspace'), false);
   };
   assert.equal(await io.openProject(file.id), true);
+  assert.deepEqual(lifecycle, ['file', 'read', 'geometry', 'render', 'layout', 'done-read', 'done-file']);
   assert.equal(runtime.preferredProjectFormat, 'fnpack');
   assert.deepEqual(runtime.activeProjectFile, { ...file, projectVersion: 17 });
   assert.equal(runtime.cleanRevision, 'current');

@@ -29,6 +29,7 @@ async function definitions(){
  add('apply','Apply a checked preview for the user task; the complete batch is undoable.',context.applySchema??{type:'object',properties:{previewId:{type:'string'},revision:{type:'string'}},required:['previewId','revision'],additionalProperties:false},false);
  add('export','Export confirmed model geometry; returns file bytes, writes no host files.',context.exportSchema);
  if(context.orcaSlicerSchema)add('orca','Prepare a local OrcaSlicer print for the confirmed CAD revision. status reads the selected profiles. slice optionally takes root IDs, layer height in mm, walls, infill percent and supports. Returns estimated time, filament, layers and project ID. The result opens from Formnaro > 3D-Druck. No printer connection.',context.orcaSlicerSchema,false);
+ if(context.motionProgramSchema)add('motion_program','List, check, play, save or remove embedded joint programs.',context.motionProgramSchema,false);
  if(context.motionSchema)add('motion','Evaluate joint frames or play temporarily with fps. No model change.',context.motionSchema,false);
  if(context.assemblyDisplaySchema)add('assembly','Read or adjust the assembly display load set only.',context.assemblyDisplaySchema,false);
  if(context.agentUI?.available&&context.agentUI.requestSchema)add('ui','Read registered Formnaro UI/layout, retrieve local help, show bounded menus/views or run an isolated practice plan. No OS input, URLs, paths or arbitrary selectors. Guide/practice waits locally for actual completion; no model polling needed.',context.agentUI.requestSchema,false);
@@ -52,7 +53,7 @@ async function handle(value){
    if(!result)throw Error('Werkzeugauskunft nicht verfügbar. Formnaro aktualisieren.');
    return {content:[{type:'text',text:JSON.stringify(result)}],isError:result.ok===false};
   }
-  const op=params.name?.replace(/^offlinecad_/,'');if(!['context','scene','project','screenshot','preview','analyze','discard','apply','export','motion','assembly','python','ui','save','status','cancel','preview_start','preview_result','command_info','orca'].includes(op))throw Error('Unknown CAD tool.');
+  const op=params.name?.replace(/^offlinecad_/,'');if(!['context','scene','project','screenshot','preview','analyze','discard','apply','export','motion','motion_program','assembly','python','ui','save','status','cancel','preview_start','preview_result','command_info','orca'].includes(op))throw Error('Unknown CAD tool.');
   let args=params.arguments??{};if(!args||typeof args!=='object'||Array.isArray(args))throw Error('Invalid tool arguments.');
   if(profile==='compact'&&['preview','preview_start','apply'].includes(op))args={responseDetail:'summary',...args};
   const read=op==='project'||op==='screenshot'&&!Object.keys(args).length;if(op==='project'&&Object.keys(args).length)throw Error('Read tool takes no arguments.');

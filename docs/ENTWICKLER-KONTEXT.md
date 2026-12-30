@@ -55,6 +55,12 @@ EXE und im Quellbetrieb am Repository-Stamm. `work/` enthält lokale Historie
 und Belege außerhalb von Git. Bestehende Nutzerdateien und Arbeitsdaten
 bei Prüfungen schützen.
 
+Für OCAD- und FNPACK-Autosicherungen belegt der Windows-Speicherprozess
+eine Named Pipe je physischem Zielpfad. Die Sperre umfasst Versionsprüfung,
+Vorgängersicherung und Dateiaustausch. Externe Änderungen erfordern weiterhin
+die Dateiprüfung. Die [Windows-Abnahme](WINDOWS-ABNAHME.md) prüft
+Schreibkonflikte und führt native Integrationstests getrennt vom Node-Lauf aus.
+
 Die lokale KI-Schnittstelle verwendet die in Formnaro angezeigte
 `ai-bridge.json`. Die Verbindung und der Python-Fallback stehen in
 [AGENTS.md](../AGENTS.md). Verbindungsdatei und Token bleiben vertraulich.

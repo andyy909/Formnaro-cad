@@ -20,3 +20,9 @@ parametric/** -text
 
 # Integrity pins include the original helper bytes.
 backend/windows-dictation.exe -text
+
+# Preserve the hashes of the patched wheels and portable Pillow module.
+python-runtime/packages/*.whl binary
+python-runtime/security-pillow/*.pyd binary
+python-runtime/security-pillow/**/*.patch text eol=lf
+python-runtime/security-pillow/build.sh text eol=lf

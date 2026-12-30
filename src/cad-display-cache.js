@@ -1,3 +1,4 @@
+import CAPACITY from '../backend/cad-capacity.json' with { type: 'json' };
 // Private, generation-local display transport. These buffers never establish
 // CAD geometry or enter project state, Undo, precision queries or exports.
 const snapshots = new WeakSet();
@@ -72,7 +73,7 @@ export function createCadDisplayEncoder() {
     return { meshToken: token, mesh: copy };
   };
 }
-export function createCadDisplayDecoder({ maxEntries = 128, maxBytes = 64 * 1024 * 1024 } = {}) {
+export function createCadDisplayDecoder({ maxEntries = CAPACITY.roots, maxBytes = 64 * 1024 * 1024 } = {}) {
   if (!Number.isSafeInteger(maxEntries) || maxEntries < 1 || !Number.isSafeInteger(maxBytes) || maxBytes < 1)
     throw Error('Ungültige CAD-Anzeigecachegrenze.');
   const cache = new Map();
@@ -127,4 +128,38 @@ export function createCadDisplayDecoder({ maxEntries = 128, maxBytes = 64 * 1024
     },
     state: () => ({ entries: cache.size, bytes, maxEntries, maxBytes, hits, misses }),
   };
+}
+
+// Share only verified, immutable local CAD buffers. Materials, transforms,
+// face colours and edit history are owned by the individual placement.
+export function createCadGeometryPool(build) {
+  const bySnapshot = new WeakMap(),
+    owners = new WeakMap();
+  let created = 0,
+    live = 0,
+    hits = 0;
+  function acquire(snapshot) {
+    if (!isCadDisplaySnapshot(snapshot)) throw Error('Geprüfte CAD-Anzeigedaten erforderlich.');
+    let geometry = bySnapshot.get(snapshot);
+    if (!geometry) {
+      geometry = build(snapshot, false);
+      bySnapshot.set(snapshot, geometry);
+      owners.set(geometry, { snapshot, refs: 0 });
+      created++;
+      live++;
+    } else hits++;
+    owners.get(geometry).refs++;
+    return geometry;
+  }
+  function release(geometry) {
+    const entry = owners.get(geometry);
+    if (entry) {
+      if (--entry.refs > 0) return;
+      bySnapshot.delete(entry.snapshot);
+      owners.delete(geometry);
+      live--;
+    }
+    geometry?.dispose();
+  }
+  return { acquire, release, owns: (g) => owners.has(g), state: () => ({ created, live, hits }) };
 }

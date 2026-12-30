@@ -31,8 +31,13 @@ async function verifyToolParity(win,{directory,files}={}){
  await proof('tools-mesh-corner-and-lift-handles-are-available',`p.select(p.mesh);check(a.getHandles().length>=4&&a.getHeightHandle()&&a.getLiftHandle(),'Mesh dimension/lift handles missing');p.intact();`);
  await js(`(async()=>{const a=window.__cadTest,p=window.__toolParity;p.select(p.mesh);p.cornerBefore=a.serialize();a.view.fit();a.view.setView('top');await a.view.renderReady();})()`);
  const corner=await js('window.__cadTest.projectPoint(window.__cadTest.getHandles().find(h=>h.kind==="corner"&&h.corner[0]===1&&h.corner[1]===1).point)');await mouse(corner);
- await proof('tools-real-mesh-corner-dialog-changes-size-with-one-undo',`
-  await p.wait(()=>document.getElementById('modal').open&&!!document.getElementById('corner-size-0'),'Mesh corner dialog');p.set('#corner-size-0','24');p.click('#corner-apply');await p.wait(()=>!document.getElementById('modal').open);p.near(p.info(p.mesh).worldBounds.size[0],24,'Mesh corner width');check(a.getModel().nodes.find(n=>n.id===p.mesh).stats===undefined,'Mesh acquired CAD stats');await p.undo(p.cornerBefore);
+ await proof('tools-real-mesh-corner-inline-changes-size-with-one-undo',`
+  const width='button.cad-scale-dimension[data-axis="0"]',field='input.cad-scale-input[data-axis="0"]';
+  await p.wait(()=>document.querySelector(width)?.checkVisibility(),'Mesh corner dimensions');p.click(width);
+  await p.wait(()=>document.querySelector(field)?.checkVisibility(),'Mesh width edit');p.set(field,'24');
+  document.querySelector(field).dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));
+  await p.wait(()=>!document.querySelector(field),'Mesh width commit');await a.settled();
+  p.near(p.info(p.mesh).worldBounds.size[0],24,'Mesh corner width');check(a.getModel().nodes.find(n=>n.id===p.mesh).stats===undefined,'Mesh acquired CAD stats');await p.undo(p.cornerBefore);
  `);
  await proof('tools-pending-preview-cancel-does-not-leak-a-late-result',`
   p.select(p.mesh);const before=a.serialize(),undo=a.undoDepth();await p.extra('array');p.click('#extra-preview');p.click('#extra-cancel');await a.settled();check(!a.meshExtras.state()&&!a.view.groups.preview.children.length,'Cancelled result leaked');check(a.serialize()===before&&a.undoDepth()===undo,'Pending cancellation committed');p.intact();

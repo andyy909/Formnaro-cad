@@ -109,6 +109,9 @@ function benchmarkUsageTotals(rows) {
   for (const key of ['inputTokens', 'outputTokens', 'cachedInputTokens', 'reasoningTokens'])
     totals[key] = rows.every(row => Number.isSafeInteger(row[key]))
       ? rows.reduce((sum, row) => sum + row[key], 0) : null;
+  for (const key of ['cacheWriteTokens', 'cacheWrite12hTokens'])
+    if (rows.every(row => Number.isSafeInteger(row[key]))) totals[key] = rows.reduce((sum, row) => sum + row[key], 0);
+    else delete totals[key];
   const prices = rows.map(row => row.estimatedCostUSD);
   totals.estimatedCostUSD = prices.every(Boolean) ? {
     ...prices.at(-1),

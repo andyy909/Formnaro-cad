@@ -9,7 +9,7 @@ import { createModelComparisonOverlay } from './model-deviation-rendering.js';
 import { thicknessColor } from './thickness-map.js';
 import { createMeshInspectionOverlay } from './cad-mesh-inspector-rendering.js';
 import { createCadSectionPreview } from './cad-section-preview.js';
-import { isCadDisplaySnapshot } from './cad-display-cache.js';
+import { createCadGeometryPool, isCadDisplaySnapshot } from './cad-display-cache.js';
 import './cad-mesh-display.css';
 import { projectObjectIsHole } from './project-objects.js';
 import { createCadRenderScheduler } from './cad-render-scheduler.js';
@@ -43,9 +43,11 @@ const matrix = (value) => new THREE.Matrix4().fromArray(value),
 const SCALE_HANDLE_WIDTH = 1.6;
 const CORNER_HIT_HALF_WIDTH = 6;
 const targetKey = (target) => target.rootId + '\u0000' + target.path.join('\u0000');
+const sharedGeometry = createCadGeometryPool(buildGeometry);
+const shareable = (record) => record.kind === 'cad' && !record.faceColors?.length && isCadDisplaySnapshot(record.mesh);
 function dispose(object) {
   object.traverse((child) => {
-    child.geometry?.dispose();
+    sharedGeometry.release(child.geometry);
     for (const material of Array.isArray(child.material) ? child.material : [child.material]) material?.dispose();
   });
   object.removeFromParent();
@@ -141,6 +143,54 @@ export function createCadRenderer({
   scene.add(pickHighlight);
   const assemblyBoxes = createCadAssemblyBoxes();
   scene.add(assemblyBoxes.group);
+  let motionTable;
+  function setMotionTable(level, hit = false, size = []) {
+    if (level === null) {
+      if (!motionTable) return;
+      bed.visible = motionTable.userData.restoreBed;
+      scene.remove(motionTable);
+      motionTable.traverse((o) => {
+        o.geometry?.dispose();
+        o.material?.dispose();
+      });
+      motionTable = undefined;
+    } else {
+      if (!motionTable) {
+        motionTable = new THREE.Group();
+        motionTable.userData.restoreBed = bed.visible;
+        bed.visible = false;
+        const plane = new THREE.Mesh(
+          new THREE.PlaneGeometry(1, 1),
+          new THREE.MeshBasicMaterial({
+            transparent: true,
+            opacity: 0.18,
+            side: THREE.DoubleSide,
+            depthWrite: false,
+            polygonOffset: true,
+            polygonOffsetFactor: 2,
+            polygonOffsetUnits: 2,
+          }),
+        );
+        const grid = new THREE.GridHelper(1, 24, 0xffffff, 0xffffff);
+        grid.rotation.x = Math.PI / 2;
+        grid.material.transparent = true;
+        grid.material.opacity = 0.35;
+        grid.material.depthWrite = false;
+        motionTable.add(plane, grid);
+        motionTable.traverse((o) => {
+          o.raycast = () => {};
+        });
+        scene.add(motionTable);
+      }
+      const span = Math.max(1200, ...size) * 1.8;
+      if (motionTable.position.z === level && motionTable.userData.hit === hit && motionTable.scale.x === span) return;
+      motionTable.scale.set(span, span, 1);
+      motionTable.position.z = level;
+      motionTable.userData.hit = hit;
+      for (const child of motionTable.children) child.material.color.set(hit ? 0xff513b : 0x36bbb4);
+    }
+    invalidate('view');
+  }
   const motionSurfaces = (id) => (records.get(id) ?? []).map((mesh) => mesh.userData.record);
   const cableView = createFollowCableView({
     motionSurfaces,
@@ -459,7 +509,7 @@ export function createCadRenderer({
   }
   function makeMesh(record, node, { temporary = false } = {}) {
     const reference = record.kind !== 'cad',
-      geometry = buildGeometry(record.mesh, reference),
+      geometry = shareable(record) ? sharedGeometry.acquire(record.mesh) : buildGeometry(record.mesh, reference),
       color = projectObjectIsHole(node)
         ? '#89929e'
         : temporary
@@ -522,6 +572,12 @@ export function createCadRenderer({
     mesh.userData.faceColorKey = key;
     let g = mesh.geometry;
     const m = mesh.material;
+    if (key && sharedGeometry.owns(g)) {
+      // Detach before writing per-face colour attributes.
+      const copy = buildGeometry(record.mesh, false);
+      sharedGeometry.release(g);
+      mesh.geometry = g = copy;
+    }
     if (key && record.kind !== 'cad' && g.index) {
       const next = g.toNonIndexed();
       next.userData = { ...g.userData };
@@ -529,7 +585,7 @@ export function createCadRenderer({
       mesh.geometry = g = next;
     }
     if (!key) {
-      g.deleteAttribute('color');
+      if (!sharedGeometry.owns(g)) g.deleteAttribute('color');
       m.vertexColors = false;
       m.needsUpdate = true;
       return;
@@ -613,6 +669,7 @@ export function createCadRenderer({
   function sameGeometry(mesh, record) {
     const data = record.mesh,
       g = mesh.geometry;
+    if (shareable(record) && (!sharedGeometry.owns(g) || mesh.userData.record.mesh !== data)) return false;
     if (record.kind !== 'cad' && mesh.userData.reference) return meshDisplayMatches(g, data);
     if (
       record.kind === 'cad' &&
@@ -634,6 +691,7 @@ export function createCadRenderer({
     const entries = [],
       nodes = new Map(project.nodes.map((n) => [n.id, n])),
       available = new Map([...records].map(([id, meshes]) => [id, [...meshes]]));
+    const counted = new WeakSet();
     let nextBytes = 0;
     try {
       for (const record of result.meshes ?? result) {
@@ -665,14 +723,16 @@ export function createCadRenderer({
             !Array.isArray(data.faceGroups))
         )
           throw Error('Ungültige CAD-Anzeigepuffer.');
-        nextBytes +=
-          record.kind !== 'cad'
-            ? data.triangles.length * 48
-            : (record.faceColors?.length ? positions.length * 4 : 0) +
-              positions.length * 4 +
-              (data.normals?.length ?? 0) * 4 +
-              data.triangles.length * 4 +
-              (data.faceGroups?.length ?? 0) * 4;
+        if (!shareable(record) || !counted.has(data))
+          nextBytes +=
+            record.kind !== 'cad'
+              ? data.triangles.length * 48
+              : (record.faceColors?.length ? positions.length * 4 : 0) +
+                positions.length * 4 +
+                (data.normals?.length ?? 0) * 4 +
+                data.triangles.length * 4 +
+                (data.faceGroups?.length ?? 0) * 4;
+        if (shareable(record)) counted.add(data);
         if (nextBytes > 128 * 1024 * 1024)
           throw Error('Die CAD-Darstellung überschreitet 128 MB. Anzeigequalität reduzieren.');
         const candidates = available.get(node.id) ?? [],
@@ -1995,6 +2055,7 @@ export function createCadRenderer({
     },
     previewFollowCables: (items) => cableView.preview(getProject(), items),
     motionSurfaces,
+    setMotionTable,
     followCableState: cableView.state,
     clearJointPreview: jointView.clear,
     jointPreviewState: jointView.state,

@@ -1,3 +1,4 @@
+import CAPACITY from '../backend/cad-capacity.json' with { type: 'json' };
 import { cadGeometryDigest, cadSourceGeometryDigest } from './cad-geometry-digest.js';
 import { CAD_DRAWING_POINT_ROLES, cadDrawingCurvePoint } from './cad-drawing-measure.js';
 import { partRowIdentity, validateExplosion } from './cad-part-properties.js';
@@ -117,7 +118,7 @@ export const CAD_DRAWING_LIMITS = Object.freeze({
   annotations: 1000,
   curves: 20000,
   points: 200000,
-  partsRows: 500,
+  partsRows: CAPACITY.roots,
   partsRetained: 2000,
 });
 export const cadDrawingId = (prefix) => prefix + '-' + globalThis.crypto.randomUUID();

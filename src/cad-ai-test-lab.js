@@ -354,6 +354,5 @@ export function mountAITestLab({host,desktop}){
  };
  el('preflight').onclick=async()=>{try{el('preflight').disabled=true;el('preflight-result').textContent='Lokale native Prüfung läuft …';const r=await api({action:'labPreflight'});el('preflight-result').textContent=JSON.stringify(r,null,2);status(r.passed?'Lokale Prüfer und Vorschau bestanden.':'Lokale Prüfung zeigt Abweichungen.');}catch(e){el('preflight-result').textContent=e.message;status(e.message);}finally{controls();}};
  open.onclick=async e=>{e?.stopPropagation();if(!root.open)root.showModal();try{render(await api({action:'state'}));if(desktop.developmentEvidence&&!developmentController){const report=await desktop.developmentEvidence({action:'recent'});if(report)showDevelopment(report);}await supplemental.refresh();if(!root.querySelector('[data-pane=benchmark]').hidden)void simpleBenchmark.load({refresh:true});}catch(error){status(error.message);}};el('close').onclick=()=>root.close();metrics();
- if(new URLSearchParams(location.search).has('diagnosticHost'))setTimeout(()=>open.onclick(),1800);
  return {open:()=>open.onclick(),dispose(){reference.dispose();supplemental.cancel();unsubscribe?.();usage.dispose();Object.values(rolePickers).forEach(p=>p.dispose());root.remove();open.remove();}};
 }

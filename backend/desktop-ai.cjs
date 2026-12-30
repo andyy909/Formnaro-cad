@@ -16,7 +16,17 @@ function installDesktopAI(win,{settingsFile=path.join(app.getPath('userData'),'a
  const mistral=require('./mistral-vibe.cjs').createMistralVibe({directory:path.join(app.getPath('userData'),'mistral-vibe'),connectionFile:path.join(app.getPath('userData'),'ai-bridge.json'),onEvent:sendAgentEvent,openExternal:url=>require('electron').shell.openExternal(url)});
  const syncResearch=()=>mistral.setWebResearch(profiles.active().config.authMode==='mistral-vibe'&&profiles.active().config.webResearchAllowed);syncResearch();
  const mcpAgent=require('./ai-mcp-agent.cjs').createMCPAgent({directory:path.join(app.getPath('userData'),'KI-Agent'),connectionFile:path.join(app.getPath('userData'),'ai-bridge.json'),onEvent:sendAgentEvent});
- const providerId=c=>['chatgpt','mistral-vibe'].includes(c.authMode)?c.authMode:new URL(c.baseUrl).origin;
+ const claude=require('./claude-code.cjs');
+ let claudeCode={connected:false,error:'',checked:false};
+ async function refreshClaude(signal){
+  claudeCode={...await claude.status(signal),checked:true};
+  return claudeCode;
+ }
+ async function currentSettings(){
+  if(profiles.active().config.authMode==='claude-code')await refreshClaude();
+  return publicSettings();
+ }
+ const providerId=c=>['chatgpt','mistral-vibe','claude-code'].includes(c.authMode)?c.authMode:new URL(c.baseUrl).origin;
  const catalogKey=(config,auth=chatgpt.publicStatus())=>config.authMode==='chatgpt'?'chatgpt:'+auth.activeId:config.baseUrl;
  const credential=async(config,key,signal)=>{
   if(config.authMode==='chatgpt')return chatgpt.token(signal);
@@ -38,16 +48,16 @@ function installDesktopAI(win,{settingsFile=path.join(app.getPath('userData'),'a
   catch(error){usage=error.aiUsage;throw error;}
   finally{usageLedger.record({usage,config,provider:providerId(config),taskId:args.usageTaskId??args.requestId,args:{...args,assistantKind:reply?.assistant?.kind}});}
  }
- const publicSettings=()=>{const auth=chatgpt.publicStatus(),vibe=mistral.publicStatus(),base=profiles.publicSettings();return {...base,chatgpt:auth,mistral:mistral.publicStatus(),agent:{busy:controller?.kind==='agent'},hasKey:base.authMode==='mistral-vibe'?mistral.publicStatus().connected:base.authMode==='chatgpt'?auth.connected:base.hasKey,providers:base.providers.map(p=>p.id==='chatgpt'?{...p,hasKey:auth.connected,hasSavedKey:auth.accounts.length>0,credentialState:auth.connected?'signed-in':auth.accounts.length?'signed-out':'missing'}:p.id==='mistral-vibe'?{...p,hasKey:vibe.connected,hasSavedKey:vibe.connected,credentialState:vibe.connected?'signed-in':vibe.checked?'missing':'unchecked'}:p),modelingContext:modeling().status(),outputBudget:profiles.active().config.maxOutputTokens??(new URL(profiles.active().config.baseUrl).hostname==='api.deepseek.com'?131072:12000),bridge:{enabled:!!bridge,url:bridge?.descriptor.url||null,connectionFile:bridge?.descriptorPath||path.join(app.getPath('userData'),'ai-bridge.json')}};};
+ const publicSettings=()=>{const auth=chatgpt.publicStatus(),vibe=mistral.publicStatus(),base=profiles.publicSettings();return {...base,claudeCode,chatgpt:auth,mistral:mistral.publicStatus(),agent:{busy:controller?.kind==='agent'},hasKey:base.authMode==='claude-code'?claudeCode.connected:base.authMode==='mistral-vibe'?mistral.publicStatus().connected:base.authMode==='chatgpt'?auth.connected:base.hasKey,providers:base.providers.map(p=>p.id==='claude-code'?{...p,hasKey:claudeCode.connected,hasSavedKey:false,credentialState:claudeCode.connected?'signed-in':claudeCode.checked?'missing':'unchecked'}:p.id==='chatgpt'?{...p,hasKey:auth.connected,hasSavedKey:auth.accounts.length>0,credentialState:auth.connected?'signed-in':auth.accounts.length?'signed-out':'missing'}:p.id==='mistral-vibe'?{...p,hasKey:vibe.connected,hasSavedKey:vibe.connected,credentialState:vibe.connected?'signed-in':vibe.checked?'missing':'unchecked'}:p),modelingContext:modeling().status(),outputBudget:profiles.active().config.maxOutputTokens??(new URL(profiles.active().config.baseUrl).hostname==='api.deepseek.com'?131072:12000),bridge:{enabled:!!bridge,url:bridge?.descriptor.url||null,connectionFile:bridge?.descriptorPath||path.join(app.getPath('userData'),'ai-bridge.json')}};};
  function rpc(method,args,{signal,onProgress}={}){
   if(win.isDestroyed()||win.webContents.isCrashed?.())return Promise.reject(Object.assign(Error('CAD-Oberfläche ist nicht verfügbar. Bitte im Programm wiederherstellen.'),{code:'CAD_RENDERER_UNAVAILABLE',status:503}));
   signal?.throwIfAborted();const id=++sequence;
   return new Promise((resolve,reject)=>{
    let settled=false,abortReason=null;const cleanup=()=>{pending.delete(id);clearTimeout(item.timer);signal?.removeEventListener('abort',abort);};
    const settle=(fn,value)=>{if(settled)return;settled=true;cleanup();fn(value);};
-   const item={method,args,onProgress,committed:null,resolve:value=>settle(abortReason?reject:resolve,abortReason??value),reject:error=>settle(reject,abortReason??error),timer:null};
-   const cancellable=['preview','analysis','motion','export'].includes(method)||method==='screenshot'&&args?.previewId;
-  const stop=reason=>{if(settled||abortReason)return;if(method==='apply'){if(item.committed){item.resolve({...item.committed,applied:true,refresh:{status:'failed',nextAction:'repeat',retryable:true,error:{code:reason.code,message:'Modell übernommen; Aktualisierungsantwort ausgeblieben.',phase:'refresh'}},warnings:['Modell übernommen. Denselben Übernahmeauftrag zur Aktualisierung wiederholen.']});return;}reason.feedback={code:reason.code,message:'Übernahmeergebnis unbekannt. Ausschließlich dieselbe Vorschaukennung und ursprüngliche Revision wiederholen.',phase:'transport',applied:null,commitStatus:'unknown',retryable:true,nextAction:'repeat'};reason.message=reason.feedback.message;item.reject(reason);return;}abortReason=reason;if(cancellable){win.webContents.send('cad-ai:cancel-request',{id});clearTimeout(item.timer);item.timer=setTimeout(()=>item.reject(Object.assign(reason,{cancelConfirmed:false})),5000);}else item.reject(reason);};
+   const item={method,args,onProgress,committed:null,resolve:value=>{const aborted=abortReason&&!(method==='execute'&&(item.committed||value?.applied));settle(aborted?reject:resolve,aborted?abortReason:value);},reject:error=>settle(reject,abortReason??error),timer:null};
+   const cancellable=['execute','preview','analysis','motion','export'].includes(method)||(method==='motion_program'&&['play','check'].includes(args?.action))||method==='screenshot'&&args?.previewId;
+  const stop=reason=>{if(settled||abortReason)return;if(method==='apply'||(method==='execute'&&item.committed)){if(item.committed){item.resolve({...item.committed,applied:true,refresh:{status:'failed',nextAction:'repeat',retryable:true,error:{code:reason.code,message:'Modell übernommen; Aktualisierungsantwort ausgeblieben.',phase:'refresh'}},warnings:[method==='execute'?'Modell übernommen. Aktuelle Szene erneut lesen.':'Modell übernommen. Denselben Übernahmeauftrag zur Aktualisierung wiederholen.']});return;}reason.feedback={code:reason.code,message:'Übernahmeergebnis unbekannt. Ausschließlich dieselbe Vorschaukennung und ursprüngliche Revision wiederholen.',phase:'transport',applied:null,commitStatus:'unknown',retryable:true,nextAction:'repeat'};reason.message=reason.feedback.message;item.reject(reason);return;}abortReason=reason;if(cancellable){win.webContents.send('cad-ai:cancel-request',{id});clearTimeout(item.timer);item.timer=setTimeout(()=>item.reject(Object.assign(reason,{cancelConfirmed:false})),5000);}else item.reject(reason);};
    const abort=()=>stop(Object.assign(Error('CAD client disconnected.'),{name:'AbortError',code:'ABORTED'}));
    item.timer=setTimeout(()=>stop(Object.assign(Error('CAD operation timed out.'),{code:'CAD_OPERATION_TIMEOUT'})),(cancellable||method==='save')?600000:45000);
    pending.set(id,item);signal?.addEventListener('abort',abort,{once:true});if(signal?.aborted){abort();return;}
@@ -62,7 +72,7 @@ function installDesktopAI(win,{settingsFile=path.join(app.getPath('userData'),'a
  });
  ipcMain.on('cad-ai:committed',(event,value)=>{
   if(win.isDestroyed()||event.sender!==win.webContents||event.senderFrame!==win.webContents.mainFrame)return;
-  const item=pending.get(value?.id);if(!item||item.method!=='apply'||value.previewId!==item.args?.previewId||value.requestRevision!==item.args?.revision||typeof value.revision!=='string'||!/^[0-9a-f]{16}$/.test(value.revision)||typeof value.changed!=='boolean'||typeof value.alreadyApplied!=='boolean')return;
+  const item=pending.get(value?.id);if(!item||!['apply','execute'].includes(item.method)||(item.method==='apply'&&value.previewId!==item.args?.previewId)||value.requestRevision!==item.args?.revision||typeof value.revision!=='string'||!/^[0-9a-f]{16}$/.test(value.revision)||typeof value.changed!=='boolean'||typeof value.alreadyApplied!=='boolean')return;
   item.committed={revision:value.revision,previewId:value.previewId,changed:value.changed,alreadyApplied:value.alreadyApplied};item.onProgress?.({phase:'refresh',committed:true,revision:value.revision});
  });
  ipcMain.on('cad-ai:reply',(event,result)=>{if(event.sender!==win.webContents||event.senderFrame!==win.webContents.mainFrame)return;const item=pending.get(result?.id);if(!item)return;pending.delete(result.id);clearTimeout(item.timer);if(result.error){const error=Error(result.error);if(typeof result.errorCode==='string'&&/^[A-Z][A-Z0-9_]{0,79}$/.test(result.errorCode))error.code=result.errorCode;if(result.feedback)error.feedback=result.feedback;item.reject(error);}else item.resolve(result.value);});
@@ -70,6 +80,10 @@ function installDesktopAI(win,{settingsFile=path.join(app.getPath('userData'),'a
  async function syncBridge(){bridgeQueue=bridgeQueue.catch(()=>{}).then(async()=>{const {config}=profiles.active();if(config.bridgeEnabled&&!bridge)bridge=await startBridge({rpc:async(method,args,options)=>{const value=await rpc(method,args,options);return method==='context'?{...value,...(value.agentUI&&value.profile!=='compact'?{agentUI:{...value.agentUI,layoutContext:fs.readFileSync(path.join(__dirname,'../ai/FORMNARO-UI-KONTEXT.md'),'utf8')}}:{}),modelingExperience:{referenceOnly:true,text:modeling().context()}}:value;},directory:app.getPath('userData')});else if(!config.bridgeEnabled&&bridge){await bridge.close();bridge=null;}});return bridgeQueue;}
  const requireIdle=()=>{if(controller||diagnostics.isBusy())throw Error('Die laufende KI-Anfrage zuerst abschließen oder abbrechen.');};
  const diagnostics=require('./ai-diagnostics.cjs').createDiagnostics({app,directory:path.join(path.dirname(file),'KI-Diagnose'),credentials:()=>profiles.active(),connections:{connection:id=>profiles.connection(id),providers:()=>publicSettings().providers.filter(p=>p.configured||p.hasKey||p.hasSavedKey||p.id===publicSettings().providerId),catalog:(connection,options)=>readModels(connection,options),credential,redact:value=>profiles.redact(value)},provider:{testConnection,completeModel:(config,key,envelope,signal,options={})=>completeModel(config,key,envelope,signal,{...options,mistralComplete:value=>mistral.complete(value)})},onEvent:e=>{if(!win.isDestroyed())win.webContents.send('cad-ai:diagnostic-event',e);}});
+ handle('cad-ai:memory',()=>{
+  const os=require('node:os'),renderer=app.getAppMetrics().find(m=>m.pid===win.webContents.getOSProcessId());
+  return {freeBytes:os.freemem(),totalBytes:os.totalmem(),rendererWorkingSetBytes:renderer?.memory?.workingSetSize*1024||null};
+ });
  handle('cad-ai:diagnostics',args=>{switch(args?.action){case 'state':return diagnostics.state();case 'modelBenchmarks':return diagnostics.modelBenchmarks();case 'read':return diagnostics.read(args.id);case 'start':requireIdle();return diagnostics.start(args);case 'labBenchmarkPreview':return diagnostics.labBenchmarkPreview(args);case 'labBenchmarkStart':requireIdle();return diagnostics.labBenchmarkStart(args);case 'labBenchmarkReport':return diagnostics.labBenchmarkReport(args);case 'labBenchmarkExport':return diagnostics.labBenchmarkExport(args);case 'labPreview':return diagnostics.labPreview(args.plan);case 'labSave':return diagnostics.labSave(args);case 'labReport':return diagnostics.labReport(args);case 'labReview':requireIdle();return diagnostics.labReview(args);case 'labRoleCatalog':return diagnostics.labRoleCatalog(args);case 'labRoleSave':requireIdle();return diagnostics.labRoleSave(args);case 'labReviewerSettings':return diagnostics.labReviewerSettings(args.enabled);case 'labExportPackage':return diagnostics.labExportPackage(args);case 'labPreflight':requireIdle();return diagnostics.labPreflight();case 'labCampaign':requireIdle();return diagnostics.labCampaign();case 'cancel':return diagnostics.cancel();case 'skip':return diagnostics.skip(args.reason);case 'export':return diagnostics.export(args.id,args.format);case 'exportAll':return diagnostics.exportAll(args.format);case 'clear':return diagnostics.clear();default:throw Error('Unbekannte Diagnoseaktion.');}});
  if(process.argv.includes('--formnaro-lab-autostart')&&!process.argv.includes('--formnaro-diagnostic-child')&&!process.argv.includes('--formnaro-practice-child'))win.webContents.once('did-finish-load',()=>setTimeout(()=>diagnostics.labCampaign().catch(error=>{fs.writeFileSync(path.join(path.dirname(file),'KI-Diagnose','Autostart-Fehler.json'),JSON.stringify({error:profiles.redact(String(error.message))}));}),3500));
 
@@ -125,11 +139,11 @@ function installDesktopAI(win,{settingsFile=path.join(app.getPath('userData'),'a
   await portableAI.dismiss();
   return args?.action==='chooseModel'?{selected:true,cancelled:false}:true;
  });
- handle('cad-ai:get',()=>publicSettings());
+ handle('cad-ai:get',currentSettings);
  let taskStore;handle('cad-ai-tasks:request',args=>{taskStore??=require('./ai-tasks.cjs').createAITaskStore({directory:path.join(path.dirname(file),'KI-Auftraege')});return taskStore.request(args,providerId(profiles.active().config));});
  handle('cad-ai:usage',args=>usageStatistics(args));
  handle('cad-ai:subscription-usage',async args=>{const {config}=profiles.active();const statistics=usageLedger.statistics({period:args?.period??'all',provider:providerId(config)});const account=config.authMode==='mistral-vibe'?await mistral.accountInfo({refresh:args?.refreshAccount===true}):null;return require('./ai-subscription-usage.cjs').subscriptionUsage({config,statistics,account});});
- handle('cad-ai:subscription-open',async()=>{const mode=profiles.active().config.authMode;const url=mode==='chatgpt'?'https://chatgpt.com/settings/usage':mode==='mistral-vibe'?'https://admin.mistral.ai/subscriptions':null;if(!url)throw Error('Der aktuelle Zugang ist kein Abo-Zugang.');await require('electron').shell.openExternal(url);return true;});
+ handle('cad-ai:subscription-open',async()=>{const mode=profiles.active().config.authMode;const url=mode==='claude-code'?'https://claude.ai/settings/usage':mode==='chatgpt'?'https://chatgpt.com/settings/usage':mode==='mistral-vibe'?'https://admin.mistral.ai/subscriptions':null;if(!url)throw Error('Der aktuelle Zugang ist kein Abo-Zugang.');await require('electron').shell.openExternal(url);return true;});
  handle('cad-ai:exchange',()=>exchange.get());
  handle('cad-ai:exchange-refresh',()=>exchange.refresh());
  // Captures this application's own contents only. Frames stay in renderer memory;
@@ -145,7 +159,7 @@ function installDesktopAI(win,{settingsFile=path.join(app.getPath('userData'),'a
  handle('cad-freecad:cancel',args=>{if(freecadController?.requestId!==args?.requestId)return false;freecadController.abort();return true;});
  handle('cad-ai:chatgpt-start',args=>{requireIdle();return chatgpt.start(args);});
  handle('cad-ai:chatgpt-status',()=>chatgpt.publicStatus());
- handle('cad-ai:provider-docs',async()=>{const config=profiles.active().config,url=config.authMode==='mistral-vibe'?'https://docs.mistral.ai/getting-started/quickstarts/vibe-code/install-cli':require('./ai-provider-presets.cjs').preset(config)?.docs;if(!url)throw Error('Für diesen benutzerdefinierten Anbieter sind keine Dokumentationslinks hinterlegt.');await require('electron').shell.openExternal(url);return true;});
+ handle('cad-ai:provider-docs',async()=>{const config=profiles.active().config,url=config.authMode==='claude-code'?'https://code.claude.com/docs/en/quickstart':config.authMode==='mistral-vibe'?'https://docs.mistral.ai/getting-started/quickstarts/vibe-code/install-cli':require('./ai-provider-presets.cjs').preset(config)?.docs;if(!url)throw Error('Für diesen benutzerdefinierten Anbieter sind keine Dokumentationslinks hinterlegt.');await require('electron').shell.openExternal(url);return true;});
  handle('cad-ai:mistral-status',()=>mistral.refresh());
  handle('cad-ai:mistral-start',()=>{requireIdle();return mistral.startLogin();});
  handle('cad-ai:mistral-open',()=>mistral.openLogin());
@@ -169,14 +183,18 @@ function installDesktopAI(win,{settingsFile=path.join(app.getPath('userData'),'a
  handle('cad-ai:chatgpt-usage',async()=>{await require('electron').shell.openExternal('https://chatgpt.com/settings/usage');return true;});
  handle('cad-ai:experience',value=>modeling().record(value,{model:profiles.active().config.model,appVersion:app.getVersion()}));
  handle('cad-ai:context-folder',async()=>{modeling().status();const error=await require('electron').shell.openPath(modeling().directory);if(error)throw Error('Modellierkontext-Ordner konnte nicht geöffnet werden.');return {opened:true};});
- handle('cad-ai:save',async value=>{requireIdle();profiles.save(value);syncResearch();catalogs.clear();await syncBridge();return publicSettings();});
- handle('cad-ai:provider',value=>{requireIdle();profiles.selectProvider(value?.providerId);syncResearch();return publicSettings();});
- handle('cad-ai:model',value=>{requireIdle();profiles.selectModel(value?.model,value?.providerId);syncResearch();return publicSettings();});
+ handle('cad-ai:save',async value=>{requireIdle();profiles.save(value);syncResearch();catalogs.clear();await syncBridge();return currentSettings();});
+ handle('cad-ai:provider',value=>{requireIdle();profiles.selectProvider(value?.providerId);syncResearch();return currentSettings();});
+ handle('cad-ai:model',value=>{requireIdle();profiles.selectModel(value?.model,value?.providerId);syncResearch();return currentSettings();});
  handle('cad-ai:effort',value=>{requireIdle();profiles.selectEffort(value?.reasoningEffort);return publicSettings();});
  async function readModels({config,key},value){
   if(portableAI?.enabled&&isPortableModel(config)){
    const details=await portableAI.models();
    return {providerId:LOCAL_PROVIDER.id,baseUrl:config.baseUrl,models:modelCatalog(config,details),availableModelIds:details.map(m=>m.id),error:'',hasKey:true};
+  }
+  if(config.authMode==='claude-code'){
+   const auth=await refreshClaude();
+   return {providerId:'claude-code',baseUrl:config.baseUrl,models:modelCatalog(config,claude.models),availableModelIds:auth.connected?claude.models.map(m=>m.id):[],error:auth.error,hasKey:auth.connected};
   }
   if(config.authMode==='mistral-vibe'){const auth=await mistral.refresh();let result={details:[]},error='';if(auth.connected)try{result=await mistral.catalog();}catch(e){error=profiles.redact(String(e.message));}return {providerId:'mistral-vibe',baseUrl:config.baseUrl,models:modelCatalog(config,result.details),availableModelIds:(result.details??[]).map(m=>m.id),error,hasKey:auth.connected};}
   const isPlan=config.authMode==='chatgpt',auth=isPlan?chatgpt.publicStatus():null,id=providerId(config),cacheId=catalogKey(config,auth),local=['localhost','127.0.0.1','[::1]'].includes(new URL(config.baseUrl).hostname),cached=catalogs.get(cacheId);let details=[],error='';const hasKey=isPlan?auth.connected:!!key||local;
@@ -225,7 +243,7 @@ function installDesktopAI(win,{settingsFile=path.join(app.getPath('userData'),'a
    return await generate(config,token,{...args,modelingContext:modeling(config).context()},controller.signal,{modelDetails});
   }finally{clearTimeout(timeout);controller=null;}
  });
- handle('cad-ai:test',async()=>{const {config,key}=profiles.active();const signal=AbortSignal.timeout(20000);return config.authMode==='mistral-vibe'?mistral.catalog():testConnection(config,await credential(config,key,signal),signal);});handle('cad-ai:cancel',value=>{if(!value?.requestId&&freecadController)freecadController.abort();if(controller&&(value?.requestId??null)===controller.requestId){if(controller.kind==='agent')void rpc('ui',{action:'cancel'}).catch(()=>{});controller.abort();return true;}return false;});
+ handle('cad-ai:test',async()=>{const {config,key}=profiles.active();const signal=AbortSignal.timeout(20000);if(config.authMode==='claude-code'){const auth=await refreshClaude(signal);if(!auth.connected)throw Error(auth.error);return {ok:true,models:claude.models.map(m=>m.id),details:claude.models};}return config.authMode==='mistral-vibe'?mistral.catalog():testConnection(config,await credential(config,key,signal),signal);});handle('cad-ai:cancel',value=>{if(!value?.requestId&&freecadController)freecadController.abort();if(controller&&(value?.requestId??null)===controller.requestId){if(controller.kind==='agent')void rpc('ui',{action:'cancel'}).catch(()=>{});controller.abort();return true;}return false;});
  win.webContents.on('did-finish-load',()=>{syncBridge().catch(()=>{});});
  const releaseTaskLeases=()=>{controller?.abort();for(const item of pending.values()){clearTimeout(item.timer);item.reject(Error('CAD renderer changed.'));}pending.clear();try{taskStore?.releaseOwned();}catch(error){console.error('KI-Auftragssperren konnten nicht freigegeben werden:',error.message);}};
  win.webContents.on('render-process-gone',releaseTaskLeases);

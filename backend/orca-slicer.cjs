@@ -1,3 +1,4 @@
+const CAPACITY=require('./cad-capacity.json');
 const fs = require('node:fs');
 const files = require('node:fs/promises');
 const os = require('node:os');
@@ -28,14 +29,14 @@ const sliceSchema = {
   properties: {
     action: { enum: ['status', 'slice'] },
     revision: { type: 'string', pattern: '^[0-9a-f]{16}$' },
-    ids: { type: 'array', minItems: 1, maxItems: 500, uniqueItems: true, items: { type: 'string', minLength: 1, maxLength: 200 } },
+    ids: { type: 'array', minItems: 1, maxItems: CAPACITY.roots, uniqueItems: true, items: { type: 'string', minLength: 1, maxLength: 200 } },
     ...Object.fromEntries(Object.entries(printOptions).map(([key, option]) => [key, option.schema])),
   },
 };
 
 function validateGeometry(args) {
   if (typeof args.revision !== 'string' || !/^[0-9a-f]{16}$/.test(args.revision) ||
-      args.ids !== undefined && (!Array.isArray(args.ids) || !args.ids.length || args.ids.length > 500 ||
+      args.ids !== undefined && (!Array.isArray(args.ids) || !args.ids.length || args.ids.length > CAPACITY.roots ||
       args.ids.some(id => typeof id !== 'string' || !id.length || id.length > 200) ||
       new Set(args.ids).size !== args.ids.length)) {
     throw failure('ORCA_INPUT', 'Aktuelle CAD-Revision und gültige Teile für Orca auswählen.');

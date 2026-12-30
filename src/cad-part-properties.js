@@ -1,3 +1,4 @@
+import CAPACITY from '../backend/cad-capacity.json' with { type: 'json' };
 import { meshColorsEnabled } from './mesh-appearance.js';
 import { cadGeometryDigest } from './cad-geometry-digest.js';
 import { normalizeGeometryPayloads } from './cad-geometry-ref.js';
@@ -178,7 +179,7 @@ export function validateExplosion(value) {
     value.distance < 0 ||
     value.distance > 1000 ||
     !Array.isArray(value.parts) ||
-    value.parts.length > 500
+    value.parts.length > CAPACITY.roots
   )
     throw Error('Ungültige Explosionsansicht.');
   const ids = new Set();
@@ -213,6 +214,7 @@ export function explosionOffsets(explosion, project) {
  * A defined component groups by definition plus execution; a standalone part
  * remains one unique instance row. */
 export function partRowIdentity(row) {
+  if (row?.catalogId) return JSON.stringify(['purchase', row.catalogId]);
   if (row?.definitionId) {
     // Defined component: group by definitionId + execution (partNumber, variant, material, density, recipe size)
     return JSON.stringify([
@@ -285,6 +287,7 @@ export function groupPartRows(rows) {
     groupedRows.push({
       id: first.definitionId ?? first.id,
       identityKey,
+      ...(first.catalogId ? { catalogId: first.catalogId, manufacturer: first.manufacturer } : {}),
       definitionId: first.definitionId ?? null,
       instanceIds,
       count,

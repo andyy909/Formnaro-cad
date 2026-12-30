@@ -1,3 +1,4 @@
+import {verifyWindows} from './verify-windows-extended.mjs';
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
@@ -31,11 +32,14 @@ const proof = fs.mkdtempSync(path.resolve('output', 'checks-'));
 const stage = path.join(proof,'stage');
 const portable = path.join(proof,'freecad');
 node('cad-kernel-build/verify-runtime.mjs');
+node('scripts/verify-windows-runtime.mjs','--prepared',proof);
+node('scripts/verify-storage-failures.mjs',path.join(proof,'storage-source.json'));
 node('scripts/check-windows-release.mjs');
 console.log('Checking and preparing FreeCAD');
 await cadRuntime.verifyRuntime(cad);
 run(path.join(cad,'bin/python.exe'), ['-B','scripts/audit-freecad-imports.py','--root',root,'--output',path.join(proof,'imports.json')]);
 copyPortableCAD(cad, portable);
+run(path.join(portable, 'bin/python.exe'), ['-I', '-B', 'scripts/verify-imagemath.py']);
 writeCADSourceAsset(cad, out);
 console.log('Assembling the Electron application');
 copyPortableApp(root,stage);
@@ -63,30 +67,13 @@ for(const kind of ['electron','converter','freecad']){
   python('scripts/audit-native-dependencies.py','--kind',kind,'--runtime',dir,'--output',path.join(proof,kind+'.json'));
 }
 const exe = path.join(runtime,'Formnaro.exe');
-const report = path.join(proof,'window.json');
-try {
-  node('scripts/verify-portable.mjs',exe,'--verify-u05='+report);
-} catch (error) {
-  // Hosted runners discard the local reports on failure. Keep the original exit status.
-  for (const file of [report, path.join(proof, 'Fortschritt.json')]) {
-    const name = path.basename(file);
-    try {
-      const data = read(file);
-      const detail = Array.isArray(data) ? data.at(-1)?.name : data.error;
-      console.error('U05 %s: %s', name, JSON.stringify(String(detail ?? 'No detail recorded').slice(0, 3000)));
-    } catch (readError) {
-      console.error('U05 %s unavailable: %s', name, readError.code ?? readError.name);
-    }
-  }
-  throw error;
-}
-const result = read(report);
-assert(result.ok && result.isolatedProfile && result.windowClosed && result.appVersion===version);
-assert.equal(result.exeSha256,hash(exe));
-assert.equal(result.asarSha256,hash(path.join(resources,'app.asar')));
-assert.deepEqual(result.errors,[]);
-assert.deepEqual(result.external,[]);
-console.log('Window closed normally. Verifying portable ZIP');
+// The ZIP writer adds the manifest templates after this test. Test those
+// exact inputs with the freshly assembled EXE and isolated user profiles.
+node('scripts/verify-release-extras.mjs');
+// The font suite needs more than the standard 120 s per-file CI budget.
+node('--test','tests/cad-fonts.test.mjs');
+verifyWindows({exe, proof, staged:true});
+console.log('Extended Windows acceptance passed. Verifying portable ZIP');
 python('scripts/package-portable-zip.py','--runtime',runtime,'--version',version,'--revision',revision,'--output',out,'--report',path.join(proof,'zip.json'));
 const zip = read(path.join(proof,'zip.json'));
 assert(zip.ok && zip.allReadbackVerified);

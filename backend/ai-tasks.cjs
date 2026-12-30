@@ -1,3 +1,4 @@
+const CAPACITY=require('./cad-capacity.json');
 // Private local task journal. Loading never executes a program or applies CAD.
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const {DatabaseSync}=require('node:sqlite');
@@ -11,7 +12,7 @@ const hash=s=>crypto.createHash('sha256').update(s).digest('hex');
 const copy=value=>JSON.parse(JSON.stringify(value));
 const canonical=value=>Array.isArray(value)?value.map(canonical):plain(value)?Object.fromEntries(Object.keys(value).sort().map(key=>[key,canonical(value[key])])):value;
 function basisData(value,modelBinding){
- need(plain(value)&&Object.keys(value).sort().join(',')==='blocks,project,selection,version'&&value.version===1&&plain(value.project)&&plain(value.blocks)&&Object.keys(value.blocks).length<=20000&&Array.isArray(value.selection)&&value.selection.length<=500,'Ungültige gespeicherte Auftragsbasis.');
+ need(plain(value)&&Object.keys(value).sort().join(',')==='blocks,project,selection,version'&&value.version===1&&plain(value.project)&&plain(value.blocks)&&Object.keys(value.blocks).length<=CAPACITY.blocks&&Array.isArray(value.selection)&&value.selection.length<=CAPACITY.roots,'Ungültige gespeicherte Auftragsbasis.');
  need(Object.entries(value.blocks).every(([key,text])=>/^[a-f0-9]{64}$/.test(key)&&typeof text==='string'&&hash(text)===key),'Auftragsgeometrie wurde verändert.','AI_TASK_BASIS_INVALID');
  need(hash(JSON.stringify(canonical(value.project)))===modelBinding.projectDigest&&hash(JSON.stringify(canonical(value.selection)))===modelBinding.selectionDigest,'Auftragsbasis passt nicht zum gespeicherten Modellbezug.','AI_TASK_BASIS_INVALID');return copy(value);
 }

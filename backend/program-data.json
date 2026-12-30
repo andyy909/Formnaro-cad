@@ -47,6 +47,10 @@
     "file": "dateien-und-konverter.json",
     "limit": 65536
   },
+  "offlinecad-workflow-mesh-repair-v1": {
+    "file": "netzreparatur-auswahl.json",
+    "limit": 1024
+  },
   "offlinecad-plugins-v1": {
     "file": "formenpakete.json",
     "limit": 104857600

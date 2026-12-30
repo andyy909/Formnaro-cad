@@ -1,3 +1,4 @@
+import CAPACITY from '../backend/cad-capacity.json' with { type: 'json' };
 import { cadProjectSnapshot, cadProjectRevision } from './cad-project.js';
 import { geometryRefs, hasGeometryRefs } from './cad-geometry-ref.js';
 import { encodeFnpackProject, createFnpackResolver } from './cad-fnpack-data.js';
@@ -13,9 +14,9 @@ export async function validateAITaskBasis(value, binding) {
     value.version !== 1 ||
     !value.blocks ||
     Object.getPrototypeOf(value.blocks) !== Object.prototype ||
-    Object.keys(value.blocks).length > 20000 ||
+    Object.keys(value.blocks).length > CAPACITY.blocks ||
     !Array.isArray(value.selection) ||
-    value.selection.length > 500
+    value.selection.length > CAPACITY.roots
   )
     invalid('Die gespeicherte Auftragsbasis ist unvollständig.');
   const project = cadProjectSnapshot(value.project),

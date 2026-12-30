@@ -14,7 +14,7 @@ function createMCPAgent({directory,connectionFile,node=process.execPath,Client=A
  async function run(config,key,{prompt,requestId,providerId,modelDetails,onUsage=()=>{}},signal){
   config=validateConfig(config);if(current)throw Error('Ein Agentenauftrag läuft bereits.');if(typeof prompt!=='string'||!prompt.trim()||prompt.length>10000||typeof requestId!=='string'||!/^[-a-zA-Z0-9]{1,80}$/.test(requestId))throw Error('Ungültiger Agentenauftrag.');
   const effort=requestEffort(config,modelDetails);
-  if(!key&&!['localhost','127.0.0.1','[::1]'].includes(new URL(config.baseUrl).hostname))throw Error('Zuerst den API-Schlüssel für diesen Anbieter einrichten.');
+  if(config.authMode!=='claude-code'&&!key&&!['localhost','127.0.0.1','[::1]'].includes(new URL(config.baseUrl).hostname))throw Error('Zuerst den API-Schlüssel für diesen Anbieter einrichten.');
   if(!config.model)throw Error('Zuerst ein Modell für diesen Anbieter auswählen.');
   if(!fs.existsSync(connectionFile))throw Error('Zuerst die lokale KI-Schnittstelle in den Einstellungen aktivieren.');
   fs.mkdirSync(directory,{recursive:true});const script=path.join(directory,'mcp.cjs');fs.writeFileSync(script,fs.readFileSync(path.join(__dirname,'mistral-mcp.cjs')));

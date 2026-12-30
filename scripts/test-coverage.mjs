@@ -25,10 +25,11 @@ export function validateInventory(discovered, manifest) {
     }
     if (os !== undefined && os !== 'windows') errors.push('Invalid test platform: ' + file);
     if (kind === 'node' && !/\.test\.[cm]?js$/.test(file)) errors.push('Invalid Node test path: ' + file);
-    if (kind === 'node' && !['pass', 'fail', 'timeout', 'obsolete'].includes(status)) {
+    if (kind === 'node' && !['pass', 'fail', 'timeout', 'obsolete', 'windows-runtime'].includes(status)) {
       errors.push('Unclassified Node test: ' + file);
     }
 
+    if (status === 'windows-runtime' && (kind !== 'node' || os !== 'windows')) errors.push('Invalid Windows integration test: ' + file);
     if (status === 'obsolete' && present.has(file)) errors.push('Obsolete test still exists: ' + file);
     if (status !== 'obsolete' && !present.has(file)) errors.push('Manifest test file missing: ' + file);
     if (['obsolete', 'fail', 'timeout'].includes(status) && !(typeof note === 'string' && note.trim())) {

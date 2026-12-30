@@ -1,0 +1,7 @@
+{
+  "roots": 2000,
+  "nodes": 20000,
+  "stepEntries": 4000,
+  "indexMiB": 64,
+  "blocks": 80000
+}

@@ -61,12 +61,12 @@ function library(value) {
     value.format !== LIBRARY_FORMAT ||
     ![
       5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 35, 36, 37,
-      38, 39, 40, 41, 42, 44,
+      38, 39, 40, 41, 42, 44, 45,
     ].includes(value.version) ||
     !Array.isArray(value.items) ||
     value.items.length > 500
   )
-    throw Error('Nur Teilebibliotheken Version 5, 7 bis 16, 18 bis 32 und 35 bis 42 sowie 44 sind kompatibel.');
+    throw Error('Nur Teilebibliotheken Version 5, 7 bis 16, 18 bis 32 und 35 bis 42 sowie 44 und 45 sind kompatibel.');
   const ids = new Set();
   return {
     format: LIBRARY_FORMAT,
@@ -84,6 +84,7 @@ function library(value) {
       if (ids.has(id)) throw Error('Doppelte CAD-Vorlagenkennung.');
       ids.add(id);
       let project = parseCadProject(item.project);
+      if (project.motionPrograms && value.version < 45) throw Error('Programme benötigen Bibliotheksversion 45.');
       if (project.followCables && value.version < 44)
         throw Error('Mitlaufende Leitungen benötigen Bibliotheksversion 44.');
       if (project.version >= MOTION_CLIP_PROJECT_VERSION && value.version < MOTION_CLIP_PROJECT_VERSION)
@@ -237,6 +238,7 @@ export function cadTemplateSelection(confirmed, ids) {
       featureReferences,
       linkedPatterns,
       inspection,
+      motionPrograms,
       motionClips,
       followCables,
       ...selectedProject

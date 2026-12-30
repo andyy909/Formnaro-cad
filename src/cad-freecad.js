@@ -8,6 +8,7 @@ export async function runFreeCADPlan({
   project,
   operation,
   exportGeometry,
+  batch,
   signal,
   desktop = globalThis.offlinecadDesktop,
 }) {
@@ -57,23 +58,36 @@ export async function runFreeCADPlan({
     cancel = () => desktop.cancelFreeCAD({ requestId }).catch(() => {});
   signal?.addEventListener('abort', cancel, { once: true });
   try {
-    const reply = await dispatchFreeCAD(
-      desktop,
-      {
-        requestId,
-        ...(operation.script ? { script: operation.script } : { plan: operation.plan }),
-        inputs,
-        inspectOnly: operation.kind === 'inspect',
-      },
-      { signal },
-    );
+    const reply = batch?.results
+      ? { ok: true }
+      : await dispatchFreeCAD(
+          desktop,
+          {
+            requestId,
+            ...(batch
+              ? { scripts: batch.scripts }
+              : operation.script
+                ? { script: operation.script }
+                : { plan: operation.plan }),
+            inputs,
+            inspectOnly: operation.kind === 'inspect',
+          },
+          { signal },
+        );
     signal?.throwIfAborted();
     if (!reply?.ok)
       throw Object.assign(Error(reply?.error ?? 'FreeCAD hat keine Antwort geliefert.'), {
         code: reply?.code ?? 'FREECAD_FAILED',
         ...(reply?.feedback ? { feedback: reply.feedback } : {}),
       });
-    const r = reply.value;
+    if (batch && !batch.results) {
+      if (reply.value?.results?.length !== batch.scripts.length)
+        fail('FreeCAD hat einen unvollständigen Stapel geliefert.');
+      batch.results = reply.value.results;
+    }
+    const r = batch ? batch.results.shift() : reply.value;
+    if (batch && (!r || JSON.stringify(r.script) !== JSON.stringify(operation.script)))
+      fail('FreeCAD-Ergebnis passt nicht zum angeforderten Teil.');
     if (operation.kind === 'inspect')
       return {
         engine: 'FreeCAD',

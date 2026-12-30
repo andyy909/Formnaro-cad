@@ -267,7 +267,10 @@ export function createCadControllerAITask({
               checkJointCollision(pair, { revision, signal: pairSignal, analysisOwner: localAbort, record: false }),
             signal,
           );
-        else if (q.engine === 'app' && q.kind === 'jointCollision')
+        else if (q.engine === 'app' && q.kind === 'planJointPath') {
+          const { planJointPath } = await import('./cad-joint-path.js');
+          value = await planJointPath(store.readSnapshot(), options, signal);
+        } else if (q.engine === 'app' && q.kind === 'jointCollision')
           value = await checkJointCollision(options, { revision, signal, analysisOwner: localAbort });
         else if (q.engine === 'app' && q.kind === 'motionRange')
           value = await checkMotionRange(options, { revision, signal, analysisOwner: localAbort });

@@ -1,3 +1,4 @@
+import CAPACITY from '../backend/cad-capacity.json' with { type: 'json' };
 import { cadInterfaceLocalBounds } from './cad-interface-state.js';
 import { cadPoint, multiplyCadMatrices } from './cad-affine.js';
 import { compileCadJointMotion, cadJointProblems, cadJointCounts, CAD_JOINT_LIMITS } from './cad-joints-data.js';
@@ -219,8 +220,8 @@ export async function inspectMechanics(project, kind, o = {}, check, signal) {
     if (!nodes.has(id)) fail('Unbekanntes Hauptteil ' + id);
     return nodes.get(id);
   }
-  if (o.ids !== undefined && (!Array.isArray(o.ids) || !o.ids.length || o.ids.length > 500))
-    fail('1 bis 500 Hauptteile angeben.');
+  if (o.ids !== undefined && (!Array.isArray(o.ids) || !o.ids.length || o.ids.length > CAPACITY.roots))
+    fail('1 bis ' + CAPACITY.roots + ' Hauptteile angeben.');
   const ids = o.ids ? new Set(o.ids) : null;
   if (ids) for (const id of ids) lookup(id);
   if (o.targetId !== undefined) lookup(o.targetId);

@@ -1,3 +1,4 @@
+import CAPACITY from '../backend/cad-capacity.json' with { type: 'json' };
 // Component definitions data and validation for Formnaro assemblies
 // Enables reusable internal component definitions with stable identities across placements.
 
@@ -7,7 +8,7 @@ import { flags } from './organization.js';
 
 export const COMPONENT_DEFINITIONS_VERSION = 1;
 export const COMPONENT_DEFINITION_LIMITS = Object.freeze({
-  maxDefinitions: 1000,
+  maxDefinitions: CAPACITY.roots,
   maxIdLength: 200,
   maxNameLength: 200,
   maxPartNumberLength: 120,

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {createRequire} from 'node:module';
-import {validateAssistantAction,searchProgramHelp,PROGRAM_TARGETS,PROGRAM_ASSISTANT_CONTRACT,programQuestion} from '../src/cad-program-help.js';
+import {demonstrationMode,validateAssistantAction,searchProgramHelp,PROGRAM_TARGETS,PROGRAM_ASSISTANT_CONTRACT,programQuestion} from '../src/cad-program-help.js';
 import {runCadAIRequest} from '../src/cad-ai-request.js';
 const require=createRequire(import.meta.url),{assistantReply}=require('../backend/ai-program-assistant.cjs'),{createModelingContext}=require('../backend/ai-modeling-context.cjs'),{generate}=require('../backend/ai-provider.cjs');
 test('Catalogue contains real tool procedures, prerequisites and unique semantic targets',()=>{
@@ -74,4 +74,12 @@ test('Assistant explanation preserves the best earlier candidate and its failed 
 });
 test('Program answers also work in the larger workshop without a chat flag',async()=>{
  const old=globalThis.fetch;try{globalThis.fetch=async()=>new Response(JSON.stringify({output:[{type:'message',content:[{type:'output_text',text:JSON.stringify({message:'Ausformung verbindet zwei native Skizzen.'})}]}]}));const r=await generate({baseUrl:'http://localhost:9999',model:'fixture',protocol:'responses'},'',{prompt:'Erkläre Ausformung',context:{programAssistant:{}},scene:{revision:'current'}});assert.match(r.message,/zwei native Skizzen/);}finally{globalThis.fetch=old;}
+});
+
+test('explicit pointer requests preserve navigation or isolated practice while direct modelling stays available',()=>{
+ for(const phrase of ['Mach mir das bitte vor','Kannst du mir das vormachen?','Zeig mir, wie das geht','Im Computer-Use-Modus bitte','Mit dem Mauszeiger das CAD-Menü öffnen']){
+  assert.equal(demonstrationMode(phrase),'guide');assert(programQuestion(phrase));
+ }
+ for(const phrase of ['Zeige mir, wie du die Platte baust','Kannst du mir das Modellieren vormachen?','Mach mir vor, wie ich eine Platte erstelle'])assert.equal(demonstrationMode(phrase),'practice');
+ for(const phrase of ['Erstelle eine Platte','Bitte nicht vormachen','Mach mir das nicht vor','Baue den Arm ohne Computer-Use','Zeig die fertige Platte'])assert.equal(demonstrationMode(phrase),null);
 });

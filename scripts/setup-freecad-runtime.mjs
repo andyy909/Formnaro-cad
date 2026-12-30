@@ -3,6 +3,9 @@ import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 const root=path.resolve('freecad-runtime/runtime'),cache=path.resolve('work/freecad-runtime/download');
+// An installed runtime may be linked temporarily by the integration tests.
+// Never write build files or replace the manifest through that junction.
+if(fs.lstatSync(root,{throwIfNoEntry:false})?.isSymbolicLink())throw Error('CAD runtime linked for testing. Run setup in a separate checkout.');
 const archive='FreeCAD_1.1.4-Windows-x86_64-py311.7z';
 const archiveSha256='4828741fc91ee37fafcdb97a1abacb18b04ba451ac4372d9ff7a7349b36f4d6d';
 const source='freecad_source_1.1.4.tar.gz',sourceSha256='674f2c42dc060b71c8b052c70b04a9a995dde6cb868fe568615d3ff3f2717748';

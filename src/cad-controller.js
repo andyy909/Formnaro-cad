@@ -37,6 +37,7 @@ import { photoTrianglesForIds } from './cad-photo-preview.js';
 import { validateCadLoadSet } from './cad-assembly-display.js';
 import { hasGeometryRefs, sameDeferredGeometry } from './cad-geometry-ref.js';
 import { withFnpackGeometry } from './cad-fnpack-controller.js';
+import { editPrograms } from './cad-motion-program.js';
 import { applyCadJointRequest, compileCadJointMotion } from './cad-joints-data.js';
 import { createModelComparisonService, compactModelComparison } from './model-deviation-service.js';
 import { meshColorsEnabled } from './mesh-appearance.js';
@@ -123,6 +124,7 @@ export function createCadController({
     closed = false,
     displaySequence = 0,
     previewSequence = 0,
+    directSequence = null,
     livePreviewSequence = null,
     endOnlySequence = null,
     buildPreview = null,
@@ -577,7 +579,7 @@ export function createCadController({
         };
         return candidate;
       }
-      if (context.operation?.kind === 'joints') {
+      if (context.operation?.kind === 'joints' || context.operation?.kind === 'motionProgram') {
         if (
           Object.keys(context.operation).some((key) => !['kind', 'request'].includes(key)) ||
           cadProjectRevision(project) !== store.revision()
@@ -585,7 +587,10 @@ export function createCadController({
           throw Object.assign(Error('Gelenkänderungen benötigen den unveränderten bestätigten Modellstand.'), {
             code: 'UNCONFIRMED_PROJECT',
           });
-        const report = applyCadJointRequest(project, context.operation.request),
+        const report =
+            context.operation.kind === 'motionProgram'
+              ? editPrograms(project, context.operation.request)
+              : applyCadJointRequest(project, context.operation.request),
           changedRoots = project.nodes
             .filter(
               (n) =>
@@ -1031,7 +1036,9 @@ export function createCadController({
                 }
               },
               convertModel: aiTask.convertModel,
-              runFreeCAD: ({ project, operation, signal }) => freecadOperation(project, operation, signal),
+              batchFreeCAD: directSequence === ticket,
+              runFreeCAD: ({ project, operation, signal, batch }) =>
+                freecadOperation(project, operation, signal, batch),
               runPython: async (args) => {
                 try {
                   return await aiTask.runIsolated('python', args);
@@ -1356,6 +1363,7 @@ export function createCadController({
       project = store.snapshot(),
       label = 'CAD bearbeiten',
       replaceProject = false,
+      direct = false,
       livePreview = false,
       intermediateDisplay = 'inherit',
     } = {},
@@ -1367,6 +1375,7 @@ export function createCadController({
     onBusy(true);
     const ticket = ++previewSequence,
       opening = projectScope;
+    directSequence = direct ? ticket : null;
     livePreviewSequence = livePreview ? ticket : null;
     endOnlySequence = intermediateDisplay === 'final' ? ticket : null;
     buildPreview = null;
@@ -1404,6 +1413,7 @@ export function createCadController({
       }
       throw error;
     } finally {
+      if (directSequence === ticket) directSequence = null;
       if (livePreviewSequence === ticket) livePreviewSequence = null;
       onBusy(store.state().busy);
     }
@@ -2563,7 +2573,7 @@ export function createCadController({
     preview,
     inspectMeshSolid,
   });
-  async function freecadOperation(project, operation, signal) {
+  async function freecadOperation(project, operation, signal, batch) {
     if (operation.script && typeof globalThis.offlinecadDesktop?.aiToolLibrary === 'function')
       await aiTask.workspaceQuery('tools', {
         action: 'save',
@@ -2578,6 +2588,7 @@ export function createCadController({
         },
       });
     return runFreeCADPlan({
+      batch,
       project,
       operation,
       signal,

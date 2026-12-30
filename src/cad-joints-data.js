@@ -56,7 +56,9 @@ export function validateCadJoints(value) {
     !Array.isArray(value.joints) ||
     value.joints.length > CAD_JOINT_LIMITS.tree
   )
-    fail('Höchstens 500 Basen und 499 Verbindungen im Gelenkbaum von 500 Hauptteilen.');
+    fail(
+      'Höchstens ' + CAD_JOINT_LIMITS.bases + ' Basen und ' + CAD_JOINT_LIMITS.tree + ' Verbindungen im Gelenkbaum.',
+    );
   if (cadJointCounts(value.joints).movingTotal > CAD_JOINT_LIMITS.moving)
     fail('Höchstens 256 bewegliche Gelenke (Dreh- und Schiebegelenke).');
   const bases = value.bases.map(id);
@@ -110,16 +112,20 @@ export function validateCadJoints(value) {
       ...(limits ? { limits } : {}),
     };
   });
+  // Mark resolved paths once, even in a long chain of fixed placements.
+  const resolved = new Set(),
+    baseSet = new Set(bases);
   for (const root of referenced) {
     const visited = new Set();
     let current = root;
-    while (children.has(current)) {
+    while (children.has(current) && !resolved.has(current)) {
       if (visited.has(current)) fail('Geschlossene Gelenkketten werden nicht unterstützt.', 'JOINT_CYCLE');
       visited.add(current);
       current = children.get(current);
     }
-    if (!bases.includes(current))
+    if (!baseSet.has(current) && !resolved.has(current))
       fail('Jede verbundene Gruppe benötigt eine feste Basis.', 'JOINT_BASE', { rootId: current });
+    for (const member of visited) resolved.add(member);
   }
   if (bases.some((base) => children.has(base))) fail('Eine feste Basis darf nicht bewegtes Kind sein.', 'JOINT_BASE');
   return {
@@ -130,8 +136,8 @@ export function validateCadJoints(value) {
     ...(value.version === 3 ? { drives: validateDriveCouplings(value.drives, { joints, gears: value.gears }) } : {}),
   };
 }
-function materialNode(project, rootId) {
-  const node = project.nodes.find((n) => n.id === rootId);
+function materialNode(project, rootId, lookup) {
+  const node = lookup ? lookup.get(rootId) : project.nodes.find((n) => n.id === rootId);
   if (!node)
     fail('Ein verbundenes Teil fehlt. Bezug erneuern oder Verbindung entfernen.', 'JOINT_REFERENCE_LOST', { rootId });
   if (
@@ -238,17 +244,20 @@ function ordered(data) {
 }
 export function cadJointProblems(project, data = project.joints) {
   if (data === undefined) return [];
-  const valid = validateCadJoints(data),
+  return validatedJointProblems(project, validateCadJoints(data));
+}
+function validatedJointProblems(project, valid) {
+  const lookup = new Map(project.nodes.map((n) => [n.id, n])),
     problems = [];
   for (const rootId of new Set([...valid.bases, ...valid.joints.flatMap((j) => [j.parentId, j.childId])]))
     try {
-      materialNode(project, rootId);
+      materialNode(project, rootId, lookup);
     } catch (error) {
       problems.push({ code: error.code, message: error.message, rootId });
     }
   for (const j of valid.joints) {
-    const parent = project.nodes.find((n) => n.id === j.parentId),
-      child = project.nodes.find((n) => n.id === j.childId);
+    const parent = lookup.get(j.parentId),
+      child = lookup.get(j.childId);
     if (!parent || !child) continue;
     try {
       const frame = multiplyCadMatrices(parent.transform, j.parentFrame),
@@ -287,7 +296,7 @@ export function cadJointProblems(project, data = project.joints) {
  * joint value, limit and coupling. No motion is applied to model geometry. */
 export function rebindCadJointReferences(project, bindings) {
   const data = validateCadJoints(project.joints ?? createCadJoints()),
-    previous = cadJointProblems(project, data),
+    previous = validatedJointProblems(project, data),
     selected = new Set(),
     replacedBases = new Set(),
     selectedChildren = new Set();
@@ -341,13 +350,22 @@ export function rebindCadJointReferences(project, bindings) {
  * preview produces only bounded joint values and affected display matrices. */
 export function compileCadJointMotion(project, data = project.joints) {
   const valid = validateCadJoints(data ?? createCadJoints()),
-    problems = cadJointProblems(project, valid);
+    problems = validatedJointProblems(project, valid);
   if (problems.length) fail(problems[0].message, problems[0].code, { problems });
   const tree = ordered(valid),
     nodes = new Map(project.nodes.map((n) => [n.id, n])),
-    initial = new Map(valid.joints.map((j) => [j.id, j.value])),
+    moving = valid.joints.filter((j) => j.kind !== 'fixed'),
+    initial = new Map(moving.map((j) => [j.id, j.value])),
     locked = new Set(),
     localBounds = new Map();
+  const byId = new Map(moving.map((j) => [j.id, j]));
+  const outgoing = new Map(),
+    order = new Map();
+  tree.forEach((j, i) => {
+    order.set(j.id, i);
+    if (!outgoing.has(j.parentId)) outgoing.set(j.parentId, []);
+    outgoing.get(j.parentId).push(j);
+  });
   let staged = new Map(initial);
   for (const rootId of new Set([...valid.bases, ...valid.joints.map((j) => j.childId)])) {
     const node = nodes.get(rootId);
@@ -373,14 +391,19 @@ export function compileCadJointMotion(project, data = project.joints) {
   }
   // Datum frames and the confirmed transforms are constant for this compiled snapshot.
   const inverses = new Map();
+  // Inputs are validated at compile time. Matrix4 uses the same operation
+  // order as multiplyCadMatrices. Check each new frame, placement and delta
+  // once instead of inverting the same operands on every multiplication.
+  const leftMatrix = new Matrix4(),
+    rightMatrix = new Matrix4();
+  const product = (left, right) => leftMatrix.fromArray(left).multiply(rightMatrix.fromArray(right)).toArray();
   function preview(changes) {
     if (valid.gears?.length || valid.drives?.length) {
       if (!Array.isArray(changes) || changes.length > 256) fail('Höchstens 256 Bewegungswerte.');
       for (const change of changes) {
         object(change, ['jointId', 'value']);
-        if (!valid.joints.some((j) => j.id === change.jointId && j.kind !== 'fixed'))
-          fail('Ein eindeutiges bewegliches Gelenk wählen.');
-        finite(change.value, valid.joints.find((j) => j.id === change.jointId).kind === 'prismatic' ? 100000 : 36000);
+        if (!byId.has(change.jointId)) fail('Ein eindeutiges bewegliches Gelenk wählen.');
+        finite(change.value, byId.get(change.jointId).kind === 'prismatic' ? 100000 : 36000);
       }
       changes = valid.drives?.length
         ? expandDriveMotion(valid, changes, staged)
@@ -391,7 +414,7 @@ export function compileCadJointMotion(project, data = project.joints) {
       seen = new Set();
     for (const change of changes) {
       object(change, ['jointId', 'value']);
-      const j = valid.joints.find((j) => j.id === change.jointId);
+      const j = byId.get(change.jointId);
       if (!j || j.kind === 'fixed' || seen.has(j.id)) fail('Ein eindeutiges bewegliches Gelenk wählen.');
       seen.add(j.id);
       const value = finite(change.value, j.kind === 'prismatic' ? 100000 : 36000);
@@ -399,18 +422,25 @@ export function compileCadJointMotion(project, data = project.joints) {
         fail('Bewegung überschreitet die gespeicherten Grenzen.', 'JOINT_LIMIT', { jointId: j.id, ...j.limits, value });
       next.set(j.id, value);
     }
-    const transforms = new Map(valid.bases.map((id) => [id, nodes.get(id).transform])),
+    // A preview is relative to the confirmed pose. Return every displaced
+    // branch, including descendants of a previously moved joint.
+    const queue = moving.filter((j) => next.get(j.id) !== initial.get(j.id)),
+      touched = new Set();
+    for (let i = 0; i < queue.length; i++) {
+      const j = queue[i];
+      if (touched.has(j)) continue;
+      touched.add(j);
+      for (const child of outgoing.get(j.childId) ?? []) queue.push(child);
+    }
+    const selected =
+      touched.size === tree.length ? tree : [...touched].sort((a, b) => order.get(a.id) - order.get(b.id));
+    const transforms = new Map(),
       affected = new Set(),
       placements = [];
-    for (const j of tree) {
-      const moved = affected.has(j.parentId) || next.get(j.id) !== initial.get(j.id);
-      if (!moved) {
-        transforms.set(j.childId, nodes.get(j.childId).transform);
-        continue;
-      }
+    for (const j of selected) {
       if (locked.has(j.childId))
         fail('Ein betroffenes Teil oder sein Container ist gesperrt.', 'LOCKED_JOINT_TARGET', { rootId: j.childId });
-      const world = multiplyCadMatrices(transforms.get(j.parentId), j.parentFrame);
+      const world = product(transforms.get(j.parentId) ?? nodes.get(j.parentId).transform, j.parentFrame);
       if (!rigidWorldFrame(world))
         fail('Das gespeicherte Bezugssystem ist nicht mehr starr. Bezug erneuern.', 'JOINT_FRAME_STALE', {
           jointId: j.id,
@@ -421,13 +451,13 @@ export function compileCadJointMotion(project, data = project.joints) {
           initial: inverseCadMatrix(nodes.get(j.childId).transform),
         });
       const inverse = inverses.get(j.id);
-      const transform = multiplyCadMatrices(
-        multiplyCadMatrices(world, cadJointMotionMatrix(j.kind, next.get(j.id))),
-        inverse.frame,
-      );
+      const moved =
+        j.kind === 'fixed' ? world : validateAffineMatrix(product(world, cadJointMotionMatrix(j.kind, next.get(j.id))));
+      const transform = product(moved, inverse.frame);
       // Bound the actual placed part, not just its origin. This is a conservative
       // catalog envelope; it never substitutes for an explicitly requested measure.
       const corners = localBounds.get(j.childId);
+      if (!corners) validateAffineMatrix(transform);
       if (corners && cadWorldVertices(transform, corners).some((x) => Math.abs(x) > 100000))
         fail('Bewegung verlässt den Modellbereich.', 'JOINT_RANGE', { rootId: j.childId });
       transforms.set(j.childId, transform);
@@ -435,7 +465,7 @@ export function compileCadJointMotion(project, data = project.joints) {
       placements.push({
         rootId: j.childId,
         transform,
-        delta: multiplyCadMatrices(transform, inverse.initial),
+        delta: validateAffineMatrix(product(transform, inverse.initial)),
       });
     }
     // Returning a value to its initial position must explicitly restore that
@@ -444,7 +474,7 @@ export function compileCadJointMotion(project, data = project.joints) {
     return {
       placements,
       affectedIds: [...affected],
-      values: valid.joints.filter((j) => j.kind !== 'fixed').map((j) => ({ jointId: j.id, value: next.get(j.id) })),
+      values: moving.map((j) => ({ jointId: j.id, value: next.get(j.id) })),
     };
   }
   return {
@@ -453,10 +483,11 @@ export function compileCadJointMotion(project, data = project.joints) {
       staged = new Map(initial);
       return preview([]);
     },
-    data: () => ({
-      ...structuredClone(valid),
-      joints: valid.joints.map((j) => ({ ...structuredClone(j), value: staged.get(j.id) })),
-    }),
+    data: () => {
+      const result = structuredClone(valid);
+      for (const j of result.joints) if (staged.has(j.id)) j.value = staged.get(j.id);
+      return result;
+    },
   };
 }
 export function remapCadJoints(data, mapping) {
@@ -564,7 +595,7 @@ export function moveCadRigidAssembly(project, { mainId, translate }) {
     fail('Gemeinsamen Versatz in Welt-mm angeben.', 'JOINT_ASSEMBLY_SELECTION');
   editable(project, mainId);
   const data = validateCadJoints(project.joints ?? createCadJoints()),
-    problems = cadJointProblems(project, data);
+    problems = validatedJointProblems(project, data);
   if (problems.length) fail(problems[0].message, problems[0].code, { problems });
   if (data.joints.some((j) => j.childId === mainId))
     fail(
@@ -654,7 +685,7 @@ export function applyCadJointRequest(project, request) {
   let data = validateCadJoints(project.joints ?? createCadJoints()),
     placements = [],
     affectedIds = [];
-  const previousProblems = cadJointProblems(project, data),
+  const previousProblems = validatedJointProblems(project, data),
     problemKey = (p) => [p.code, p.jointId ?? '', p.rootId ?? ''].join('/');
   if (request.action === 'create') {
     object(request.joint, ['id', 'name', 'kind', 'parentId', 'childId', 'origin', 'axis', 'limits']);
@@ -699,8 +730,8 @@ export function applyCadJointRequest(project, request) {
     placements = result.placements;
     affectedIds = result.affectedIds;
     data = motion.data();
-    for (const placement of placements)
-      project.nodes.find((n) => n.id === placement.rootId).transform = [...placement.transform];
+    const movedNodes = new Map(project.nodes.map((n) => [n.id, n]));
+    for (const placement of placements) movedNodes.get(placement.rootId).transform = [...placement.transform];
   } else if (request.action === 'clear') {
     for (const j of data.joints) if (project.nodes.some((n) => n.id === j.childId)) editable(project, j.childId);
     affectedIds = data.joints.map((j) => j.childId);

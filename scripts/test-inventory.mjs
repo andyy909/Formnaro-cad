@@ -26,7 +26,7 @@ entries.push(...previous.filter((entry) => entry.status === 'obsolete' && !prese
 entries.sort((a, b) => a.file.localeCompare(b.file));
 
 if (args[0] === '--run') {
-  const nodeTests = entries.filter(({ kind, status }) => kind === 'node' && status !== 'obsolete');
+  const nodeTests = entries.filter(({ kind, status }) => kind === 'node' && !['obsolete','windows-runtime'].includes(status));
   const counts = { pass: 0, fail: 0, timeout: 0 };
   for (const [index, entry] of nodeTests.entries()) {
     console.log(`[${index + 1}/${nodeTests.length}] Running ${entry.file}`);

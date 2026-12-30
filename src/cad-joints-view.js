@@ -1,3 +1,4 @@
+import CAPACITY from '../backend/cad-capacity.json' with { type: 'json' };
 import { Matrix4, Plane, Vector3 } from 'three';
 import { validateAffineMatrix } from './cad-project.js';
 
@@ -26,7 +27,7 @@ export function createCadJointView({ objectsForRoot, begin = () => {}, end = () 
   function preview(placements) {
     if (
       !Array.isArray(placements) ||
-      placements.length > 500 ||
+      placements.length > CAPACITY.roots ||
       new Set(placements.map((p) => p.rootId)).size !== placements.length
     )
       throw Error('Ungültige Gelenkanzeige.');

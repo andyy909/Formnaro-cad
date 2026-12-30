@@ -660,7 +660,13 @@ function buildCadThreadAttempt(oc, input, options, refineSurfaces, trimRidge = f
               hand: p.hand,
               thetaStart,
               thetaEnd,
-              constructionBudget: surfaceBudget,
+              // The helical crest meets the analytic entry cone at the major
+              // radius. Coarse spline approximations leave slivers at that join
+              // which OCCT can omit during display and export tessellation.
+              constructionBudget:
+                p.kind === 'nut' && p.profile === 'trapezoid' && p.leadIn > 0
+                  ? Math.max(2e-7, tolerance / (refineSurfaces ? 128 : 64))
+                  : surfaceBudget,
               maxTurnsPerSection: options.maxTurnsPerSection ?? 8,
             },
           ),

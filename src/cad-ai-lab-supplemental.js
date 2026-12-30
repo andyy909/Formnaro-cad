@@ -2,6 +2,7 @@ import { createTokenTotals, formatLabCost, formatTokenTotals, mergeTokenTotals }
 import { measureLabRequests } from './cad-lab-request-usage.js';
 import { fittingKind, fittingLadders } from './cad-lab-fitting-plan.js';
 import { stlChallengeProfiles } from './cad-lab-stl-challenge-plan.js';
+import { studioKind } from './cad-lab-studio.js';
 import { runSimpleBenchmark } from './cad-lab-simple-run.js';
 import { frontierTaskCard } from './cad-lab-frontier-task-card.js';
 import { frontiers, runDomainTrial, runFrontier } from './cad-lab-frontiers.js';
@@ -78,9 +79,10 @@ async function makeRuntime({ desktop, signal, useAI, modeler, effort }) {
   const runtime = {
     desktop,
     signal,
-    createController() {
+    createController({ resolveGeometry, getDisplayIds } = {}) {
       signal.throwIfAborted();
       return createCadController({
+        resolveGeometry, getDisplayIds,
         createWorker: () => new Worker(new URL('./cad-worker.js', import.meta.url), { type: 'module' }),
       });
     },
@@ -245,8 +247,8 @@ export function mountLabSupplementalChecks({
     const title = { running: 'läuft', finished: 'beendet', incomplete: 'unvollständig', cancelled: 'abgebrochen' };
     const quick = run.kind === 'quick';
     const compact = run.kind === 'compact';
-    const detailed = ['detailed', 'stl-challenge', fittingKind].includes(run.kind);
-    card.append(element('h3', (run.plan?.label ?? (detailed ? 'Ausführlicher Vergleichslauf' : compact ? 'Standardtest' : quick ? 'Kurztest' : 'Einfach-Benchmark')) + ' · ' + run.model + ' · ' + title[run.status]));
+    const detailed = studioKind(run.kind) || ['detailed', 'stl-challenge', fittingKind].includes(run.kind);
+    card.append(element('h3', (run.plan?.label ?? (detailed ? 'Ausführlicher Vergleichslauf' : compact ? 'Schnelltest' : quick ? 'Kurztest' : 'Einfach-Benchmark')) + ' · ' + run.model + ' · ' + title[run.status]));
     if (run.plan?.modelCheckProfile) {
       const description = stlChallengeProfiles[run.plan.modelCheckProfile];
       if (description) card.append(element('p', description));
@@ -288,6 +290,23 @@ export function mountLabSupplementalChecks({
       card.append(element('p', 'Preisreserve für ' + requests + (requests === 1 ? ' Aufruf' : ' Aufrufe') +
         ' ohne Verbrauchsdaten · bis ' + amount));
     }
+    if (studioKind(run.kind)) {
+      const metrics = run.domains.flatMap(d => (d.stages ?? []).map(s => s.metrics).filter(Boolean));
+      const total = field => metrics.reduce((n,m) => n + m[field], 0);
+      const first = metrics.filter(m => ['passed', 'failed'].includes(m.first));
+      const measured = total('evaluated');
+      const planned = run.plannedStages * run.plan.attempts;
+      if (metrics.length) {
+        card.append(element('p', 'Erstversuch ' + first.filter(m => m.first === 'passed').length + '/' + first.length +
+          ' · Alle auswertbaren Versuche ' + total('solved') + '/' + measured +
+          ' · Davon nach Korrektur gelöst ' + total('corrected') + ' · Offen oder ausstehend ' + (planned - measured)));
+        card.append(element('p', 'Eine Aufgabe gilt ab einem Erfolg als gelöst. Teilpunkte gewichten gemessene Kriterien und ersetzen keine Pflichtprüfung.'));
+        const bytes = {};
+        for (const m of metrics) for (const [k,v] of Object.entries(m.bytes)) bytes[k] = (bytes[k] ?? 0) + v;
+        if (Object.keys(bytes).length) card.append(element('p', 'Eingabedaten vor dem Versand ohne Bilder · ' +
+          Object.entries(bytes).map(([k,v]) => k + ' ' + Math.round(v/1024) + ' KiB').join(' · ')));
+      }
+    }
     const list = element('ul', '');
     const phases = { pending: 'Wartet', running: 'Läuft', finished: 'Ausgewertet',
       cancelled: 'Abgebrochen', skipped: 'Übersprungen', error: 'Technischer Fehler', open: 'Offen' };
@@ -296,13 +315,40 @@ export function mountLabSupplementalChecks({
       const scores = Object.values(domain.results);
       if (detailed && domain.stages) {
         const levels = element('ul', '');
+        if (studioKind(run.kind)) {
+          const done = domain.stages.filter(s => s.outcome !== 'open');
+          const solved = done.filter(s => s.outcome === 'passed').length;
+          const bar = document.createElement('meter');
+          bar.max = domain.stages.length;
+          bar.value = solved;
+          bar.setAttribute('aria-label', domain.label + ' gelöst');
+          item.append(' · ' + solved + '/' + domain.stages.length + ' gelöst · ' + (domain.stages.length - done.length) + ' offen ', bar);
+        }
         for (const stage of domain.stages) {
           const line = element('li', stage.level + '. ' + stage.task + ' · ' +
             (stage.outcome === 'open' ? 'Offen' : statusLabels[stage.outcome]) + ' · ' + stage.note);
-          if (stage.id && run.status !== 'running') line.append(referenceButton(stage.id));
+          const m = stage.metrics;
+          if (m) {
+            line.append(element('p', m.reasons.join(' · ') + (m.mean === null ? '' : ' · Ø ' + m.mean + '/100 Punkte') +
+              (m.detail ? ' · ' + m.detail : '')));
+            if (m.diagnosis) line.append(element('p', 'Selbstauskunft der KI · ' + m.diagnosis));
+          }
+          if (stage.id && run.status !== 'running') {
+            if (m?.reasons.length > 1) {
+              m.reasons.forEach((reason, i) => {
+                const button = referenceButton(stage.id, i);
+                button.textContent = 'Versuch ' + (i + 1) + ' · ' + reason;
+                line.append(button);
+              });
+            } else line.append(referenceButton(stage.id));
+          }
           levels.append(line);
         }
-        item.append(levels);
+        if (studioKind(run.kind)) {
+          const details = document.createElement('details');
+          details.append(element('summary', 'Aufgaben und Fehleranalyse'), levels);
+          item.append(details);
+        } else item.append(levels);
       } else if (scores.length || domain.openEfforts) {
         const levels = element('ul', '');
         for (const row of scores) {
@@ -346,10 +392,10 @@ export function mountLabSupplementalChecks({
         ? await desktop.developmentEvidence({ action: 'supplement-read', id: source }) : { report: source };
       if (request.signal.aborted || !value?.report) return;
       const report = value.report;
-      const row = selectedRow ?? report.results.at(-1);
+      const row = Number.isInteger(selectedRow) ? report.results[selectedRow] : selectedRow ?? report.results.at(-1);
       const taskId = report.taskId ?? row?.id;
       const ladders = report.simpleRun?.kind === fittingKind ? fittingLadders : compactLadders;
-      const task = ladders.get(report.benchmark?.id)?.tasks.find((item) => item.id === taskId);
+      const task = (report.simpleRun?.plan?.domains?.[report.benchmark?.id]?.tasks ?? ladders.get(report.benchmark?.id)?.tasks)?.find((item) => item.id === taskId);
       const label = report.task ?? cases.find((item) => item.id === taskId)?.label ?? row?.label ?? report.benchmark?.label;
       if (!label) return;
       showTask({ label }, !task && report.campaign && report.benchmark && report.level
@@ -377,7 +423,7 @@ export function mountLabSupplementalChecks({
     button.onclick = () => void openReference(source, row);
     return button;
   }
-  async function startSimple({ model, providerId, selectedEfforts, kind, priceLimitEUR, modelCheckProfile }) {
+  async function startSimple({ model, providerId, selectedEfforts, kind, studioOptions, priceLimitEUR, modelCheckProfile }) {
     if (active || blocked()) return;
     cancelArchivePreview();
     const controller = new AbortController();
@@ -395,7 +441,7 @@ export function mountLabSupplementalChecks({
       results.replaceChildren();
       showResults();
       await runSimpleBenchmark({
-        modeler: { model: model.id, providerId }, model, selectedEfforts, kind, priceLimitEUR, modelCheckProfile, signal: controller.signal,
+        modeler: { model: model.id, providerId }, model, selectedEfforts, kind, studioOptions, priceLimitEUR, modelCheckProfile, signal: controller.signal,
         desktop, makeRuntime, render, status, showSummary, showTask, showReference,
       });
     } catch (error) {
@@ -503,7 +549,7 @@ export function mountLabSupplementalChecks({
         answerMode +
         ' · ' +
         effortLabel(report.effort) +
-        (['compact', 'detailed', 'stl-challenge', fittingKind].includes(report.simpleRun?.kind) ? ' · ' + Math.round(report.minutes * 60) + (report.simpleRun.kind === 'stl-challenge' ? ' s je Versuch' : ' s je Aufgabe')
+        ((studioKind(report.simpleRun?.kind) || ['compact', 'detailed', 'stl-challenge', fittingKind].includes(report.simpleRun?.kind)) ? ' · ' + Math.round(report.minutes * 60) + (report.simpleRun.kind === 'stl-challenge' ? ' s je Versuch' : ' s je Aufgabe')
           : report.minutes === null ? ' · Ohne Zeitlimit' : Number.isFinite(report.minutes) ? ' · ' + report.minutes + (report.simpleRun ? ' Min. je Stufe' : ' Min. Budget') : '') +
         ' · Stufe ' +
         report.level +
@@ -550,7 +596,7 @@ export function mountLabSupplementalChecks({
         if (report.status !== 'running' && h.id) stage.append(' ', referenceButton(h.id));
         list.append(stage);
       }
-      const taskCard = ['compact', 'detailed', 'stl-challenge', fittingKind].includes(report.simpleRun?.kind) || report.status === 'running' ? null : frontierTaskCard(document, report.benchmark.id, report.level, report.benchmark.version);
+      const taskCard = (studioKind(report.simpleRun?.kind) || ['compact', 'detailed', 'stl-challenge', fittingKind].includes(report.simpleRun?.kind)) || report.status === 'running' ? null : frontierTaskCard(document, report.benchmark.id, report.level, report.benchmark.version);
       if (taskCard) summary.after(taskCard);
       if (report.history.length) (taskCard ?? summary).after(list);
     } else if (report.benchmark?.id === frontier) {

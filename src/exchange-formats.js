@@ -1,3 +1,4 @@
+import CAPACITY from '../backend/cad-capacity.json' with { type: 'json' };
 // Offline exchange DTOs. Coordinates are world-space millimetres, Z up.
 // Shared byte-for-byte with Formnaro Netz; no CAD or Manifold dependency.
 import { unzipSync, strFromU8 } from 'fflate';
@@ -8,7 +9,7 @@ export const EXCHANGE_LIMITS = Object.freeze({
   fileBytes: 50 * 1024 * 1024,
   expandedBytes: 128 * 1024 * 1024,
   entries: 2000,
-  parts: 500,
+  parts: CAPACITY.roots,
   vertices: 1500000,
   triangles: 2000000,
   depth: 64,
@@ -61,7 +62,8 @@ function collector() {
     parts,
     warnings,
     add(part, matrix) {
-      if (parts.length >= EXCHANGE_LIMITS.parts) fail('Import unterstützt maximal 500 Teile.');
+      if (parts.length >= EXCHANGE_LIMITS.parts)
+        fail('Import unterstützt maximal ' + EXCHANGE_LIMITS.parts + ' Teile.');
       const v = part.mesh.verts,
         t = part.mesh.triangles;
       if (!v.length || v.length % 3 || !t.length || t.length % 3) fail('Leeres oder ungültiges Dreiecksnetz.');

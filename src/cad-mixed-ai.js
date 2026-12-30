@@ -426,6 +426,7 @@ export async function runMixedCadAIBatch({
   runPython,
   convertModel,
   runFreeCAD,
+  batchFreeCAD = false,
   signal,
   progress,
   onStep,
@@ -467,7 +468,32 @@ export async function runMixedCadAIBatch({
       if (!before.nodes.some((old) => old.id === n.id) && flags(n, after).locked)
         invalid('Neue Teile benötigen einen entsperrten Zielcontainer.');
   }
-  async function programTool(command) {
+  // Only consecutive top-level scripts without source geometry can share a worker.
+  // Never look ahead across nested scripts, GUI, helpers or references to a previous result.
+  let pending;
+  function freeCADGroup(index) {
+    if (!batchFreeCAD || index === undefined) return;
+    if (pending && index < pending.end) return pending;
+    const scripts = [];
+    for (const command of commands.slice(index, index + 8)) {
+      if (command?.op !== 'tool' || command.engine !== 'freecad') break;
+      const { operation: op } = validateProgramCommand(command);
+      if (
+        op.kind !== 'build' ||
+        !op.script ||
+        op.script.gui ||
+        op.script.modules ||
+        Object.keys(op).some((key) => !['kind', 'script', 'inputs'].includes(key)) ||
+        (op.inputs !== undefined && (!Array.isArray(op.inputs) || op.inputs.length)) ||
+        JSON.stringify(op.script).includes('"$')
+      )
+        break;
+      scripts.push(op.script);
+    }
+    pending = scripts.length > 1 ? { scripts, end: index + scripts.length } : undefined;
+    return pending;
+  }
+  async function programTool(command, index) {
     const c = validateProgramCommand(command);
     // A native batch owns an ordered alias scope. Resolving all targets here
     // would reject aliases defined earlier *inside* the same batch, and lose
@@ -484,7 +510,7 @@ export async function runMixedCadAIBatch({
       if (operation.kind !== 'build')
         invalid('FreeCAD-Prüfungen als separate analyze-Anfrage oder lokale query ausführen.');
       if (typeof runFreeCAD !== 'function') invalid('FreeCAD ist in dieser Umgebung nicht verfügbar.');
-      const converted = await runFreeCAD({ project: current, operation, signal });
+      const converted = await runFreeCAD({ project: current, operation, signal, batch: freeCADGroup(index) });
       abort(signal);
       operation = converted.operation;
       conversionReport = converted.report;
@@ -820,7 +846,7 @@ export async function runMixedCadAIBatch({
         reports.push({ commandIndex: index + 1, tool: 'joint', ...report });
         index++;
       } else if (['tool', 'script', 'python'].includes(command?.op)) {
-        if (command.op === 'tool') await programTool(command);
+        if (command.op === 'tool') await programTool(command, index);
         else await scriptCommand(command, start > 0);
         index++;
       } else if (command?.op !== 'mesh') {

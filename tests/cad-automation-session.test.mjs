@@ -32,3 +32,19 @@ test('A cancelled native result is never displayed as a completed preview',async
 test('start progress runs inside the owning request before export dispatch',async()=>{
  const calls=[];let session;session=createCadAutomationSession({onStart:(method,id)=>calls.push([method,id,session.currentRequestId()]),dispatch:async()=>{calls.push('dispatch');return {ok:true};},cancel:()=>{}});await session.run('export',{},41);assert.deepEqual(calls,[['export',41,41],'dispatch']);
 });
+test('Only motion program playback and checks can be interrupted, by their own request',async()=>{
+ for(const action of ['play','check','save','remove','list']){
+  let signal,finish;
+  const session=createCadAutomationSession({
+   dispatch:(_method,_args,s)=>new Promise(resolve=>{signal=s;finish=resolve;}),
+   cancel:method=>assert.equal(method,'motion_program'),
+  });
+  const pending=session.run('motion_program',{action},21),readOnlyRun=['play','check'].includes(action);
+  assert.equal(session.cancel(20),false);
+  assert.equal(session.cancel(21),readOnlyRun);
+  assert.equal(signal.aborted,readOnlyRun);
+  finish('done');
+  if(readOnlyRun)await assert.rejects(pending,{code:'ABORTED'});
+  else assert.equal(await pending,'done');
+ }
+});

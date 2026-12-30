@@ -1,3 +1,4 @@
+import CAPACITY from '../backend/cad-capacity.json' with { type: 'json' };
 import { cadGeometryDigest } from './cad-geometry-digest.js';
 import { normalizeGeometryPayloads } from './cad-geometry-ref.js';
 import { isCadProjectReadView } from './cad-project.js';
@@ -89,7 +90,7 @@ export function validateInspection(value) {
       !['simplified-geometry', 'missing-coupling', 'other'].includes(n.kind) ||
       !text(n.note) ||
       !Array.isArray(n.rootIds) ||
-      n.rootIds.length > 500 ||
+      n.rootIds.length > CAPACITY.roots ||
       n.rootIds.some((x) => !text(x)) ||
       new Set(n.rootIds).size !== n.rootIds.length
     )
@@ -242,7 +243,7 @@ export const INSPECTION_COMMAND_SCHEMAS = [
         properties: {
           id: { type: 'string', minLength: 1, maxLength: 500 },
           kind: { enum: ['simplified-geometry', 'missing-coupling', 'other'] },
-          rootIds: { type: 'array', maxItems: 500, uniqueItems: true, items: { type: 'string' } },
+          rootIds: { type: 'array', maxItems: CAPACITY.roots, uniqueItems: true, items: { type: 'string' } },
           note: { type: 'string', minLength: 1, maxLength: 500 },
         },
       },

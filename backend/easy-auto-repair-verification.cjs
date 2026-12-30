@@ -114,7 +114,12 @@ exports.verifyEasyAutoRepair=async function(win,{directory,files}){
   await run(`(async()=>{const a=window.__cadTest;await a.resetProject();const pending=a.openProject();await new Promise(resolve=>setTimeout(resolve,40));document.getElementById('project-change-discard')?.click();await pending;await a.settled();})()`);
   await until(idle);await settled();assert.deepEqual(fs.readFileSync(files.save),savedFile);
   check(await snapshot()===savedBefore,'Physical project Open restores the exact repaired model without modifying the saved file');
-  await pause(1600);await new Promise(resolve=>{win.webContents.once('did-finish-load',resolve);win.reload();});await until('!!window.__cadTest?.easyRepair');await settled();await until(idle);await settled();
+  await pause(1600);await new Promise(resolve=>{win.webContents.once('did-finish-load',resolve);win.reload();});await until('!!window.__cadTest?.easyRepair');
+  // The saved workspace reopens through File > Open. New sessions leave the CAD area empty.
+  await until('window.__cadReady === true');
+  await run(`(async()=>{const a=window.__cadTest;const pending=a.openProject();await new Promise(r=>setTimeout(r,40));document.getElementById('project-change-discard')?.click();await pending;await a.settled();})()`);
+  assert.deepEqual(fs.readFileSync(files.save),savedFile);
+  await settled();await until(idle);await settled();
   check(await snapshot()===savedBefore&&await run(`window.__cadTest.workbenchUI.mode()==='easy'&&window.__cadTest.workbenchUI.domain()==='mesh'&&window.__cadTest.easyRepair.state().repaired===0`),'Real application reload preserves repaired geometry, original sources and Easy Mesh without producing extra repairs');
   phase='normal-manual-repair';progress();await click('[data-workbench-mode=normal]');
   await run(`(async()=>{const a=window.__cadTest;a.select([{rootId:'open',path:[]}]);await a.actions['mesh-repair']();})()`);await until(`!!window.__cadTest.meshRepairUI.state()?.catalog`,'the existing manual repair catalog');

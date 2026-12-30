@@ -297,7 +297,7 @@ export function createCadAIModelPicker({
         );
       const price = element('div', 'ai-model-price');
       const rate = model.price,
-        subscription = ['chatgpt', 'mistral-vibe'].includes(entry.provider?.authMode);
+        subscription = ['chatgpt', 'mistral-vibe', 'claude-code'].includes(entry.provider?.authMode);
       price.append(
         element(
           'small',

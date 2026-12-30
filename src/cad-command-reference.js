@@ -1,3 +1,4 @@
+import CAPACITY from '../backend/cad-capacity.json' with { type: 'json' };
 import { CAD_PRECISE_TOOL_SCHEMAS } from './cad-precise-tools.js';
 import { TARGET_SCHEMA } from './command-schema.js';
 export const CAD_COMMAND_INFO_SCHEMA = {
@@ -21,12 +22,25 @@ export const CAD_SCENE_SCOPE_SCHEMA = {
   minProperties: 0,
   properties: {
     rootsOnly: { const: true },
+    offset: { type: 'integer', minimum: 0, maximum: CAPACITY.roots, description: 'Start of the rootsOnly page.' },
+    limit: {
+      type: 'integer',
+      minimum: 1,
+      maximum: 200,
+      description: 'Maximum roots per page. Use rootsOnly with no other selectors.',
+    },
+    revision: {
+      type: 'string',
+      minLength: 1,
+      maxLength: 200,
+      description: 'Required after the first page. Restart if stale.',
+    },
     ids: {
       description:
         'Finished root IDs only; returns those root records. For source records use targets with the complete rootId/path.',
       type: 'array',
       minItems: 1,
-      maxItems: 500,
+      maxItems: CAPACITY.roots,
       uniqueItems: true,
       items: { type: 'string', minLength: 1, maxLength: 200 },
     },
@@ -35,7 +49,7 @@ export const CAD_SCENE_SCOPE_SCHEMA = {
         'Exact source addresses copied from scene target fields; path contains every nested source ID from the root.',
       type: 'array',
       minItems: 1,
-      maxItems: 500,
+      maxItems: CAPACITY.roots,
       items: TARGET_SCHEMA.oneOf[1],
     },
   },
@@ -318,7 +332,10 @@ export function compactCadContext(full) {
     'mechanicalQueries',
     'screenshotSchema',
     'motionSchema',
+    'motionProgramSchema',
     'assemblyDisplaySchema',
+    'catalogApi',
+    'catalogDescriptions',
     'modelCheckPolicy',
     'commandReference',
     'toolReference',
@@ -348,18 +365,45 @@ export function compactCadContext(full) {
   return value;
 }
 export function selectCadScene(scene, query = {}) {
-  request(query, ['ids', 'targets', 'rootsOnly']);
+  request(query, ['ids', 'targets', 'rootsOnly', 'offset', 'limit', 'revision']);
+  const paged = query.offset !== undefined || query.limit !== undefined || query.revision !== undefined;
+  const { offset = 0, limit = 100 } = query;
+  if (
+    paged &&
+    (!query.rootsOnly ||
+      query.ids ||
+      query.targets ||
+      !Number.isSafeInteger(limit) ||
+      limit < 1 ||
+      limit > 200 ||
+      !Number.isSafeInteger(offset) ||
+      offset < 0 ||
+      offset > CAPACITY.roots)
+  )
+    invalid('Seitenweise Abfrage mit rootsOnly, offset und limit (1–200) verwenden.');
+  if (paged && (offset > 0 || query.revision !== undefined) && query.revision !== scene.revision)
+    throw Object.assign(Error('Modell geändert. Seitenabfrage neu beginnen.'), { code: 'STALE_REVISION' });
+  let page;
   if ((query.rootsOnly !== undefined && query.rootsOnly !== true) || (query.rootsOnly && query.ids))
     invalid('rootsOnly:true oder eine Auswahl mit ids verwenden.');
   if (!Object.keys(query).length) return scene;
   const keys = new Set();
-  if (query.rootsOnly)
-    for (const object of scene.objects.filter((o) => !o.target.path.length)) keys.add(JSON.stringify(object.target));
+  if (query.rootsOnly) {
+    const roots = scene.objects.filter((o) => !o.target.path.length);
+    if (paged)
+      page = {
+        offset,
+        limit,
+        totalRoots: roots.length,
+        nextOffset: offset + limit < roots.length ? offset + limit : null,
+      };
+    for (const object of paged ? roots.slice(offset, offset + limit) : roots) keys.add(JSON.stringify(object.target));
+  }
   if (query.ids !== undefined) {
     if (
       !Array.isArray(query.ids) ||
       !query.ids.length ||
-      query.ids.length > 500 ||
+      query.ids.length > CAPACITY.roots ||
       new Set(query.ids).size !== query.ids.length ||
       query.ids.some(
         (id) => typeof id !== 'string' || !scene.objects.some((o) => o.target.rootId === id && !o.target.path.length),
@@ -369,7 +413,7 @@ export function selectCadScene(scene, query = {}) {
     for (const id of query.ids) keys.add(JSON.stringify({ rootId: id, path: [] }));
   }
   if (query.targets !== undefined) {
-    if (!Array.isArray(query.targets) || !query.targets.length || query.targets.length > 500)
+    if (!Array.isArray(query.targets) || !query.targets.length || query.targets.length > CAPACITY.roots)
       invalid('Ausdrückliche Quellziele wählen.');
     for (const target of query.targets) {
       if (
@@ -412,6 +456,7 @@ export function selectCadScene(scene, query = {}) {
     scope: {
       complete: false,
       totalObjects: scene.objects.length,
+      ...(page ? { page } : {}),
       returnedObjects: objects.length,
       requested: structuredClone(query),
       unrequestedSourcesOmitted: true,

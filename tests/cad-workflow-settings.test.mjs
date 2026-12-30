@@ -1,12 +1,57 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DEFAULTS} from '../src/preferences.js';
-import {CAD_QUALITY_DEFAULTS} from '../src/cad-quality.js';
+import {CAD_QUALITY_DEFAULTS,CAD_QUALITY_KEY,createCadQualitySettings} from '../src/cad-quality.js';
+import {translateText} from '../src/i18n.js';
 import {defaultLayout} from '../backend/layout-data.mjs';
 import {WORKFLOW_SETTINGS_KEY,WORKFLOW_SETTINGS_DEFAULTS,validateWorkflowSettings,createCadWorkflowSettings,createCadSettingsBundle,validateCadSettingsBundle,applyCadSettingsBundle} from '../src/cad-workflow-settings.js';
 const copy=value=>structuredClone(value);
 const memory=()=>{const values=new Map(),writes=[];return {values,writes,getItem:key=>values.get(key)??null,setItem:(key,value)=>{values.set(key,value);writes.push([key,value]);}};};
 function adapters(){const storage=memory(),workflowSettings=createCadWorkflowSettings(storage),state={preferences:copy(DEFAULTS),quality:copy(CAD_QUALITY_DEFAULTS),layout:defaultLayout()},calls=[];return {state,calls,workflowSettings,getPreferences:()=>copy(state.preferences),getQuality:()=>copy(state.quality),getLayout:()=>copy(state.layout),setPreferences:value=>{calls.push('preferences');state.preferences=copy(value);},setQuality:async value=>{calls.push('quality');state.quality=copy(value);},setLayout:async value=>{calls.push('layout');state.layout=copy(value);}};}
+
+test('Invalid saved CAD quality starts with defaults and stays untouched until explicit repair', () => {
+  for (const raw of ['', '{broken', 'null', '{"version":0}', JSON.stringify({...CAD_QUALITY_DEFAULTS, version: 2}),
+    JSON.stringify({...CAD_QUALITY_DEFAULTS, display: {deflection: -1, angleDegrees: 8}})]) {
+    const storage = memory();
+    storage.values.set(CAD_QUALITY_KEY, raw);
+    const quality = createCadQualitySettings(storage);
+    assert.deepEqual(quality.get(), CAD_QUALITY_DEFAULTS);
+    assert.match(translateText(quality.warning, 'de'), /Standardwerte/);
+    assert.match(translateText(quality.warning, 'en'), /defaults/);
+    assert.throws(() => quality.set({version: 0}));
+    const project = copy(CAD_QUALITY_DEFAULTS);
+    project.display.angleDegrees = 11;
+    quality.set(project, {fromWorkspace: true});
+    assert.deepEqual(quality.get(), project);
+    quality.set(CAD_QUALITY_DEFAULTS, {fromWorkspace: true});
+    assert.deepEqual(storage.writes, []);
+    assert.equal(storage.values.get(CAD_QUALITY_KEY), raw);
+    quality.set(CAD_QUALITY_DEFAULTS);
+    assert.equal(quality.warning, null);
+    assert.equal(storage.writes.length, 1);
+    assert.deepEqual(JSON.parse(storage.values.get(CAD_QUALITY_KEY)), CAD_QUALITY_DEFAULTS);
+    const restarted = createCadQualitySettings(storage);
+    assert.equal(restarted.warning, null);
+    restarted.set(CAD_QUALITY_DEFAULTS);
+    assert.equal(storage.writes.length, 1);
+  }
+});
+
+test('Failed CAD quality repair preserves the warning and allows retrying with the same defaults', () => {
+  const storage = memory();
+  assert.equal(createCadQualitySettings(storage).warning, null);
+  storage.values.set(CAD_QUALITY_KEY, 'old');
+  const quality = createCadQualitySettings(storage);
+  const write = storage.setItem;
+  storage.setItem = () => { throw Error('revision conflict'); };
+  assert.throws(() => quality.set(CAD_QUALITY_DEFAULTS), /revision conflict/);
+  assert.ok(quality.warning);
+  assert.equal(storage.values.get(CAD_QUALITY_KEY), 'old');
+  storage.setItem = write;
+  quality.set(CAD_QUALITY_DEFAULTS);
+  assert.equal(storage.writes.length, 1);
+  assert.equal(quality.warning, null);
+});
 
 test('One workflow store shares defaults and preserves old settings without automatic writes',()=>{
   const storage=memory();storage.values.set('offlinecad-settings-v1','old preferences');storage.values.set('offlinecad-cad-quality-v1','old quality');const store=createCadWorkflowSettings(storage);

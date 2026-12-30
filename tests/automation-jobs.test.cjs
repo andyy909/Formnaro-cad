@@ -20,3 +20,20 @@ test('ready previews expire conservatively and early UI closure cannot revive a 
 test('export learns its original revision from renderer start progress',async()=>{
  let finish;const jobs=createAutomationJobs({rpc:async(method,args,{onProgress})=>{onProgress({phase:'export',revision:'0123456789abcdef'});return new Promise(r=>{finish=r;});}});const pending=jobs.request('export',{});await tick();assert.equal((await jobs.request('status',{})).active[0].revision,'0123456789abcdef');finish({ok:true});await pending;jobs.close();
 });
+
+test('direct job protects a committed revision even on a late disconnect, polling cannot repeat the edit',async()=>{
+ let calls=0,finish,clock=1;
+ const jobs=createAutomationJobs({previewLifetime:100,now:()=>clock,rpc:async(method,args,{onProgress})=>{
+  calls++;assert.equal(method,'execute');
+  onProgress({phase:'refresh',committed:true,revision:'a123456789012345'});
+  await new Promise(resolve=>{finish=resolve;});throw Error('disconnect');
+ }});
+ const {jobId}=await jobs.request('execute_start',{});await tick();
+ await assert.rejects(jobs.request('cancel',{jobId}),{code:'JOB_NOT_CANCELABLE'});
+ finish();await tick();
+ for(let i=0;i<2;i++){
+  const result=await jobs.request('execute_result',{jobId});
+  assert.equal(result.applied,true);assert.equal(result.revision,'a123456789012345');assert.equal(result.refresh.status,'failed');
+ }
+ clock=102;assert.equal((await jobs.request('execute_result',{jobId})).state,'expired');assert.equal(calls,1);
+});

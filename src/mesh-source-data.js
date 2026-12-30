@@ -1,3 +1,4 @@
+import CAPACITY from '../backend/cad-capacity.json' with { type: 'json' };
 import { validateMeshSurgeryOptions } from './mesh-surgery.js';
 import { validateMeshLidOptions } from './mesh-lid.js';
 import { validateCounterpartOptions } from './mesh-counterpart.js';
@@ -87,7 +88,7 @@ export function validateMeshSource(value, { validateSourceNode } = {}) {
       typeof validateSourceNode !== 'function' ||
       !Array.isArray(clean.sources) ||
       !clean.sources.length ||
-      clean.sources.length > 500
+      clean.sources.length > CAPACITY.roots
     )
       throw Error('Die Netzoperation benötigt erhaltene Originalteile.');
     const op = clean.operation;
@@ -122,7 +123,7 @@ export function validateMeshSource(value, { validateSourceNode } = {}) {
     if (
       op.suppressedIds !== undefined &&
       (!Array.isArray(op.suppressedIds) ||
-        op.suppressedIds.length > 500 ||
+        op.suppressedIds.length > CAPACITY.roots ||
         new Set(op.suppressedIds).size !== op.suppressedIds.length ||
         op.suppressedIds.some(
           (id) => typeof id !== 'string' || !id || id.length > 200 || !clean.sources.some((source) => source.id === id),

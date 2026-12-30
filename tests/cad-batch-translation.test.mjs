@@ -185,6 +185,56 @@ test('nested native batch resolves inner aliases after creation and remaps retai
   }
 });
 
+test('editing one of 150 translated parts avoids redundant native reads and keeps inspection independent', async () => {
+  const oc = await loadCadKernel({ print: () => {}, printErr: () => {} });
+  const service = createCadService({ oc });
+  const original = oc.BRepToolsWrapper.Read;
+  let reads = 0;
+  try {
+    const nodes = Array.from({ length: 150 }, (_, i) => {
+      const part = service.nativeNode({ type: 'box', size: [10, 8, i + 1] }, { id: 'plate-' + i });
+      part.transform[12] = i * 20;
+      return part;
+    });
+    oc.BRepToolsWrapper.Read = Object.assign(function (...args) {
+      reads++;
+      return original.apply(this, args);
+    }, original);
+    const baseline = await service.rebuild(createCadProject({ nodes }));
+    service.resetConstructionState();
+    const draft = structuredClone(baseline);
+    draft.nodes[0].recipe.size[2] = 155;
+    draft.nodes[1].stats.volume = 1;
+    draft.nodes[1].stats.bounds.max[0] = 100002;
+    const changed = await service.rebuild(draft, { baseline });
+    assert.deepEqual(service.constructionState().counts, { 'plate-0': 1 });
+    assert.deepEqual(changed.nodes.slice(1), baseline.nodes.slice(1));
+    assert.ok(Math.abs(changed.nodes[0].stats.volume - 12400) < 1e-6);
+    assert.equal(reads, 0);
+    for (const part of changed.nodes) {
+      const measured = service.inspect(part);
+      assert.equal(measured.volume, part.stats.volume);
+      assert.equal(measured.worldBounds.min[0], part.stats.bounds.min[0] + part.transform[12]);
+    }
+    assert.equal(reads, 0, 'scene inspection must not evict and reread the entire assembly');
+    const plate = changed.nodes[0];
+    plate.stats.bounds.max[0] = 9999;
+    assert.notEqual(service.inspect(plate).localBounds.max[0], 9999);
+    plate.transform = [0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1, 0, 12, 0, 0, 1];
+    const rotated = await service.rebuild(changed);
+    const { worldBounds } = service.inspect(rotated.nodes[0]);
+    assert.ok(Math.abs(worldBounds.size[0] - 8) < 1e-6);
+    assert.ok(Math.abs(worldBounds.size[1] - 10) < 1e-6);
+    assert.ok(reads > 0, 'new rotation needs a native placement check');
+    const invalid = structuredClone(baseline.nodes[0]);
+    invalid.brep.data = 'invalid BRep';
+    assert.throws(() => service.inspect(invalid));
+  } finally {
+    oc.BRepToolsWrapper.Read = original;
+    service.dispose();
+  }
+});
+
 test('native proofs survive LRU eviction and worker recycle, but do not validate changed geometry', async () => {
   const oc = await loadCadKernel({ print: () => {}, printErr: () => {} });
   const create = () => createCadService({ oc, maxEntries: 1 });

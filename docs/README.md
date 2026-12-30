@@ -20,6 +20,7 @@ Anwenderdokumentation für die portable Windows-Ausgabe: Bedienwege, Werkzeuge, 
 | [ARBEITSGESCHWINDIGKEIT.md](ARBEITSGESCHWINDIGKEIT.md) | Bedienhinweise zu den Geschwindigkeitsverbesserungen ab 0.80.0 bei Skizzen, Netzauswahl und Ansicht. |
 | [AUSHOEHLEN.md](AUSHOEHLEN.md) | Aushöhlen geschlossener Netzkörper mit Wandstärke, Auflösung und Ablauföffnungen (Paket 26). |
 | [AUSTAUSCHFORMATE-3MF-GLB-GLTF.md](AUSTAUSCHFORMATE-3MF-GLB-GLTF.md) | Import und Weitergabe von 3MF, GLB und glTF mit Farben, Einheiten und Anordnung. |
+| [BAHNPLANUNG.md](BAHNPLANUNG.md) | Bewegungsbahnen für Roboter, Greifer und Werkstücktransport prüfen. |
 | [BAUGRUPPENANZEIGE.md](BAUGRUPPENANZEIGE.md) | Drei Ansichtsbefehle für vereinfachte Baugruppen in Normal und Easy Tinker. |
 | [BEWEGUNG-AUFNAHME-UND-ANTRIEBE.md](BEWEGUNG-AUFNAHME-UND-ANTRIEBE.md) | Änderungsberichte, Bewegungsaufnahme und Antriebskopplungen (Gesamtplan 21–25). |
 | [BEWEGUNGSFOLGEN.md](BEWEGUNGSFOLGEN.md) | Bewegungen abspielen und prüfen, eigene Folgen laden und die lokale Schnittstelle verwenden. |
@@ -98,6 +99,7 @@ Die erfassten Tests und ihre Ausführungsarten stehen im [Testmanifest](../tests
 | Dokument | Einordnung |
 | --- | --- |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Englische Architekturübersicht zu Electron, Vite-Oberfläche und den Arbeitsmodi. |
+| [WINDOWS-ABNAHME.md](WINDOWS-ABNAHME.md) | Installiertes Windows-Paket, native Laufzeiten und Datenerhalt prüfen. |
 | [BUILD.md](BUILD.md) | Bauen der aktuellen Windows-Ausgabe mit den Skripten aus `package.json`. |
 | [CAD-EXCHANGE-MANIFEST.md](CAD-EXCHANGE-MANIFEST.md) | Stabile Identitäten und ergänzende Modelldaten beim STEP-Austausch. |
 | [CAD-PROJEKTFORMAT-5.md](CAD-PROJEKTFORMAT-5.md) | Strikter Formatvertrag für das CAD-Projektformat 5. |

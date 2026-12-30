@@ -17,7 +17,7 @@ function buildSupplementalPackage(directory, main, reports) {
     entries[name] = bytes;
   };
   const addJSON = (name, data) => add(name, JSON.stringify(sanitize(data), null, 2) + '\n');
-  const detailed = ['detailed', 'stl-challenge', 'cad-fitting-skill'].includes(main.simpleRun?.kind);
+  const detailed = ['standard', 'constructorTest', 'motionCell', 'motionArm', 'motionMatch', 'motionFinal', 'adaptive', 'diagnosis', 'catalogue', 'detailed', 'stl-challenge', 'cad-fitting-skill'].includes(main.simpleRun?.kind);
   const indexes = [];
   const guidedIds = new Set();
   for (const report of reports) {

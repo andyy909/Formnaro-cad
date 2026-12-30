@@ -1,7 +1,7 @@
 {
   "id": "formnaro-practice-advanced",
   "label": "Aufbaubenchmark",
-  "version": "2.0.35",
+  "version": "2.0.41",
   "knownDevelopmentTasks": true,
   "limits": {
     "seconds": 600,
@@ -127,7 +127,7 @@
     },
     {
       "path": "src/cad-service.js",
-      "sha256": "87c771bfe2a95ab36fa5a0dc0bd61781e7dff9ecbf8867f487676f44d698939c"
+      "sha256": "7dba0d10867c0530893e126d75c2339a69ecd783a0cccadc36c1ce9c19260251"
     },
     {
       "path": "src/cad-drill-stock-native.js",
@@ -135,7 +135,7 @@
     },
     {
       "path": "src/cad-bore-check-native.js",
-      "sha256": "49a4b406e488b8366cabd701df29add54079c6939c2cdb2220a12006cae241e5"
+      "sha256": "e7ecd1fe5ffbf00a6be626b8f4d929119cea6f299fcacdac0ef45a65219e57ac"
     },
     {
       "path": "src/cad-practice-model-ui.js",
@@ -163,7 +163,7 @@
     },
     {
       "path": "backend/desktop-ai.cjs",
-      "sha256": "dc8967c2c8c46558e68904811ace32318ab7b9cb595f994d3699050b641b991d"
+      "sha256": "dbaebb2ab774f62f647bc721f55790a28b6b9114e41a7c11a9d3b6c4ba774287"
     },
     {
       "path": "backend/ai-lab-storage.cjs",
@@ -187,7 +187,7 @@
     },
     {
       "path": "src/cad-ai-analysis.js",
-      "sha256": "5387581c5f7e332489a0df1f3f185e899be15bf5674f166d9ee177521b3c3339"
+      "sha256": "414be285212924907b8a52777c1b5b114f177ffb688b122aa83a55c2cebfba2f"
     },
     {
       "path": "src/cad-ai-result-checks.js",
@@ -206,5 +206,5 @@
     "negativeNative": 24,
     "providerRequests": 0
   },
-  "revisionReason": "Expose motion sequences and separate moving joints from rigid assembly connections."
+  "revisionReason": "Allow long, cancellable motion program checks and playback over the desktop bridge."
 }

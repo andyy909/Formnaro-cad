@@ -28,3 +28,27 @@ test('canonical affine cylinder never substitutes recipe metadata for a differen
   assert.equal(affineCadNativeCylinder(oc,n,box.stats.bounds),null);
  }finally{service.dispose();}
 });
+
+test('Teilkreise an vereinigten Rohlingen ergeben vollständige Bohrungsränder, offene Wände nicht', async () => {
+  const cad = controller();
+  try {
+    const probe = { kind: 'bore', target: '$body', from: [0, 0, 0], to: [0, 0, 7], diameter: 5, minWall: 1 };
+    for (const cut of [false, true]) {
+      const tools = [
+        { op: 'create', type: 'box', as: 'bridge', size: [23, 18, 7], pos: [-11.5, 0, 3.5] },
+        { op: 'create', type: 'cylinder', as: 'eye', size: [18, 18, 7], pos: [0, 0, 3.5] },
+        { op: 'create', type: 'cylinder', as: 'hole', size: [5, 5, 9], pos: [0, 0, 3.5], solid: false },
+      ];
+      if (cut) tools.push({ op: 'create', type: 'box', as: 'slot', size: [12, 1, 9], pos: [6, 0, 3.5], solid: false });
+      const p = await cad.preview({ kind: 'batch', commands: [...tools,
+        { op: 'group', targets: tools.map(t => '$' + t.as), as: 'body' }] });
+      if (cut) await assert.rejects(cad.checkPreview(p.previewId, [probe]), { code: 'AI_CHECK_UNAVAILABLE' });
+      else {
+        const result = await cad.checkPreview(p.previewId, [probe]);
+        assert.equal(result.checks[0].actual.surroundingMaterial, true);
+        await assert.rejects(cad.checkPreview(p.previewId, [{ ...probe, diameter: 4 }]), { code: 'AI_RESULT_MISMATCH' });
+      }
+      cad.discard(p.previewId);
+    }
+  } finally { cad.dispose(); }
+});

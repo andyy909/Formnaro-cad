@@ -40,3 +40,22 @@ test('rejected Apply preserves revision/history; stale receipt never masquerades
 test('synchronous onChange failure after commit is reported as an update warning',async()=>{
  const f=await fixture({onChange:()=>{throw Error('Injected view notification failure');}});try{const result=await f.access.apply(f.request);assert.equal(result.applied,true);assert.equal(result.revision,f.controller.revision());assert.equal(result.refresh.status,'failed');assert.equal(f.controller.state().undo,1);assert.equal(f.controller.getPreview(f.request.previewId),undefined);}finally{f.controller.dispose();}
 });
+
+test('external execution is silent, atomic, revision-bound and never interrupts a demonstration',async t=>{
+ let showing=true,refreshes=0;
+ const controller=createCadController({initial:createCadProject({nodes:[body('a'),body('b')]}),createWorker:()=>{throw Error('No geometry work for joints');}});
+ t.after(()=>controller.dispose());
+ const access=createCadAutomationAccess({controller,isDemonstrating:()=>showing,refresh:async()=>{refreshes++;},getLivePreviewEnabled:()=>{throw Error('No display during direct edit');}});
+ const original=controller.serialize(),request={revision:controller.revision(),commands:[{op:'joint',action:'create',joint:{id:'joint-ab',kind:'revolute',parentId:'a',childId:'b',origin:[0,0,0]}}]};
+ const execute=(args=request,signal)=>access.dispatch('execute',args,signal);
+ await assert.rejects(execute(),{code:'BUSY'});
+ showing=false;
+ await assert.rejects(execute({...request,acceptFailedChecks:true}),{code:'INVALID_EXECUTE'});
+ await assert.rejects(execute(request,AbortSignal.abort()),{name:'AbortError'});
+ assert.equal(controller.serialize(),original);
+ const result=await execute();
+ assert.equal(result.applied,true);assert.equal(result.scene,undefined);assert.equal(refreshes,1);
+ assert.equal(controller.state().undo,1);assert.equal(controller.snapshot().joints.joints[0].id,'joint-ab');
+ await assert.rejects(execute(),{code:'STALE_REVISION'});
+ controller.undo();assert.equal(controller.serialize(),original);
+});

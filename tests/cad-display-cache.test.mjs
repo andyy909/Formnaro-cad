@@ -44,3 +44,35 @@ test('one display response sends identical buffers once and resolves repeated in
  assert.equal(decode.capture().size,0);assert.equal(decode.state().bytes,0);assert.throws(()=>decode.decode([{kind:'cad',meshToken:records[0].meshToken}]),/nicht mehr/);
  const next=encode(data,new Set());assert.deepEqual(next.mesh,data,'new unconfirmed response needs a fresh payload');
 });
+
+test('2000 independent placements share only validated geometry until the last release',async()=>{
+ const {createCadGeometryPool}=await import('../src/cad-display-cache.js');
+ let disposed=0;
+ const pool=createCadGeometryPool(snapshot=>({snapshot,dispose(){disposed++;}}));
+ assert.throws(()=>pool.acquire(mesh()));
+ const snapshot=cadDisplaySnapshot(mesh()),instances=Array.from({length:2000},()=>pool.acquire(snapshot));
+ assert.deepEqual(pool.state(),{created:1,live:1,hits:1999});
+ pool.release(instances[1]);
+ instances[1]=pool.acquire(cadDisplaySnapshot(mesh()));
+ assert.notEqual(instances[1],instances[2]);
+ assert.equal(instances[0],instances[1999]);
+ assert.equal(disposed,0);
+ instances.forEach(pool.release);
+ assert.equal(disposed,2);
+ assert.equal(pool.state().live,0);
+});
+test('memory pressure reduces only the current display and uses separate recovery thresholds',async()=>{
+ const {createDisplayPressurePolicy,CAD_QUALITY_DEFAULTS:q}=await import('../src/cad-quality.js');
+ const p=createDisplayPressurePolicy(), healthy={totalBytes:100,freeBytes:21};
+ assert.equal(p.sample({...healthy,reserved:1280*1024**2},0),'reduce');
+ assert.equal(p.quality(q).deflection,0.25);
+ assert.equal(p.sample({totalBytes:100,freeBytes:14},1000),null);
+ assert.equal(p.sample(healthy,2000),null);
+ assert.equal(p.sample({...healthy,reserved:1024**3},30000),null);
+ assert.equal(p.sample(healthy,31000),null);
+ assert.equal(p.sample(healthy,60999),null);
+ assert.equal(p.sample(healthy,61000),'restore');
+ assert.equal(p.quality(q),q.display);
+ assert.equal(q.export.deflection,0.01);
+ assert.equal(p.sample({totalBytes:100,freeBytes:14},62000),'reduce');
+});

@@ -1,7 +1,9 @@
-// Prepares saved staged benchmark runs (compact v13 or detailed v14) for the
+import { studioPlanVersion } from './lab-frontier-chart-data.mjs';
+
+// Prepares saved staged benchmark runs for the
 // laboratory overview. Pure data code: shared by the desktop store and the UI.
 
-const kinds = new Set(['compact', 'detailed']);
+const kinds = new Set(['compact', 'detailed', 'standard', 'constructorTest', 'motionCell', 'motionArm', 'motionMatch', 'motionFinal', 'adaptive', 'diagnosis', 'catalogue']);
 const settled = (run) => ['finished', 'incomplete'].includes(run?.status);
 const finite = (value) => Number.isFinite(value) && value >= 0;
 const end = (report) => String(report?.endedAt ?? report?.startedAt ?? '');
@@ -10,7 +12,7 @@ export const outcomeLabels = {
   passed: 'gelöst', failed: 'fachlich gescheitert', open: 'offen oder Fehler', 'not-started': 'ohne Versuch',
 };
 export const domainShortLabels = { Plattengrenze: 'CAD', 'STL-Grenze': 'STL', Zeichnungsgrenze: 'Zeichnen' };
-export const kindLabels = { compact: 'Stufenbenchmark', detailed: 'Vergleichslauf' };
+export const kindLabels = { motionCell:'R6 · Arbeitszelle', motionArm:'Roboterarm 3D · R6', motionFinal:'Bewegungsfinale', motionMatch:'Modellvergleich Bewegung', compact: 'Schnelltest', detailed: 'Vergleichslauf' };
 const effortNames = {
   auto: 'Automatisch', none: 'Off', disabled: 'Off', enabled: 'On', minimal: 'Minimal',
   low: 'Low', medium: 'Medium', high: 'High', xhigh: 'XHigh', max: 'Max',
@@ -95,9 +97,16 @@ export function benchmarkRunsFromReports(reports) {
         const detailed = detailedStages.get(task.id);
         const outcome = saved?.outcome ?? (detailed?.cause === 'not-started' ? 'not-started'
           : ['passed', 'failed', 'open'].includes(detailed?.outcome) ? detailed.outcome : 'not-started');
-        return { id: task.id, label: task.label, domain: task.domain, outcome };
+        return { id: task.id, label: task.label, domain: task.domain, outcome,
+          ...(['motionMatch','motionFinal','motionArm','motionCell'].includes(simpleRun.kind) ? { attempts:simpleRun.plan.attempts, metrics:detailed?.metrics } : {}) };
       });
       runs.push({
+        ...(studioPlanVersion(simpleRun.plan?.version) ? {
+          planLabel: simpleRun.plan.label,
+          trials: tasks.map(task => detailedStages.get(task.id)?.metrics).filter(Boolean),
+          plannedTrials: tasks.length * simpleRun.plan.attempts,
+          comparison: JSON.stringify([simpleRun.plan.label, latest.program?.sourceHash, latest.outputLimit, simpleRun.priceLimitEUR]),
+        } : {}),
         id: id + ':' + effort, runId: id, kind: simpleRun.kind,
         version: Number.isFinite(simpleRun.plan?.version) ? simpleRun.plan.version : latest.benchmark?.version ?? null,
         model: latest.connection?.model ?? simpleRun.model ?? 'unbekannt',
@@ -111,7 +120,7 @@ export function benchmarkRunsFromReports(reports) {
   return runs.sort((a, b) => a.endedAt.localeCompare(b.endedAt));
 }
 
-const planKey = (run) => run.kind + ':' + run.version;
+const planKey = (run) => run.kind + ':' + run.version + (run.comparison ? ':' + run.comparison : '');
 const mean = (values) => {
   const known = values.filter((value) => Number.isFinite(value));
   return known.length ? known.reduce((sum, value) => sum + value, 0) / known.length : null;
@@ -123,7 +132,7 @@ export function benchmarkPlans(runs) {
   const plans = new Map();
   for (const run of runs) {
     const key = planKey(run);
-    if (!plans.has(key)) plans.set(key, { key, kind: run.kind, version: run.version, runs: 0, latest: '' });
+    if (!plans.has(key)) plans.set(key, { key, ...(run.planLabel ? { label: run.planLabel } : {}), kind: run.kind, version: run.version, runs: 0, latest: '' });
     const plan = plans.get(key);
     plan.runs++;
     if (run.endedAt > plan.latest) plan.latest = run.endedAt;

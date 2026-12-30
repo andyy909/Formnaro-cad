@@ -15,3 +15,17 @@ test('A changed native file pin requires re-audit before removing it',t=>{
  fs.writeFileSync(path.join(root,'manifest.json'),JSON.stringify({files:[{file:'bin/libclang-13.dll',sha256:'0'.repeat(64),size:10}]}));
  assert.throws(()=>copyPortableCAD(root,path.join(root,'new-output')),/new dependency audit/);
 });
+
+test('Portable CAD fails closed if the upstream Pillow package is missing or changed', t => {
+ const root = fs.mkdtempSync(path.join(os.tmpdir(), 'formnaro-imagemath-'));
+ t.after(() => fs.rmSync(root, {recursive:true, force:true}));
+ const manifest = path.join(root, 'manifest.json');
+ fs.writeFileSync(manifest, JSON.stringify({files:[]}));
+ assert.throws(() => copyPortableCAD(root, path.join(root,'missing')), /Missing FreeCAD Pillow inputs/);
+ const file = 'bin/Lib/site-packages/PIL/_imagingmath.cp311-win_amd64.pyd';
+ fs.mkdirSync(path.dirname(path.join(root,file)), {recursive:true});
+ fs.writeFileSync(path.join(root,file), '');
+ const sha256 = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855';
+ fs.writeFileSync(manifest, JSON.stringify({files:[{file, size:0, sha256}]}));
+ assert.throws(() => copyPortableCAD(root, path.join(root,'changed')), /Review changed FreeCAD Pillow input/);
+});

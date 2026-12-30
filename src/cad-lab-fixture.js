@@ -129,6 +129,13 @@ export async function checkedRequest(cad, runtime, prompt, scripted, checks) {
   const before = cad.serialize();
   const scene = await cad.describe();
   const access = createCadAutomationAccess({ controller: cad, getScene: () => scene });
+  if (runtime.validateAnalysis || runtime.analysisForTask) {
+    const analyze = access.analyze;
+    access.analyze = (queries, options) => {
+      runtime.validateAnalysis?.(queries);
+      return analyze(runtime.analysisForTask ? runtime.analysisForTask(queries) : queries, options);
+    };
+  }
   const outcome = await runCadAIRequest({
     input: { prompt, modelChecks: false },
     access,

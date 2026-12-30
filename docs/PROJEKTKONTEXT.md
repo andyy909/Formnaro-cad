@@ -50,6 +50,19 @@ Die [Arbeitsregeln](../AGENTS.md) gelten für Änderungen am Repository.
   zur Behebung.
 - [Bewegungsaufnahmen](BEWEGUNG-AUFNAHME-UND-ANTRIEBE.md) mit `motionClips`
   benötigen Projektformat 42. Das Containerformat von FNPACK bleibt bei 1.
+- Projektformat 45 speichert benannte, bearbeitbare Gelenkprogramme in
+  `motionPrograms`. Das Pult und `POST /v1/motion_program` nutzen dieselbe
+  Berechnung für koordinierte Achsen, senkrechte Werkzeughübe und Werkstücke.
+  `list` liefert Vorlage und Revision. `check` und `play` ändern das Modell
+  nicht. `save` und `remove` gehen über Modelltransaktion und Undo. Die
+  Projektdatei separat speichern. Defekte Gelenkbezüge bleiben reparierbar.
+  Pult und lokale Programm-API prüfen vor dem Start pro Bild bewegte
+  Netze und Werkstücke gegen die horizontale Tischebene. Bei aktivierter
+  Prüfung sperren fehlende Flächen oder eine Unterschreitung den Start.
+  `tableZ` und `tableGap` sind Millimeterwerte pro API-Aufruf (Vorgabe 0).
+  Das Pult hält die Werte lokal. Die Prüfung deckt weder Zwischenlagen
+  zwischen Bildern noch Eigenkollisionen oder Lasten ab.
+  Die Wiedergabe dient der Simulation und sendet keine Motorbefehle.
 - Projektformat 44 speichert mitlaufende Leitungen in `followCables`. Für
   jedes Projekt bestimmt der gespeicherte Inhalt die erforderliche Version.
   [Mechanikprüfungen](MECHANIK-PRUEFEN.md) verwenden dieselben Berechnungen
@@ -93,7 +106,55 @@ Die [Arbeitsregeln](../AGENTS.md) gelten für Änderungen am Repository.
   verwenden dieselben Modelltransaktionen, Messungen und nativen Prüfungen
   wie die Anwendung. Bei unbestimmten Maßen oder Entwurfsdetails gilt die
   Modellierfreiheit aus der lokalen Verbindungsbeschreibung. Der Arbeitsablauf
-  für direkte Modellieraufträge steht in [AGENTS.md](../AGENTS.md).
+  für Vorschau und Übernahme steht in [AGENTS.md](../AGENTS.md).
+- Externe Werkzeuge können mit `offlinecad_execute` einen geprüften Auftrag
+  in einem Rückgängig-Schritt übernehmen. Gebundene Projektmaße werden dabei
+  automatisch nachgeführt. Unabhängige FreeCAD-Skripte dürfen sich für
+  diesen Auftrag einen Prozess teilen. Vorführungen mit dem Mauszeiger
+  sperren konkurrierende Direktaufträge. Die Chat-Auswahl bleibt getrennt.
+- `backend/cad-capacity.json` legt 2.000 Hauptteile, 20.000 Knoten inklusive
+  Quellen und 64 MiB Paketindex fest. Für STEP gelten zusätzlich 4.000 Einträge
+  im XCAF-Baum. Bei einer Grenzänderung auch den nativen Wrapper neu bauen.
+  Ein Gelenkbaum erlaubt 1.999 Verbindungen mit höchstens 256 beweglichen Achsen.
+  Gleiche Platzierungen teilen unveränderliche Anzeigepuffer. Gemeinsame Änderungen
+  setzen eine explizite Verknüpfung voraus. Bei Speicherdruck sinkt vorübergehend
+  die Anzeigequalität. Modell, Export und gespeicherte Präferenzen bleiben erhalten.
+  Große Szenen über `rootsOnly`, `limit` und `offset` mit gleicher Revision lesen.
+- Der lokale Kaufteilkatalog in `src/cad-purchase-catalog.js` versorgt die
+  Vorlagenbibliothek und acht `catalog_*`-Werkzeuge. Suche, Favoriten und
+  Prüfdaten sind offline verfügbar. `catalog_search` unterstützt Bereich,
+  Quelle, Maß- und Leistungsfilter sowie Seiten über `offset` und `limit`.
+  `scripts/refresh-purchase-index.py` aktualisiert den komprimierten Index
+  von STEP.parts, FreeCAD Library und Mosrac samt Quellenhinweisen.
+  `node scripts/verify-purchase-library.mjs --network --write` aktualisiert
+  die Prüfdaten erst nach erfolgreicher Prüfung aller ausgewählten Dateien.
+  Roboterteile benötigen eine passende Dateiprüfsumme und geometrisch freien
+  axialen Durchgang. Achsen und Lochkreise sind geometrische Vorschläge.
+  `catalog_acquire` öffnet auf Anforderung ein Herstellerportal oder lädt
+  eine registrierte Datei. Der Hauptprozess prüft Herkunft und Inhalt.
+  Dateien werden je Profil dedupliziert. Entfernen der Zuordnung lässt bereits
+  eingesetzte Geometrie im Projekt. `catalog_insert_step` behält die
+  Dateiausrichtung bei. Maßmodelle haben getrennte Körper und Gelenke.
+  FHA-Varianten mit Bremse haben eigene Katalogkennungen und Einbaulängen.
+  Das Skript `scripts/build-atlas-industrial.mjs` erzeugt die native Baugruppe
+  in einem neuen Zielordner. `scripts/check-atlas-industrial.mjs <Ordner> all`
+  prüft diskrete Stellungen und benötigt die zugehörigen Layoutdaten.
+  Einsetzen, Montieren und Wechseln nutzen Revision und Undo. Stücklisten
+  übernehmen bekannte Massen einmal pro vollständiger, unveränderter Platzierung.
+  Die Einbauprüfung betrifft die aktuelle Stellung. Traglast und Kabeltorsion
+  erfordern weitere Prüfungen.
+- Die lesende KI-Abfrage `app/planJointPath` plant oder prüft eine Bahn
+  für einen XY-Schlitten in Nullstellung mit zwei außenverzahnten, zentrisch
+  drehenden Quadern und festen Quaderhindernissen. Siehe [Bahnplanung](BAHNPLANUNG.md).
+  Mit `axes` prüft oder plant dieselbe Abfrage räumliche Gelenkbahnen
+  mit starren Hüllen gegen gewählte Hindernisse und Eigenpaare.
+  **Robotersteuerung → Bahn** übernimmt geprüfte Wege als PTP-Entwurf.
+  Im KI-Labor trennen v25 (XY) und v26 (R6-Hüllmodell) automatische
+  Planung und Prüfung selbst gewählter Wege. Mit `toolTarget` bestimmt die
+  Abfrage eine Zielpose, mit `cell` und `transfers` simuliert sie
+  Werkstücktransporte. v27 bewertet Transportentscheidungen mit Bahnplaner, v28 ergänzt
+  parallele Bearbeitung, Greifwechsel und feste Entnahmefenster.
+  Zwei Modelle teilen sich je Runde acht Aufrufe im Testprofil.
 - Das KI-Labor trennt Live-Modellvergleiche und
   [Wiedergaben](KI-LABOR-WIEDERGABE.md). Die Wiedergabe verwendet gespeicherte
   Antworten und prüft das zugehörige Ausgangsmodell vor der Ausführung.

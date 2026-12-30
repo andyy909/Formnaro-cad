@@ -1,3 +1,4 @@
+import CAPACITY from '../backend/cad-capacity.json' with { type: 'json' };
 import { cadIdentity } from './cad-affine.js';
 import { cadProjectSnapshot } from './cad-project.js';
 import { partFaceColors } from './cad-part-properties.js';
@@ -13,7 +14,7 @@ import { planCadExchangeProjectMotion } from './cad-exchange-project-motion.js';
 // addresses the same CAD root. Occurrence IDs are derived from the stable
 // project node ID so repeated exports of the same project stay reproducible.
 const PACKAGE_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,95}$/,
-  MAX_DEFINITION_RECORDS = 500;
+  MAX_DEFINITION_RECORDS = CAPACITY.roots;
 
 function fail(message) {
   throw Error(message);

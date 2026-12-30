@@ -1,3 +1,4 @@
+import CAPACITY from '../backend/cad-capacity.json' with { type: 'json' };
 import { validateAIResultChecks } from './cad-ai-result-checks.js';
 import { cadSelectionContext } from './cad-interface-state.js';
 import { cadGeometryDigest } from './cad-geometry-digest.js';
@@ -17,7 +18,7 @@ export function validateAITaskRequirements(value) {
     value.assumptions.length > 64 ||
     value.assumptions.some((s) => typeof s !== 'string' || s.length > 2000) ||
     !Array.isArray(value.protectedTargets) ||
-    value.protectedTargets.length > 500
+    value.protectedTargets.length > CAPACITY.roots
   )
     throw error('Ziel, Qualitätsart, Annahmen oder Schutzbereiche des KI-Auftrags sind ungültig.');
   const checks = validateAIResultChecks(value.checks);

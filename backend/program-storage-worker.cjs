@@ -1,5 +1,27 @@
 const {parentPort,workerData}=require('node:worker_threads');
-async function save({kind,directory,args,file,sources,expected,legacyAIFile,cadOnly},signal){
+// A revision check alone leaves a gap between the last stat and rename.
+// Windows releases a named pipe on process death, even before JS cleanup.
+// Never replace an existing writer's lock or fall back to an unlocked save.
+async function save(job,signal){
+ if(process.platform!=='win32'||!['ocad','fnpack'].includes(job.kind))return commit(job,signal);
+ const path=require('node:path');
+ const fs=require('node:fs/promises');
+ const file=job.kind==='fnpack'?job.file:path.join(job.directory,require('./program-data.json')[job.args.key].file);
+ const parent=await fs.realpath(path.dirname(file));
+ const name=path.join(parent,path.basename(file)).toLowerCase();
+ const id=require('node:crypto').createHash('sha256').update(name).digest('hex');
+ const server=require('node:net').createServer(socket=>socket.destroy());
+ await new Promise((resolve,reject)=>{
+  server.once('error',error=>{
+   if(!['EADDRINUSE','EACCES','EPERM','EBUSY'].includes(error.code))return reject(error);
+   reject(Object.assign(Error('Für diese Datei läuft bereits eine automatische Sicherung in einer anderen Instanz.'),{code:'RECOVERY_CHANGED'}));
+  });
+  server.listen({path:'\\\\.\\pipe\\formnaro-recovery-'+id,exclusive:true},resolve);
+ });
+ try{return await commit(job,signal);}
+ finally{await new Promise(resolve=>server.close(resolve));}
+}
+async function commit({kind,directory,args,file,sources,expected,legacyAIFile,cadOnly},signal){
  if(kind==='initialize')return require('./program-storage.cjs').createProgramStore(directory,{legacyAIFile,cadOnly}).initialize(args);
  if(kind==='ocad')return require('./program-storage.cjs').commitProgramChange(directory,args);
  if(kind!=='fnpack')throw Error('Ungültiger Sicherungsauftrag.');

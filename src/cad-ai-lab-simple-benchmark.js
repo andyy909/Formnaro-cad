@@ -1,3 +1,5 @@
+import { cellRound, resetCellRound } from './cad-lab-cell-budget.js';
+import { studioKind, studioModes, studioPlan, cellVersion, r6Selections, briefs, motionExam, motionPlanLabel, pathModes } from './cad-lab-studio.js';
 import { downloadSupplementalPackage } from './cad-ai-lab-supplemental.js';
 import { defaultQuickEffort, supportedSimpleEfforts } from './cad-lab-simple-run.js';
 import { stlChallengeKind, stlChallengeLabel, stlChallengeLimits, stlChallengeProfiles } from './cad-lab-stl-challenge-plan.js';
@@ -22,9 +24,47 @@ export function mountSimpleBenchmark({ host, desktop, start }) {
   expertHeading.textContent = 'Einzelreihen und feste Vergleichstests';
   expert.append(expertHeading, ...host.children);
 
+  const r6Options = mode => r6Selections[mode].map(([value,label]) =>
+    '<option value="' + value + '">' + label + '</option>').join('');
+  const modeOptions = ids => ids.map(id =>
+    '<option value="' + id + '">' + studioModes[id][0] + '</option>').join('');
   const root = document.createElement('section');
   root.className = 'lab-card';
   root.innerHTML = `<h3>KI-Modelle vergleichen</h3>
+    <div class="lab-benchmark-options">
+      <label class="lab-field">Prüfung <select data-simple-benchmark-kind>
+        <optgroup label="Grundlagen und Konstruktion">
+          <option value="compact">Schnelltest · 25 Aufgaben</option>
+          ${modeOptions(['standard','diagnosis','constructorTest','adaptive','catalogue'])}
+        </optgroup>
+        <optgroup label="Bewegung und Bahnplanung">
+          ${modeOptions(['motionMatch','motionFinal'])}
+          <option value="motionArm">R6 · Stufen 1–2 · Roboterarm 3D</option>
+          <option value="motionCell">R6 · Stufen 3–10 · Arbeitszelle</option>
+        </optgroup>
+        <optgroup label="Weitere Vergleiche">
+          <option value="detailed">Ausführlicher Vergleichslauf (v14)</option>
+          <option value="quick">Vier Einstiegsaufgaben</option>
+          <option value="${stlChallengeKind}">${stlChallengeLabel}</option>
+          <option value="${fittingKind}">${fittingLabel}</option>
+        </optgroup>
+      </select></label>
+      <fieldset class="lab-studio" hidden data-studio>
+        <legend>Prüfplan</legend>
+        <label class="lab-field" hidden>Armprüfung <select data-arm-task>${r6Options('motionArm')}</select></label>
+        <label class="lab-field" hidden>Arbeitsablauf <select data-cell-task>${r6Options('motionCell')}</select></label>
+        <div data-cell-round hidden><span></span> <button type="button" data-new-round>Neue Runde</button></div>
+        <label class="lab-field">Variante <input data-seed type="number" value="1" min="1" max="9999" step="1" required></label>
+        <label class="lab-field">Auftrag <select data-brief>${Object.entries(briefs).map(([id,label]) => '<option value="' + id + '">' + label + '</option>').join('')}</select></label>
+        <label class="lab-field">Unabhängige Versuche <select data-attempts><option>1</option><option>3</option></select></label>
+        <label class="lab-field" hidden>Bahnplanung <select data-path-mode>${Object.entries(pathModes).map(([id,label]) => '<option value="' + id + '">' + label + '</option>').join('')}</select></label>
+        <label class="lab-field">Bereich <select data-area><option value="">Alle Bereiche</option></select></label>
+        <details><summary data-plan-summary>Aufgaben ansehen</summary><ol data-plan-list></ol></details>
+      </fieldset>
+      <label class="lab-field" data-simple-model-check-field hidden>Prüfkonfiguration <select data-simple-model-check-profile>
+        ${Object.entries(stlChallengeProfiles).map(([id, label]) => `<option value="${id}">${label}</option>`).join('')}
+      </select></label>
+    </div>
     <p data-simple-benchmark-scope class="lab-subtle"></p>
     <label class="lab-field">KI-Modell <select data-simple-benchmark-model></select></label>
     <details data-simple-model-bars hidden>
@@ -42,16 +82,7 @@ export function mountSimpleBenchmark({ host, desktop, start }) {
       <input type="number" data-simple-price-limit min="0.01" step="0.01" placeholder="z. B. 5,00" aria-describedby="lab-price-note">
     </label>
     <p class="lab-subtle" id="lab-price-note">Optional für alle gewählten Denkstufen zusammen. Erfordert einen bekannten API-Tarif und einen Euro-Wechselkurs.</p>
-    <button type="button" class="lab-primary lab-standard-start" data-simple-benchmark-start>Standardtest</button>
-    <details class="lab-benchmark-options">
-      <summary>Testumfang ändern</summary>
-      <label class="lab-field">Umfang <select data-simple-benchmark-kind>
-        <option value="compact">Allgemeiner Stufenbenchmark</option><option value="detailed">Ausführlicher Vergleichslauf (v14)</option><option value="quick">Vier Einstiegsaufgaben</option><option value="${stlChallengeKind}">${stlChallengeLabel}</option><option value="${fittingKind}">${fittingLabel}</option>
-      </select></label>
-      <label class="lab-field" data-simple-model-check-field hidden>Prüfkonfiguration <select data-simple-model-check-profile>
-        ${Object.entries(stlChallengeProfiles).map(([id, label]) => `<option value="${id}">${label}</option>`).join('')}
-      </select></label>
-    </details>
+    <button type="button" class="lab-primary lab-standard-start" data-simple-benchmark-start>Schnelltest</button>
     <details class="lab-benchmark-options" data-benchmark-equal-budget hidden>
       <summary>Läufe mit gleichem Budget vergleichen</summary>
       <label class="lab-field">Budget und Denkstufen <select data-benchmark-budget-choice></select></label>
@@ -97,12 +128,12 @@ export function mountSimpleBenchmark({ host, desktop, start }) {
     budgetGroups = new Map();
     for (const run of runs) {
       if (!run.budget) continue;
-      const key = JSON.stringify([run.budget.eur, run.budget.version, run.budget.efforts]);
+      const key = JSON.stringify([run.budget.eur, run.budget.version, run.budget.efforts, run.budget.planLabel, run.budget.source]);
       if (!budgetGroups.has(key)) budgetGroups.set(key, []);
       budgetGroups.get(key).push(run);
     }
     budgetChoice.replaceChildren(...[...budgetGroups].map(([key, [run]]) => new Option(
-      [euro(run.budget.eur), run.budget.efforts.map(reasoningLabel).join(' + '), 'v' + run.budget.version].join(' · '), key,
+      [euro(run.budget.eur), run.budget.efforts.map(reasoningLabel).join(' + '), run.budget.planLabel ?? 'v' + run.budget.version].join(' · '), key,
     )));
     budgetPanel.hidden = !budgetGroups.size;
     if (budgetGroups.has(previous)) budgetChoice.value = previous;
@@ -115,6 +146,55 @@ export function mountSimpleBenchmark({ host, desktop, start }) {
   download.onclick = () => downloadSupplementalPackage(desktop, downloadSelection.value, download,
     (message) => { downloadStatus.textContent = message; });
   const kind = root.querySelector('[data-simple-benchmark-kind]');
+  const studio = root.querySelector('[data-studio]');
+  const seed = studio.querySelector('[data-seed]');
+  const brief = studio.querySelector('[data-brief]');
+  brief.value = 'user';
+  const pathMode = studio.querySelector('[data-path-mode]');
+  const attempts = studio.querySelector('[data-attempts]');
+  const area = studio.querySelector('[data-area]');
+  const armTask = studio.querySelector('[data-arm-task]');
+  const cellTask = studio.querySelector('[data-cell-task]');
+  const planSummary = studio.querySelector('[data-plan-summary]');
+  const planList = studio.querySelector('[data-plan-list]');
+  let previewSerial = 0;
+  const options = () => ({
+    seed: kind.value === 'diagnosis' ? 1 : seed.valueAsNumber,
+    brief: kind.value === 'diagnosis' ? 'precise' : brief.value,
+    pathMode: pathMode.value, attempts: Number(attempts.value), area: kind.value === 'motionCell' ? cellTask.value : kind.value === 'motionArm' ? armTask.value :
+      kind.value === 'catalogue' ? area.value : '',
+  });
+  async function preview() {
+    const serial = ++previewSerial;
+    studio.hidden = !studioKind(kind.value);
+    if (studio.hidden) return;
+    const cell=kind.value==='motionCell';
+    cellTask.parentElement.hidden = !cell;
+    armTask.parentElement.hidden = kind.value !== 'motionArm';
+    seed.max=cell&&cellVersion(options().area)===28?'2':'9999';
+    if(cell){pathMode.value='auto';attempts.value='1';brief.value='user'}
+    seed.parentElement.hidden = kind.value === 'diagnosis';
+    brief.parentElement.hidden = cell || kind.value === 'diagnosis';
+    attempts.parentElement.hidden = cell;
+    pathMode.parentElement.hidden = cell || !motionExam(kind.value);
+    area.parentElement.hidden = kind.value !== 'catalogue';
+    planList.replaceChildren();
+    try {
+      const { limits, ladders } = await studioPlan(kind.value, options());
+      if (serial !== previewSerial) return;
+      if (kind.value === 'catalogue' && area.options.length === 1)
+        for (const [id, ladder] of ladders) area.add(new Option(ladder.label, id));
+      for (const { tasks, label } of ladders.values()) for (const task of tasks) {
+        const item = document.createElement('li');
+        item.textContent = label + ' · ' + task.label + ' · ' + task.seconds + ' s';
+        planList.append(item);
+      }
+      planSummary.textContent = planList.children.length + (planList.children.length===1 ? ' Aufgabe' : ' Aufgaben') + ' · höchstens ' + limits.minutes +
+        ' Min. und ' + limits.maxModelRequests + ' Anbieteraufrufe';
+    } catch (error) {
+      if (serial === previewSerial) planSummary.textContent = error.message;
+    }
+  }
   const profile = root.querySelector('[data-simple-model-check-profile]');
   const profileField = root.querySelector('[data-simple-model-check-field]');
   const scope = root.querySelector('[data-simple-benchmark-scope]');
@@ -144,8 +224,16 @@ export function mountSimpleBenchmark({ host, desktop, start }) {
   function sync(value = busy) {
     busy = value;
     kind.disabled = busy;
+    studio.disabled = busy;
     profileField.hidden = kind.value !== stlChallengeKind;
     profile.disabled = busy || profileField.hidden;
+    const roundBox=root.querySelector('[data-cell-round]');
+    roundBox.hidden=kind.value!=='motionCell';
+    if(!roundBox.hidden){
+      const r=cellRound();
+      roundBox.querySelector('span').textContent=(r?.used??0)+'/8 Aufrufe · '+(r?.eur??0).toFixed(3).replace('.',',')+' € / 0,25 € API-Richtwert';
+      roundBox.querySelector('button').disabled=busy;
+    }
     priceField.hidden = kind.value === 'quick';
     priceLimit.disabled = busy || priceField.hidden;
     priceNote.hidden = priceField.hidden;
@@ -167,10 +255,10 @@ export function mountSimpleBenchmark({ host, desktop, start }) {
     }
     const hasEffort = selectedEfforts().length > 0;
     effortNote.hidden = !models.value || hasEffort;
-    const unavailable = ['detailed', stlChallengeKind, fittingKind].includes(kind.value) && choice?.providerId === 'mistral-vibe';
-    if (unavailable) note.textContent = 'Mistral Vibe stellt die Zahl tatsächlicher Modellaufrufe nicht bereit. Wähle für diesen Zugang den Standardtest.';
+    const unavailable = (studioKind(kind.value) || ['detailed', stlChallengeKind, fittingKind].includes(kind.value)) && choice?.providerId === 'mistral-vibe';
+    if (unavailable) note.textContent = 'Mistral Vibe stellt die Zahl tatsächlicher Modellaufrufe nicht bereit. Wähle für diesen Zugang den Schnelltest.';
     else if (note.textContent.startsWith('Mistral Vibe stellt')) note.textContent = '';
-    button.disabled = unavailable || models.disabled || !models.value || !hasEffort || (!priceLimit.disabled && !priceLimit.validity.valid);
+    button.disabled = (!studio.hidden && kind.value !== 'diagnosis' && !seed.validity.valid) || unavailable || models.disabled || !models.value || !hasEffort || (!priceLimit.disabled && !priceLimit.validity.valid);
   }
   function renderEfforts() {
     const key = models.value;
@@ -180,10 +268,13 @@ export function mountSimpleBenchmark({ host, desktop, start }) {
     const detailed = kind.value === 'detailed';
     const diagnose = kind.value === stlChallengeKind;
     const fitting = kind.value === fittingKind;
-    const singleEffort = quick || detailed || diagnose || fitting;
+    const singleEffort = studioKind(kind.value) || quick || detailed || diagnose || fitting;
     effortKey = JSON.stringify([key, kind.value]);
     const previous = savedEfforts.get(effortKey);
-    scope.textContent = fitting
+    void preview();
+    scope.textContent = kind.value==='motionCell' ? studioModes.motionCell[3] : studioKind(kind.value) ? studioModes[kind.value][3] +
+      (motionExam(kind.value) ? ' Eigene Wege dürfen immer geprüft werden. Mit Bahnplaner kann das Modell zusätzlich eine Route berechnen lassen.' : kind.value === 'diagnosis' ? '' : ' Der Auftragsstil gilt für neue Konstruktions-, Änderungs- und Projektaufgaben. Referenzprüfungen behalten ihre Vorgaben.')
+      : fitting
       ? 'Zwei CAD-Passungen jeweils mit heutigem Kontext und mit Skill. Eine Denkstufe. Bis zu ' +
         fittingLimits.minutes + ' Minuten und ' + fittingLimits.maxModelRequests + ' Anbieteraufrufe.'
       : diagnose
@@ -196,7 +287,7 @@ export function mountSimpleBenchmark({ host, desktop, start }) {
         : 'Ohne Fotos. CAD-Modellieren, STL-Nachbau und technisches Zeichnen in aufsteigenden Stufen. ' + compactLimits.minutes + ' Minuten und bis zu ' +
         compactLimits.requests + ' Modellschritte insgesamt. Jede Stufe erhält innerhalb des Budgets einen Versuch. Nach einer ungelösten Aufgabe geht es weiter. Gewählte Denkstufen teilen sich das Budget.';
     effortField.querySelector('legend').textContent = singleEffort ? 'Denkstufe' : 'Denkstufen';
-    button.textContent = fitting ? 'Skill-Vergleich starten' : diagnose ? 'STL-Diagnose starten' : quick ? 'Kurztest starten' : detailed ? 'Vergleichslauf starten' : 'Standardtest';
+    button.textContent = studioKind(kind.value) ? studioModes[kind.value][0] + ' starten' : fitting ? 'Skill-Vergleich starten' : diagnose ? 'STL-Diagnose starten' : quick ? 'Kurztest starten' : detailed ? 'Vergleichslauf starten' : 'Schnelltest';
     effortField.hidden = !choice;
     effortList.replaceChildren();
     if (!choice) return;
@@ -258,22 +349,33 @@ export function mountSimpleBenchmark({ host, desktop, start }) {
       barList.append(tile);
     }
   }
+  function matchingComparison() {
+    return comparisons.find(({ sample }) => {
+      if (motionExam(kind.value))
+        return sample.studio === kind.value && sample.version === (kind.value === 'motionCell' ? cellVersion(options().area) : kind.value === 'motionArm' ? 26 : 25) &&
+          sample.planLabel === motionPlanLabel(kind.value, options());
+      if (studioKind(kind.value)) return sample.studio === kind.value;
+      if (kind.value === 'quick') return sample.quickBenchmark;
+      if (kind.value === 'detailed') return sample.detailedBenchmark;
+      if (kind.value === stlChallengeKind) return sample.modelCheckProfile === profile.value;
+      return kind.value === fittingKind ? !!sample.fittingVariant : sample.compactBenchmark;
+    });
+  }
   function loadBars(rows) {
     const previous = barCondition.value;
     comparisons = frontierChartComparisons(rows);
     measuredModels = new Map(rows.map((row) => [JSON.stringify([row.provider, row.model]), row]));
     barCondition.replaceChildren(...comparisons.map((item) => {
       const row = item.sample;
-      const mode = row.fittingVariant ? fittingLabel : row.modelCheckProfile ? stlChallengeLabel + ' · ' + stlChallengeProfiles[row.modelCheckProfile] : row.detailedBenchmark ? 'Ausführlicher Vergleichslauf' : row.compactBenchmark ? 'Kompakter Stufenbenchmark' : row.quickBenchmark ? 'Kurztest' : 'Leistungsgrenze';
-      const time = row.compactBenchmark || row.detailedBenchmark || row.modelCheckProfile || row.fittingVariant ? Math.round(row.minutes * 60) + (row.modelCheckProfile ? ' s je Versuch' : ' s je Aufgabe') : row.minutes === null ? 'ohne Zeitlimit' : row.minutes + ' Min. je ' +
+      const mode = row.planLabel ?? (row.fittingVariant ? fittingLabel : row.modelCheckProfile ? stlChallengeLabel + ' · ' + stlChallengeProfiles[row.modelCheckProfile] : row.detailedBenchmark ? 'Ausführlicher Vergleichslauf' : row.compactBenchmark ? 'Schnelltest' : row.quickBenchmark ? 'Kurztest' : 'Leistungsgrenze');
+      const time = row.studio || row.compactBenchmark || row.detailedBenchmark || row.modelCheckProfile || row.fittingVariant ? Math.round(row.minutes * 60) + (row.modelCheckProfile ? ' s je Versuch' : ' s je Aufgabe') : row.minutes === null ? 'ohne Zeitlimit' : row.minutes + ' Min. je ' +
         (row.budgetScope === 'task' ? 'Aufgabe' : 'Denkstufe');
       return new Option([row.task, reasoningLabel(row.effort), mode, time,
         (row.stopAfterSuccess ? 'bis zu ' : '') + row.attempts + ' Vers.', 'v' + row.version].join(' · '), item.key);
     }));
-    const matching = comparisons.find(({ sample }) => kind.value === 'quick' ? sample.quickBenchmark
-      : kind.value === 'detailed' ? sample.detailedBenchmark : kind.value === stlChallengeKind
-        ? sample.modelCheckProfile === profile.value : kind.value === fittingKind ? !!sample.fittingVariant : sample.compactBenchmark);
-    if (comparisons.some((item) => item.key === previous)) barCondition.value = previous;
+    const matching = matchingComparison();
+    if (motionExam(kind.value)) barCondition.value = matching?.key ?? '';
+    else if (comparisons.some((item) => item.key === previous)) barCondition.value = previous;
     else if (matching) barCondition.value = matching.key;
     renderBars();
   }
@@ -343,13 +445,17 @@ export function mountSimpleBenchmark({ host, desktop, start }) {
     sync();
   };
   kind.onchange = () => {
-    const matching = comparisons.find(({ sample }) => kind.value === 'quick' ? sample.quickBenchmark
-      : kind.value === 'detailed' ? sample.detailedBenchmark : kind.value === stlChallengeKind
-        ? sample.modelCheckProfile === profile.value : kind.value === fittingKind ? !!sample.fittingVariant : sample.compactBenchmark);
-    if (matching) barCondition.value = matching.key;
+    const matching = matchingComparison();
+    if (matching || motionExam(kind.value)) barCondition.value = matching?.key ?? '';
     renderEfforts();
     renderBars();
     sync();
+  };
+  studio.oninput = () => { void preview(); sync(); };
+  studio.onchange = () => {
+    if (!motionExam(kind.value)) return;
+    barCondition.value = matchingComparison()?.key ?? '';
+    renderBars();
   };
   profile.onchange = kind.onchange;
   barCondition.onchange = () => {
@@ -357,11 +463,12 @@ export function mountSimpleBenchmark({ host, desktop, start }) {
     sync();
   };
   effortList.onchange = () => sync();
+  root.querySelector('[data-new-round]').onclick=()=>{resetCellRound();sync()};
   priceLimit.oninput = () => sync();
   button.onclick = () => {
     if (button.disabled) return;
     const selection = choices.get(models.value);
-    if (selection) void start({ ...selection, kind: kind.value, selectedEfforts: selectedEfforts(), modelCheckProfile: profile.value,
+    if (selection) void start({ ...selection, kind: kind.value, ...(studioKind(kind.value) ? { studioOptions: options() } : {}), selectedEfforts: selectedEfforts(), modelCheckProfile: profile.value,
       priceLimitEUR: !priceLimit.disabled && priceLimit.value !== '' ? priceLimit.valueAsNumber : null,
     });
   };

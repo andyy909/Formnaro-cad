@@ -20,6 +20,7 @@ import {
   aiCandidateGeometry,
 } from './cad-ai-task-progress.js';
 const analysisLabels = {
+  planJointPath: ['Bahnplanung und kontinuierliche Kollisionsprüfung', 'Path planning and continuous collision check'],
   bounds: ['Abmessungen', 'Dimensions'],
   bore: ['Bohrung', 'Bore'],
   wallThickness: ['Wandstärke', 'Wall thickness'],

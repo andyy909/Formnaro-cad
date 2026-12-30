@@ -2,7 +2,329 @@
 const { jsLiteral } = require('./js-literal.cjs');
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),assert=require('node:assert/strict');
 const {radialClearanceFixture}=require('./radial-clearance-fixture.cjs');
+async function verifyDirectEditing(win,{directory}){
+ const js=code=>win.webContents.executeJavaScript(code),checks=[];
+ const before=await js('window.__cadTest.serialize()'),undo=await js('window.__cadTest.undoDepth()');
+ const settings=await js('window.offlinecadDesktop.getAISettings()');
+ await js('(async()=>{const d=window.offlinecadDesktop;await d.saveAISettings({config:{...await d.getAISettings(),bridgeEnabled:true}})})()');
+ try{
+  const descriptor=JSON.parse(fs.readFileSync(path.join(require('electron').app.getPath('userData'),'ai-bridge.json'),'utf8'));
+  const request=async(method,body)=>{
+   const response=await fetch(descriptor.url+'/v1/'+method,{method:body?'POST':'GET',headers:{Authorization:'Bearer '+descriptor.token,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
+   const result=await response.json();
+   if(!response.ok)throw Object.assign(Error(result.error),{code:result.code});
+   return result;
+  };
+  const ctx=await request('context',{profile:'compact'}),{revision}=await request('scene');
+  assert(ctx.executeSchema&&ctx.executeResultSchema&&!ctx.executeSchema.properties.patchPreviewId);
+
+  if(process.env.FORMNARO_VERIFY_PURCHASE_ONLY==='1'){
+   assert.equal(Object.keys(ctx.catalogApi).length,8);
+   const item='FHA-25C-100-H-C1024';
+   const found=await request('catalog_search',{category:'actuator',minBore:32,ratio:100});
+   assert.equal(found.items.length,1);
+   assert.equal((await request('catalog_info',{id:item})).massG,4300);
+   checks.push('Catalog API search and data sheet');
+   const all=await request('catalog_search',{limit:20});
+   assert(all.total>19000&&all.items.length===20&&all.nextOffset===20);
+   const gears=await request('catalog_search',{section:'robot',minBore:32,category:'gear'});
+   const chosen=gears.items.find(i=>i.id==='sp-f68bcb6bd58f4bfe');
+   assert(chosen&&chosen.geometry.clearanceMm===32);
+   await request('catalog_favorite',{id:chosen.id,favorite:true});
+   assert((await request('catalog_search',{section:'favorites'})).items.some(i=>i.id===chosen.id));
+   checks.push('Two indexed libraries, native clearance filter, pages and favorite');
+
+   const add=await request('catalog_insert',{id:item,revision,pos:[0,0,0],as:'drive'});
+   assert(add.applied);
+   const target=await js('window.__cadTest.getModel().nodes[0].id');
+   const swapped=await request('catalog_replace',{id:'FHA-25C-50-H-C1024',revision:add.revision,target});
+   assert(swapped.applied);
+   await assert.rejects(request('catalog_replace',{id:item,revision:add.revision,target}),{code:'STALE_REVISION'});
+   await assert.rejects(request('catalog_insert',{id:item,revision:swapped.revision,pos:[0,0,0]}));
+   assert.equal((await request('scene')).revision,swapped.revision);
+   const mounted=await request('catalog_mount',{id:'RU42',revision:swapped.revision,parentId:await js('window.__cadTest.getModel().nodes.at(-1).id')});
+   assert(mounted.applied);
+   checks.push('Direct insertion, replacement, stale rejection, interference rejection and mounting');
+   await js("(async()=>{const a=window.__cadTest;await a.resetProject();a.workbenchUI.setMode('normal');a.ui.openLibrary();document.getElementById('library-purchases').click();await a.settled()})()");
+   assert.equal(await js("document.querySelectorAll('#pc-list button[data-part]').length"),40);
+   await js("document.querySelectorAll('#pc-list button')[1].click()");
+   await new Promise(resolve=>setTimeout(resolve,300));
+   fs.writeFileSync(path.join(directory,'Katalog.png'),(await win.webContents.capturePage()).toPNG());
+   await js("document.getElementById('pc-insert').click()");
+   for(let i=0;i<200&&await js("document.getElementById('modal').open");i++)await new Promise(r=>setTimeout(r,50));
+   assert.equal(await js('window.__cadTest.getModel().nodes.length'),3);
+   await js('window.__cadTest.controller.undo();void 0');
+   assert.equal(await js('window.__cadTest.getModel().nodes.length'),0);
+   checks.push('Actual library dialog, dimensional insertion and single Undo');
+   await js("(()=>{const a=window.__cadTest;a.ui.openLibrary();document.getElementById('library-purchases').click();document.querySelector('[data-section=robot]').click();document.querySelector('[data-part=sp-f68bcb6bd58f4bfe]').click()})()");
+   await new Promise(r=>setTimeout(r,500));
+   assert(await js("document.querySelector('.pc-report')?.textContent.includes('32 mm') && document.getElementById('pc-fav').getAttribute('aria-pressed')==='true'"));
+   fs.writeFileSync(path.join(directory,'Roboterteile.png'),(await win.webContents.capturePage()).toPNG());
+   await js("document.querySelector('[data-section=favorites]').click();document.getElementById('pc-fav').click()");
+   assert.equal((await request('catalog_search',{section:'favorites'})).total,0);
+   await js("document.getElementById('modal').close()");
+   checks.push('Visible robot inspection panel and favorites shared with API');
+   const fixture=fs.readFileSync(path.join(directory,'fixture.step'));
+   assert(fixture.length<100000);
+   await js(`(()=>{
+     window.__cadTest.ui.openLibrary();
+     document.getElementById('library-purchases').click();
+     document.querySelector('[data-part="RU42"]').click();
+     const transfer=new DataTransfer();
+     transfer.items.add(new File([new Uint8Array(${jsLiteral([...fixture])})],'fixture.step'));
+     document.getElementById('pc-drop').dispatchEvent(new DragEvent('drop',{bubbles:true,dataTransfer:transfer}));
+   })()`);
+   for(let i=0;i<200&&await js("document.getElementById('pc-step').disabled");i++)await new Promise(r=>setTimeout(r,50));
+   assert.equal(await js("document.getElementById('pc-step').disabled"),false);
+   await js("document.getElementById('pc-step').click()");
+   for(let i=0;i<200&&await js("document.getElementById('modal').open");i++)await new Promise(r=>setTimeout(r,50));
+   assert(await js("window.__cadTest.getModel().nodes.length===1 && window.__cadTest.getModel().nodes[0].metadata.notes.includes('nicht verifiziert')"));
+   await js('window.__cadTest.controller.undo();void 0');
+   assert.equal(await js('window.__cadTest.getModel().nodes.length'),0);
+   checks.push('Synthetic STEP drag and drop, insertion and Undo');
+   assert.equal((await request('catalog_info',{id:'RU42'})).original,false);
+   const rev=(await request('scene')).revision;
+   const step=await request('catalog_insert_step',{id:'RU42',pos:[0,0,0],revision:rev});
+   assert(step.applied);
+   await assert.rejects(request('catalog_insert_step',{id:'RU42',pos:[0,0,0],revision:rev}),{code:'STALE_REVISION'});
+   await js('window.__cadTest.controller.undo();void 0');
+   checks.push('Local STEP via automation, stale refusal and Undo');
+   if(process.env.FORMNARO_VERIFY_PURCHASE_NETWORK==='1'){
+     const sample='sp-be90dbd77a5c6cd4';
+     const imported=await request('catalog_acquire',{id:sample,action:'download'});
+     assert(imported.libraryMatch&&imported.original===false&&imported.inspection?.solids===1);
+     const placed=await request('catalog_insert_step',{id:sample,revision:(await request('scene')).revision,pos:[0,0,50]});
+     assert(placed.applied);
+     await js('window.__cadTest.controller.undo();void 0');
+     const fc=await request('catalog_acquire',{id:'fc-6445cc0b95f64695',action:'download'});
+     assert(fc.libraryMatch&&fc.inspection?.solids===1);
+     const motor=await request('catalog_acquire',{id:'mosrac-u7623',action:'download'});
+     assert(motor.original&&motor.inspection?.clearanceMm===40);
+     const downloads=await request('catalog_search',{section:'local'});
+     assert(downloads.total>=4);
+     checks.push('Live STEP.parts, FreeCAD and Mosrac downloads, geometry check, placement and Undo');
+     const id='Pololu-4745';
+     await js("(()=>{const a=window.__cadTest;a.ui.openLibrary();document.getElementById('library-purchases').click();const btn=document.querySelector('[data-part=Pololu-4745]');btn.click();})()");
+     await new Promise(r=>setTimeout(r,400));
+     await js("document.querySelector('[data-part=Pololu-4745]').scrollIntoView({block:'nearest'})");
+     assert(await js("document.getElementById('pc-insert').disabled&&!document.getElementById('pc-download').hidden"));
+     await new Promise(r=>setTimeout(r,200));
+     fs.writeFileSync(path.join(directory,'Download.png'),(await win.webContents.capturePage()).toPNG());
+     await js("document.getElementById('pc-download').click()");
+     for(let i=0;i<850&&await js("document.getElementById('pc-step').disabled");i++)await new Promise(r=>setTimeout(r,50));
+     assert.equal(await js("document.getElementById('pc-step').disabled"),false,await js("document.getElementById('pc-file-state').textContent"));
+     await js("document.getElementById('modal').close()");
+     const downloaded=await request('catalog_acquire',{id,action:'download'});
+     assert(downloaded.original&&downloaded.localBytes===3035100);
+     assert((await request('catalog_info',{id})).original);
+     await js("(()=>{const a=window.__cadTest;a.ui.openLibrary();document.getElementById('library-purchases').click();document.querySelector('[data-part=Pololu-4745]').click()})()");
+     for(let i=0;i<200&&await js("document.getElementById('pc-step').disabled");i++)await new Promise(r=>setTimeout(r,50));
+     await js("document.querySelector('[data-part=Pololu-4745]').scrollIntoView({block:'nearest'})");
+     await new Promise(r=>setTimeout(r,150));
+     assert(await js("document.querySelector('.pc-hero').src.startsWith('data:image/webp') && document.querySelector('.pc-hero').naturalWidth===128 && document.querySelector('#pc-details small').textContent.includes('STEP-Ansicht')"));
+     await new Promise(r=>setTimeout(r,350));
+     fs.writeFileSync(path.join(directory,'Hersteller.png'),(await win.webContents.capturePage()).toPNG());
+     await js("document.getElementById('pc-step').click()");
+     for(let i=0;i<400&&await js("document.getElementById('modal').open");i++)await new Promise(r=>setTimeout(r,50));
+     assert(await js("window.__cadTest.getModel().nodes[0]?.metadata.notes.includes('Hersteller-STEP')"));
+     await js("(()=>{const a=window.__cadTest;a.ui.openLibrary();document.getElementById('library-purchases').click();document.querySelector('[data-part=Pololu-4745]').click()})()");
+     for(let i=0;i<100&&await js("document.getElementById('pc-forget').disabled");i++)await new Promise(r=>setTimeout(r,50));
+     await js("document.getElementById('pc-forget').click()");
+     for(let i=0;i<100&&!await js("document.getElementById('pc-forget').disabled");i++)await new Promise(r=>setTimeout(r,50));
+     assert.equal((await request('catalog_info',{id})).localBytes,0);
+     assert.equal(await js("window.__cadTest.getModel().nodes.length"),1);
+     await js("document.getElementById('modal').close();window.__cadTest.controller.undo();void 0");
+     assert.equal(await js("window.__cadTest.getModel().nodes.length"),0);
+     checks.push('Pinned Pololu manufacturer ZIP, actual STEP thumbnail, placement, local removal and Undo');
+   }
+   const model=JSON.parse(fs.readFileSync(path.join(directory,'Musterachse.ocad'),'utf8'));
+   await js("(async()=>{const a=window.__cadTest;await a.controller.open("+jsLiteral(model)+");await a.settled();a.view.fit();await a.view.renderReady()})()");
+   assert.equal(await js('window.__cadTest.getModel().nodes.length'),44);
+   await new Promise(res=>setTimeout(res,450));
+   fs.writeFileSync(path.join(directory,'Musterachse.png'),(await win.webContents.capturePage()).toPNG());
+   checks.push('Standalone example reopened with 44 bodies');
+   return {ok:true,checks,cloudRequests:0};
+  }
+  const edit={revision,commands:[{op:'create',type:'box',size:[10,11,12],as:'probe'}]};
+  const guide=await request('ui',{action:'guide',revision,steps:[{action:'point',target:'menu:cad',text:'CAD-Werkzeuge'},{action:'point',target:'tool:sketch',text:'Skizze'}]});
+  await assert.rejects(request('execute',edit),{code:'BUSY'});
+  let visible=false,status;
+  for(let n=0;n<400;n++){
+   visible ||= await js("!!document.querySelector('#program-assistant-overlay:not([hidden]) #program-assistant-pointer')");
+   status=await request('ui',{action:'status',jobId:guide.jobId});
+   if(status.state!=='running')break;
+   await new Promise(resolve=>setTimeout(resolve,50));
+  }
+  assert.equal(status.state,'completed',status.error);assert(visible);
+  checks.push('Visible guide blocks a competing direct edit');
+  await assert.rejects(request('execute',{...edit,checks:[{kind:'volume',target:'$probe',expected:1,tolerance:0.01}]}),{code:'AI_RESULT_MISMATCH'});
+  assert.equal(await js('window.__cadTest.serialize()'),before);
+  checks.push('Failed native check leaves the original intact');
+  const {jobId}=await request('execute/start',{...edit,checks:[{kind:'volume',target:'$probe',expected:1320,tolerance:0.01}]});
+  let receipt;
+  for(let n=0;n<400;n++){
+   receipt=await request('execute/result',{jobId});
+   if(!['queued','running'].includes(receipt.state))break;
+   await new Promise(resolve=>setTimeout(resolve,50));
+  }
+  assert.equal(receipt.applied,true,JSON.stringify(receipt.error));
+  assert.equal(receipt.refresh.status,'completed');assert.equal(receipt.sceneOmitted,true);
+  assert.equal((await request('scene')).revision,receipt.revision);
+  await assert.rejects(request('execute',edit),{code:'STALE_REVISION'});
+  assert.equal(await js('window.__cadTest.undoDepth()'),undo+1);
+  await js('window.__cadTest.controller.undo();void 0');
+  assert.equal(await js('window.__cadTest.serialize()'),before);
+  checks.push('Asynchronous local editing, checked volume, stale revision, one Undo');
+  return {ok:true,checks,cloudRequests:0};
+ }finally{
+  await js('(async()=>{const d=window.offlinecadDesktop;await d.saveAISettings({config:{...await d.getAISettings(),bridgeEnabled:'+Boolean(settings.bridgeEnabled)+'}})})()');
+ }
+}
+
+async function verifyLargeAssembly(win) {
+ const run = body => win.webContents.executeJavaScript(
+  '(async()=>{const a=window.__cadTest;'+body+'})()');
+ const checks=[];
+ const host=await run('return window.offlinecadDesktop.cadMemoryStatus()');
+ assert(host.totalBytes>0 && host.freeBytes>=0 && host.rendererWorkingSetBytes>0);
+ checks.push('Host and renderer memory reported separately from the native reservation');
+ await run("await a.resetProject();await a.execute({kind:'create',recipe:{type:'box',size:[8,8,4]},options:{id:'seed'}});await a.settled();");
+ const state=await run(`await a.mutate(d=>{
+  const seed=d.nodes[0];
+  for(let i=1;i<2000;i++){
+   const n=structuredClone(seed);
+   n.id='copy'+i;n.name='Teil '+i;
+   n.transform[12]+=12*(i%50);n.transform[13]+=12*Math.floor(i/50);
+   d.nodes.push(n);
+  }
+ },'2000 Teile');
+ await a.settled();
+ const page=await a.access.dispatch('scene',{rootsOnly:true,limit:100});
+ return {size:a.getModel().nodes.length,revision:a.controller.revision(),depth:a.undoDepth(),
+  page:page.scope.page,cache:a.controller.state().worker.displayCache};`);
+ assert.equal(state.size,2000);
+ assert.equal(state.page.totalRoots,2000);
+ assert.equal(state.page.nextOffset,100);
+ assert.equal(state.cache.entries,1);
+ checks.push('2000 native placements, one decoded display mesh, paged scene');
+ const rejected=await run(`let message;
+ try{await a.mutate(d=>d.nodes.push({...d.nodes[0],id:'excess'}))}catch(e){message=e.message}
+ return {message,revision:a.controller.revision(),depth:a.undoDepth()};`);
+ assert.match(rejected.message,/2000/);
+ assert.equal(rejected.revision,state.revision);
+ assert.equal(rejected.depth,state.depth);
+ checks.push('Part 2001 rejected before commit without changing history');
+ const changed=await run(`const x=a.getModel().nodes[0].transform[12];
+ await a.mutate(d=>{d.nodes[0].transform[12]+=2});
+ await a.settled();
+ const [first,second]=a.getModel().nodes;
+ const shifts=[first.transform[12]-x,second.transform[12]-x];
+ a.controller.undo();await a.settled();
+ return {shifts,after:a.getModel().nodes[0].transform[12]-x};`);
+ assert.deepEqual(changed,{shifts:[2,12],after:0});
+ checks.push('Independent edit and Undo in the complete assembly');
+ return {ok:true,checks,cloudRequests:0,assembly:state};
+}
 async function verifyAIResultChecks(win,{directory,files}){
+ if(process.env.FORMNARO_VERIFY_INDUSTRIAL_ONLY==='1'){
+  const run=body=>win.webContents.executeJavaScript('(async()=>{const a=window.__cadTest;'+body+'})()');
+  files.save=path.join(directory,'ATLAS R6 Industrial 950.fnpack');
+  win.setSize(1860,1300);
+  await run("a.workbenchUI.setMode('normal');await a.openProject();await a.settled();await a.view.renderReady()");
+  const stats=await run("const p=a.getModel();return {size:p.nodes.length,axes:p.joints.joints.filter(j=>/^A[1-6]$/.test(j.id)).length,reads:a.packFiles.stats().reads}");
+  assert(stats.size>200&&stats.axes===6&&stats.reads>0);
+  const checks=['Opened self-contained robot package with six articulated axes'];
+  if(process.env.FORMNARO_VERIFY_TABLE==='1'){
+   const screen=async name=>{await new Promise(r=>setTimeout(r,420));fs.writeFileSync(path.join(directory,name+'.png'),(await win.webContents.capturePage()).toPNG())};
+   const tableState=()=>run(`const root=document.querySelector('.cad-teach');return {note:root.querySelector('.ct-note').textContent,gap:root.querySelector('.ct-table-status').textContent,play:root.querySelector('[data-robot-play]').textContent,time:root.querySelector('.ct-time').textContent}`);
+   const waitTable=async()=>{for(let i=0;i<500;i++){await new Promise(r=>setTimeout(r,120));const v=await tableState();if(!v.play.includes('Abbrechen'))return v;}throw Error('Table timeout')};
+   await run(`a.view.setView('front');a.view.fit();const s=a.view.viewState();s.position=s.target.map((x,i)=>x+1800*[.48,-1,.29][i]);a.view.restoreView(s);a.view.fit(undefined,{tight:true});await a.view.renderReady();document.querySelector('[data-teach]').click();const btn=[...document.querySelectorAll('.ct-body button')].find(b=>b.textContent==='Prüfen');if(!btn)throw Error('Prüfen fehlt');btn.click()`);
+   const pass=await waitTable();await screen('Tisch');
+   assert(pass.note.includes('403 Stellungen') && pass.note.includes('Minimum'),JSON.stringify(pass));
+   await run("document.querySelector('[data-robot-play]').click()");
+   await new Promise(r=>setTimeout(r,700));
+   const running=await tableState();assert(running.play.includes('Pause'),JSON.stringify(running));
+   await run(`document.querySelector('[data-robot-stop]').click();const z=document.querySelector('[data-table-z]');z.value=600;z.dispatchEvent(new Event('change'));document.querySelector('[data-robot-play]').click()`);
+   const blocked=await waitTable();await screen('Kollision');
+   assert(blocked.note.includes('Start gesperrt')&&blocked.note.includes('Tischkollision')&&blocked.play.includes('Start'),JSON.stringify(blocked));
+   await run(`document.querySelector('[data-robot-stop]').click();const z=document.querySelector('[data-table-z]');z.value=0;z.dispatchEvent(new Event('change'));document.querySelector('.ct-tabs button').click();for(const [i,v]of [0,0,87,0,0,0].entries()){const e=document.querySelector('[data-axis=A'+(i+1)+']');e.value=v;e.dispatchEvent(new Event('input'))}await a.view.renderReady()`);
+   const jog=await tableState();await screen('Grenzlage');
+   fs.writeFileSync(path.join(directory,'table.json'),JSON.stringify({pass,running,blocked,jog},null,2));
+   assert(jog.gap.includes('52,3'),JSON.stringify(jog));
+   await run("document.querySelector('[data-robot-stop]').click();document.querySelector('[data-teach]').click();await a.settled()");
+   await run("if(!a.view.groups.bed.visible)throw Error('Arbeitsraster fehlt')");
+   for(const [name,dir,show] of [['Sockel',[.45,-1,.34],['foot100','door100','dc100','ports100']],['Anschluesse',[.34,1,.28],['foot100','door100','dc100','ports100']],['Wartung',[0,-1,.04],['foot100','dc100','ports100']],['Verteilung',[.55,-1,.48],['dc100','ports100']]]){
+     const url=await run(`const v=a.view,s=v.viewState(),ns=a.getModel().nodes.filter(n=>${JSON.stringify(show)}.includes(n.layerId)),ids=new Set(ns.map(n=>n.id));
+     v.groups.bed.visible=false;v.groups.edges.visible=false;v.groups.outlines.visible=false;
+     for(const c of v.groups.bodies.children)c.visible=ids.has(c.userData.rootId);
+     s.position=s.target.map((x,i)=>x+1800*${JSON.stringify(dir)}[i]);
+     v.restoreView(s);v.fit(ns.map(n=>({rootId:n.id,path:[]})),{tight:true});
+     v.invalidate('verification');await v.renderReady();return v.captureDataURL()`);
+     fs.writeFileSync(path.join(directory,name+'.png'),Buffer.from(url.split(',')[1],'base64'));
+   }
+   await run("for(const c of a.view.groups.bodies.children)c.visible=true;a.view.groups.outlines.visible=true");
+   checks.push(pass.note,blocked.note,jog.gap);
+  }
+  if(process.env.FORMNARO_VERIFY_PROGRAMS==='1'){
+   const js=code=>win.webContents.executeJavaScript(code);
+   const screen=async name=>{await new Promise(r=>setTimeout(r,320));fs.writeFileSync(path.join(directory,name+'.png'),(await win.webContents.capturePage()).toPNG())};
+   const state=await run(`a.view.setView('front');a.view.fit();const s=a.view.viewState();s.position=s.target.map((x,i)=>x+1800*[.48,-1,.29][i]);a.view.restoreView(s);a.view.fit(undefined,{tight:true});await a.view.renderReady();document.querySelector('[data-teach]').click();return [a.getModel().version,document.querySelector('[data-programs]')?.options.length,document.querySelectorAll('[data-step]').length]`);
+   await screen('Pult');
+   assert(state[0]===45&&state[1]===3&&state[2]>10,JSON.stringify(state));
+   await run("document.querySelector('[data-robot-play]').click()");
+   await new Promise(r=>setTimeout(r,1450));
+   const timing=await run("const b=document.querySelector('[data-robot-play]');if(!b.textContent.includes('Pause'))throw Error(document.querySelector('.ct-note').textContent||'no player');b.click();return document.querySelector('.ct-time').textContent");
+   await run("const bar=document.querySelector('.ct-foot input[type=range]');bar.value=190;bar.dispatchEvent(new Event('input'));await a.view.renderReady()");
+   await screen('Transport');
+   const metrics=await run("document.querySelector('[data-robot-stop]').click();document.querySelector('.ct-tabs button').click();const bar=document.querySelector('[data-axis=A1]');bar.value=7;bar.dispatchEvent(new Event('input'));return [bar.value,document.querySelectorAll('.cad-teach [data-axis]').length,document.querySelector('.ct-note').textContent]");
+   assert.equal(metrics[1],7);assert(!metrics[2],metrics[2]);
+   await screen('Achsen');
+   await run("document.querySelector('[data-robot-stop]').click();document.querySelector('[data-teach]').click();await a.settled()");
+   checks.push('Teach panel, three programs, playback, pause, seek and seven controls · '+timing);
+   const d=await js('window.offlinecadDesktop.getAISettings()');
+   await js('(async()=>{const d=window.offlinecadDesktop;await d.saveAISettings({config:{...await d.getAISettings(),bridgeEnabled:true}})})()');
+   try{
+    const descriptor=JSON.parse(fs.readFileSync(path.join(require('electron').app.getPath('userData'),'ai-bridge.json'),'utf8'));
+    const req=async body=>{
+     const response=await fetch(descriptor.url+'/v1/motion_program',{method:'POST',headers:{Authorization:'Bearer '+descriptor.token,'Content-Type':'application/json'},body:JSON.stringify(body)});
+     const res=await response.json();if(!response.ok)throw Error(res.error);return res;
+    };
+    const {revision,programs}=await req({action:'list'});assert.equal(programs.length,3);
+    const detail=await req({action:'check',id:programs[0].id,revision});assert(detail.closed&&detail.frames>500);
+    await req({action:'play',revision,id:programs[2].id});
+    programs[2].name='Test Grundstellung';
+    const saved=await req({action:'save',revision,program:programs[2]});assert(saved.changed);
+    await run('await a.settled();a.controller.undo();await a.settled()');
+    assert.equal((await req({action:'list'})).programs[2].name,'Grundstellung');
+    checks.push('Local interface list, check, play, save and Undo');
+    files.save=path.join(directory,'Wiedergeoeffnet.fnpack');
+    assert(await run("const r=await a.save({saveAs:true,format:'fnpack'});await a.settled();return r.saved"));
+    const checked=await require('./fnpack.cjs').openFnpack(files.save);
+    try{assert.deepEqual(checked.index.project.motionPrograms,(await req({action:'list'})).programs)}finally{await checked.close()}
+    await run("await a.openProject();await a.settled();await a.view.renderReady()");
+    const reopened=await req({action:'list'});
+    assert.equal(reopened.programs.length,3);
+    await req({action:'play',revision:reopened.revision,id:reopened.programs[0].id});
+    checks.push('Windows Save As, reopen and complete pick and return cycle');
+   }finally{await js('(async()=>{const d=window.offlinecadDesktop;await d.saveAISettings({config:{...await d.getAISettings(),bridgeEnabled:'+Boolean(d.bridgeEnabled)+'}})})()')}
+   return {ok:true,checks,stats,cloudRequests:0};
+  }
+  for(const [name,direction] of [['ATLAS',[.49,-1,.33]],['Vorne',[0,-1,.05]],['Rueckseite',[-.7,1,.55]]]){
+   await run("const v=a.view;v.setView('front');v.fit();const s=v.viewState();s.position=s.target.map((x,i)=>x+1800*"+JSON.stringify(direction)+"[i]);v.restoreView(s);v.fit(undefined,{tight:true});await v.renderReady()");
+   await new Promise(resolve=>setTimeout(resolve,420));
+   fs.writeFileSync(path.join(directory,name+'.png'),(await win.webContents.capturePage()).toPNG());
+  }
+  for(const [name,aim] of [['Industriearm',[.42,-1,.25]],['Werkzeug',[.72,-1,.25]],['Kabelweg',[.42,-1,.25]]]){
+   const code="const v=a.view,s=v.viewState(),kind="+JSON.stringify(name)+",ns=a.getModel().nodes;s.position=s.target.map((x,i)=>x+1800*"+JSON.stringify(aim)+"[i]);v.restoreView(s);v.groups.bed.visible=false;v.groups.edges.visible=false;const chosen=ns.filter(n=>kind==='Werkzeug'?['tool'].includes(n.layerId):true);v.fit(chosen.map(n=>({rootId:n.id,path:[]})),{tight:true});if(kind==='Kabelweg'){const keep=new Set(ns.filter(n=>n.layerId==='loom').map(n=>n.id));for(const c of v.groups.bodies.children)c.visible=keep.has(c.userData.rootId);v.groups.outlines.visible=false}v.invalidate('verification');await v.renderReady();return v.captureDataURL();";
+   const url=await run(code);
+   fs.writeFileSync(path.join(directory,name+'.png'),Buffer.from(url.split(',')[1],'base64'));
+  }
+  checks.push('Rendered assembly, tool and internal cable layer');
+  return {ok:true,checks,stats,cloudRequests:0};
+ }
+
+ if(process.env.FORMNARO_VERIFY_LARGE_ASSEMBLY_ONLY==='1')return verifyLargeAssembly(win);
+ if(process.env.FORMNARO_VERIFY_DIRECT_ONLY==='1'||process.env.FORMNARO_VERIFY_PURCHASE_ONLY==='1')return verifyDirectEditing(win,{directory});
  if(process.env.FORMNARO_VERIFY_CAD_RUNTIME_ONLY==='1')return {ok:true,checks:await require('./freecad-runtime-verification.cjs').verifyFreeCADRuntime(win,{directory}),cloudRequests:0};
  if(process.env.FORMNARO_VERIFY_SURFACES_ONLY==='1')return {ok:true,checks:await require('./surfaces-verification.cjs').verifySurfaces(win,{directory}),cloudRequests:0};
  if(process.env.FORMNARO_VERIFY_ADVANCED_MODELING_ONLY==='1')return {ok:true,checks:await require('./advanced-modeling-verification.cjs').verifyAdvancedModeling(win,{directory}),cloudRequests:0};
