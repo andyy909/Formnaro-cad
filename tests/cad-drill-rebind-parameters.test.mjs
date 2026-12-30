@@ -24,7 +24,10 @@ const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-4,`${a} != ${b}`);
 function independentStep(bytes,volume){
  const {available,root}=runtime.resolveRuntime();assert.equal(available,true,'Bundled independent STEP reader is required');
  const parent=path.resolve('work/drill-step-independent');fs.mkdirSync(parent,{recursive:true});const directory=fs.mkdtempSync(path.join(parent,'run-')),file=path.join(directory,'model.step');fs.writeFileSync(file,bytes);
- const report=execFileSync(path.join(root,'bin/python.exe'),[path.resolve('tests/fixtures/cad-drill-step-check.py'),root,file,String(volume)],{encoding:'utf8',windowsHide:true,timeout:30000,env:{...process.env,PYTHONDONTWRITEBYTECODE:'1'}});
+ const linux=process.platform==='linux',runtimeRoot=linux?path.join(root,'usr'):root;
+ const python=linux?path.join(runtimeRoot,'bin','python'):path.join(root,'bin','python.exe');
+ const env=linux?{...process.env,PYTHONHOME:runtimeRoot,PREFIX:runtimeRoot,PATH_TO_FREECAD_LIBDIR:path.join(runtimeRoot,'lib'),LD_LIBRARY_PATH:[path.join(runtimeRoot,'lib'),path.join(runtimeRoot,'lib','x86_64-linux-gnu'),process.env.LD_LIBRARY_PATH].filter(Boolean).join(':'),PYTHONDONTWRITEBYTECODE:'1'}:{...process.env,PYTHONDONTWRITEBYTECODE:'1'};
+ const report=execFileSync(python,[path.resolve('tests/fixtures/cad-drill-step-check.py'),runtimeRoot,file,String(volume)],{encoding:'utf8',windowsHide:true,timeout:30000,env});
  fs.writeFileSync(path.join(directory,'reader.json'),report);assert.equal(JSON.parse(report).ok,true);
 }
 async function fixture(){
