@@ -1,94 +1,94 @@
-<!doctype html>
-<html lang="de">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="KI in Formnaro mit Browseranmeldung, eigener Anbieter-API oder lokalem MCP für externe Agenten.">
-  <title>KI-Anbindung und Modellauswahl | Formnaro</title>
-  <link rel="canonical" href="https://formnaro.de/ki/">
-  <link rel="alternate" hreflang="de" href="https://formnaro.de/ki/">
-  <link rel="alternate" hreflang="en" href="https://formnaro.de/en/ai/">
-  <link rel="icon" href="/favicon.ico">
-  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
-  <link rel="stylesheet" href="../style.css?v=16">
-  <script async src="https://cloud.umami.is/script.js" crossorigin="anonymous" referrerpolicy="no-referrer"
-          data-website-id="28e63b9a-0cab-43bb-a065-15a43fd99cff"
-          data-domains="formnaro.de,www.formnaro.de"
-          data-exclude-search="true" data-exclude-hash="true"
-          data-do-not-track="true"></script>
-  <script defer src="../download-events.js"></script>
-</head>
-<body>
-  <header class="site-head">
-    <div class="wrap">
-      <a class="logo" href="../"><img src="../logo.png" alt="" width="40" height="40">Formnaro</a>
-      <nav aria-label="Hauptnavigation"><a href="../ki/" aria-current="page">KI-Anbindung</a><a href="../ki-labor/">KI-Labor</a><a href="../entwicklung/">Entwicklung</a><a href="../en/ai/" lang="en" hreflang="en">English</a></nav>
-      <a class="btn-dl small" href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.161.0-r14/Formnaro-v0.161.0-r14-Windows.zip" data-download-event="download-windows">Für Windows laden</a>
-    </div>
-  </header>
-  <main class="wrap">
-    <section class="hero ai-hero" aria-labelledby="title">
-      <div>
-        
-        <h1 id="title">Dein KI-Zugang für Formnaro</h1>
-        <p class="intro">Lass dir beim Konstruieren helfen, ein Referenzfoto auswerten oder einen Modellierschritt zeigen. Du kannst dich mit einem bestehenden Konto anmelden, eine Anbieter-API einrichten oder deinen eigenen Agenten per MCP verbinden.</p>
-        <nav class="hero-links" aria-label="Auf der Seite">
-          <a href="#zugang">Zugangswege</a>
-          <a href="#modelle">Modellbeispiele</a>
-          <a href="#ablauf">So läuft ein Auftrag</a>
-        </nav>
-      </div>
-      <figure class="ai-menu">
-        <a class="gallery-image" href="../ai-model-menu.webp"><img src="../ai-model-menu.webp" width="960" height="781" alt="Formnaro-Modellwahl mit Suche und Filtern für Text, CAD und Foto-CAD"></a>
-        <figcaption>In der Modellwahl kannst du nach Anbieter und Modell suchen.</figcaption>
-      </figure>
-    </section>
-    <section class="start" id="benchmarks">
-      <h2 id="vergleich">Wie schneiden die Modelle im CAD-Benchmark ab?</h2>
-      <p>Der Vergleich zeigt Ergebnisse, Laufzeit, geschätzte Kosten und Ausgabetokens für 25 CAD-, STL- und Zeichnungsaufgaben in acht Läufen.</p>
-      <p><a href="../ki-labor/#benchmark-v13">KI-Modellvergleich v13 im KI-Labor ansehen</a></p>
-    </section>
-    <section class="start" aria-labelledby="zugang">
-      <h2 id="zugang">Drei Wege zur KI</h2>
-      <div class="table-wrap" role="region" aria-label="Zugangswege im Vergleich" tabindex="0">
-      <table class="compare-table">
-        <thead><tr><th scope="col">Weg</th><th scope="col">Was du brauchst</th><th scope="col">Modelle</th><th scope="col">Einrichtung</th></tr></thead>
-        <tbody>
-          <tr><th scope="row">Im Browser anmelden</th><td>Ein bestehendes ChatGPT-Konto, oder Mistral Vibe installiert</td><td>Was dein Konto freigibt</td><td><strong>Einstellungen → KI / API</strong>, ChatGPT-Zugang wählen und anmelden. Anmeldung und Anbieter-API sind getrennte Zugänge.</td></tr>
-          <tr><th scope="row">Eigene Anbieter-API</th><td>Einen API-Schlüssel oder einen kompatiblen Endpunkt, etwa für ein lokal laufendes Modell</td><td>OpenAI, Mistral, DeepSeek, Claude, Gemini, Grok, Groq, Qwen, Kimi, GLM, MiniMax</td><td>Schlüssel unter <strong>Einstellungen → KI / API</strong> hinterlegen.</td></tr>
-          <tr><th scope="row">Eigener Agent per MCP</th><td>Codex, OpenCode oder einen anderen Client mit lokalem MCP</td><td>Das Modell und der Zugang deines Agenten</td><td>Lokale KI-Schnittstelle in Formnaro einschalten und den Formnaro-MCP-Adapter im Agenten eintragen.</td></tr>
-        </tbody>
-      </table>
-    </div>
-      <p><a href="https://github.com/andyy909/Formnaro-cad/blob/main/ai/LIES-MICH-KI.txt">Einrichtung der lokalen Schnittstelle ↗</a></p>
-    </section>
-    <section class="start" aria-labelledby="modelle">
-      <h2 id="modelle">Welche Modelle kann ich auswählen?</h2>
-      <p>Die Auswahl richtet sich nach dem eingerichteten Zugang und den Freigaben deines Kontos. In der gezeigten Modellübersicht kannst du nach Anbieter oder Modell suchen und zwischen Text, CAD und Foto-CAD wechseln. Für Referenzfotos wählst du ein bildfähiges Modell.</p>
-      <ul class="tools">
-        <li><strong>GPT‑6 Astra und GPT‑6.1 Sol</strong><span>OpenAI-Modelle mit Text- und Bildeingabe. Astra ist für anspruchsvolle Aufgaben gedacht, Sol für ein ausgewogenes Verhältnis von Leistung und Kosten. <a href="https://developers.openai.com/api/docs/models">OpenAI-Modellkatalog ↗</a></span></li>
-        <li><strong>Mistral Large 4</strong><span>Bildfähiges Modell für Text, Referenzfotos und Aufgaben mit Werkzeugaufrufen. Je nach Zugang über die Mistral-API oder Vibe auswählbar. <a href="https://docs.mistral.ai/models/mistral-large-4">Modell bei Mistral ↗</a></span></li>
-        <li><strong>DeepSeek V4 Pro</strong><span>Textmodell für Modellieraufträge mit beschriebenen Maßen, Bauteilen und Arbeitsschritten. <a href="https://api-docs.deepseek.com/">DeepSeek-Modelle ↗</a></span></li>
-        <li><strong>DeepSeek V4.1 Flash</strong><span>Bildfähige Option für Referenzfotos und textbasierte CAD-Aufgaben. <a href="https://api-docs.deepseek.com/">DeepSeek-Modelle ↗</a></span></li>
-      </ul>
-    </section>
-    <section class="start" aria-labelledby="ablauf">
-      <h2 id="ablauf">Vom Auftrag zur CAD-Vorschau</h2>
-      <p>Beschreibe zum Beispiel eine Platte mit einer mittigen Bohrung. Der Formnaro-Chat erstellt eine Vorschau, die du im Modell ansehen und übernehmen kannst. Ein Agent mit aktivierter lokaler Schnittstelle kann die Szene lesen, Vorschauen berechnen, Maße prüfen und beauftragte Änderungen anwenden.</p>
-      <p>Die CAD-Berechnung läuft in Formnaro. Bei einem Cloudmodell gehen deine Nachricht und der für den Auftrag benötigte Kontext an den gewählten Anbieter.</p>
-      <a href="../#ki">Den Übungsmodus in Aktion sehen ↗</a>
-    </section>
-    <section class="start notes" aria-labelledby="ki-hinweise">
-      <h2 id="ki-hinweise">Versionshinweise zur KI</h2>
-      <ul class="note-list">
-        <li id="update-01420"><a href="../entwicklung/#update-01420">0.142.0-r1: Übungsmodus in Solid und Fusion</a></li>
-        <li id="update-01391"><a href="../entwicklung/#update-01391">0.139.1-r1: Ein zuverlässigeres KI-Labor</a> mit <a href="../benchmarks/lab-targeted-01391-2026-11-14.json" data-download-event="download-benchmark-data">gezielten Testnachweisen</a> und <a href="../benchmarks/lab-campaign-audit-2026-11-14.json" data-download-event="download-benchmark-data">Kampagnenauswertung</a></li>
-        <li id="update-01382"><a href="../entwicklung/#update-01382">0.138.2-r4: Nachtests zu den Aufbauaufgaben</a> mit <a href="../benchmarks/advanced-deepseek-2026-11-09.json" data-download-event="download-benchmark-data">Ergebnissen (JSON)</a></li>
-      </ul>
-    </section>
-  </main>
-  <footer class="site-foot">
-    <div class="wrap"><span class="sp">Formnaro</span><a href="../ki/" aria-current="page">KI-Anbindung</a><a href="../ki-labor/">KI-Labor</a><a href="../entwicklung/">Entwicklung</a><a href="https://www.paypal.com/donate/?hosted_button_id=TPZ9RQ242TJES">Mit PayPal unterstützen</a><a href="../en/ai/" lang="en" hreflang="en">English</a><a href="../impressum/">Impressum</a><a href="../impressum/#webanalyse">Datenschutz zur Webanalyse</a></div>
-  </footer>
-</body>
-</html>
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"/><meta content="width=device-width,initial-scale=1" name="viewport"/><title>KI · Formnaro CAD</title><link href="../favicon.ico" rel="icon"/><link href="../style.css" rel="stylesheet"/><link href="../werkstatt.css?v=1798612412125602800" rel="stylesheet"/><link href="https://formnaro.de/ki/" rel="canonical"/><link href="https://formnaro.de/ki/" hreflang="de" rel="alternate"/><link href="https://formnaro.de/en/ai/" hreflang="en" rel="alternate"/><link href="https://formnaro.de/ki/" hreflang="x-default" rel="alternate"/><meta content="Richte eine optionale KI für Formnaro ein und prüfe vorgeschlagene Änderungen in einer Kopie deines CAD-Modells." name="description"/><meta content="summary_large_image" name="twitter:card"/><meta content="KI · Formnaro CAD" property="og:title"/><meta content="Richte eine optionale KI für Formnaro ein und prüfe vorgeschlagene Änderungen in einer Kopie deines CAD-Modells." property="og:description"/><meta content="website" property="og:type"/><meta content="Formnaro CAD" property="og:site_name"/><meta content="https://formnaro.de/atlas-r6.webp" property="og:image"/><meta content="Roboterarm ATLAS R6 PRO" property="og:image:alt"/><meta content="https://formnaro.de/ki/" property="og:url"/><meta content="de_DE" property="og:locale"/><meta content="en_US" property="og:locale:alternate"/><script async="" crossorigin="anonymous" data-do-not-track="true" data-domains="formnaro.de,www.formnaro.de" data-exclude-hash="true" data-exclude-search="true" data-website-id="28e63b9a-0cab-43bb-a065-15a43fd99cff" referrerpolicy="no-referrer" src="https://cloud.umami.is/script.js"></script></head>
+<body class="pg-ai"><a class="jump" href="#main">Zum Inhalt</a><header class="mast"><div class="wrap bar">
+<a class="brand" href="../index.html"><img alt="" height="40" src="../apple-touch-icon.png" width="40"/>Formnaro</a>
+<nav aria-label="Hauptmenü" id="nav"><a href="../beispiele/index.html">Beispiele</a><a href="../anleitungen/index.html">Anleitungen</a><a href="../tablet/index.html">Tablet</a><a aria-current="page" href="index.html">KI</a><a href="../ki-labor/index.html">KI-Labor</a><a href="../entwicklung/index.html">Entwicklung</a></nav>
+<a class="lang" href="../en/ai/index.html" hreflang="en"><svg aria-hidden="true" class="ic" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+<circle cx="12" cy="12" r="10"></circle>
+<path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"></path>
+<path d="M2 12h20"></path>
+</svg>EN</a><a class="primary topdl" href="../index.html#downloads"><svg aria-hidden="true" class="ic" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+<polyline points="7 10 12 15 17 10"></polyline>
+<line x1="12" x2="12" y1="15" y2="3"></line>
+</svg><span>Downloads</span></a>
+<button aria-controls="nav" aria-expanded="false" aria-label="Menü" class="toggle"><svg aria-hidden="true" class="ic" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+<line x1="4" x2="20" y1="12" y2="12"></line>
+<line x1="4" x2="20" y1="6" y2="6"></line>
+<line x1="4" x2="20" y1="18" y2="18"></line>
+</svg><svg aria-hidden="true" class="ic" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+<path d="M18 6 6 18"></path>
+<path d="m6 6 12 12"></path>
+</svg></button></div></header><main id="main"><div class="wrap">
+<div class="panel" id="plate"><div class="kicker">KI · erste Aufgabe</div>
+<h1>Passt die Bohrung?</h1>
+<p id="prompt">Erstelle eine Platte mit 80 × 40 × 6 mm und einer mittigen Durchgangsbohrung von 8 mm Durchmesser. Zeig mir zuerst die Vorschau.</p>
+<div class="rail"><button class="primary" id="copy"><svg aria-hidden="true" class="ic" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+<rect height="14" rx="2" ry="2" width="14" x="8" y="8"></rect>
+<path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"></path>
+</svg><span aria-live="polite">Auftrag kopieren</span></button><a class="go" href="../anleitungen/index.html">Ohne KI konstruieren<svg aria-hidden="true" class="ic" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+<path d="M5 12h14"></path>
+<path d="m12 5 7 7-7 7"></path>
+</svg></a></div>
+<p>Prüfe den Mittelpunkt in der Vorschau. Er liegt 40 mm von der kurzen und 20 mm von der langen Kante entfernt. Drehe die Platte um und prüfe die Unterseite, bevor du übernimmst.</p>
+<p class="fineprint">Bei Cloud-Modellen gehen Auftrag und benötigter CAD-Kontext an den Anbieter. Je nach Zugang können Kosten entstehen.</p></div><section aria-labelledby="title" class="hero ai-hero">
+<div>
+<h2 id="title">Dein KI-Zugang für Formnaro</h2>
+<p class="intro">Lass dir beim Konstruieren helfen, ein Referenzfoto auswerten oder einen Modellierschritt zeigen. Du kannst dich mit einem bestehenden Konto anmelden, eine Anbieter-API einrichten oder deinen eigenen Agenten per MCP verbinden.</p>
+<nav aria-label="Auf der Seite" class="hero-links">
+<a href="#zugang">Zugangswege</a>
+<a href="#modelle">Modellbeispiele</a>
+<a href="#ablauf">So läuft ein Auftrag</a>
+</nav>
+</div>
+<figure class="ai-menu">
+<a class="gallery-image" href="../ai-model-menu.webp"><img alt="Formnaro-Modellwahl mit Suche und Filtern für Text, CAD und Foto-CAD" height="781" src="../ai-model-menu.webp" width="960"/></a>
+<figcaption>Beispielansicht vom November 2026. Modelle und Tarife können sich ändern.</figcaption>
+</figure>
+</section>
+<section class="start" id="benchmarks">
+<h2 id="vergleich">Modellvergleich vom November 2026</h2>
+<p>Der Vergleich zeigt Ergebnisse, Laufzeit, geschätzte Kosten und Ausgabetokens für 25 CAD-, STL- und Zeichnungsaufgaben in acht Läufen.</p>
+<p><a href="../ki-labor/index.html#benchmark-v13">KI-Modellvergleich v13 im KI-Labor ansehen</a></p>
+</section>
+<section aria-labelledby="zugang" class="start">
+<h2 id="zugang">Drei Wege zur KI</h2>
+<div aria-label="Zugangswege im Vergleich" class="table-wrap" role="region" tabindex="0">
+<table class="compare-table">
+<thead><tr><th scope="col">Weg</th><th scope="col">Was du brauchst</th><th scope="col">Modelle</th><th scope="col">Einrichtung</th></tr></thead>
+<tbody>
+<tr><th scope="row">Im Browser anmelden</th><td>Ein bestehendes ChatGPT-Konto, oder Mistral Vibe installiert</td><td>Was dein Konto freigibt</td><td><strong>Einstellungen → KI / API</strong>, ChatGPT-Zugang wählen und anmelden. Anmeldung und Anbieter-API sind getrennte Zugänge.</td></tr>
+<tr><th scope="row">Eigene Anbieter-API</th><td>Einen API-Schlüssel oder einen kompatiblen Endpunkt, etwa für ein lokal laufendes Modell</td><td>OpenAI, Mistral, DeepSeek, Claude, Gemini, Grok, Groq, Qwen, Kimi, GLM, MiniMax</td><td>Schlüssel unter <strong>Einstellungen → KI / API</strong> hinterlegen.</td></tr>
+<tr><th scope="row">Eigener Agent per MCP</th><td>Codex, OpenCode oder einen anderen Client mit lokalem MCP</td><td>Das Modell und der Zugang deines Agenten</td><td>Lokale KI-Schnittstelle in Formnaro einschalten und den Formnaro-MCP-Adapter im Agenten eintragen.</td></tr>
+</tbody>
+</table>
+</div>
+<p><a href="https://github.com/andyy909/Formnaro-cad/blob/main/ai/LIES-MICH-KI.txt">Einrichtung der lokalen Schnittstelle ↗</a></p>
+</section>
+<section aria-labelledby="modelle" class="start">
+<h2 id="modelle">Welche Modelle kann ich auswählen?</h2>
+<p>Die Auswahl richtet sich nach dem eingerichteten Zugang und den Freigaben deines Kontos. In der gezeigten Modellübersicht kannst du nach Anbieter oder Modell suchen und zwischen Text, CAD und Foto-CAD wechseln. Für Referenzfotos wählst du ein bildfähiges Modell.</p>
+<ul class="tools">
+<li><strong>GPT‑6 Astra und GPT‑6.1 Sol</strong><span>OpenAI-Modelle mit Text- und Bildeingabe. Astra ist für anspruchsvolle Aufgaben gedacht, Sol für ein ausgewogenes Verhältnis von Leistung und Kosten. <a href="https://developers.openai.com/api/docs/models">OpenAI-Modellkatalog ↗</a></span></li>
+<li><strong>Mistral Large 4</strong><span>Bildfähiges Modell für Text, Referenzfotos und Aufgaben mit Werkzeugaufrufen. Je nach Zugang über die Mistral-API oder Vibe auswählbar. <a href="https://docs.mistral.ai/models/mistral-large-4">Modell bei Mistral ↗</a></span></li>
+<li><strong>DeepSeek V4 Pro</strong><span>Textmodell für Modellieraufträge mit beschriebenen Maßen, Bauteilen und Arbeitsschritten. <a href="https://api-docs.deepseek.com/">DeepSeek-Modelle ↗</a></span></li>
+<li><strong>DeepSeek V4.1 Flash</strong><span>Bildfähige Option für Referenzfotos und textbasierte CAD-Aufgaben. <a href="https://api-docs.deepseek.com/">DeepSeek-Modelle ↗</a></span></li>
+</ul>
+</section>
+<section aria-labelledby="ablauf" class="start">
+<h2 id="ablauf">Vom Auftrag zur CAD-Vorschau</h2>
+<p>Beschreibe zum Beispiel eine Platte mit einer mittigen Bohrung. Der Formnaro-Chat erstellt eine Vorschau, die du im Modell ansehen und übernehmen kannst. Ein Agent mit aktivierter lokaler Schnittstelle kann die Szene lesen, Vorschauen berechnen, Maße prüfen und beauftragte Änderungen anwenden.</p>
+<p>Die CAD-Berechnung läuft in Formnaro. Bei einem Cloudmodell gehen deine Nachricht und der für den Auftrag benötigte Kontext an den gewählten Anbieter.</p>
+<a href="../index.html#ki">Den Übungsmodus in Aktion sehen ↗</a>
+</section>
+<p class="intro">Die experimentelle Claude-Code-Anbindung benötigt die separat installierte Kommandozeilenversion von Claude Code und eine eigene Anmeldung. Je nach Tarif können Kosten entstehen. <a class="" href="../entwicklung/index.html#current-release">Mehr erfahren</a></p><section aria-labelledby="ki-hinweise" class="start notes">
+<h2 id="ki-hinweise">Archiv · frühere KI-Versionen</h2>
+<ul class="note-list">
+<li id="update-01420"><a href="../entwicklung/index.html#update-01420">0.142.0-r1: Übungsmodus in Solid und Fusion</a></li>
+<li id="update-01391"><a href="../entwicklung/index.html#update-01391">0.139.1-r1: Ein zuverlässigeres KI-Labor</a> mit <a data-download-event="download-benchmark-data" href="../benchmarks/lab-targeted-01391-2026-11-14.json">gezielten Testnachweisen</a> und <a data-download-event="download-benchmark-data" href="../benchmarks/lab-campaign-audit-2026-11-14.json">Kampagnenauswertung</a></li>
+<li id="update-01382"><a href="../entwicklung/index.html#update-01382">0.138.2-r4: Nachtests zu den Aufbauaufgaben</a> mit <a data-download-event="download-benchmark-data" href="../benchmarks/advanced-deepseek-2026-11-09.json">Ergebnissen (JSON)</a></li>
+</ul>
+</section>
+</div></main><footer class="end"><div class="wrap"><div><strong>Formnaro CAD</strong><small>Kostenlos und quelloffen · MIT</small></div>
+<div><a class="" href="../anleitungen/index.html">Anleitungen</a><a class="" href="../entwicklung/index.html">Entwicklung</a><a href="https://github.com/andyy909/Formnaro-cad">GitHub</a><a href="https://www.paypal.com/donate/?hosted_button_id=TPZ9RQ242TJES">Unterstützen</a></div>
+<div><a class="" href="../impressum/index.html">Impressum</a><a class="" href="../datenschutz/android/index.html">Android-Datenschutz</a><a href="mailto:kontakt@formnaro.de">Kontakt</a></div></div></footer><script src="../werkstatt.js?v=1798612412125602800"></script><script defer="" src="../download-events.js"></script></body></html>

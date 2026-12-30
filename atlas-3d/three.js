@@ -5553,7 +5553,7 @@ function Qa(e) {
 	throw Error(`THREE.TextureUtils: Unknown texture type ${e}.`);
 }
 typeof __THREE_DEVTOOLS__ < "u" && __THREE_DEVTOOLS__.dispatchEvent(new CustomEvent("register", { detail: { revision: "186" } })), typeof window < "u" && (window.__THREE__ ? U("WARNING: Multiple instances of Three.js being imported.") : window.__THREE__ = "186");
-// X:/Formnaro/Entwicklung/formnaro-wt/public-windows-01581-r1/node_modules/three/build/three.module.js
+// three/build/three.module.js
 function $a() {
 	let e = null, t = !1, n = null, r = null;
 	function i(t, a) {

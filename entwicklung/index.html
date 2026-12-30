@@ -1,343 +1,419 @@
-<!doctype html>
-<html lang="de">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Der aktuelle Stand von Formnaro und die Neuerungen von Version zu Version.">
-  <title>Entwicklung | Formnaro</title>
-  <link rel="canonical" href="https://formnaro.de/entwicklung/">
-  <link rel="alternate" hreflang="de" href="https://formnaro.de/entwicklung/">
-  <link rel="alternate" hreflang="en" href="https://formnaro.de/en/development/">
-  <link rel="icon" href="/favicon.ico">
-  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
-  <link rel="stylesheet" href="../style.css?v=17">
-  <script async src="https://cloud.umami.is/script.js" crossorigin="anonymous" referrerpolicy="no-referrer"
-          data-website-id="28e63b9a-0cab-43bb-a065-15a43fd99cff"
-          data-domains="formnaro.de,www.formnaro.de"
-          data-exclude-search="true" data-exclude-hash="true"
-          data-do-not-track="true"></script>
-  <script defer src="../download-events.js"></script>
-</head>
-<body>
-  <header class="site-head">
-    <div class="wrap">
-      <a class="logo" href="../"><img src="../logo.png" alt="" width="40" height="40">Formnaro</a>
-      <nav aria-label="Hauptnavigation"><a href="../ki/">KI-Anbindung</a><a href="../ki-labor/">KI-Labor</a><a href="../entwicklung/" aria-current="page">Entwicklung</a><a href="../en/development/" lang="en" hreflang="en">English</a></nav>
-      <a class="btn-dl small" href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.161.0-r14/Formnaro-v0.161.0-r14-Windows.zip" data-download-event="download-windows">Für Windows laden</a>
-    </div>
-  </header>
-  <main class="wrap history-page">
-    <h1>Entwicklung</h1>
-    <p class="intro">Hier siehst du, wo Formnaro heute steht und was sich von Version zu Version geändert hat.</p>
-    <section class="release-current photo-preview" id="markercam" aria-labelledby="markercam-heading">
-      <div>
-        <p class="channel"><span class="chip" lang="en">Coming soon</span> MarkerCam · Android</p>
-        <h2 id="markercam-heading">Vom Foto zum 3D-Teil</h2>
-        <p>Fotografiere die Werkzeugkarte auf dem Tablet und miss ihre Öffnungen. In Formnaro wird die Kontur zur bearbeitbaren Skizze und daraus ein 3D-Teil. Am PC siehst du, wie du direkt im Foto den Abstand zwischen zwei Teilstrichen misst.</p>
-        <p class="version">Die gezeigte Funktion ist noch in Entwicklung und in der öffentlichen Android-Version noch nicht enthalten.</p>
-        <a href="https://play.google.com/store/apps/details?id=de.formnaro.cad.tabletpilot" data-download-event="google-play">Formnaro CAD bei Google Play ↗</a>
-      </div>
-      <figure>
-        <video controls playsinline preload="none" width="1920" height="1080" poster="/demos/markercam-formnaro.webp?v=3" aria-label="Vom Foto zum 3D-Teil">
-          <source src="/demos/markercam-formnaro.mp4?v=3" type="video/mp4">
-          <a href="/demos/markercam-formnaro.mp4?v=3" data-download-event="open-video-markercam">Vom Foto zum 3D-Teil (MP4)</a>
-        </video>
-        <figcaption>69 Sekunden · Blender-Demo mit Fotomessung ab 0:59</figcaption>
-      </figure>
-    </section>
-    <div class="channels">
-    <section class="release-current" id="current-release" aria-labelledby="current">
-      <p class="channel"><span class="chip stable">Stabil</span> <span>0.161.0-r14</span> <time datetime="2026-12-28">28.12.2026</time></p>
-      <h2 id="current">Den ATLAS R6 in Formnaro CAD bewegen</h2>
-      <p>Drücke auf der Startseite <strong>Play</strong> und sieh zu, wie der Roboterarm die Buchstaben greift. Wähle die Zeitlupe oder schau dir nur den Griff zum Boden an. Drehe das Modell, um Greifer und Leitungen aus der Nähe zu verfolgen.</p>
-      <ul>
-        <li>Drei Projekte sind offline dabei – die Fräse ATLAS-5, der Roboterarm ATLAS R6 mit Kamera C und Armleitungen und der Schraubstock mit Trapezspindel. Speichere Änderungen als eigenes Projekt.</li>
-        <li>Prüfe Gelenkbewegungen und Abstände und verfolge den Verlauf der Leitungen während einer Bewegung.</li>
-      </ul>
-      <p id="windows-test">Das portable Windows-x64-Paket enthält FreeCAD und Python. Ältere Projekte vor dem ersten Speichern kopieren. Neu berechnete Gruppenkörper können geringfügig vom gespeicherten Stand abweichen.</p>
-      <p id="pillow" style="scroll-margin-top:6rem"><strong>Python-Skripte und Pillow</strong> · Die Python-Analyse enthält Pillow 13.0.0, FreeCAD enthält Pillow 12.0.0. In eigenen Python-Skripten können bestimmte ganzzahlige Divisionen und Restberechnungen mit PIL.ImageMath den ausführenden Prozess zum Absturz bringen. Vermeide diese Operationen bei Bildern aus unbekannten Quellen. Der normale Fotoimport nutzt einen anderen Bilddecoder. Der STL-Konverter enthält die betroffene Erweiterung nicht. <a href="https://github.com/advisories/GHSA-rr9w-vmjp-9cg9">Pillow-Hinweis auf GitHub ↗</a></p>
-      <p class="release-links"><a href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.161.0-r14/Formnaro-v0.161.0-r14-Windows.zip" data-download-event="download-windows">Windows-x64-ZIP ↗</a><a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.161.0-r14">Versionshinweise ↗</a><a href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.161.0-r14/SHA256SUMS.txt" data-download-event="download-checksums">SHA-256-Prüfsummen ↗</a></p>
-      <p class="release-links"><a href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.161.0-r14/Formnaro-Quellcode-v0.161.0-r14.zip" data-download-event="download-source-formnaro">Formnaro-Quellen ↗</a><a href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.161.0-r14/Formnaro-FreeCAD-Quellen-1.1.4.zip" data-download-event="download-source-freecad">FreeCAD-Quellen ↗</a><a href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.161.0-r14/Formnaro-CAD-Quellen.zip" data-download-event="download-source-cad-core">CAD-Kern-Quellen ↗</a></p>
-    </section>
-    <section class="release-current" id="android-release" aria-labelledby="android-release-heading">
-      <p class="channel"><span>Android · GitHub 0.12.4</span></p>
-      <h2 id="android-release-heading">Vom Foto zum Relief</h2>
-      <p>Mit „Foto anheben“ markierst du Rechtecke und Ovale auf einem Foto und gibst die Höhe in Millimetern ein. Das fertige Modell kannst du als GLB mit Foto oder als STL ohne Foto exportieren.</p>
-      <p>Die GitHub-APK 0.12.4 (Build 98) enthält auch technische Zeichnungen und neue Skizzenwerkzeuge. Auf Google Play kann eine andere Version verfügbar sein.</p>
-      <p>Sichere deine Projekte vor dem Update als .fmini. Für ältere APKs wie 0.6.0-r2 und spätere Updates über Google Play beachte die Hinweise zum Wechsel.</p>
-      <p class="release-links"><a href="https://play.google.com/store/apps/details?id=de.formnaro.cad.tabletpilot" data-download-event="google-play">Formnaro CAD bei Google Play ↗</a><a href="https://github.com/andyy909/Formnaro-Android/releases/download/v0.12.4/Formnaro-CAD-0.12.4-GitHub.apk" data-download-event="download-android">Android-APK von GitHub laden ↗</a><a href="https://github.com/andyy909/Formnaro-Android/releases/tag/v0.12.4">Versionshinweise ↗</a></p>
-    </section>
-    <section class="release-current" id="windows-nightly" aria-labelledby="nightly-heading">
-      <p class="channel"><span class="chip nightly">Nightly-Archiv</span> <span>0.148.0-r5</span></p>
-      <h2 id="nightly-heading">Tablet-Begleitmodus und direkte Teileübergabe</h2>
-      <p>Formnaro erstellt das TLS-Zertifikat für die Tablet-Kopplung unter Windows ohne separates OpenSSL. Die direkte Teileübergabe vom Tablet an den PC wurde mit einem Android-Testbuild im Emulator geprüft.</p>
-      <p>Das Windows-x64-ZIP vollständig entpacken und „Formnaro starten“ öffnen. FreeCAD und STL-Konverter sind enthalten. Die Nightly ist unsigniert.</p>
-      <p class="release-links"><a href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.148.0-r5/Formnaro-v0.148.0-r5-Windows.zip" data-download-event="download-windows-nightly">Windows-Nightly herunterladen ↗</a><a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.148.0-r5">Versionshinweise ↗</a><a href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.148.0-r5/SHA256SUMS.txt" data-download-event="download-checksums">SHA-256-Prüfsummen ↗</a></p>
-      <p class="release-links"><a href="https://github.com/andyy909/Formnaro-cad/archive/refs/tags/v0.148.0-r5.zip" data-download-event="download-source-formnaro">Formnaro-Quellen ↗</a><a href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.148.0-r5/Formnaro-FreeCAD-Quellen-1.1.4.zip" data-download-event="download-source-freecad">FreeCAD-Quellen ↗</a><a href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.148.0-r5/Formnaro-CAD-Quellen.zip" data-download-event="download-source-cad-core">CAD-Kern-Quellen ↗</a></p>
-    </section>
-    <section class="release-current" id="orca-slicer" aria-labelledby="orca-heading">
-      <p class="channel"><span class="chip preview">Vorabversion</span> <span>0.145.0-r1</span> <time datetime="2026-11-20">20.11.2026</time></p>
-      <h2 id="orca-heading">Von Formnaro direkt zu OrcaSlicer</h2>
-      <p>Modell in Formnaro ändern, mit Orca slicen und denselben KI-Chat im Slicer fortsetzen. Der Agent kann Schichthöhe, Wände, Füllung und Stützen setzen und nennt Druckzeit und Filamentbedarf. Den Druck startest du in Orca.</p>
-      <figure>
-        <a href="../demos/formnaro-orca-schwenkhalter.png"><img src="../demos/formnaro-orca-schwenkhalter.png" width="3200" height="1115" alt="Schwenkhalter und derselbe Chat in Formnaro und OrcaSlicer nebeneinander"></a>
-        <figcaption>Die drei Teile des Schwenkhalters im CAD und auf dem Druckbett.</figcaption>
-      </figure>
-      <p class="release-links"><a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.145.0-r1">Vorabversion auf GitHub ↗</a></p>
-    </section>
-    </div>
-    <section aria-labelledby="history">
-      <h2 id="history">Versionsverlauf</h2>
-      <nav class="hero-links" aria-label="Zum Monat springen"><a href="#december">Dezember 2026</a><a href="#november">November 2026</a><a href="#october">Oktober 2026</a></nav>
-      <h3 class="release-month" id="december">Dezember 2026</h3>
-      <ol class="release-list">
-        <li class="release-entry" id="update-01583-r1">
-          <div class="release-meta"><a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.158.3-r1">0.158.3-r1</a><time datetime="2026-12-15">15.12.2026</time></div>
-          <div><h4>Kürzere Berechnungszeiten bei Baugruppen</h4>
-      <p>Nach einer Änderung kann Formnaro bereits berechnete Ergebnisse für unveränderte Teile weiterverwenden. Bei einer Drehbank mit 165 Elementen dauerte es nach dem Verschieben eines Standfußes <strong>1,58 statt 2,26 Sekunden</strong>, bis das gesamte Modell wieder aktuell war. Das sind <strong>30 % weniger Wartezeit</strong>.</p>
-      <ul>
-        <li>Die Neuberechnung des Maschinenbetts allein dauerte <strong>662 statt 759 ms</strong> (13 % weniger Rechenzeit).</li>
-        <li>Beim Aufziehen eines Auswahlrechtecks brauchte Formnaro <strong>69 statt 229 ms</strong>, um die erfassten Teile zu bestimmen (70 % weniger Rechenzeit).</li>
-      </ul>
-      <p>Für die Windows-Reihe 0.158 haben wir jeden Vorgang vor und nach der jeweiligen Optimierung gemessen. Die Werte sind Mediane aus je fünf Modelländerungen bzw. drei Rechteckauswahlen. Je nach Baugruppe und Rechner können die Zeiten abweichen.</p></div>
-        </li>
-        <li class="release-entry" id="update-01582-r1">
-          <div class="release-meta"><a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.158.2-r1">0.158.2-r1</a><time datetime="2026-12-15">15.12.2026</time></div>
-          <div><p>Zeichnungsaufteilung, Skizzenauswahl und Korrekturen für die Vergleichstests im KI-Labor.</p></div>
-        </li>
-        <li class="release-entry" id="update-01581-r1">
-          <div class="release-meta"><a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.158.1-r1">0.158.1-r1</a><time datetime="2026-12-15">15.12.2026</time></div>
-          <div><p>Zeichnungsaufteilung und Baugruppenauswahl. Hinweis zum KI-Labor in den Versionshinweisen beachten.</p></div>
-        </li>
-        <li class="release-entry" id="update-01571-r5">
-          <div class="release-meta"><a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.1-r5">0.157.1-r5</a><time datetime="2026-12-10">10.12.2026</time></div>
-          <div><p>Werkzeughinweise, verschiebbare Skizzenkonturen und Fusion-Import.</p></div>
-        </li>
-        <li class="release-entry" id="update-01571-r4">
-          <div class="release-meta"><a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.1-r4">0.157.1-r4</a><time datetime="2026-12-04">04.12.2026</time></div>
-          <div>
-            <h4>Schraubstockmodell und STEP-Austausch</h4>
-            <p>Die Schraubstock-Startkachel öffnet das bewegliche FNPACK-Modell mit gekoppelter Spindel. STEP-Baugruppen behalten beim Import und Export Hierarchie und Teilnamen. Einzelne STEP-Textdateien bis 64 MiB lassen sich importieren und exportieren.</p>
-            <p class="release-links"><a href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r4/Formnaro-v0.157.1-r4-Windows.zip" data-download-event="download-windows">Windows-x64-ZIP ↗</a><a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.1-r4">Versionshinweise ↗</a><a href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r4/SHA256SUMS.txt" data-download-event="download-checksums">SHA-256-Prüfsummen ↗</a><a href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r4/Abnahmebericht.md" data-download-event="download-acceptance-report">Abnahmebericht ↗</a></p>
-            <p class="release-links"><a href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r4/Formnaro-Quellcode-v0.157.1-r4.zip" data-download-event="download-source-formnaro">Formnaro-Quellen ↗</a><a href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r4/Formnaro-FreeCAD-Quellen-1.1.4.zip" data-download-event="download-source-freecad">FreeCAD-Quellen ↗</a><a href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r4/Formnaro-CAD-Quellen.zip" data-download-event="download-source-cad-core">CAD-Kern-Quellen ↗</a></p>
-          </div>
-        </li>
-      </ol>
-      <h3 class="release-month" id="november">November 2026</h3>
-      <ol class="release-list">
-        <li class="release-entry" id="update-01570-r2">
-          <div class="release-meta"><a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.0-r2">0.157.0-r2</a><time datetime="2026-11-28">28.11.2026</time></div>
-          <div>
-            <h4>STEP-Baugruppen und lokale KI-Einrichtung</h4>
-            <p>Struktur und wiederverwendete Teile im STEP-Austausch, vereinfachte CAD-Anzeige und portabler KI-Erststart mit lokalen Modellen.</p>
-          </div>
-        </li>
-        <li class="release-entry" id="update-01500">
-          <div class="release-meta"><a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.150.0-r2">0.150.0-r2</a><time datetime="2026-11-26">26.11.2026</time></div>
-          <div>
-            <h4>Skizzenmaße und gemeinsamer Agenten-Chat</h4>
-            <p>Beim Verschieben von Skizzenelementen zeigt Formnaro den X- und Y-Versatz in Millimetern an. Die Maße lassen sich nach dem Loslassen ändern. Kreise und Rechtecke haben bearbeitbare Größenmaße. Skizzen vom Tablet kannst du auf eine gewählte Fläche am PC übertragen und dort weiterbearbeiten.</p>
-            <p>Mit <a href="https://github.com/andyy909/Formnaro-Android/releases/tag/v0.4.0">Formnaro CAD 0.4.0 für Android</a> ließ sich der Agenten-Chat am Tablet und am PC fortsetzen. Zum Koppeln öffnest du in Windows „Projekte → Tablet verbinden“ und gibst den Agentenchat für das Tablet frei.</p>
-            <p class="release-links"><a href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.150.0-r2/Formnaro-v0.150.0-r2-Windows.zip" data-download-event="download-windows">Windows-x64-ZIP ↗</a><a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.150.0-r2">Versionshinweise ↗</a><a href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.150.0-r2/SHA256SUMS.txt" data-download-event="download-checksums">SHA-256-Prüfsummen ↗</a><a href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.150.0-r2/Abnahmebericht.md" data-download-event="download-acceptance-report">Abnahmebericht ↗</a></p>
-          </div>
-        </li>
-        <li class="release-entry" id="update-01440">
-          <div class="release-meta"><a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.144.0-r1">0.144.0-r1</a><time datetime="2026-11-18">18.11.2026</time></div>
-          <div>
-            <h4>Entwicklungscheck im KI-Labor</h4>
-            <p>Das KI-Labor bietet Einfach und Erweitert. Der Entwicklungscheck beginnt mit 15 Aufgaben auf Low. Fachlich fehlgeschlagene Fälle können auf High und optional Max erneut laufen. Das Übungsfenster kann im Hintergrund laufen.</p>
-            <p>Zusatzprüfungen für CAD-Alltag, STL-Konvertierung und Foto lassen sich getrennt starten. Die Ergebnisse unterscheiden den ersten Versuch von Erfolgen nach Prüferhinweisen. Der Export enthält frühere Stufen, Kontextlücken und wiederkehrende Muster.</p>
-            <p class="release-links"><a href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.144.0-r1/Formnaro-v0.144.0-r1-Windows-x64.zip" data-download-event="download-windows">Windows-x64-ZIP ↗</a><a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.144.0-r1">Versionshinweise ↗</a><a href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.144.0-r1/SHA256SUMS.txt" data-download-event="download-checksums">SHA-256-Prüfsummen ↗</a><a href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.144.0-r1/Abnahmebericht.md" data-download-event="download-acceptance-report">Abnahmebericht ↗</a></p>
-          </div>
-        </li>
-        <li class="release-entry" id="update-01430">
-          <div class="release-meta"><a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.143.0-r2">0.143.0-r2</a><time datetime="2026-11-17">17.11.2026</time></div>
-          <div>
-            <h4>Startseite und Wartung</h4>
-            <p>Formnaro startet mit leerer Arbeitsfläche. Auf der Startseite stehen drei Beispiele und bis zu drei zuletzt verwendete Projekte. Eine vorhandene Autosicherung hat eine eigene Wiederherstellungsschaltfläche.</p>
-            <p>Die Wartungsarbeiten betreffen Projektdateien, Import und Export, Autosicherung und Vorschauen. Offene STL-Importkonturen bleiben beim Bearbeiten von Notizen erhalten.</p>
-          </div>
-        </li>
-        <li class="release-entry" id="update-01420">
-          <div class="release-meta"><a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.142.0-r1">0.142.0-r1</a><time datetime="2026-11-15">15.11.2026</time></div>
-          <div>
-            <h4>Übungsmodus in Solid und Fusion</h4>
-            <ul>
-              <li>Übungen führen Änderungen am geöffneten Modell im gewählten Bedienmodus vor. Die Schritte laufen in einer Projektkopie. Nach der Vorschau lässt sich das Ergebnis übernehmen.</li>
-              <li>Die KI erhält bei Bedarf die Bedienwege des gewählten Modus. Im KI-Chat lassen sich CAD-Merkmale über „Stelle anhängen“ als Bezug mitgeben.</li>
-              <li>Die neue Trapezgewinde-Grundform akzeptiert Längen bis 3.000 mm. Wiederverwendete Gewindeperioden beschleunigen die Berechnung langer eingängiger Außengewinde.</li>
-            </ul>
-            <p>Das portable Windows-x64-Paket wurde lokal geprüft. Ein durchgehendes Tr 16×4 über 548 mm wurde in Normal erstellt und über den Übungsmodus in Solid und Fusion erfolgreich aus der Projektkopie ins Modell übernommen.</p>
-            <p class="release-links"><a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.142.0-r1">Windows-Download und vollständige Versionshinweise ↗</a><a href="../#ki">Solid-Vorführung ansehen</a></p>
-          </div>
-        </li>
-        <li class="release-entry" id="update-01391">
-          <div class="release-meta"><a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.139.1-r1" aria-label="Versionshinweise zu 0.139.1-r1">0.139.1-r1</a><time datetime="2026-11-14">14.11.2026</time></div>
-          <div>
-            <h4>Ein zuverlässigeres KI-Labor</h4>
-            <p>Das Labor speichert Ergebnisse atomar. Eindeutigere Werkzeugrückmeldungen, kompatible ältere Skizzenkanten und Korrekturen bei KI-Antworten und Prozessabschluss.</p>
-            <p class="release-links"><a href="../benchmarks/lab-targeted-01391-2026-11-14.json" data-download-event="download-benchmark-data">Gezielte Tests</a><a href="../benchmarks/lab-campaign-audit-2026-11-14.json" data-download-event="download-benchmark-data">Kampagnenauswertung</a><a href="../demos/muster-100.md" data-download-event="download-demo-notes">Frühere Muster-Demo mit Prompt und Messdaten</a><a href="../practice-pattern-100.mp4" data-download-event="open-video-example">Muster-Video</a></p>
-          </div>
-        </li>
-        <li class="release-entry" id="update-01382">
-          <div class="release-meta"><a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.138.2-r4" aria-label="Versionshinweise zu 0.138.2-r4">0.138.2-r4</a><time datetime="2026-11-09">09.11.2026</time></div>
-          <div>
-            <h4>Nachtests zu den Aufbauaufgaben</h4>
-            <p>Korrigierte Körperauswahl, ebene Bohrflächen, Checkbox-Zustände und Rückmeldungen für Skizzenersatz und Höhe. Gezielte Nachtests bestätigten alle 16 ursprünglichen Bedingungen über mehrere Programmstände.</p>
-            <p>Der ursprüngliche DeepSeek-Aufbaubenchmark steht bei 5/16. Die späteren Ergebnisse sind gezielte Nachtests auf mehreren Programmständen.</p>
-            <p class="release-links"><a href="../benchmarks/advanced-deepseek-2026-11-09.json" data-download-event="download-benchmark-data">Originalergebnis und getrennte Nachtests</a></p>
-          </div>
-        </li>
-        <li class="release-entry" id="benchmark-neu">
-          <div class="release-meta"><a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.137.4-r2" aria-label="Versionshinweise zu 0.137.4-r2">0.137.4-r2</a><time datetime="2026-11-08">08.11.2026</time></div>
-          <div>
-            <h4>Bohrablauf und Zugang erneuert</h4>
-            <p>Die Werkzeugauskunft führt durchs Bohren bis zum Übernehmen. Das Labor erneuert ablaufende ChatGPT-Zugänge vor weiteren Anfragen. Ein neuer vollständiger Sol-Benchmark ergab 16/16.</p>
-            <p>DeepSeeks früheres Ergebnis von 16/16 stammt von 0.137.0-r1. Frühere Sol-Läufe und gezielte Nachtests behalten ihre eigenen Ergebnisse.</p>
-            <p class="release-links"><a href="../ki/#vergleich">Sol-/DeepSeek-Vergleich</a></p>
-          </div>
-        </li>
-        <li class="release-entry" id="v0-137-3-r3">
-          <div class="release-meta"><a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.137.3-r3" aria-label="Versionshinweise zu 0.137.3-r3">0.137.3-r3</a><time datetime="2026-11-08">08.11.2026</time></div>
-          <div>
-            <h4>Zeichnungsschritte und Sol-Antworten</h4>
-            <p>Vollständige Zeichnungsfelder und Rückmeldung zum sichtbaren Dialogzustand. Zwei gezielte Sol-Zeichnungsnachtests bestanden.</p>
-          </div>
-        </li>
-        <li class="release-entry" id="v0-137-1-r1">
-          <div class="release-meta"><a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.137.1-r1" aria-label="Versionshinweise zu 0.137.1-r1">0.137.1-r1</a><time datetime="2026-11-08">08.11.2026</time></div>
-          <div>
-            <h4>Fester KI-Benchmark und sauberes Beenden</h4>
-            <p>Das KI-Labor trennt den Grundbenchmark mit 16 Versuchen von gezielten Nachtests. Reparaturen für Menüführung, Flächenauswahl, große Baugruppenberichte und das Schließen des Hauptfensters.</p>
-          </div>
-        </li>
-        <li class="release-entry" id="v0-136-0-r3">
-          <div class="release-meta"><a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.136.0-r3" aria-label="Versionshinweise zu 0.136.0-r3">0.136.0-r3</a><time datetime="2026-11-07">07.11.2026</time></div>
-          <div>
-            <h4>KI-Vergleiche in der Modellauswahl</h4>
-            <p>Testergebnisse und Diagramme stehen in der Modellauswahl. Modellierer, Überwacher und Abschlussprüfer lassen sich im Labor getrennt einstellen.</p>
-          </div>
-        </li>
-        <li class="release-entry" id="v0-127-0-r10">
-          <div class="release-meta"><a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.127.0-r10" aria-label="Versionshinweise zu 0.127.0-r10">0.127.0-r10</a><time datetime="2026-11-05">05.11.2026</time></div>
-          <div>
-            <h4>Nightly · STL-Nacharbeit und Symmetrie</h4>
-            <p>Der Konverter prüft zuerst einen lokalen STEP-Kandidaten. Geeignete Bereiche lassen sich gezielt nacharbeiten oder nach einer Symmetrieprüfung spiegeln.</p>
-          </div>
-        </li>
-        <li class="release-entry" id="v0-127-0-r9">
-          <div class="release-meta"><a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.127.0-r9" aria-label="Versionshinweise zu 0.127.0-r9">0.127.0-r9</a><time datetime="2026-11-04">04.11.2026</time></div>
-          <div>
-            <h4>Nightly · KI-Chat und Projektübungen</h4>
-            <p>Kompakter KI-Chat mit auswählbarem Szenenkontext. Projektübungen laufen auf einer Kopie und bieten ihr Ergebnis zur Übernahme an.</p>
-          </div>
-        </li>
-        <li class="release-entry" id="v0-126-0-r2">
-          <div class="release-meta"><a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.126.0-r2" aria-label="Versionshinweise zu 0.126.0-r2">0.126.0-r2</a><time datetime="2026-11-03">03.11.2026</time></div>
-          <div>
-            <h4>Nightly · Projektformat 32 wieder lesbar</h4>
-            <p>Stellt das Öffnen von Projekten und Autosaves im Format 32 wieder her. Enthält die Chat- und Bedienungsänderungen aus r1.</p>
-          </div>
-        </li>
-        <li class="release-entry" id="v0-126-0-r1">
-          <div class="release-meta"><a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.126.0-r1" aria-label="Versionshinweise zu 0.126.0-r1">0.126.0-r1</a><time datetime="2026-11-03">03.11.2026</time></div>
-          <div>
-            <h4>Nightly · Chatfokus und Ansichten</h4>
-            <p>Größerer Chat, Aufgabenverlauf, Modellansichten für die KI und sichtbare Verschiebe- und Drehgriffe. Diese Revision wurde durch r2 abgelöst.</p>
-          </div>
-        </li>
-        <li class="release-entry" id="v0-125-0-r36">
-          <div class="release-meta"><a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.125.0-r36" aria-label="Versionshinweise zu 0.125.0-r36">0.125.0-r36</a><time datetime="2026-11-02">02.11.2026</time></div>
-          <div>
-            <h4>Vorschau · Modellierung, Kopplungen und Prüfstände</h4>
-            <p>Erweiterte native Modellierung, Fehler- und Speicherbehandlung, Schraub- und Kippkopplungen sowie gespeicherte Prüfstände.</p>
-          </div>
-        </li>
-        <li class="release-entry" id="v0-125-0-r35">
-          <div class="release-meta"><a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.125.0-r35" aria-label="Versionshinweise zu 0.125.0-r35">0.125.0-r35</a><time datetime="2026-11-01">01.11.2026</time></div>
-          <div>
-            <h4>Vorschau · Gezielte Werkzeugauskunft</h4>
-            <p>Werkzeugauskunft bei Bedarf, klarere Bedienwege fürs Zentrieren, Ausrichten und für Muster sowie getrennte Übungsgespräche.</p>
-          </div>
-        </li>
-        <li class="release-entry" id="v0-125-0-r28">
-          <div class="release-meta"><a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.125.0-r28" aria-label="Versionshinweise zu 0.125.0-r28">0.125.0-r28</a><time datetime="2026-11-01">01.11.2026</time></div>
-          <div>
-            <h4>Vorschau · Fehlerhafte Zwischenvorschauen</h4>
-            <p>Fehlerhafte Zwischenvorschauen blockieren spätere Aufträge nicht mehr. Die Übung bietet Tempo, Pause und Fortsetzen.</p>
-          </div>
-        </li>
-      </ol>
-      <h3 class="release-month" id="october">Oktober 2026</h3>
-      <ol class="release-list">
-        <li class="release-entry" id="v0-122-0-r3">
-          <div class="release-meta"><a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.122.0-r3" aria-label="Versionshinweise zu 0.122.0-r3">0.122.0-r3</a><time datetime="2026-10-31">31.10.2026</time></div>
-          <div>
-            <h4>Vorschau · Kleineres portables Paket</h4>
-            <p>Kompakteres Windows-Paket mit nötigen Laufzeiten und bearbeitbaren Beispielen. Offline-Sprache ist optional nachladbar.</p>
-          </div>
-        </li>
-        <li class="release-entry" id="v0-120-0-r4">
-          <div class="release-meta"><a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.120.0-r4" aria-label="Versionshinweise zu 0.120.0-r4">0.120.0-r4</a><time datetime="2026-10-31">31.10.2026</time></div>
-          <div>
-            <h4>Vorschau · ATLAS-5 und bewegte Zahnradträger</h4>
-            <p>Gekoppelte Zahnradgelenke folgen einem gemeinsam bewegten Träger. Das Beispiel ATLAS-5 zeigt fünf bewegliche Achsen.</p>
-          </div>
-        </li>
-        <li class="release-entry" id="v0-119-0-r3">
-          <div class="release-meta"><a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.119.0-r3" aria-label="Versionshinweise zu 0.119.0-r3">0.119.0-r3</a><time datetime="2026-10-30">30.10.2026</time></div>
-          <div>
-            <h4>Zahnradkopplung und KI-Bedienhilfe</h4>
-            <p>Übersetzungen für Zahnradpaare, ein bearbeitbares 6:1-Getriebe und wiederholbare Menüvorführungen in der KI-Bedienhilfe.</p>
-          </div>
-        </li>
-        <li class="release-entry" id="v0-117-0-r8">
-          <div class="release-meta"><a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.117.0-r8" aria-label="Versionshinweise zu 0.117.0-r8">0.117.0-r8</a><time datetime="2026-10-28">28.10.2026</time></div>
-          <div>
-            <h4>Material, Stücklisten und MIT-Lizenz</h4>
-            <p>Flächenfarben, Materialdichte, Masse und Schwerpunkt, CSV-Stücklisten und gespeicherte Explosionsansichten. Der eigene Anwendungscode steht unter MIT.</p>
-          </div>
-        </li>
-        <li class="release-entry" id="v0-114-0-r7">
-          <div class="release-meta"><a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.114.0-r7" aria-label="Versionshinweise zu 0.114.0-r7">0.114.0-r7</a><time datetime="2026-10-27">27.10.2026</time></div>
-          <div>
-            <h4>Integrierte CAD-Laufzeit</h4>
-            <p>FreeCAD und Python werden im portablen Paket mitgeliefert. Der Startordner macht Programm, Projekte und Bibliothek leichter auffindbar.</p>
-          </div>
-        </li>
-        <li class="release-entry" id="v0-113-1-r5">
-          <div class="release-meta"><a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.113.1-r5" aria-label="Versionshinweise zu 0.113.1-r5">0.113.1-r5</a><time datetime="2026-10-27">27.10.2026</time></div>
-          <div>
-            <h4>Kompaktere Oberfläche</h4>
-            <p>Neu angeordnete Menüleiste und Werkzeugregister, schmalere Seitenbereiche und mehr Platz für das Modell.</p>
-          </div>
-        </li>
-        <li class="release-entry" id="v0-111-0-r2">
-          <div class="release-meta"><a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.111.0-r2" aria-label="Versionshinweise zu 0.111.0-r2">0.111.0-r2</a><time datetime="2026-10-27">27.10.2026</time></div>
-          <div>
-            <h4>Gespeicherte KI-Aufträge</h4>
-            <p>KI-Aufträge speichern Zielmaße, Annahmen und Prüfbefunde. Unterbrochene Aufträge lassen sich nach einem Neustart fortsetzen.</p>
-          </div>
-        </li>
-        <li class="release-entry" id="v0-110-0-r1">
-          <div class="release-meta"><a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.110.0-r1" aria-label="Versionshinweise zu 0.110.0-r1">0.110.0-r1</a><time datetime="2026-10-27">27.10.2026</time></div>
-          <div>
-            <h4>FreeCAD-Merkmale und Projektparameter</h4>
-            <p>Gespeicherte FreeCAD-Konstruktionen lassen sich als Merkmalsbaum mit Eigenschaften und Abhängigkeiten anzeigen. Projektparameter stehen für gemeinsame Maße bereit.</p>
-          </div>
-        </li>
-        <li class="release-entry" id="v0-108-0">
-          <div class="release-meta"><a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.108.0" aria-label="Versionshinweise zu 0.108.0">0.108.0</a><time datetime="2026-10-27">27.10.2026</time></div>
-          <div>
-            <h4>Technische Fotoansichten</h4>
-            <p>Technische Fotoansichten für die Projektdokumentation und vier Bedienmodi vom Grundkörper bis zur detaillierten Konstruktion.</p>
-          </div>
-        </li>
-      </ol>
-    </section>
-  </main>
-  <footer class="site-foot">
-    <div class="wrap"><span class="sp">Formnaro</span><a href="../ki/">KI-Anbindung</a><a href="../ki-labor/">KI-Labor</a><a href="../entwicklung/" aria-current="page">Entwicklung</a><a href="https://www.paypal.com/donate/?hosted_button_id=TPZ9RQ242TJES">Mit PayPal unterstützen</a><a href="../en/development/" lang="en" hreflang="en">English</a><a href="../impressum/">Impressum</a><a href="../impressum/#webanalyse">Datenschutz zur Webanalyse</a></div>
-  </footer>
-</body>
-</html>
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"/><meta content="width=device-width,initial-scale=1" name="viewport"/><title>Entwicklung · Formnaro CAD</title><link href="../favicon.ico" rel="icon"/><link href="../style.css" rel="stylesheet"/><link href="../werkstatt.css?v=1798612412125602800" rel="stylesheet"/><link href="https://formnaro.de/entwicklung/" rel="canonical"/><link href="https://formnaro.de/entwicklung/" hreflang="de" rel="alternate"/><link href="https://formnaro.de/en/development/" hreflang="en" rel="alternate"/><link href="https://formnaro.de/entwicklung/" hreflang="x-default" rel="alternate"/><meta content="Entdecke die Neuerungen in Formnaro CAD, den ATLAS R6 und erste Versuche mit lokalem KI-Training." name="description"/><meta content="summary_large_image" name="twitter:card"/><meta content="Entwicklung · Formnaro CAD" property="og:title"/><meta content="Entdecke die Neuerungen in Formnaro CAD, den ATLAS R6 und erste Versuche mit lokalem KI-Training." property="og:description"/><meta content="website" property="og:type"/><meta content="Formnaro CAD" property="og:site_name"/><meta content="https://formnaro.de/atlas-r6.webp" property="og:image"/><meta content="Roboterarm ATLAS R6 PRO" property="og:image:alt"/><meta content="https://formnaro.de/entwicklung/" property="og:url"/><meta content="de_DE" property="og:locale"/><meta content="en_US" property="og:locale:alternate"/><script async="" crossorigin="anonymous" data-do-not-track="true" data-domains="formnaro.de,www.formnaro.de" data-exclude-hash="true" data-exclude-search="true" data-website-id="28e63b9a-0cab-43bb-a065-15a43fd99cff" referrerpolicy="no-referrer" src="https://cloud.umami.is/script.js"></script></head>
+<body class="pg-news"><a class="jump" href="#main">Zum Inhalt</a><header class="mast"><div class="wrap bar">
+<a class="brand" href="../index.html"><img alt="" height="40" src="../apple-touch-icon.png" width="40"/>Formnaro</a>
+<nav aria-label="Hauptmenü" id="nav"><a href="../beispiele/index.html">Beispiele</a><a href="../anleitungen/index.html">Anleitungen</a><a href="../tablet/index.html">Tablet</a><a href="../ki/index.html">KI</a><a href="../ki-labor/index.html">KI-Labor</a><a aria-current="page" href="index.html">Entwicklung</a></nav>
+<a class="lang" href="../en/development/index.html" hreflang="en"><svg aria-hidden="true" class="ic" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+<circle cx="12" cy="12" r="10"></circle>
+<path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"></path>
+<path d="M2 12h20"></path>
+</svg>EN</a><a class="primary topdl" href="../index.html#downloads"><svg aria-hidden="true" class="ic" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+<polyline points="7 10 12 15 17 10"></polyline>
+<line x1="12" x2="12" y1="15" y2="3"></line>
+</svg><span>Downloads</span></a>
+<button aria-controls="nav" aria-expanded="false" aria-label="Menü" class="toggle"><svg aria-hidden="true" class="ic" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+<line x1="4" x2="20" y1="12" y2="12"></line>
+<line x1="4" x2="20" y1="6" y2="6"></line>
+<line x1="4" x2="20" y1="18" y2="18"></line>
+</svg><svg aria-hidden="true" class="ic" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+<path d="M18 6 6 18"></path>
+<path d="m6 6 12 12"></path>
+</svg></button></div></header><main id="main"><div class="wrap history-page">
+<h1>Entwicklung</h1>
+<p class="intro">Verfolge, wie der ATLAS R6 entstanden ist, und entdecke die aktuellen Versionen für Windows und Android.</p>
+<div class="rail"><a href="#r6">ATLAS R6</a><a href="#k31">K31 in 3D</a><a href="#current-release">Windows</a><a href="#android-release">Android</a><a href="#preview">Drehbank</a><a href="#training">Lokale KI</a><a href="#markercam">MarkerCam</a><a href="#history">Archiv</a></div><dialog aria-label="K31 · Prüflinie in 3D" id="k31-window">
+<div class="k31-head"><strong>K31 · Prüflinie in 3D</strong><a href="../r6/k31.html" rel="noopener" target="_blank">Neuer Tab <svg aria-hidden="true" class="ic" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+<path d="M7 7h10v10"></path>
+<path d="M7 17 17 7"></path>
+</svg></a>
+<button aria-label="Demo schließen" autofocus=""><svg aria-hidden="true" class="ic" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+<path d="M18 6 6 18"></path>
+<path d="m6 6 12 12"></path>
+</svg></button></div>
+<div class="k31-stage"><span role="status">3D-Demo wird geladen …</span></div></dialog><div class="channels">
+<section aria-labelledby="current" class="release-current" id="current-release">
+<p class="channel"><span class="chip stable">Stabil</span><span>0.172.1-r2</span><time datetime="2026-12-30">30.12.2026</time></p>
+<h2 id="current">Roboterbewegungen planen und speichern</h2>
+<p>Bewege eine Achse am Roboterpult. Gekoppelte Achsen folgen mit. Speichere die vollständige Stellung und füge weitere hinzu. Das fertige Programm kannst du im Projekt benennen, bearbeiten und abspielen.</p>
+<ul>
+<li><strong>Bahnplanung</strong> · Prüfe bei unterstützten Modellen Achsgrenzen und Hindernisse. Auf Wunsch kontrolliert Formnaro den Tischabstand in jedem Bild. Die Simulation steuert keine Motoren und ersetzt keine Maschinenprüfung. <a href="https://github.com/andyy909/Formnaro-cad/blob/v0.172.1-r2/docs/BAHNPLANUNG.md">Umfang und Grenzen ↗</a></li>
+<li><strong>ATLAS R6 PRO</strong> · Die Kamera- und Laserleitung an A3 und die Leistungsleitung an A5 haben eigene abgerundete Ausgänge. Die CAD-Demo durchlief 12.105 Leitungsprüfungen in 1.345 Stellungen ohne Warnung. <a class="" href="../beispiele/index.html#robot">Zum Modell</a></li>
+<li><strong>ATLAS T6</strong> · Die Drehbank mit Sechsfachrevolver ergänzt Fräse, Roboterarm und Schraubstock. <a class="" href="../beispiele/index.html">Alle vier Beispiele</a></li>
+</ul>
+<details class="release-extra"><summary>Kaufteile, Baugruppen, Speichern und KI</summary>
+<p>Suche im lokalen Kaufteilekatalog nach Maßen und Eigenschaften und speichere Favoriten. Für externe STEP-Dateien brauchst du Internet.</p>
+<p>Baugruppen können bis zu 2.000 Hauptteile und 20.000 Knoten inklusive Quellen enthalten. Für STEP sind bis zu 4.000 Baumeinträge möglich. Beim Öffnen siehst du den Fortschritt. Bei knappem Speicher kann sich die Ansicht vorübergehend vereinfachen. Geometrie und Export bleiben erhalten.</p>
+<p>Formnaro erkennt Konflikte beim gleichzeitigen Speichern und bei der Autosicherung besser. Bei einer defekten Qualitätsdatei startet der Editor mit Standardwerten und lässt die Datei bis zum Speichern oder Zurücksetzen der Qualität unangetastet.</p>
+<p>Das KI-Labor bietet neue Aufgaben zur Bahnplanung und Bewegungsanalyse. Die experimentelle Claude-Code-Anbindung erfordert eine separat installierte CLI und eine eigene Anmeldung. Es können Kosten entstehen. <a class="" href="../ki-labor/index.html">KI-Labor</a></p>
+<p>Über die lokale API lassen sich Bewegungsprogramme auch länger als 45 Sekunden prüfen oder abspielen. Beim Trennen der Verbindung kann der Vorgang abgebrochen werden.</p>
+</details>
+<details class="release-extra" id="pillow-r2"><summary>Python-Skripte und Pillow</summary><p>Seit 0.172.1-r1 enthalten die Python-Analyse und das mitgelieferte FreeCAD die zurückportierte ImageMath-Korrektur. Die angezeigten Pillow-Versionen bleiben 13.0.0 und 12.0.0. Die betroffene Erweiterung ist im STL-Konverter nicht enthalten. Für ältere betroffene Pakete gilt weiterhin der <a href="https://github.com/advisories/GHSA-rr9w-vmjp-9cg9">Pillow-Hinweis</a>.</p></details>
+<p class="release-links"><a href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.172.1-r2/Formnaro-v0.172.1-r2-Windows.zip" data-download-event="download-windows">Windows x64 · 707 MB ↗</a><a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.172.1-r2">Versionshinweise ↗</a><a data-download-event="download-checksums" href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.172.1-r2/SHA256SUMS.txt">SHA-256-Prüfsummen ↗</a></p><p class="release-links"><a data-download-event="download-source-formnaro" href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.172.1-r2/Formnaro-Quellcode-v0.172.1-r2.zip">Formnaro-Quellen ↗</a><a data-download-event="download-source-freecad" href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.172.1-r2/Formnaro-FreeCAD-Quellen-1.1.4.zip">FreeCAD-Quellen ↗</a><a data-download-event="download-source-cad-core" href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.172.1-r2/Formnaro-CAD-Quellen.zip">CAD-Kern-Quellen ↗</a></p></section>
+<section aria-labelledby="android-release-heading" class="release-current" id="android-release">
+<p class="channel"><span>Android · GitHub 0.12.4</span></p>
+<h2 id="android-release-heading">Vom Foto zum Relief</h2>
+<p>Mit „Foto anheben“ markierst du Rechtecke und Ovale auf einem Foto und gibst die Höhe in Millimetern ein. Das fertige Modell kannst du als GLB mit Foto oder als STL ohne Foto exportieren.</p>
+<p>Die GitHub-APK 0.12.4 (Build 98) enthält auch technische Zeichnungen und neue Skizzenwerkzeuge. Auf Google Play kann eine andere Version verfügbar sein.</p>
+<p>Sichere deine Projekte vor dem Update als .fmini. Für ältere APKs wie 0.6.0-r2 und spätere Updates über Google Play beachte die Hinweise zum Wechsel.</p>
+<p class="release-links"><a data-download-event="google-play" href="https://play.google.com/store/apps/details?id=de.formnaro.cad.tabletpilot">Formnaro CAD bei Google Play ↗</a><a data-download-event="download-android" href="https://github.com/andyy909/Formnaro-Android/releases/download/v0.12.4/Formnaro-CAD-0.12.4-GitHub.apk">Android-APK von GitHub laden ↗</a><a href="https://github.com/andyy909/Formnaro-Android/releases/tag/v0.12.4">Versionshinweise ↗</a></p>
+</section>
+<aside aria-labelledby="r6-title" class="story" id="r6">
+<svg aria-hidden="true" height="0" style="position:absolute" width="0"><defs>
+<filter color-interpolation-filters="sRGB" height="100%" id="r6-matte" width="100%" x="0" y="0">
+<feflood flood-color="#152535" result="backdrop"></feflood>
+<feblend in="SourceGraphic" in2="backdrop" mode="difference"></feblend>
+<fecolormatrix type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  20 20 20 0 0"></fecolormatrix>
+<fecomposite in="SourceGraphic" operator="in"></fecomposite>
+</filter></defs></svg>
+<h2 id="r6-title">ATLAS R6</h2><figure><a aria-label="Vergrößern · Entwurf" class="zoom" href="../r6/6.png"><img alt="ATLAS R6 · Entwurf" height="1620" loading="lazy" src="../r6/6.png" style="width:146.496%;left:-34.235%;top:-13.278%" width="1800"/><span><svg aria-hidden="true" class="ic" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+<path d="M7 7h10v10"></path>
+<path d="M7 17 17 7"></path>
+</svg></span></a><figcaption><h3><span>01</span><b>Entwurf</b></h3><p>Der lange Oberarm bringt den Greifer weit nach vorn.</p></figcaption></figure><figure><a aria-label="Vergrößern · R6 PRO" class="zoom" href="../r6/20.png"><img alt="ATLAS R6 · R6 PRO" height="1620" loading="lazy" src="../r6/20.png" style="width:117.134%;left:-8.144%;top:-2.808%" width="1800"/><span><svg aria-hidden="true" class="ic" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+<path d="M7 7h10v10"></path>
+<path d="M7 17 17 7"></path>
+</svg></span></a><figcaption><h3><span>02</span><b>R6 PRO</b></h3><p>Die Leitungen laufen außen um die Gelenke.</p></figcaption></figure><figure><a aria-label="Vergrößern · Industrial 950" class="zoom" href="../r6/25.png"><img alt="ATLAS R6 · Industrial 950" height="1620" loading="lazy" src="../r6/25.png" style="width:169.747%;left:-30.394%;top:-28.084%" width="1800"/><span><svg aria-hidden="true" class="ic" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+<path d="M7 7h10v10"></path>
+<path d="M7 17 17 7"></path>
+</svg></span></a><figcaption><h3><span>03</span><b>Industrial 950</b></h3><p>Im Arm ist jetzt Platz für die Leitungen.</p></figcaption></figure><figure><a aria-label="Vergrößern · Slim 950" class="zoom" href="../r6/33.png"><img alt="ATLAS R6 · Slim 950" height="1620" loading="lazy" src="../r6/33.png" style="width:139.028%;left:-20.943%;top:-5.650%" width="1800"/><span><svg aria-hidden="true" class="ic" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+<path d="M7 7h10v10"></path>
+<path d="M7 17 17 7"></path>
+</svg></span></a><figcaption><h3><span>04</span><b>Slim 950</b></h3><p>Kamera und Greiffinger sitzen beim K31 dicht zusammen.</p></figcaption></figure><div class="k31-launch" id="k31"><h3>K31 · Prüflinie in 3D</h3>
+<p>Erkennt die Kamera die fehlende Bohrung?</p>
+<div class="rail"><a aria-controls="k31-window" aria-haspopup="dialog" aria-label="3D-Demo starten" class="primary k31-start" href="../r6/k31.html"><svg aria-hidden="true" class="ic" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+<polygon points="6 3 20 12 6 21 6 3"></polygon>
+</svg><span>3D-Demo</span></a>
+<a class="k31-tab" href="../r6/k31.html" rel="noopener" target="_blank">Neuer Tab <svg aria-hidden="true" class="ic" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+<path d="M7 7h10v10"></path>
+<path d="M7 17 17 7"></path>
+</svg></a></div>
+<small>CAD-Simulation · 18 MB · WebGL 2</small></div><a class="go" href="../beispiele/index.html#robot">R6 PRO für Windows<svg aria-hidden="true" class="ic" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+<path d="M5 12h14"></path>
+<path d="m12 5 7 7-7 7"></path>
+</svg></a>
+<dialog aria-label="ATLAS R6"><button aria-label="Schließen" class="leave"><svg aria-hidden="true" class="ic" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+<path d="M18 6 6 18"></path>
+<path d="m6 6 12 12"></path>
+</svg></button><img alt="ATLAS R6" src="../r6/6.png"/><div><button aria-label="Zurück" class="prev"><svg aria-hidden="true" class="ic" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+<path d="M5 12h14"></path>
+<path d="m12 5 7 7-7 7"></path>
+</svg></button><span aria-live="polite"></span><button aria-label="Weiter" class="next"><svg aria-hidden="true" class="ic" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+<path d="M5 12h14"></path>
+<path d="m12 5 7 7-7 7"></path>
+</svg></button></div></dialog></aside><section class="feature release-current" id="preview"><img alt="ATLAS T6" src="../lathe.png"/><div>
+<div class="kicker">Windows · stabil 0.172.1-r2</div>
+<h2>Drehbank ATLAS T6</h2>
+<p>Verfolge die Linearführungen vom Maschinenbett bis zum Schlitten. Am Revolver siehst du die sechs Werkzeugpositionen. Die T6 ist das vierte Beispielprojekt im Windows-Paket.</p>
+<div class="rail"><a class="go" href="../beispiele/index.html#lathe">Drehbank ansehen<svg aria-hidden="true" class="ic" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+<path d="M5 12h14"></path>
+<path d="m12 5 7 7-7 7"></path>
+</svg></a></div></div></section></div><section aria-labelledby="training-title" class="release-current training-news" id="training">
+<div><p class="channel"><span class="chip">In Entwicklung</span> KI-Labor · 0.173.0-r6</p>
+<h2 id="training-title">Ein kleines Sprachmodell für CAD</h2>
+<p>Wie lernt eine KI, eine Bohrung an die richtige Stelle zu setzen? Wir trainieren auf dem PC für jede neue Fähigkeit ein eigenes Zusatzmodul. Das Basismodell bleibt gleich.</p>
+<p>Auf die ersten Grundkörper folgten Durchgangsbohrungen, Sacklöcher und Gewinde. Jetzt testen wir, ob die KI ein vorhandenes Kernloch für ein Gewinde nutzen kann. Bei frei formulierten Aufträgen mit fehlenden Maßen macht sie noch Fehler.</p>
+<p class="version">Das lokale Training gibt es bisher nur in der Testversion.</p>
+<a class="go" href="../ki-labor/index.html#training">Training und Prüfberichte ansehen<svg aria-hidden="true" class="ic" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+<path d="M5 12h14"></path>
+<path d="m12 5 7 7-7 7"></path>
+</svg></a></div>
+<figure><a href="../ki-labor/assets/training-r1.png" rel="noopener" target="_blank"><img alt="Formnaro 03 beantwortete vor dem Training 64 von 80 Aufgaben richtig, danach 69." height="640" loading="lazy" src="../ki-labor/assets/training-r1.png" width="1150"/></a>
+<figcaption>Früher Trainingslauf in 0.173.0-r1 · <a href="../ki-labor/assets/training-r1.png" rel="noopener" target="_blank">Bild vergrößern ↗</a></figcaption></figure></section><section aria-labelledby="markercam-heading" class="release-current photo-preview" id="markercam">
+<div>
+<p class="channel"><span class="chip" lang="de">In Entwicklung</span> MarkerCam · Android</p>
+<h2 id="markercam-heading">Vom Foto zum 3D-Teil</h2>
+<p>Fotografiere die Werkzeugkarte auf dem Tablet und miss ihre Öffnungen. In Formnaro wird die Kontur zur bearbeitbaren Skizze und daraus ein 3D-Teil. Am PC siehst du, wie du direkt im Foto den Abstand zwischen zwei Teilstrichen misst.</p>
+<p class="version">Die Messung im Film ist eine Entwicklungsvorschau. Die GitHub-APK 0.12.4 kann bereits Konturen aus der separaten MarkerCam-App importieren.</p>
+<a class="go" href="../tablet/index.html">Zum Foto-Relief für Android<svg aria-hidden="true" class="ic" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+<path d="M5 12h14"></path>
+<path d="m12 5 7 7-7 7"></path>
+</svg></a>
+</div>
+<figure>
+<video aria-label="Vom Foto zum 3D-Teil" controls="" height="1080" playsinline="" poster="../demos/markercam-formnaro.webp" preload="none" width="1920">
+<source src="../demos/markercam-formnaro.mp4" type="video/mp4"/>
+<a data-download-event="open-video-markercam" href="../demos/markercam-formnaro.mp4">Vom Foto zum 3D-Teil (MP4)</a>
+</video>
+<figcaption>69 Sekunden · Blender-Demo mit Fotomessung ab 0:59</figcaption>
+</figure>
+</section>
+<section aria-labelledby="history">
+<h2 id="history">Versionsverlauf</h2><details class="old"><summary>Frühere Teststände · Tablet und OrcaSlicer</summary><section aria-labelledby="nightly-heading" class="release-current" id="windows-nightly">
+<p class="channel"><span class="chip nightly">Nightly-Archiv</span> <span>0.148.0-r5</span></p>
+<h2 id="nightly-heading">Tablet-Begleitmodus und direkte Teileübergabe</h2>
+<p>Formnaro erstellt das TLS-Zertifikat für die Tablet-Kopplung unter Windows ohne separates OpenSSL. Die direkte Teileübergabe vom Tablet an den PC wurde mit einem Android-Testbuild im Emulator geprüft.</p>
+<p>Das Windows-x64-ZIP vollständig entpacken und „Formnaro starten“ öffnen. FreeCAD und STL-Konverter sind enthalten. Die Nightly ist unsigniert.</p>
+<p class="release-links"><a data-download-event="download-windows-nightly" href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.148.0-r5/Formnaro-v0.148.0-r5-Windows.zip">Windows-Nightly herunterladen ↗</a><a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.148.0-r5">Versionshinweise ↗</a><a data-download-event="download-checksums" href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.148.0-r5/SHA256SUMS.txt">SHA-256-Prüfsummen ↗</a></p>
+<p class="release-links"><a data-download-event="download-source-formnaro" href="https://github.com/andyy909/Formnaro-cad/archive/refs/tags/v0.148.0-r5.zip">Formnaro-Quellen ↗</a><a data-download-event="download-source-freecad" href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.148.0-r5/Formnaro-FreeCAD-Quellen-1.1.4.zip">FreeCAD-Quellen ↗</a><a data-download-event="download-source-cad-core" href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.148.0-r5/Formnaro-CAD-Quellen.zip">CAD-Kern-Quellen ↗</a></p>
+</section><section aria-labelledby="orca-heading" class="release-current" id="orca-slicer">
+<p class="channel"><span class="chip preview">Vorabversion</span> <span>0.145.0-r1</span> <time datetime="2026-11-20">20.11.2026</time></p>
+<h2 id="orca-heading">Von Formnaro direkt zu OrcaSlicer</h2>
+<p>Modell in Formnaro ändern, mit Orca slicen und denselben KI-Chat im Slicer fortsetzen. Der Agent kann Schichthöhe, Wände, Füllung und Stützen setzen und nennt Druckzeit und Filamentbedarf. Den Druck startest du in Orca.</p>
+<figure>
+<a href="../demos/formnaro-orca-schwenkhalter.png"><img alt="Schwenkhalter und derselbe Chat in Formnaro und OrcaSlicer nebeneinander" height="1115" src="../demos/formnaro-orca-schwenkhalter.png" width="3200"/></a>
+<figcaption>Die drei Teile des Schwenkhalters im CAD und auf dem Druckbett.</figcaption>
+</figure>
+<p class="release-links"><a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.145.0-r1">Vorabversion auf GitHub ↗</a></p>
+</section></details>
+<nav aria-label="Zum Monat springen" class="hero-links"><a href="#december">Dezember 2026</a><a href="#november">November 2026</a><a href="#october">Oktober 2026</a></nav>
+<h3 class="release-month" id="december">Dezember 2026</h3><details class="old"><summary>Bisherige Windows-Version · 0.161.0-r14</summary><section aria-labelledby="title-01610-r14" class="previous-release" id="windows-01610-r14">
+<p class="channel"><span class="chip">Vorgänger</span> <span>0.161.0-r14</span> <time datetime="2026-12-28">28.12.2026</time></p>
+<h4 id="title-01610-r14">Den ATLAS R6 in Formnaro CAD bewegen</h4>
+<p>Drücke auf der Startseite <strong>Play</strong> und sieh zu, wie der Roboterarm die Buchstaben greift. Wähle die Zeitlupe oder schau dir nur den Griff zum Boden an. Drehe das Modell, um Greifer und Leitungen aus der Nähe zu verfolgen.</p>
+<ul>
+<li>Drei Projekte sind offline dabei – die Fräse ATLAS-5, der Roboterarm ATLAS R6 mit Kamera C und Armleitungen und der Schraubstock mit Trapezspindel. Speichere Änderungen als eigenes Projekt.</li>
+<li>Prüfe Gelenkbewegungen und Abstände und verfolge den Verlauf der Leitungen während einer Bewegung.</li>
+</ul>
+<p id="windows-test">Das portable Windows-x64-Paket enthält FreeCAD und Python. Ältere Projekte vor dem ersten Speichern kopieren. Neu berechnete Gruppenkörper können geringfügig vom gespeicherten Stand abweichen.</p>
+<p id="pillow" style="scroll-margin-top:6rem"><strong>Python-Skripte und Pillow</strong> · Die Python-Analyse enthält Pillow 13.0.0, FreeCAD enthält Pillow 12.0.0. In eigenen Python-Skripten können bestimmte ganzzahlige Divisionen und Restberechnungen mit PIL.ImageMath den ausführenden Prozess zum Absturz bringen. Vermeide diese Operationen bei Bildern aus unbekannten Quellen. Der normale Fotoimport nutzt einen anderen Bilddecoder. Der STL-Konverter enthält die betroffene Erweiterung nicht. <a href="https://github.com/advisories/GHSA-rr9w-vmjp-9cg9">Pillow-Hinweis auf GitHub ↗</a></p>
+<p class="release-links"><a href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.161.0-r14/Formnaro-v0.161.0-r14-Windows.zip" data-download-event="download-windows">Windows-x64-ZIP ↗</a><a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.161.0-r14">Versionshinweise ↗</a><a data-download-event="download-checksums" href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.161.0-r14/SHA256SUMS.txt">SHA-256-Prüfsummen ↗</a></p>
+<p class="release-links"><a data-download-event="download-source-formnaro" href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.161.0-r14/Formnaro-Quellcode-v0.161.0-r14.zip">Formnaro-Quellen ↗</a><a data-download-event="download-source-freecad" href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.161.0-r14/Formnaro-FreeCAD-Quellen-1.1.4.zip">FreeCAD-Quellen ↗</a><a data-download-event="download-source-cad-core" href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.161.0-r14/Formnaro-CAD-Quellen.zip">CAD-Kern-Quellen ↗</a></p>
+</section></details>
+<ol class="release-list">
+<li class="release-entry" id="update-01583-r1">
+<div class="release-meta"><a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.158.3-r1">0.158.3-r1</a><time datetime="2026-12-15">15.12.2026</time></div>
+<div><h4>Kürzere Berechnungszeiten bei Baugruppen</h4>
+<p>Nach einer Änderung kann Formnaro bereits berechnete Ergebnisse für unveränderte Teile weiterverwenden. Bei einer Drehbank mit 165 Elementen dauerte es nach dem Verschieben eines Standfußes <strong>1,58 statt 2,26 Sekunden</strong>, bis das gesamte Modell wieder aktuell war. Das sind <strong>30 % weniger Wartezeit</strong>.</p>
+<ul>
+<li>Die Neuberechnung des Maschinenbetts allein dauerte <strong>662 statt 759 ms</strong> (13 % weniger Rechenzeit).</li>
+<li>Beim Aufziehen eines Auswahlrechtecks brauchte Formnaro <strong>69 statt 229 ms</strong>, um die erfassten Teile zu bestimmen (70 % weniger Rechenzeit).</li>
+</ul>
+<p>Für die Windows-Reihe 0.158 haben wir jeden Vorgang vor und nach der jeweiligen Optimierung gemessen. Die Werte sind Mediane aus je fünf Modelländerungen bzw. drei Rechteckauswahlen. Je nach Baugruppe und Rechner können die Zeiten abweichen.</p></div>
+</li>
+<li class="release-entry" id="update-01582-r1">
+<div class="release-meta"><a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.158.2-r1">0.158.2-r1</a><time datetime="2026-12-15">15.12.2026</time></div>
+<div><p>Zeichnungsaufteilung, Skizzenauswahl und Korrekturen für die Vergleichstests im KI-Labor.</p></div>
+</li>
+<li class="release-entry" id="update-01581-r1">
+<div class="release-meta"><a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.158.1-r1">0.158.1-r1</a><time datetime="2026-12-15">15.12.2026</time></div>
+<div><p>Zeichnungsaufteilung und Baugruppenauswahl. Hinweis zum KI-Labor in den Versionshinweisen beachten.</p></div>
+</li>
+<li class="release-entry" id="update-01571-r5">
+<div class="release-meta"><a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.1-r5">0.157.1-r5</a><time datetime="2026-12-10">10.12.2026</time></div>
+<div><p>Werkzeughinweise, verschiebbare Skizzenkonturen und Fusion-Import.</p></div>
+</li>
+<li class="release-entry" id="update-01571-r4">
+<div class="release-meta"><a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.1-r4">0.157.1-r4</a><time datetime="2026-12-04">04.12.2026</time></div>
+<div>
+<h4>Schraubstockmodell und STEP-Austausch</h4>
+<p>Die Schraubstock-Startkachel öffnet das bewegliche FNPACK-Modell mit gekoppelter Spindel. STEP-Baugruppen behalten beim Import und Export Hierarchie und Teilnamen. Einzelne STEP-Textdateien bis 64 MiB lassen sich importieren und exportieren.</p>
+<p class="release-links"><a href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r4/Formnaro-v0.157.1-r4-Windows.zip" data-download-event="download-windows">Windows-x64-ZIP ↗</a><a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.1-r4">Versionshinweise ↗</a><a data-download-event="download-checksums" href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r4/SHA256SUMS.txt">SHA-256-Prüfsummen ↗</a><a data-download-event="download-acceptance-report" href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r4/Abnahmebericht.md">Abnahmebericht ↗</a></p>
+<p class="release-links"><a data-download-event="download-source-formnaro" href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r4/Formnaro-Quellcode-v0.157.1-r4.zip">Formnaro-Quellen ↗</a><a data-download-event="download-source-freecad" href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r4/Formnaro-FreeCAD-Quellen-1.1.4.zip">FreeCAD-Quellen ↗</a><a data-download-event="download-source-cad-core" href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-r4/Formnaro-CAD-Quellen.zip">CAD-Kern-Quellen ↗</a></p>
+</div>
+</li>
+</ol>
+<h3 class="release-month" id="november">November 2026</h3>
+<ol class="release-list">
+<li class="release-entry" id="update-01570-r2">
+<div class="release-meta"><a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.0-r2">0.157.0-r2</a><time datetime="2026-11-28">28.11.2026</time></div>
+<div>
+<h4>STEP-Baugruppen und lokale KI-Einrichtung</h4>
+<p>Struktur und wiederverwendete Teile im STEP-Austausch, vereinfachte CAD-Anzeige und portabler KI-Erststart mit lokalen Modellen.</p>
+</div>
+</li>
+<li class="release-entry" id="update-01500">
+<div class="release-meta"><a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.150.0-r2">0.150.0-r2</a><time datetime="2026-11-26">26.11.2026</time></div>
+<div>
+<h4>Skizzenmaße und gemeinsamer Agenten-Chat</h4>
+<p>Beim Verschieben von Skizzenelementen zeigt Formnaro den X- und Y-Versatz in Millimetern an. Die Maße lassen sich nach dem Loslassen ändern. Kreise und Rechtecke haben bearbeitbare Größenmaße. Skizzen vom Tablet kannst du auf eine gewählte Fläche am PC übertragen und dort weiterbearbeiten.</p>
+<p>Mit <a href="https://github.com/andyy909/Formnaro-Android/releases/tag/v0.4.0">Formnaro CAD 0.4.0 für Android</a> ließ sich der Agenten-Chat am Tablet und am PC fortsetzen. Zum Koppeln öffnest du in Windows „Projekte → Tablet verbinden“ und gibst den Agentenchat für das Tablet frei.</p>
+<p class="release-links"><a href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.150.0-r2/Formnaro-v0.150.0-r2-Windows.zip" data-download-event="download-windows">Windows-x64-ZIP ↗</a><a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.150.0-r2">Versionshinweise ↗</a><a data-download-event="download-checksums" href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.150.0-r2/SHA256SUMS.txt">SHA-256-Prüfsummen ↗</a><a data-download-event="download-acceptance-report" href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.150.0-r2/Abnahmebericht.md">Abnahmebericht ↗</a></p>
+</div>
+</li>
+<li class="release-entry" id="update-01440">
+<div class="release-meta"><a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.144.0-r1">0.144.0-r1</a><time datetime="2026-11-18">18.11.2026</time></div>
+<div>
+<h4>Entwicklungscheck im KI-Labor</h4>
+<p>Das KI-Labor bietet Einfach und Erweitert. Der Entwicklungscheck beginnt mit 15 Aufgaben auf Low. Fachlich fehlgeschlagene Fälle können auf High und optional Max erneut laufen. Das Übungsfenster kann im Hintergrund laufen.</p>
+<p>Zusatzprüfungen für CAD-Alltag, STL-Konvertierung und Foto lassen sich getrennt starten. Die Ergebnisse unterscheiden den ersten Versuch von Erfolgen nach Prüferhinweisen. Der Export enthält frühere Stufen, Kontextlücken und wiederkehrende Muster.</p>
+<p class="release-links"><a href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.144.0-r1/Formnaro-v0.144.0-r1-Windows-x64.zip" data-download-event="download-windows">Windows-x64-ZIP ↗</a><a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.144.0-r1">Versionshinweise ↗</a><a data-download-event="download-checksums" href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.144.0-r1/SHA256SUMS.txt">SHA-256-Prüfsummen ↗</a><a data-download-event="download-acceptance-report" href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.144.0-r1/Abnahmebericht.md">Abnahmebericht ↗</a></p>
+</div>
+</li>
+<li class="release-entry" id="update-01430">
+<div class="release-meta"><a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.143.0-r2">0.143.0-r2</a><time datetime="2026-11-17">17.11.2026</time></div>
+<div>
+<h4>Startseite und Wartung</h4>
+<p>Formnaro startet mit leerer Arbeitsfläche. Auf der Startseite stehen drei Beispiele und bis zu drei zuletzt verwendete Projekte. Eine vorhandene Autosicherung hat eine eigene Wiederherstellungsschaltfläche.</p>
+<p>Die Wartungsarbeiten betreffen Projektdateien, Import und Export, Autosicherung und Vorschauen. Offene STL-Importkonturen bleiben beim Bearbeiten von Notizen erhalten.</p>
+</div>
+</li>
+<li class="release-entry" id="update-01420">
+<div class="release-meta"><a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.142.0-r1">0.142.0-r1</a><time datetime="2026-11-15">15.11.2026</time></div>
+<div>
+<h4>Übungsmodus in Solid und Fusion</h4>
+<ul>
+<li>Übungen führen Änderungen am geöffneten Modell im gewählten Bedienmodus vor. Die Schritte laufen in einer Projektkopie. Nach der Vorschau lässt sich das Ergebnis übernehmen.</li>
+<li>Die KI erhält bei Bedarf die Bedienwege des gewählten Modus. Im KI-Chat lassen sich CAD-Merkmale über „Stelle anhängen“ als Bezug mitgeben.</li>
+<li>Die neue Trapezgewinde-Grundform akzeptiert Längen bis 3.000 mm. Wiederverwendete Gewindeperioden beschleunigen die Berechnung langer eingängiger Außengewinde.</li>
+</ul>
+<p>Das portable Windows-x64-Paket wurde lokal geprüft. Ein durchgehendes Tr 16×4 über 548 mm wurde in Normal erstellt und über den Übungsmodus in Solid und Fusion erfolgreich aus der Projektkopie ins Modell übernommen.</p>
+<p class="release-links"><a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.142.0-r1">Windows-Download und vollständige Versionshinweise ↗</a><a href="../index.html#ki">Solid-Vorführung ansehen</a></p>
+</div>
+</li>
+<li class="release-entry" id="update-01391">
+<div class="release-meta"><a aria-label="Versionshinweise zu 0.139.1-r1" href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.139.1-r1">0.139.1-r1</a><time datetime="2026-11-14">14.11.2026</time></div>
+<div>
+<h4>Ein zuverlässigeres KI-Labor</h4>
+<p>Das Labor speichert Ergebnisse atomar. Eindeutigere Werkzeugrückmeldungen, kompatible ältere Skizzenkanten und Korrekturen bei KI-Antworten und Prozessabschluss.</p>
+<p class="release-links"><a data-download-event="download-benchmark-data" href="../benchmarks/lab-targeted-01391-2026-11-14.json">Gezielte Tests</a><a data-download-event="download-benchmark-data" href="../benchmarks/lab-campaign-audit-2026-11-14.json">Kampagnenauswertung</a><a data-download-event="download-demo-notes" href="../demos/muster-100.md">Frühere Muster-Demo mit Prompt und Messdaten</a><a data-download-event="open-video-example" href="../practice-pattern-100.mp4">Muster-Video</a></p>
+</div>
+</li>
+<li class="release-entry" id="update-01382">
+<div class="release-meta"><a aria-label="Versionshinweise zu 0.138.2-r4" href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.138.2-r4">0.138.2-r4</a><time datetime="2026-11-09">09.11.2026</time></div>
+<div>
+<h4>Nachtests zu den Aufbauaufgaben</h4>
+<p>Korrigierte Körperauswahl, ebene Bohrflächen, Checkbox-Zustände und Rückmeldungen für Skizzenersatz und Höhe. Gezielte Nachtests bestätigten alle 16 ursprünglichen Bedingungen über mehrere Programmstände.</p>
+<p>Der ursprüngliche DeepSeek-Aufbaubenchmark steht bei 5/16. Die späteren Ergebnisse sind gezielte Nachtests auf mehreren Programmständen.</p>
+<p class="release-links"><a data-download-event="download-benchmark-data" href="../benchmarks/advanced-deepseek-2026-11-09.json">Originalergebnis und getrennte Nachtests</a></p>
+</div>
+</li>
+<li class="release-entry" id="benchmark-neu">
+<div class="release-meta"><a aria-label="Versionshinweise zu 0.137.4-r2" href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.137.4-r2">0.137.4-r2</a><time datetime="2026-11-08">08.11.2026</time></div>
+<div>
+<h4>Bohrablauf und Zugang erneuert</h4>
+<p>Die Werkzeugauskunft führt durchs Bohren bis zum Übernehmen. Das Labor erneuert ablaufende ChatGPT-Zugänge vor weiteren Anfragen. Ein neuer vollständiger Sol-Benchmark ergab 16/16.</p>
+<p>DeepSeeks früheres Ergebnis von 16/16 stammt von 0.137.0-r1. Frühere Sol-Läufe und gezielte Nachtests behalten ihre eigenen Ergebnisse.</p>
+<p class="release-links"><a href="../ki/index.html#vergleich">Sol-/DeepSeek-Vergleich</a></p>
+</div>
+</li>
+<li class="release-entry" id="v0-137-3-r3">
+<div class="release-meta"><a aria-label="Versionshinweise zu 0.137.3-r3" href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.137.3-r3">0.137.3-r3</a><time datetime="2026-11-08">08.11.2026</time></div>
+<div>
+<h4>Zeichnungsschritte und Sol-Antworten</h4>
+<p>Vollständige Zeichnungsfelder und Rückmeldung zum sichtbaren Dialogzustand. Zwei gezielte Sol-Zeichnungsnachtests bestanden.</p>
+</div>
+</li>
+<li class="release-entry" id="v0-137-1-r1">
+<div class="release-meta"><a aria-label="Versionshinweise zu 0.137.1-r1" href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.137.1-r1">0.137.1-r1</a><time datetime="2026-11-08">08.11.2026</time></div>
+<div>
+<h4>Fester KI-Benchmark und sauberes Beenden</h4>
+<p>Das KI-Labor trennt den Grundbenchmark mit 16 Versuchen von gezielten Nachtests. Reparaturen für Menüführung, Flächenauswahl, große Baugruppenberichte und das Schließen des Hauptfensters.</p>
+</div>
+</li>
+<li class="release-entry" id="v0-136-0-r3">
+<div class="release-meta"><a aria-label="Versionshinweise zu 0.136.0-r3" href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.136.0-r3">0.136.0-r3</a><time datetime="2026-11-07">07.11.2026</time></div>
+<div>
+<h4>KI-Vergleiche in der Modellauswahl</h4>
+<p>Testergebnisse und Diagramme stehen in der Modellauswahl. Modellierer, Überwacher und Abschlussprüfer lassen sich im Labor getrennt einstellen.</p>
+</div>
+</li>
+<li class="release-entry" id="v0-127-0-r10">
+<div class="release-meta"><a aria-label="Versionshinweise zu 0.127.0-r10" href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.127.0-r10">0.127.0-r10</a><time datetime="2026-11-05">05.11.2026</time></div>
+<div>
+<h4>Nightly · STL-Nacharbeit und Symmetrie</h4>
+<p>Der Konverter prüft zuerst einen lokalen STEP-Kandidaten. Geeignete Bereiche lassen sich gezielt nacharbeiten oder nach einer Symmetrieprüfung spiegeln.</p>
+</div>
+</li>
+<li class="release-entry" id="v0-127-0-r9">
+<div class="release-meta"><a aria-label="Versionshinweise zu 0.127.0-r9" href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.127.0-r9">0.127.0-r9</a><time datetime="2026-11-04">04.11.2026</time></div>
+<div>
+<h4>Nightly · KI-Chat und Projektübungen</h4>
+<p>Kompakter KI-Chat mit auswählbarem Szenenkontext. Projektübungen laufen auf einer Kopie und bieten ihr Ergebnis zur Übernahme an.</p>
+</div>
+</li>
+<li class="release-entry" id="v0-126-0-r2">
+<div class="release-meta"><a aria-label="Versionshinweise zu 0.126.0-r2" href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.126.0-r2">0.126.0-r2</a><time datetime="2026-11-03">03.11.2026</time></div>
+<div>
+<h4>Nightly · Projektformat 32 wieder lesbar</h4>
+<p>Stellt das Öffnen von Projekten und Autosaves im Format 32 wieder her. Enthält die Chat- und Bedienungsänderungen aus r1.</p>
+</div>
+</li>
+<li class="release-entry" id="v0-126-0-r1">
+<div class="release-meta"><a aria-label="Versionshinweise zu 0.126.0-r1" href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.126.0-r1">0.126.0-r1</a><time datetime="2026-11-03">03.11.2026</time></div>
+<div>
+<h4>Nightly · Chatfokus und Ansichten</h4>
+<p>Größerer Chat, Aufgabenverlauf, Modellansichten für die KI und sichtbare Verschiebe- und Drehgriffe. Diese Revision wurde durch r2 abgelöst.</p>
+</div>
+</li>
+<li class="release-entry" id="v0-125-0-r36">
+<div class="release-meta"><a aria-label="Versionshinweise zu 0.125.0-r36" href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.125.0-r36">0.125.0-r36</a><time datetime="2026-11-02">02.11.2026</time></div>
+<div>
+<h4>Vorschau · Modellierung, Kopplungen und Prüfstände</h4>
+<p>Erweiterte native Modellierung, Fehler- und Speicherbehandlung, Schraub- und Kippkopplungen sowie gespeicherte Prüfstände.</p>
+</div>
+</li>
+<li class="release-entry" id="v0-125-0-r35">
+<div class="release-meta"><a aria-label="Versionshinweise zu 0.125.0-r35" href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.125.0-r35">0.125.0-r35</a><time datetime="2026-11-01">01.11.2026</time></div>
+<div>
+<h4>Vorschau · Gezielte Werkzeugauskunft</h4>
+<p>Werkzeugauskunft bei Bedarf, klarere Bedienwege fürs Zentrieren, Ausrichten und für Muster sowie getrennte Übungsgespräche.</p>
+</div>
+</li>
+<li class="release-entry" id="v0-125-0-r28">
+<div class="release-meta"><a aria-label="Versionshinweise zu 0.125.0-r28" href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.125.0-r28">0.125.0-r28</a><time datetime="2026-11-01">01.11.2026</time></div>
+<div>
+<h4>Vorschau · Fehlerhafte Zwischenvorschauen</h4>
+<p>Fehlerhafte Zwischenvorschauen blockieren spätere Aufträge nicht mehr. Die Übung bietet Tempo, Pause und Fortsetzen.</p>
+</div>
+</li>
+</ol>
+<h3 class="release-month" id="october">Oktober 2026</h3>
+<ol class="release-list">
+<li class="release-entry" id="v0-122-0-r3">
+<div class="release-meta"><a aria-label="Versionshinweise zu 0.122.0-r3" href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.122.0-r3">0.122.0-r3</a><time datetime="2026-10-31">31.10.2026</time></div>
+<div>
+<h4>Vorschau · Kleineres portables Paket</h4>
+<p>Kompakteres Windows-Paket mit nötigen Laufzeiten und bearbeitbaren Beispielen. Offline-Sprache ist optional nachladbar.</p>
+</div>
+</li>
+<li class="release-entry" id="v0-120-0-r4">
+<div class="release-meta"><a aria-label="Versionshinweise zu 0.120.0-r4" href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.120.0-r4">0.120.0-r4</a><time datetime="2026-10-31">31.10.2026</time></div>
+<div>
+<h4>Vorschau · ATLAS-5 und bewegte Zahnradträger</h4>
+<p>Gekoppelte Zahnradgelenke folgen einem gemeinsam bewegten Träger. Das Beispiel ATLAS-5 zeigt fünf bewegliche Achsen.</p>
+</div>
+</li>
+<li class="release-entry" id="v0-119-0-r3">
+<div class="release-meta"><a aria-label="Versionshinweise zu 0.119.0-r3" href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.119.0-r3">0.119.0-r3</a><time datetime="2026-10-30">30.10.2026</time></div>
+<div>
+<h4>Zahnradkopplung und KI-Bedienhilfe</h4>
+<p>Übersetzungen für Zahnradpaare, ein bearbeitbares 6:1-Getriebe und wiederholbare Menüvorführungen in der KI-Bedienhilfe.</p>
+</div>
+</li>
+<li class="release-entry" id="v0-117-0-r8">
+<div class="release-meta"><a aria-label="Versionshinweise zu 0.117.0-r8" href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.117.0-r8">0.117.0-r8</a><time datetime="2026-10-28">28.10.2026</time></div>
+<div>
+<h4>Material, Stücklisten und MIT-Lizenz</h4>
+<p>Flächenfarben, Materialdichte, Masse und Schwerpunkt, CSV-Stücklisten und gespeicherte Explosionsansichten. Der eigene Anwendungscode steht unter MIT.</p>
+</div>
+</li>
+<li class="release-entry" id="v0-114-0-r7">
+<div class="release-meta"><a aria-label="Versionshinweise zu 0.114.0-r7" href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.114.0-r7">0.114.0-r7</a><time datetime="2026-10-27">27.10.2026</time></div>
+<div>
+<h4>Integrierte CAD-Laufzeit</h4>
+<p>FreeCAD und Python werden im portablen Paket mitgeliefert. Der Startordner macht Programm, Projekte und Bibliothek leichter auffindbar.</p>
+</div>
+</li>
+<li class="release-entry" id="v0-113-1-r5">
+<div class="release-meta"><a aria-label="Versionshinweise zu 0.113.1-r5" href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.113.1-r5">0.113.1-r5</a><time datetime="2026-10-27">27.10.2026</time></div>
+<div>
+<h4>Kompaktere Oberfläche</h4>
+<p>Neu angeordnete Menüleiste und Werkzeugregister, schmalere Seitenbereiche und mehr Platz für das Modell.</p>
+</div>
+</li>
+<li class="release-entry" id="v0-111-0-r2">
+<div class="release-meta"><a aria-label="Versionshinweise zu 0.111.0-r2" href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.111.0-r2">0.111.0-r2</a><time datetime="2026-10-27">27.10.2026</time></div>
+<div>
+<h4>Gespeicherte KI-Aufträge</h4>
+<p>KI-Aufträge speichern Zielmaße, Annahmen und Prüfbefunde. Unterbrochene Aufträge lassen sich nach einem Neustart fortsetzen.</p>
+</div>
+</li>
+<li class="release-entry" id="v0-110-0-r1">
+<div class="release-meta"><a aria-label="Versionshinweise zu 0.110.0-r1" href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.110.0-r1">0.110.0-r1</a><time datetime="2026-10-27">27.10.2026</time></div>
+<div>
+<h4>FreeCAD-Merkmale und Projektparameter</h4>
+<p>Gespeicherte FreeCAD-Konstruktionen lassen sich als Merkmalsbaum mit Eigenschaften und Abhängigkeiten anzeigen. Projektparameter stehen für gemeinsame Maße bereit.</p>
+</div>
+</li>
+<li class="release-entry" id="v0-108-0">
+<div class="release-meta"><a aria-label="Versionshinweise zu 0.108.0" href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.108.0">0.108.0</a><time datetime="2026-10-27">27.10.2026</time></div>
+<div>
+<h4>Technische Fotoansichten</h4>
+<p>Technische Fotoansichten für die Projektdokumentation und vier Bedienmodi vom Grundkörper bis zur detaillierten Konstruktion.</p>
+</div>
+</li>
+</ol>
+</section>
+</div></main><footer class="end"><div class="wrap"><div><strong>Formnaro CAD</strong><small>Kostenlos und quelloffen · MIT</small></div>
+<div><a class="" href="../anleitungen/index.html">Anleitungen</a><a class="" href="index.html">Entwicklung</a><a href="https://github.com/andyy909/Formnaro-cad">GitHub</a><a href="https://www.paypal.com/donate/?hosted_button_id=TPZ9RQ242TJES">Unterstützen</a></div>
+<div><a class="" href="../impressum/index.html">Impressum</a><a class="" href="../datenschutz/android/index.html">Android-Datenschutz</a><a href="mailto:kontakt@formnaro.de">Kontakt</a></div></div></footer><script src="../werkstatt.js?v=1798612412125602800"></script><script defer="" src="../download-events.js"></script></body></html>

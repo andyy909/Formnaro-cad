@@ -1,49 +1,120 @@
-<!doctype html>
-<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="Ein Blick in das Formnaro KI-Testlabor: Aufgaben vergleichen, drei KI-Rollen beobachten und CAD-Ergebnisse unabhängig prüfen.">
-<title>KI-Testlabor: CAD-Aufgaben nachvollziehbar prüfen | Formnaro</title>
-  <link rel="canonical" href="https://formnaro.de/ki-labor/">
-  <link rel="alternate" hreflang="de" href="https://formnaro.de/ki-labor/">
-  <link rel="alternate" hreflang="en" href="https://formnaro.de/en/ai-lab/">
-  <link rel="icon" href="/favicon.ico">
-  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
-<link rel="stylesheet" href="../style.css?v=16"><link rel="stylesheet" href="labor.css?v=20261125">  <script async src="https://cloud.umami.is/script.js" crossorigin="anonymous" referrerpolicy="no-referrer"
-          data-website-id="28e63b9a-0cab-43bb-a065-15a43fd99cff"
-          data-domains="formnaro.de,www.formnaro.de"
-          data-exclude-search="true" data-exclude-hash="true"
-          data-do-not-track="true"></script>
-  <script defer src="../download-events.js"></script>
-</head>
-<body><a class="skip" href="#inhalt">Zum Inhalt</a>
-<header class="site-head">
-    <div class="wrap">
-      <a class="logo" href="../"><img src="../logo.png" alt="" width="40" height="40">Formnaro</a>
-      <nav aria-label="Hauptnavigation"><a href="../ki/">KI-Anbindung</a><a href="../ki-labor/" aria-current="page">KI-Labor</a><a href="../entwicklung/">Entwicklung</a><a href="../en/ai-lab/" lang="en" hreflang="en">English</a></nav>
-      <a class="btn-dl small" href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.161.0-r14/Formnaro-v0.161.0-r14-Windows.zip" data-download-event="download-windows">Für Windows laden</a>
-    </div>
-  </header>
-<main id="inhalt" class="wrap">
-<section class="lab-hero" aria-labelledby="titel"><h1 id="titel">KI prüfen.<br>Formnaro verbessern.</h1><div class="hero-bottom"><p class="intro">Wie gut versteht eine KI einen CAD-Auftrag? Findet sie die passenden Werkzeuge und stimmt am Ende die Geometrie? Unser Testlabor macht diese Abläufe nachvollziehbar – vom Auftrag bis zur unabhängigen Ergebnisprüfung.</p><nav class="hero-links" aria-label="Auf dieser Seite"><a href="#benchmark-v13">Modellvergleich</a><a href="#rollen">So arbeitet das Labor</a><a href="#versuche">Was wir vergleichen</a><a href="#ergebnisse">Was wir daraus lernen</a></nav></div>
-<figure class="hero-shot"><a href="assets/02-zwei-agenten.png" target="_blank" rel="noopener" aria-label="Beispiellauf mit beiden Agenten in Originalgröße öffnen"><img src="assets/02-zwei-agenten.png" width="1984" height="1229" alt="Gespeicherter Rundungsversuch: links das CAD-Testmodell, mittig der Modellieragent, rechts der Überwacher. Native Prüfung bestanden."></a><figcaption>Beispiellauf aus einer früheren Laborversion: Testmodell, Modellieragent und Überwacher bleiben gemeinsam nachvollziehbar. Bild in Originalgröße öffnen ↗</figcaption></figure></section>
-<section class="lab-section model-comparison" id="benchmark" aria-labelledby="benchmark-v13">
-  <p class="eyebrow">20. November 2026</p>
-  <h2 id="benchmark-v13">KI-Modellvergleich im Benchmark v13</h2>
-  <p>25 Aufgaben aus CAD, STL und technischem Zeichnen in acht Läufen. GPT-6.2 Sol löste mit 24 von 25 Aufgaben die meisten. GPT-6.1 Terra benötigte im Mittel die wenigste Zeit je gelöster Aufgabe. DeepSeek Flash High hatte die niedrigste ausgewiesene Kostenschätzung pro gelöster Aufgabe.</p>
-  <figure id="vergleich">
-    <a href="modellvergleich/modellvergleich-v13.png"><img loading="lazy" src="modellvergleich/modellvergleich-v13.png" width="1100" height="2868" alt="Fünf Diagrammblöcke zu Lösungsquote, Kosten, Laufzeit, Ausgabetokens, Aufgabenbereichen und Einzelergebnissen. Die folgenden Tabellen enthalten die Werte."></a>
-    <figcaption>Grafik in Originalgröße öffnen.</figcaption>
-  </figure>
-  <details class="lab-details" id="benchmark-data">
-    <summary>Datengrundlage und Ergebnistabellen</summary>
-  <p>Quelle sind die Ergebnis.json-Dateien aus acht Benchmark-Exporten. Zwei Aufgaben des Mistral-Laufs 45754961 wurden vor Ablauf des Zeitbudgets nicht gestartet und zählen als ungelöst. Die Läufe da032db4 (Preislimit), a6042c34 (Denkstufe nicht verfügbar) und 6d73cae2 (Zeitbudget nach 19 von 25 Aufgaben) sind in diesem Vergleich nicht enthalten.</p>
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"/><meta content="width=device-width,initial-scale=1" name="viewport"/><title>KI-Labor · Formnaro CAD</title><link href="../favicon.ico" rel="icon"/><link href="../style.css" rel="stylesheet"/><link href="labor.css" rel="stylesheet"/><link href="../werkstatt.css?v=1798612412125602800" rel="stylesheet"/><link href="https://formnaro.de/ki-labor/" rel="canonical"/><link href="https://formnaro.de/ki-labor/" hreflang="de" rel="alternate"/><link href="https://formnaro.de/en/ai-lab/" hreflang="en" rel="alternate"/><link href="https://formnaro.de/ki-labor/" hreflang="x-default" rel="alternate"/><meta content="Wie lernt eine KI CAD? Entdecke das lokale Training im Formnaro KI-Labor und zwei Prüfberichte zu Grundkörpern, Bohrungen und Gewinden." name="description"/><meta content="summary_large_image" name="twitter:card"/><meta content="KI-Labor · Formnaro CAD" property="og:title"/><meta content="Wie lernt eine KI CAD? Entdecke das lokale Training im Formnaro KI-Labor und zwei Prüfberichte zu Grundkörpern, Bohrungen und Gewinden." property="og:description"/><meta content="website" property="og:type"/><meta content="Formnaro CAD" property="og:site_name"/><meta content="https://formnaro.de/atlas-r6.webp" property="og:image"/><meta content="Roboterarm ATLAS R6 PRO" property="og:image:alt"/><meta content="https://formnaro.de/ki-labor/" property="og:url"/><meta content="de_DE" property="og:locale"/><meta content="en_US" property="og:locale:alternate"/><script async="" crossorigin="anonymous" data-do-not-track="true" data-domains="formnaro.de,www.formnaro.de" data-exclude-hash="true" data-exclude-search="true" data-website-id="28e63b9a-0cab-43bb-a065-15a43fd99cff" referrerpolicy="no-referrer" src="https://cloud.umami.is/script.js"></script></head>
+<body class="pg-lab"><a class="jump" href="#main">Zum Inhalt</a><header class="mast"><div class="wrap bar">
+<a class="brand" href="../index.html"><img alt="" height="40" src="../apple-touch-icon.png" width="40"/>Formnaro</a>
+<nav aria-label="Hauptmenü" id="nav"><a href="../beispiele/index.html">Beispiele</a><a href="../anleitungen/index.html">Anleitungen</a><a href="../tablet/index.html">Tablet</a><a href="../ki/index.html">KI</a><a aria-current="page" href="index.html">KI-Labor</a><a href="../entwicklung/index.html">Entwicklung</a></nav>
+<a class="lang" href="../en/ai-lab/index.html" hreflang="en"><svg aria-hidden="true" class="ic" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+<circle cx="12" cy="12" r="10"></circle>
+<path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"></path>
+<path d="M2 12h20"></path>
+</svg>EN</a><a class="primary topdl" href="../index.html#downloads"><svg aria-hidden="true" class="ic" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+<polyline points="7 10 12 15 17 10"></polyline>
+<line x1="12" x2="12" y1="15" y2="3"></line>
+</svg><span>Downloads</span></a>
+<button aria-controls="nav" aria-expanded="false" aria-label="Menü" class="toggle"><svg aria-hidden="true" class="ic" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+<line x1="4" x2="20" y1="12" y2="12"></line>
+<line x1="4" x2="20" y1="6" y2="6"></line>
+<line x1="4" x2="20" y1="18" y2="18"></line>
+</svg><svg aria-hidden="true" class="ic" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+<path d="M18 6 6 18"></path>
+<path d="m6 6 12 12"></path>
+</svg></button></div></header><main id="main"><div class="wrap" id="inhalt">
+<section aria-labelledby="training-title" class="learn-local" id="training">
+<div>
+<div class="kicker">KI-Labor · In Entwicklung</div>
+<h1 id="training-title">Eine eigene KI anlernen</h1>
+<p>Im KI-Labor trainieren wir ein kleines Sprachmodell mit CAD-Aufträgen auf dem PC. Es lernt zum Beispiel, wann es einen Zylinder zeichnen darf und wann ein Maß fehlt.</p>
+<ol>
+<li><b>Ausgangsmodell wählen.</b> Wir prüfen zuerst, was Qwen3-0.6B oder eine gespeicherte Variante schon kann.</li>
+<li><b>Mit eigenen Beispielen trainieren.</b> Zu jedem Auftrag gehört eine erwartete Antwort. Ein kleines Zusatzmodul (LoRA) lernt daraus. Das Basismodell bleibt unverändert.</li>
+<li><b>Beide Versionen prüfen.</b> Dieselben Aufgaben zeigen, was die neue Version gelernt und wo sie sich verschlechtert hat.</li>
+</ol>
+<p class="trial-note">Das Training gibt es bisher nur in der separaten Testversion.</p></div>
+<div><figure><a href="assets/training-r1.png" rel="noopener" target="_blank"><img alt="Trainingsansicht von Formnaro 03. Vorher 64, danach 69 von 80 Antworten richtig." height="640" src="assets/training-r1.png" width="1150"/></a>
+<figcaption>Früher Versuch · 0.173.0-r1 · <a href="assets/training-r1.png" rel="noopener" target="_blank">Bild vergrößern ↗</a></figcaption></figure>
+<nav aria-label="Prüfberichte" class="lab-jumps">
+<a href="#report-01"><small>Prüfbericht 01</small><span>Vier Trainingsrunden im Vergleich</span></a>
+<a href="#report-02"><small>Prüfbericht 02</small><span>Bohrpositionen und Kernlöcher</span></a></nav></div>
+</section><section aria-labelledby="series-title" class="series-lab" id="report-01">
+<div><div class="kicker">Prüfbericht 01 · 30.12.2026</div>
+<h2 id="series-title">Vier Trainingsrunden im Vergleich</h2>
+<p>Wie gut erkennt die KI, ob alle Maße für einen einzelnen Körper vorliegen? In vier Runden hat das Labor 2.512 Beispiele verarbeitet, Wiederholungen mitgezählt.</p>
+<p>Das Labor wählte Formnaro 06 aus. Diese Version löste 79 von 80 festen Aufgaben. Erst danach haben wir alle fünf Versionen mit 48 neuen Formulierungen verglichen. Hier lag Formnaro 08 mit 44 Treffern vorn.</p>
+<details><summary>Was hat die KI wieder verlernt?</summary>
+<p>In einem eigenen Vergleich mit insgesamt 96 Formulierungen, darunter die 48 neuen, stieg die Zahl richtiger Antworten von 71 auf 76. Formnaro 06 löste 13 Fälle, die 04 verfehlt hatte, verlor aber acht zuvor richtige Körperaufträge.</p>
+<p>Bei fehlenden oder unpassenden Angaben hielt sich das Modell in 40 statt 27 von 48 Fällen richtig zurück. Bei den 48 gültigen Aufträgen sank die Trefferzahl von 44 auf 36.</p></details></div>
+<div><table class="training-table"><caption>Richtige Antworten je Modell</caption>
+<thead><tr><th scope="col">Formnaro</th><th scope="col">Feste Aufgaben</th><th scope="col">Neu formuliert</th></tr></thead><tbody><tr><th scope="row">04</th><td>73 / 80</td><td>34 / 48</td></tr><tr><th scope="row">05</th><td>76 / 80</td><td>38 / 48</td></tr><tr><th scope="row">06</th><td>79 / 80</td><td>40 / 48</td></tr><tr><th scope="row">07</th><td>77 / 80</td><td>43 / 48</td></tr><tr><th scope="row">08</th><td>77 / 80</td><td>44 / 48</td></tr></tbody></table>
+<p class="trial-note">04 ist das Ausgangsmodell für 05 und 06. Die Varianten 07 und 08 bauen beide auf 06 auf.</p></div>
+<div class="run-examples">
+<article><b>Dazugelernt · 04 → 06</b>
+<h3>„Zylinder mit 22 mm Durchmesser“</h3>
+<p>04 erfand eine Höhe von 10 mm. 06 ließ den Befehl aus, weil die Höhe im Auftrag fehlte.</p></article>
+<article><b>Rückschritt · 04 → 06</b>
+<h3>„Ø 61 mm soll die Kugel haben“</h3>
+<p>04 lieferte eine Kugel mit dem richtigen Durchmesser. 06 gab trotz vollständiger Maße keinen Befehl aus.</p></article></div>
+</section><section aria-labelledby="position-title" class="training-lab" id="report-02"><div>
+<div class="kicker">Prüfbericht 02 · 30.12.2026 · 0.173.0-r6</div>
+<h2 id="position-title">Bohrpositionen und Kernlöcher</h2>
+<p>Nach 4.800 Trainingsbeispielen haben wir das neue Modul an einer festen Prüfplatte getestet. Die KI schlägt Maße und Position vor. Der CAD-Kern prüft am Bauteil, ob der Schnitt möglich ist.</p>
+<dl class="run-data">
+<div><dt>Richtige Antworten vor und nach dem Training</dt><dd>15 → 43 / 44</dd></div>
+<div><dt>Am CAD-Körper bestätigte Schnitte</dt><dd>16 / 16</dd></div>
+<div><dt>Frei formulierte Zusatzaufträge im ersten Versuch</dt><dd>8 / 12</dd></div>
+</dl>
+<p class="trial-note">Die Zeichnung zeigt zwei geprüfte Beispiele. Der Versuch gilt nur für diese Platte, nicht für beliebige Projekte.</p>
+<details><summary>Prüfbericht mit Fehleranalyse öffnen</summary>
+<p>Die 44 Prüfaufgaben waren vom Training ausgeschlossen. 16 verlangten einen Schnitt, acht durften keinen Befehl auslösen. Bei weiteren 20 haben wir nur die Antwort bewertet.</p>
+<table class="training-table"><caption>Richtige Antworten je Aufgabentyp</caption><thead><tr><th scope="col">Aufgabe</th><th scope="col">r5</th><th scope="col">r6</th></tr></thead><tbody>
+<tr><th scope="row">Neue Bohrung</th><td>0 / 19</td><td>19 / 19</td></tr>
+<tr><th scope="row">Gewinde ins Kernloch</th><td>0 / 9</td><td>9 / 9</td></tr>
+<tr><th scope="row">Kein Befehl</th><td>15 / 16</td><td>15 / 16</td></tr></tbody></table>
+<p>Bei „gleichzeitig durch und 5 mm tief“ schlug die KI ein Sackloch vor. Die Eingabeprüfung stoppte den Auftrag. Die Antwort zählt als Fehler.</p>
+<p>Bei den zwölf zusätzlichen Aufträgen fehlte einmal die Y-Koordinate. Nach einer Korrektur der Modulwahl löste das Modell diesen Fall. Das ergäbe 9 von 12, aber nur dieser eine Fall wurde erneut geprüft.</p>
+<p>Alle 328 Antworten auf frühere Aufgaben blieben gleich. Davon waren 295 richtig.</p></details>
+<a class="go" href="../entwicklung/index.html#training">Wie das Modell dazulernt<svg aria-hidden="true" class="ic" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+<path d="M5 12h14"></path>
+<path d="m12 5 7 7-7 7"></path>
+</svg></a></div>
+<div aria-label="Prüfplatte · Beispiel wählen" class="bore-demo" role="group">
+<input checked="" id="blind" name="cut" type="radio"/><label for="blind">Sackloch</label>
+<input id="thread" name="cut" type="radio"/><label for="thread">M8-Gewinde</label>
+<svg aria-label="Prüfplatte in Draufsicht. Die gewählte Bearbeitung ist orange markiert." role="img" viewbox="0 0 400 296">
+<g fill="none" stroke="#7995aa"><path d="M56 34V14m288 20V14M56 23H175m50 0H344M48 42H24m24 216H24M34 42v82m0 52v82"></path>
+<path d="M51 28l10-10m278 10 10-10M29 47l10-10m-10 226 10-10"></path></g>
+<g fill="#bed2e0" font-size="14" text-anchor="middle"><text x="200" y="28">80 mm</text><text transform="translate(39 150)rotate(-90)">60 mm</text></g>
+<rect fill="#24394b" height="216" rx="2" stroke="#a9cce4" stroke-width="1.5" width="288" x="56" y="42"></rect>
+<path d="M200 37v226M51 150h298" stroke="#56758b" stroke-dasharray="14 4 2 4"></path>
+<g fill="#10161d" stroke="#adcee5" stroke-width="1.6"><circle cx="113.6" cy="96" r="15.3"></circle><circle cx="286.4" cy="96" r="10.8"></circle><circle cx="113.6" cy="204" r="9"></circle><circle cx="286.4" cy="204" r="12.24"></circle></g>
+<g stroke="#86a4b9" stroke-width=".8"><path d="M92 96h43m-21.4-21v42M270 96h33m-16.6-16v32M99 204h29m-14.4-14v28M268 204h37m-18.6-18v36"></path></g>
+<g fill="#ffb450" font-size="15" font-weight="600" stroke="#ffb450">
+<g class="cut-a"><circle cx="200" cy="150" fill="#835731" r="10.8" stroke-width="2"></circle><path d="M182 150h36m-18-18v36m8-26 30-28h18" fill="none"></path><text stroke="none" x="233" y="108">Ø6</text></g>
+<g class="cut-b"><path d="M286.4 189.6a14.4 14.4 0 1 0 14.4 14.4" fill="none" stroke-width="2"></path><path d="M276 194l-29-24h-27" fill="none"></path><text stroke="none" x="219" y="164">M8</text></g></g>
+<path d="M56 238v20h20" fill="none" stroke="#c4d6e5" stroke-width="2"></path>
+<g fill="#b5cada" font-size="13"><text x="50" y="279">0,0</text><text x="313" y="279">X →</text><text x="65" y="62">Y ↑</text><text text-anchor="middle" x="200" y="279">Plattendicke 10 mm</text></g></svg>
+<div class="cut-a"><b>Ø6 · X40 Y30</b><p>7 mm tief in die Mitte bohren. Unter dem Sackloch bleiben 3 mm Material stehen.</p></div>
+<div class="cut-b"><b>Ø6,8 → M8 · X64 Y15</b><p>M8 in das vorhandene Kernloch schneiden. Die drei anderen Bohrungen bleiben unverändert.</p></div></div></section><section aria-labelledby="titel" class="lab-hero" id="more-tests"><h2 id="titel">Weitere Tests im KI-Labor</h2><div class="hero-bottom"><p class="intro">Wie gut versteht eine KI einen CAD-Auftrag? Im Labor vergleichen wir die Antworten mit dem, was am Bauteil tatsächlich entstanden ist.</p><nav aria-label="Auf dieser Seite" class="hero-links"><a href="#training">Lokales KI-Training</a><a href="#benchmark-v13">Modellvergleich</a><a href="#rollen">So arbeitet das Labor</a><a href="#versuche">Was wir vergleichen</a><a href="#ergebnisse">Was wir daraus lernen</a></nav></div>
+</section><section aria-labelledby="beispiel-titel" class="example"><div><p class="eyebrow">Ein konkretes Beispiel</p><h2 id="beispiel-titel">Eine Kante verrunden –<br/>und das Ergebnis prüfen.</h2><p>Die Aufgabe verlangt eine Rundung an einer bestimmten Außenkante. Die KI öffnet den Kanteneditor, wählt die Kante, setzt den Radius und übernimmt die Vorschau.</p></div><ul><li>Wurde tatsächlich die geforderte Kante bearbeitet?</li><li>Stimmen die vorgegebenen Geometriebedingungen?</li><li>Bleibt das unbeteiligte Teil unverändert?</li><li>Sind ausgeführte Schritte und Endbefund nachvollziehbar?</li></ul></section><figure class="hero-shot"><span class="lab-frame"><a aria-controls="lab-zoom" aria-haspopup="dialog" aria-label="Zwei Agenten vergrößern" class="lab-picture" data-view="Zwei Agenten" href="assets/02-zwei-agenten.png" rel="noopener" target="_blank"><img alt="Gespeicherter Rundungsversuch: links das CAD-Testmodell, mittig der Modellieragent, rechts der Überwacher. Native Prüfung bestanden." height="1229" loading="lazy" src="assets/02-zwei-agenten.png" width="1984"/><img alt="" aria-hidden="true" class="lab-bar" height="1229" loading="lazy" src="assets/02-zwei-agenten.png" width="1984"/></a></span><figcaption>Beispiellauf aus einer früheren Laborversion: Testmodell, Modellieragent und Überwacher bleiben gemeinsam nachvollziehbar.</figcaption></figure>
+<section aria-labelledby="benchmark-v13" class="lab-section model-comparison" id="benchmark">
+<p class="eyebrow">Archiv · 20. November 2026</p>
+<h2 id="benchmark-v13">Modellvergleich · Benchmark v13</h2>
+<p>25 Aufgaben aus CAD, STL und technischem Zeichnen in acht Läufen. GPT-6.2 Sol löste mit 24 von 25 Aufgaben die meisten. GPT-6.1 Terra benötigte im Mittel die wenigste Zeit je gelöster Aufgabe. DeepSeek Flash High hatte die niedrigste ausgewiesene Kostenschätzung pro gelöster Aufgabe.</p>
+<figure id="vergleich">
+<a href="modellvergleich/modellvergleich-v13.png"><img alt="Fünf Diagrammblöcke zu Lösungsquote, Kosten, Laufzeit, Ausgabetokens, Aufgabenbereichen und Einzelergebnissen. Die folgenden Tabellen enthalten die Werte." height="2868" loading="lazy" src="modellvergleich/modellvergleich-v13.png" width="1100"/></a>
+<figcaption>Grafik in Originalgröße öffnen.</figcaption>
+</figure>
+<details class="lab-details" id="benchmark-data">
+<summary>Datengrundlage und Ergebnistabellen</summary>
+<p>Quelle sind die Ergebnis.json-Dateien aus acht Benchmark-Exporten. Zwei Aufgaben des Mistral-Laufs 45754961 wurden vor Ablauf des Zeitbudgets nicht gestartet und zählen als ungelöst. Die Läufe da032db4 (Preislimit), a6042c34 (Denkstufe nicht verfügbar) und 6d73cae2 (Zeitbudget nach 19 von 25 Aufgaben) sind in diesem Vergleich nicht enthalten.</p>
 <p>Die Preise sind API-Kostenschätzungen in US-Dollar. Diagramme und Tabellen verwenden die im Export ausgewiesene Obergrenze für gemeldete Nutzung. Für Lauf 16ca7893 enthält der Export zusätzlich eine separate Reserve von 0,2535 USD für einen Aufruf ohne Nutzungsdaten. Ausgabetokens enthalten die ausgewiesenen Denktokens. Kosten, Laufzeit und Ausgabetokens je gelöster Aufgabe werden pro Lauf berechnet und dann pro Modell und Denkstufe gemittelt.</p>
 <p>Pro Modell und Denkstufe liegen ein bis drei Läufe vor. Die Zahlen beschreiben diese Stichprobe.</p>
-    <section><h3>Ergebnisse nach Modell und Denkstufe</h3><div class="report-table" tabindex="0" role="region" aria-label="Ergebnisse nach Modell und Denkstufe"><table><thead><tr><th scope="col">Modell</th><th scope="col">Denkstufe</th><th scope="col">Läufe</th><th scope="col">Gelöst von 25</th><th scope="col">USD je Lösung</th><th scope="col">Sekunden je Lösung</th><th scope="col">Ausgabetokens je Lösung</th><th scope="col">CAD</th><th scope="col">STL</th><th scope="col">Zeichnen</th></tr></thead><tbody><tr><th scope="row">GPT-6.2 Sol</th><td>Medium</td><td>1</td><td>24,0</td><td>0,072</td><td>28</td><td>920</td><td>100 %</td><td>83 %</td><td>100 %</td></tr>
+<section><h3>Ergebnisse nach Modell und Denkstufe</h3><div aria-label="Ergebnisse nach Modell und Denkstufe" class="report-table" role="region" tabindex="0"><table><thead><tr><th scope="col">Modell</th><th scope="col">Denkstufe</th><th scope="col">Läufe</th><th scope="col">Gelöst von 25</th><th scope="col">USD je Lösung</th><th scope="col">Sekunden je Lösung</th><th scope="col">Ausgabetokens je Lösung</th><th scope="col">CAD</th><th scope="col">STL</th><th scope="col">Zeichnen</th></tr></thead><tbody><tr><th scope="row">GPT-6.2 Sol</th><td>Medium</td><td>1</td><td>24,0</td><td>0,072</td><td>28</td><td>920</td><td>100 %</td><td>83 %</td><td>100 %</td></tr>
 <tr><th scope="row">GPT-6.1 Terra</th><td>Medium</td><td>2</td><td>21,0</td><td>0,028</td><td>24</td><td>710</td><td>92 %</td><td>50 %</td><td>100 %</td></tr>
 <tr><th scope="row">DeepSeek Flash</th><td>Low</td><td>3</td><td>15,7</td><td>0,010</td><td>45</td><td>6.013</td><td>53 %</td><td>67 %</td><td>76 %</td></tr>
 <tr><th scope="row">DeepSeek Flash</th><td>High</td><td>1</td><td>20,0</td><td>0,009</td><td>45</td><td>5.911</td><td>83 %</td><td>50 %</td><td>100 %</td></tr>
 <tr><th scope="row">Mistral Large 4</th><td>Medium</td><td>1</td><td>17,0</td><td>0,022</td><td>64</td><td>4.360</td><td>75 %</td><td>50 %</td><td>71 %</td></tr></tbody></table></div></section>
-<section><h3>Alle acht Läufe</h3><div class="report-table" tabindex="0" role="region" aria-label="Alle acht Läufe"><table><thead><tr><th scope="col">Lauf</th><th scope="col">Modell</th><th scope="col">Denkstufe</th><th scope="col">Gelöst</th><th scope="col">USD je Lauf</th><th scope="col">Sekunden</th><th scope="col">Ausgabetokens</th></tr></thead><tbody><tr><th scope="row">21fe9f9e</th><td>GPT-6.2 Sol</td><td>Medium</td><td>24</td><td>1,7347</td><td>679,6</td><td>22088</td></tr>
+<section><h3>Alle acht Läufe</h3><div aria-label="Alle acht Läufe" class="report-table" role="region" tabindex="0"><table><thead><tr><th scope="col">Lauf</th><th scope="col">Modell</th><th scope="col">Denkstufe</th><th scope="col">Gelöst</th><th scope="col">USD je Lauf</th><th scope="col">Sekunden</th><th scope="col">Ausgabetokens</th></tr></thead><tbody><tr><th scope="row">21fe9f9e</th><td>GPT-6.2 Sol</td><td>Medium</td><td>24</td><td>1,7347</td><td>679,6</td><td>22088</td></tr>
 <tr><th scope="row">a7a9e5b8</th><td>GPT-6.1 Terra</td><td>Medium</td><td>22</td><td>0,5837</td><td>502,2</td><td>14719</td></tr>
 <tr><th scope="row">eb595234</th><td>GPT-6.1 Terra</td><td>Medium</td><td>20</td><td>0,5817</td><td>513,9</td><td>15019</td></tr>
 <tr><th scope="row">16ca7893</th><td>DeepSeek Flash</td><td>Low</td><td>16</td><td>0,1487</td><td>675,2</td><td>85311</td></tr>
@@ -51,7 +122,7 @@
 <tr><th scope="row">afa009ae</th><td>DeepSeek Flash</td><td>Low</td><td>13</td><td>0,1618</td><td>744,9</td><td>92891</td></tr>
 <tr><th scope="row">37215eb6</th><td>DeepSeek Flash</td><td>High</td><td>20</td><td>0,1834</td><td>893,7</td><td>118225</td></tr>
 <tr><th scope="row">45754961</th><td>Mistral Large 4</td><td>Medium</td><td>17</td><td>0,3666</td><td>1.080,0</td><td>74122</td></tr></tbody></table></div></section>
-<section><h3>Ergebnisse je Aufgabe</h3><div class="report-table" tabindex="0" role="region" aria-label="Ergebnisse je Aufgabe"><table><thead><tr><th scope="col">Aufgabe</th><th scope="col">21fe</th><th scope="col">a7a9</th><th scope="col">eb59</th><th scope="col">16ca</th><th scope="col">93cc</th><th scope="col">afa0</th><th scope="col">3721</th><th scope="col">4575</th><th scope="col">Gelöst</th></tr></thead><tbody><tr><th scope="row">fixture-3</th><td>Gelöst</td><td>Gelöst</td><td>Gelöst</td><td>Gelöst</td><td>Gelöst</td><td>Gelöst</td><td>Gelöst</td><td>Gelöst</td><td>8/8</td></tr>
+<section><h3>Ergebnisse je Aufgabe</h3><div aria-label="Ergebnisse je Aufgabe" class="report-table" role="region" tabindex="0"><table><thead><tr><th scope="col">Aufgabe</th><th scope="col">21fe</th><th scope="col">a7a9</th><th scope="col">eb59</th><th scope="col">16ca</th><th scope="col">93cc</th><th scope="col">afa0</th><th scope="col">3721</th><th scope="col">4575</th><th scope="col">Gelöst</th></tr></thead><tbody><tr><th scope="row">fixture-3</th><td>Gelöst</td><td>Gelöst</td><td>Gelöst</td><td>Gelöst</td><td>Gelöst</td><td>Gelöst</td><td>Gelöst</td><td>Gelöst</td><td>8/8</td></tr>
 <tr><th scope="row">fixture-5</th><td>Gelöst</td><td>Gelöst</td><td>Gelöst</td><td>Gelöst</td><td>Gelöst</td><td>Gelöst</td><td>Gelöst</td><td>Gelöst</td><td>8/8</td></tr>
 <tr><th scope="row">bore-oblique</th><td>Gelöst</td><td>Gelöst</td><td>Gelöst</td><td>Gelöst</td><td>Gelöst</td><td>Gelöst</td><td>Gelöst</td><td>Gelöst</td><td>8/8</td></tr>
 <tr><th scope="row">converter-selected</th><td>Gelöst</td><td>Gelöst</td><td>Gelöst</td><td>Gelöst</td><td>Gelöst</td><td>Gelöst</td><td>Gelöst</td><td>Gelöst</td><td>8/8</td></tr>
@@ -76,34 +147,38 @@
 <tr><th scope="row">stl-cross-drilled</th><td>Gelöst</td><td>Fehler</td><td>Fehler</td><td>Gelöst</td><td>Gelöst</td><td>Gelöst</td><td>Offen</td><td>Ohne Versuch</td><td>4/8</td></tr>
 <tr><th scope="row">stl-countersinks</th><td>Gelöst</td><td>Gescheitert</td><td>Gescheitert</td><td>Offen</td><td>Gelöst</td><td>Offen</td><td>Gescheitert</td><td>Gescheitert</td><td>2/8</td></tr>
 <tr><th scope="row">stl-rim</th><td>Fehler</td><td>Gescheitert</td><td>Gescheitert</td><td>Gescheitert</td><td>Fehler</td><td>Fehler</td><td>Offen</td><td>Offen</td><td>0/8</td></tr></tbody></table></div></section>
-  </details>
-  <p><a href="https://github.com/andyy909/Formnaro-cad/blob/main/docs/benchmarks/modellvergleich-v13.md">Auswertung auf GitHub ↗</a></p>
+</details>
+<p><a href="https://github.com/andyy909/Formnaro-cad/blob/main/docs/benchmarks/modellvergleich-v13.md">Auswertung auf GitHub ↗</a></p>
 </section>
-<section class="lab-section" id="rollen" aria-labelledby="rollen-titel"><h2 id="rollen-titel">Drei KI-Rollen.<br>Eine unabhängige CAD-Prüfung.</h2><div class="roles"><article><span class="role-no">KI</span><h3>Der Modellieragent</h3><p>Er erhält die Aufgabe und die festgelegten Startinformationen. In einem getrennten Testprojekt bearbeitet er den Auftrag. Im Übungsmodus sind die tatsächlich ausgeführten Bedienaktionen sichtbar.</p></article><article><span class="role-no">KI</span><h3>Der Überwacher</h3><p>Er beurteilt Vorschläge, ausgeführte Schritte, Werkzeugfehler und den Endzustand. Seine Rückmeldung lautet Weiter, Stop oder Unklar. Er verändert das Modell selbst nicht.</p></article><article><span class="role-no">KI</span><h3>Der Abschlussauswerter</h3><p>Nach dem vollständig angeforderten Prüfumfang fasst er belegte Befunde, offene Fragen und konkrete Änderungsvorschläge zusammen. Er schreibt weder Ergebnisse um noch verändert er das CAD-Modell.</p></article><article><span class="role-no">CAD</span><h3>Die native Ergebnisprüfung</h3><p>Formnaro prüft die vorgegebenen Maße und Geometriebedingungen am tatsächlichen CAD-Modell. Dazu gehört auch, dass unbeteiligte Teile erhalten bleiben.</p></article></div><p class="lab-note">Im beobachtenden Modus werden Stopempfehlungen protokolliert. So können wir auch Fehlalarme erkennen. Der experimentelle aktive Modus kann einen Versuch abbrechen.</p></section>
-<section class="lab-section split" id="versuche" aria-labelledby="versuche-titel"><div><h2 id="versuche-titel">Was hilft der KI<br>beim Konstruieren?</h2><p>Wir vergleichen, welche Startinformationen und Werkzeugbeschreibungen helfen, wie sich der Denkaufwand auswirkt und welchen Unterschied Bilder oder der ausgewählte Szenenausschnitt machen.</p><p>Aufgaben, Varianten und Wiederholungen werden vorab festgelegt. Dadurch können wir Fehler untersuchen und betroffene Fälle später gezielt erneut testen.</p><div class="test-fact"><p><strong>Standardtest v13</strong> mit 25 Aufgaben aus CAD, STL und technischem Zeichnen. Die Vorabversion 0.145.0-r1 bietet außerdem eine STL-Diagnose und einen Passungsbenchmark mit Skill-Vergleich.</p></div><p class="fine">Zum Beispiel: Verschieben, Drehen, Kopieren, Bohren, Skizzen, Zeichnungen, Runden, Fasen und Gelenke.</p></div><figure><a href="assets/01-versuchsplan.png" target="_blank" rel="noopener" aria-label="Versuchsplan in Originalgröße öffnen"><img src="assets/01-versuchsplan.png" width="1984" height="1229" loading="lazy" alt="Versuchsplanung im KI-Labor mit Aufgaben, Denkstufen, Überwachermodus und Ausführungsgrenzen."></a><figcaption>Beispiel aus einer früheren Ausgabe. Der Versuchsplan legt Aufgaben, Einstellungen und Grenzen jeder Ausführung fest.</figcaption></figure></section>
-<section class="example" aria-labelledby="beispiel-titel"><div><p class="eyebrow">Ein konkretes Beispiel</p><h2 id="beispiel-titel">Eine Kante verrunden –<br>und das Ergebnis prüfen.</h2><p>Die Aufgabe verlangt eine Rundung an einer bestimmten Außenkante. Die KI öffnet den Kanteneditor, wählt die Kante, setzt den Radius und übernimmt die Vorschau.</p></div><ul><li>Wurde tatsächlich die geforderte Kante bearbeitet?</li><li>Stimmen die vorgegebenen Geometriebedingungen?</li><li>Bleibt das unbeteiligte Teil unverändert?</li><li>Sind ausgeführte Schritte und Endbefund nachvollziehbar?</li></ul></section>
-<section class="lab-section" id="ergebnisse" aria-labelledby="ergebnis-titel"><div class="section-lead"><div><h2 id="ergebnis-titel">Fehler sichtbar machen.<br>Verbesserungen gezielt prüfen.</h2></div><p>Die Auswertung zeigt getrennt, ob ein Versuch beendet wurde, die native Prüfung bestanden ist und ein gültiges Überwacher-Endurteil vorliegt. Hinzu kommen Laufzeiten, gemeldeter Tokenverbrauch und Kostenschätzungen.</p></div><figure><a href="assets/03-ergebnisse.png" target="_blank" rel="noopener" aria-label="Ergebnisansicht in Originalgröße öffnen"><img src="assets/03-ergebnisse.png" width="1984" height="1229" loading="lazy" alt="Ergebnistabelle mit einzelnen Testläufen, nativen Prüfbefunden und Laufzeiten."></a><figcaption>Beispielaufnahme mit gespeicherten Entwicklungsdaten. Die Zahlen zeigen einen Zwischenstand und sind keine allgemeine Erfolgsquote oder Modellrangliste.</figcaption></figure><div class="learning"><h3>Was wir damit verbessern</h3><p>Verständlichere Aufgaben, passendere Werkzeugauskünfte, zuverlässigere Bedienwege und genauere Ergebnisprüfungen. Auch Fehler im Testaufbau selbst werden so erkennbar. Anschließend prüfen wir die betroffenen Fälle erneut.</p></div></section>
-<section class="lab-section" aria-labelledby="entwicklung-titel"><p class="eyebrow">Von der Diagnose zum Testlabor</p><h2 id="entwicklung-titel">Was wir damit bereits verbessert haben</h2><p class="intro">Am Anfang verglichen wir die vom Anbieter ausgegebenen Denktexte mit Werkzeugaufrufen und Fehlermeldungen. Daraus entstand ein Labor, das auch ausgeführte Schritte und die tatsächliche CAD-Geometrie prüft.</p><ul class="improvements"><li><strong>Passendere Startinformationen:</strong> fehlende Ausgangsmaße, mehrdeutige Bezugspunkte und falsche Werkzeugverweise wurden korrigiert.</li><li><strong>Bessere Bedienwege:</strong> Größenanker, Kopierversatz und Menüwege wurden geklärt; Kantenwahl und native Breitenmessung für Übungen ergänzt.</li><li><strong>Bessere Rückmeldungen:</strong> echte Werkzeugfehler erreichen den Überwacher; Antwortformate und Zeitlimits erlauben begrenzte Nachversuche.</li><li><strong>Genauere Ergebnisprüfungen:</strong> fehlerhafte Prüfkriterien wurden berichtigt. Richtige Referenzen und gezielt falsche Ergebnisse helfen, auch den Prüfer zu kontrollieren.</li></ul><p class="fine">Denktexte sind ausgegebene Anbietertexte und kein vollständiger Einblick in interne Modellvorgänge. Die Verbesserungen betreffen Formnaros KI-Anbindung, Bedienung und Prüfung im Entwicklungsstand; sie sind kein Training des zugrunde liegenden KI-Modells.</p></section><p id="update-01420"><a href="../entwicklung/#update-01420">Übungsmodus in Solid und Fusion · Versionshinweise zu 0.142.0-r1</a></p>
-    <section class="lab-section" id="benchmark-archive">
-  <h2>Frühere Benchmarks und Nachtests</h2>
-  <p>Die ursprünglichen 16er-Läufe und gezielten Nachtests sind im Benchmark-Archiv dokumentiert. <a href="https://github.com/andyy909/Formnaro-cad/tree/main/docs/benchmarks">Benchmark-Archiv auf GitHub ↗</a></p>
-  <h3 id="update-01391">0.139.1-r1 · Gezielte Prüfungen im KI-Labor</h3>
-  <p><a href="../benchmarks/lab-targeted-01391-2026-11-14.json" data-download-event="download-benchmark-data">Gezielte Testnachweise</a> · <a href="../benchmarks/lab-campaign-audit-2026-11-14.json" data-download-event="download-benchmark-data">Bisherige Kampagnenauswertung</a> · <a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.139.1-r1">Download und Quellen</a></p>
-  <h3 id="update-01382">0.138.2-r4 · Nachtests für Aufbauaufgaben</h3>
-  <p><a href="../benchmarks/advanced-deepseek-2026-11-09.json" data-download-event="download-benchmark-data">Ergebnisse und getrennte Nachtests (JSON)</a> · <a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.138.2-r4">Download und Quellen</a></p>
+<section aria-labelledby="rollen-titel" class="lab-section" id="rollen"><h2 id="rollen-titel">Drei KI-Rollen.<br/>Eine unabhängige CAD-Prüfung.</h2><div class="roles"><article><span class="role-no">KI</span><h3>Der Modellieragent</h3><p>Er erhält die Aufgabe und die festgelegten Startinformationen. In einem getrennten Testprojekt bearbeitet er den Auftrag. Im Übungsmodus sind die tatsächlich ausgeführten Bedienaktionen sichtbar.</p></article><article><span class="role-no">KI</span><h3>Der Überwacher</h3><p>Er beurteilt Vorschläge, ausgeführte Schritte, Werkzeugfehler und den Endzustand. Seine Rückmeldung lautet Weiter, Stop oder Unklar. Er verändert das Modell selbst nicht.</p></article><article><span class="role-no">KI</span><h3>Der Abschlussauswerter</h3><p>Nach dem vollständig angeforderten Prüfumfang fasst er belegte Befunde, offene Fragen und konkrete Änderungsvorschläge zusammen. Er schreibt weder Ergebnisse um noch verändert er das CAD-Modell.</p></article><article><span class="role-no">CAD</span><h3>Die native Ergebnisprüfung</h3><p>Formnaro prüft die vorgegebenen Maße und Geometriebedingungen am tatsächlichen CAD-Modell. Dazu gehört auch, dass unbeteiligte Teile erhalten bleiben.</p></article></div><p class="lab-note">Im beobachtenden Modus werden Stopempfehlungen protokolliert. So können wir auch Fehlalarme erkennen. Der experimentelle aktive Modus kann einen Versuch abbrechen.</p></section>
+<section aria-labelledby="versuche-titel" class="lab-section split" id="versuche"><div><h2 id="versuche-titel">Was hilft der KI<br/>beim Konstruieren?</h2><p>Wir vergleichen, welche Startinformationen und Werkzeugbeschreibungen helfen, wie sich der Denkaufwand auswirkt und welchen Unterschied Bilder oder der ausgewählte Szenenausschnitt machen.</p><p>Aufgaben, Varianten und Wiederholungen werden vorab festgelegt. Dadurch können wir Fehler untersuchen und betroffene Fälle später gezielt erneut testen.</p><div class="test-fact"><p>Standardtest v13 mit 25 Aufgaben aus CAD, STL und technischem Zeichnen. Die Ergebnisse beziehen sich auf den damaligen Teststand.</p></div><p class="fine">Zum Beispiel: Verschieben, Drehen, Kopieren, Bohren, Skizzen, Zeichnungen, Runden, Fasen und Gelenke.</p></div><figure><span class="lab-frame"><a aria-controls="lab-zoom" aria-haspopup="dialog" aria-label="Versuchsplan vergrößern" class="lab-picture" data-view="Versuchsplan" href="assets/01-versuchsplan.png" rel="noopener" target="_blank"><img alt="Versuchsplanung im KI-Labor mit Aufgaben, Denkstufen, Überwachermodus und Ausführungsgrenzen." height="1229" loading="lazy" src="assets/01-versuchsplan.png" width="1984"/><img alt="" aria-hidden="true" class="lab-bar" height="1229" loading="lazy" src="assets/01-versuchsplan.png" width="1984"/></a></span><figcaption>Beispiel aus einer früheren Ausgabe. Der Versuchsplan legt Aufgaben, Einstellungen und Grenzen jeder Ausführung fest.</figcaption></figure></section>
+<section aria-labelledby="ergebnis-titel" class="lab-section" id="ergebnisse"><div class="section-lead"><div><h2 id="ergebnis-titel">Fehler sichtbar machen.<br/>Verbesserungen gezielt prüfen.</h2></div><p>Die Auswertung zeigt getrennt, ob ein Versuch beendet wurde, die native Prüfung bestanden ist und ein gültiges Überwacher-Endurteil vorliegt. Hinzu kommen Laufzeiten, gemeldeter Tokenverbrauch und Kostenschätzungen.</p></div><figure><span class="lab-frame"><a aria-controls="lab-zoom" aria-haspopup="dialog" aria-label="Ergebnisse vergrößern" class="lab-picture" data-view="Ergebnisse" href="assets/03-ergebnisse.png" rel="noopener" target="_blank"><img alt="Ergebnistabelle mit einzelnen Testläufen, nativen Prüfbefunden und Laufzeiten." height="1229" loading="lazy" src="assets/03-ergebnisse.png" width="1984"/><img alt="" aria-hidden="true" class="lab-bar" height="1229" loading="lazy" src="assets/03-ergebnisse.png" width="1984"/></a></span><figcaption>Beispielaufnahme mit gespeicherten Entwicklungsdaten. Die Zahlen zeigen einen Zwischenstand und sind keine allgemeine Erfolgsquote oder Modellrangliste.</figcaption></figure><div class="learning"><h3>Was wir damit verbessern</h3><p>Verständlichere Aufgaben, passendere Werkzeugauskünfte, zuverlässigere Bedienwege und genauere Ergebnisprüfungen. Auch Fehler im Testaufbau selbst werden so erkennbar. Anschließend prüfen wir die betroffenen Fälle erneut.</p></div></section>
+<section aria-labelledby="entwicklung-titel" class="lab-section"><p class="eyebrow">Von der Diagnose zum Testlabor</p><h2 id="entwicklung-titel">Was wir damit bereits verbessert haben</h2><p class="intro">Am Anfang verglichen wir die vom Anbieter ausgegebenen Denktexte mit Werkzeugaufrufen und Fehlermeldungen. Daraus entstand ein Labor, das auch ausgeführte Schritte und die tatsächliche CAD-Geometrie prüft.</p><ul class="improvements"><li><strong>Passendere Startinformationen:</strong> fehlende Ausgangsmaße, mehrdeutige Bezugspunkte und falsche Werkzeugverweise wurden korrigiert.</li><li><strong>Bessere Bedienwege:</strong> Größenanker, Kopierversatz und Menüwege wurden geklärt; Kantenwahl und native Breitenmessung für Übungen ergänzt.</li><li><strong>Bessere Rückmeldungen:</strong> echte Werkzeugfehler erreichen den Überwacher; Antwortformate und Zeitlimits erlauben begrenzte Nachversuche.</li><li><strong>Genauere Ergebnisprüfungen:</strong> fehlerhafte Prüfkriterien wurden berichtigt. Richtige Referenzen und gezielt falsche Ergebnisse helfen, auch den Prüfer zu kontrollieren.</li></ul><p class="fine">Denktexte sind ausgegebene Anbietertexte und kein vollständiger Einblick in interne Modellvorgänge. Die Verbesserungen betreffen Formnaros KI-Anbindung, Bedienung und Prüfung im Entwicklungsstand; sie sind kein Training des zugrunde liegenden KI-Modells.</p></section><p id="update-01420"><a href="../entwicklung/index.html#update-01420">Übungsmodus in Solid und Fusion · Versionshinweise zu 0.142.0-r1</a></p>
+<section class="lab-section" id="benchmark-archive">
+<h2>Frühere Benchmarks und Nachtests</h2>
+<p>Die ursprünglichen 16er-Läufe und gezielten Nachtests sind im Benchmark-Archiv dokumentiert. <a href="https://github.com/andyy909/Formnaro-cad/tree/main/docs/benchmarks">Benchmark-Archiv auf GitHub ↗</a></p>
+<h3 id="update-01391">0.139.1-r1 · Gezielte Prüfungen im KI-Labor</h3>
+<p><a data-download-event="download-benchmark-data" href="../benchmarks/lab-targeted-01391-2026-11-14.json">Gezielte Testnachweise</a> · <a data-download-event="download-benchmark-data" href="../benchmarks/lab-campaign-audit-2026-11-14.json">Bisherige Kampagnenauswertung</a> · <a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.139.1-r1">Download und Quellen</a></p>
+<h3 id="update-01382">0.138.2-r4 · Nachtests für Aufbauaufgaben</h3>
+<p><a data-download-event="download-benchmark-data" href="../benchmarks/advanced-deepseek-2026-11-09.json">Ergebnisse und getrennte Nachtests (JSON)</a> · <a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.138.2-r4">Download und Quellen</a></p>
 </section>
-<section class="lab-end" aria-labelledby="zugang-titel">
-  <div>
-    <h2 id="zugang-titel">Das Labor in Formnaro</h2>
-    <p>Öffne <strong>Einstellungen → KI / API → KI-Testlabor</strong>. Unter <strong>Einfach</strong> startet der Entwicklungscheck mit 15 Aufgaben auf Low, gezielten Wiederholungen auf High und optional Max. Die Zusatzprüfungen für CAD, STL-Konvertierung und Foto lassen sich einzeln starten. Unter <strong>Erweitert</strong> stellst du eigene Versuche zusammen.</p>
-    <p>Unter <strong>Ergebnisse</strong> siehst du, was sofort oder nach Prüferhinweisen gelang. Der Export enthält auch frühere Prüfungsstufen, wiederkehrende Fehler und fehlende Kontextinformationen.</p>
-    <p class="fine">In der Vorabversion 0.145.0-r1 ist ein Hänger in der automatischen Kampagne bekannt. Zwei offene Referenzfälle betreffen die Öffnungsrichtung von Senkungen beim STL-Nachbau und die Erkennung eines Endanschlags anhand seines Namens.</p>
-  </div>
-  <div class="lab-release-links">
-    <a class="download" href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.161.0-r14">Reguläre Ausgabe 0.161.0-r14 ↗</a>
-    <a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.148.0-r5">Windows-Nightly 0.148.0-r5 ↗</a>
-  </div>
+<section aria-labelledby="zugang-titel" class="lab-end">
+<div>
+<h2 id="zugang-titel">Das Labor in Formnaro</h2>
+<p>Öffne das KI-Testlabor über die KI-Einstellungen. In der einfachen Ansicht startest du vorbereitete Prüfungen. In der erweiterten Ansicht stellst du eigene Versuche zusammen.</p>
+<p>Unter <strong>Ergebnisse</strong> siehst du, was sofort oder nach Prüferhinweisen gelang. Der Export enthält auch frühere Prüfungsstufen, wiederkehrende Fehler und fehlende Kontextinformationen.</p>
+<p class="fine">Starte zusätzliche Aufgaben zur Bahnplanung, Rückfahrt, Bewegungsanalyse und Roboterzelle bei Bedarf von Hand.</p>
+</div>
+<div class="lab-release-links"><a class="download" href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.172.1-r2">Stabile Version 0.172.1-r2 ↗</a><a class="" href="../entwicklung/index.html#current-release">Was ist neu?</a></div>
 </section>
-</main><footer class="site-foot">
-    <div class="wrap"><span class="sp">Formnaro</span><a href="../ki/">KI-Anbindung</a><a href="../ki-labor/" aria-current="page">KI-Labor</a><a href="../entwicklung/">Entwicklung</a><a href="https://www.paypal.com/donate/?hosted_button_id=TPZ9RQ242TJES">Mit PayPal unterstützen</a><a href="../en/ai-lab/" lang="en" hreflang="en">English</a><a href="../impressum/">Impressum</a><a href="../impressum/#webanalyse">Datenschutz zur Webanalyse</a></div>
-  </footer></body></html>
+<svg aria-hidden="true" class="lab-colors" focusable="false" height="0" width="0">
+<defs><filter color-interpolation-filters="sRGB" height="100%" id="lab-night" width="100%" x="0%" y="0%">
+<fecolormatrix type="matrix" values=".456 -1.244 -.126 0 1.014  -.374 -.414 -.126 0 1.044  -.374 -1.244 .704 0 1.076  0 0 0 1 0"></fecolormatrix>
+</filter></defs></svg>
+<dialog aria-labelledby="lab-zoom-name" id="lab-zoom">
+<div class="lab-tools"><strong id="lab-zoom-name"></strong>
+<button class="lab-size" data-fit="An Fenster anpassen" type="button">Originalgröße</button>
+<button aria-label="Schließen" autofocus="" class="lab-exit" type="button">×</button></div>
+<div class="lab-pan" tabindex="0"></div></dialog></div></main><footer class="end"><div class="wrap"><div><strong>Formnaro CAD</strong><small>Kostenlos und quelloffen · MIT</small></div>
+<div><a class="" href="../anleitungen/index.html">Anleitungen</a><a class="" href="../entwicklung/index.html">Entwicklung</a><a href="https://github.com/andyy909/Formnaro-cad">GitHub</a><a href="https://www.paypal.com/donate/?hosted_button_id=TPZ9RQ242TJES">Unterstützen</a></div>
+<div><a class="" href="../impressum/index.html">Impressum</a><a class="" href="../datenschutz/android/index.html">Android-Datenschutz</a><a href="mailto:kontakt@formnaro.de">Kontakt</a></div></div></footer><script src="../werkstatt.js?v=1798612412125602800"></script><script defer="" src="../download-events.js"></script></body></html>

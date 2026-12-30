@@ -1,314 +1,203 @@
-<!doctype html>
-<html lang="de">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Formnaro ist eine lokale 3D-CAD-Werkstatt für Windows: kostenlos, Open Source, mit beweglichen Baugruppen, STL-zu-STEP-Konverter und optionaler KI.">
-  <title>Formnaro | Kostenlose 3D-CAD-Software für Windows</title>
-  <link rel="canonical" href="https://formnaro.de/">
-  <link rel="alternate" hreflang="de" href="https://formnaro.de/">
-  <link rel="alternate" hreflang="en" href="https://formnaro.de/en/">
-  <link rel="icon" href="/favicon.ico">
-  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
-  <link rel="preload" href="fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="home.css?v=15">
-  <script async src="https://cloud.umami.is/script.js" crossorigin="anonymous" referrerpolicy="no-referrer"
-          data-website-id="28e63b9a-0cab-43bb-a065-15a43fd99cff"
-          data-domains="formnaro.de,www.formnaro.de"
-          data-exclude-search="true" data-exclude-hash="true"
-          data-do-not-track="true"></script>
-  <script defer src="download-events.js"></script>
-</head>
-<body>
-<header>
-  <div class="wrap">
-    <a class="logo" href="./"><img src="logo.png" alt="" width="40" height="40">Formnaro</a>
-    <nav aria-label="Hauptnavigation">
-      <a href="#modi">Modi</a>
-      <a href="ki/">KI-Anbindung</a>
-      <a href="ki-labor/">KI-Labor</a>
-      <a href="entwicklung/">Entwicklung</a>
-      <a href="en/" lang="en" hreflang="en">English</a>
-    </nav>
-    <a class="btn btn-dl small" href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.161.0-r14/Formnaro-v0.161.0-r14-Windows.zip" data-download-event="download-windows">Für Windows laden</a>
-  </div>
-</header>
-
-<main>
-  <section class="hero" aria-labelledby="title">
-    <div class="wrap">
-      <h1 id="title">3D-CAD für deine Werkstatt.</h1>
-      <div class="hero-film">
-        <video id="r6-film" muted playsinline preload="none" width="1600" height="480"
-               poster="atlas-r6.webp" src="atlas-r6.mp4" aria-label="ATLAS R6 setzt den Formnaro-Schriftzug zusammen und holt das weggerollte O zurück."></video>
-        <div class="film-controls" hidden>
-          <button type="button" id="r6-play" aria-controls="r6-film">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor"/></svg>
-          </button>
-          <button type="button" id="r6-sound" aria-controls="r6-film">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M3 9h4l5-4v14l-5-4H3Z" fill="currentColor"/>
-              <path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-            </svg>
-          </button>
-        </div>
-      </div>
-      <div class="hero-text">
-        <p class="robot-note">Den <strong>ATLAS R6</strong> haben wir in Formnaro CAD aus 500 Teilen aufgebaut. Im Modell siehst du, wie sich Gelenke, Greifer und Leitungen zusammen bewegen.<br>
-          <a href="modelle/ATLAS-R6.fnpack" download data-download-event="download-atlas-r6">R6-Modell laden (.fnpack, 26 MB)</a>
-          <span>In Formnaro 0.161 für Windows öffnen und „▶&nbsp;Play“ drücken.</span>
-        </p>
-        <p class="lead">Konstruiere Bauteile, repariere Netze und baue Baugruppen, die sich wirklich bewegen. Formnaro läuft lokal. Zum Modellieren brauchst du kein Internet.</p>
-        <ul class="facts">
-          <li>Kostenlos und Open Source (MIT)</li>
-          <li>Kein Konto</li>
-          <li>FreeCAD-Kern enthalten</li>
-        </ul>
-      </div>
-
-      <section class="hero-downloads" id="downloads" aria-labelledby="downloads-title">
-        <h2 id="downloads-title">Downloads</h2>
-        <div class="download-grid">
-          <div class="download-card">
-            <a class="platform-download platform-windows" href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.161.0-r14/Formnaro-v0.161.0-r14-Windows.zip" data-download-event="download-windows"><span class="platform-label">Für Windows laden</span><span class="platform-version">0.161.0-r14</span></a>
-            <p class="dl-meta">Portables ZIP für Windows x64. Vollständig entpacken und „Formnaro starten“ öffnen. <a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.161.0-r14">Versionshinweise</a> · <a href="entwicklung/#pillow">Python-Skripte und Pillow</a></p>
-          </div>
-          <div class="download-card">
-            <a class="platform-download platform-android" href="https://play.google.com/store/apps/details?id=de.formnaro.cad.tabletpilot" data-download-event="google-play"><span class="platform-label">Für Android installieren</span><span class="platform-version">Google Play ↗</span></a>
-            <p class="dl-meta">Für Tablets ab Android 10 mit Android System WebView (Chromium 113 oder neuer) und WebGL 2. <a href="https://github.com/andyy909/Formnaro-Android/releases/download/v0.12.4/Formnaro-CAD-0.12.4-GitHub.apk" data-download-event="download-android">GitHub-APK 0.12.4</a> · <a href="https://github.com/andyy909/Formnaro-Android/releases/tag/v0.12.4">Versions- und Update-Hinweise</a> · <a href="datenschutz/android/">Datenschutz</a></p>
-          </div>
-        </div>
-        <section id="desktop-test-builds" aria-labelledby="desktop-test-builds-label">
-          <h3 id="desktop-test-builds-label">Desktop-Testversionen</h3>
-          <div class="download-grid">
-            <div class="download-card">
-              <a class="platform-download platform-linux" href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.1-r12" data-download-event="download-linux"><span class="platform-label">Linux-Testversion</span><span class="platform-version">0.157.1-r12</span></a>
-              <p class="dl-meta">Für Debian 13 (x86-64). Auf einem Dell und in einer Debian-13-VM geprüft.</p>
-            </div>
-            <div class="download-card">
-              <details class="mac-download-picker">
-                <summary class="platform-download platform-macos"><span class="platform-label">macOS-Testversionen</span><span class="platform-version mac-download-toggle">Auswählen</span></summary>
-                <div class="mac-download-options">
-                  <a class="platform-download platform-macos" href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-macos-r9103-r9202-test/Formnaro-v0.157.1-r9103-macOS-arm64-mit-Test.zip" data-download-event="download-macos-arm64"><span class="platform-label">Apple Silicon (ARM64)</span><span class="platform-version">r9103</span></a>
-                  <a class="platform-download platform-macos" href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-macos-r9103-r9202-test/Formnaro-v0.157.1-r9202-macOS-x64-mit-Test.zip" data-download-event="download-macos-x64"><span class="platform-label">Intel (x64)</span><span class="platform-version">r9202</span></a>
-                </div>
-              </details>
-              <p class="dl-meta">App, Teststarter und Anleitung als ZIP. Finder-Start auf Apple M4 geprüft, beim Intel-Paket mit Rosetta. Hinweise zur Gatekeeper-Freigabe stehen im Release. <a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.1-macos-r9103-r9202-test">Details auf GitHub</a></p>
-            </div>
-          </div>
-        </section>
-        <div class="download-related">
-          <p class="small-links">
-            <a href="https://github.com/andyy909/Formnaro-cad">GitHub-Repository</a> ·
-            <a href="entwicklung/#current-release">Was ist neu?</a>
-          </p>
-          <a class="btn ghost" href="https://www.paypal.com/donate/?hosted_button_id=TPZ9RQ242TJES">Mit PayPal spenden</a>
-        </div>
-      </section>
-    </div>
-  </section>
-
-  <section id="atlas" class="atlas" aria-labelledby="atlas-title">
-    <div class="wrap" id="atlas-new" style="display:block">
-      <div id="atlas-viewer">
-        <h2 id="atlas-title" slot="title" style="font-size:clamp(20px,5.9vw,38px)">ATLAS-5 in Bewegung</h2>
-        <p role="status" style="min-height:540px">3D-Modell wird geladen …</p>
-      </div>
-      <p class="rig-note" style="margin-top:1rem;max-width:none">472 Bauteile · Beim Wechsel der Achse fahren die anderen in die Grundstellung zurück. <a href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.120.0-r4/atlas-5.ocad" data-download-event="download-example-model">Frühere Version laden (144 Bauteile, .ocad)</a></p>
-    </div>
-    <template id="atlas-fallback">
-    <div class="wrap">
-      <div class="atlas-text">
-        <h2 id="atlas-legacy-title">ATLAS-5 in Bewegung</h2>
-        <p class="lead">Bei der fünfachsigen Portalfräse zeigt sich, was Gelenke und Kopplungen bringen. Wähle eine Achse und zieh am Regler: Der Werkzeugkopf verfährt, der Rundtisch dreht sich, und beim Schwenken der Wiege läuft das Ritzel im Verhältnis 48:20 mit.</p>
-        <div class="controls">
-          <div class="axis-sliders" role="group" aria-label="Achsen der ATLAS-5">
-            <div class="axis-row"><label for="ax-0"><b>X</b> Querfahrt</label><input id="ax-0" class="axis-range" data-axis="0" type="range" min="-100" max="100" step="1" value="0"></div>
-            <div class="axis-row"><label for="ax-1"><b>Y</b> Tischvorschub</label><input id="ax-1" class="axis-range" data-axis="1" type="range" min="-100" max="100" step="1" value="0"></div>
-            <div class="axis-row"><label for="ax-2"><b>Z</b> Werkzeugzustellung</label><input id="ax-2" class="axis-range" data-axis="2" type="range" min="-100" max="100" step="1" value="0"></div>
-            <div class="axis-row"><label for="ax-3"><b>A</b> Schwenkwiege</label><input id="ax-3" class="axis-range" data-axis="3" type="range" min="-100" max="100" step="1" value="0"></div>
-            <div class="axis-row"><label for="ax-4"><b>C</b> Rundtisch</label><input id="ax-4" class="axis-range" data-axis="4" type="range" min="-100" max="100" step="1" value="0"></div>
-          </div>
-          <div class="axis-actions">
-            <button class="btn play-all" id="play" type="button"><svg width="12" height="12" viewBox="0 0 14 14" aria-hidden="true"><path id="playIcon" d="M3 1.5v11l9-5.5z" fill="currentColor"/></svg><span id="playLabel">Alle Achsen vorführen</span></button>
-            <button class="btn ghost" id="home" type="button">Grundstellung</button>
-          </div>
-          <p class="rig-note">144 Bauteile, 78 Gelenke. Die Wiege treibt das Ritzel im Verhältnis 48:20 mit. Die Aufnahme aus Formnaro zeigt jeweils eine Achse; beim Ziehen eines Reglers fahren die anderen in die Grundstellung. <a href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.120.0-r4/atlas-5.ocad" data-download-event="download-example-model">Modell laden</a></p>
-        </div>
-      </div>
-      <div class="rig" role="group" aria-label="Interaktive Vorschau der Portalfräse ATLAS-5">
-        <div class="stage">
-          <img id="frame2" class="frame-b" src="atlas-5-frames/000.webp?v=3" width="540" height="490" alt="" aria-hidden="true">
-          <img id="frame" src="atlas-5-frames/000.webp?v=3" width="540" height="490" alt="Fünfachsige Portalfräse ATLAS-5 in Formnaro; die gewählte Achse bewegt sich">
-          <span class="readout" id="readout">Grundstellung</span>
-        </div>
-      </div>
-    </div>
-    </template>
-  </section>
-
-  <section id="tablet" class="tablet-flow" aria-labelledby="tablet-titel">
-    <div class="wrap">
-      <div class="tablet-text">
-        <h2 id="tablet-titel">Am Tablet zeichnen, am PC weiterbauen</h2>
-        <p class="lead">Am PC wählst du in der Draufsicht die Oberseite des eingespannten Werkstücks und sendest sie als bearbeitbare 2D-Skizze ans Tablet. Dort ergänzt du einen Kreis und sendest die Skizze über dein lokales Netz zurück. Formnaro setzt den Kreis am PC als Durchbruch im Werkstück um.</p>
-        <p class="rig-note">Der Ausschnitt zeigt den tatsächlichen Transfer mit Entwicklungsständen von Formnaro für Windows und Android. Die leere 2D-Ansicht am Anfang wurde separat aufgenommen. Stift und Kontaktmarkierungen sind eingeblendet, die Berechnung ist im Schnitt gerafft. <a href="https://github.com/andyy909/Formnaro-Android/releases/tag/v0.12.4">Zur Android-Version</a></p>
-      </div>
-      <figure class="tablet-video">
-        <video controls muted playsinline preload="none" poster="tablet-an-pc-echt-de.webp" width="1920" height="1080" aria-label="Die Oberseite eines eingespannten Werkstücks wird in der Draufsicht ans Tablet gesendet. Dort wird ein Kreis ergänzt, den Formnaro am PC als Durchbruch umsetzt.">
-          <source src="tablet-an-pc-echt-de.webm" type="video/webm">
-        </video>
-      </figure>
-    </div>
-  </section>
-
-  <section id="modi" aria-labelledby="modi-titel">
-    <div class="wrap">
-      <div class="modes-head">
-        <h2 id="modi-titel">Welcher Modus passt zu dir?</h2>
-        <p class="lead">Ein Programm, vier Oberflächen. Du kannst jederzeit wechseln, dein Modell bleibt dasselbe.</p>
-        <div class="tabs" role="tablist" aria-label="Bedienmodi">
-          <button class="tab" role="tab" id="t-easy" aria-controls="p-mode" aria-selected="true" data-mode="easy">Easy Tinker</button>
-          <button class="tab" role="tab" id="t-normal" aria-controls="p-mode" aria-selected="false" data-mode="normal" tabindex="-1">Normal</button>
-          <button class="tab" role="tab" id="t-solid" aria-controls="p-mode" aria-selected="false" data-mode="solid" tabindex="-1">Solid</button>
-          <button class="tab" role="tab" id="t-fusion" aria-controls="p-mode" aria-selected="false" data-mode="fusion" tabindex="-1">Fusion</button>
-        </div>
-      </div>
-      <div class="mode" id="p-mode" role="tabpanel" aria-labelledby="t-easy">
-        <figure class="shot"><img id="m-img" src="gallery-easy.webp" width="1538" height="817" alt="Easy Tinker: Lagerhalter mit Formenpalette"></figure>
-        <div class="mode-text">
-          <div class="level" id="m-level" aria-label="Funktionsumfang 1 / 4"><span class="on"></span><span></span><span></span><span></span>&nbsp;Funktionsumfang</div>
-          <p class="who" id="m-who">Für den ersten eigenen Halter am Wochenende.</p>
-          <ul id="m-list">
-            <li>Grundformen per Klick: Quader, Zylinder, Zahnrad, Text</li>
-            <li>Verschieben, Größe, Drehen direkt am Modell</li>
-            <li>Ideal für 3D-Druck-Einsteiger</li>
-          </ul>
-          <a id="m-link" href="modelle/lagerhalter.ocad" data-download-event="download-example-model">Beispiel laden: Lagerhalter (.ocad)</a>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <section id="ki" class="ki" aria-labelledby="ki-titel">
-    <div class="wrap">
-      <div class="ki-text">
-        <h2 id="ki-titel">Die KI zeigt es vor. Du entscheidest.</h2>
-        <p class="lead">Beschreibe eine Änderung an deinem Modell. Formnaro spielt sie Schritt für Schritt vor, ohne dein Modell anzufassen. Die KI ist optional, modellieren geht auch ohne.</p>
-        <ol class="steps">
-          <li><strong>Du beschreibst die Änderung</strong><span>Zum Beispiel: X-Welle durch eine Tr 16×4-Spindel ersetzen.</span></li>
-          <li><strong>Formnaro arbeitet in einer Kopie</strong><span>Dein geöffnetes Projekt bleibt unverändert.</span></li>
-          <li><strong>Du übernimmst oder verwirfst</strong><span>Erst nach deiner Freigabe landet das Ergebnis im Modell.</span></li>
-        </ol>
-        <p class="small-links"><a href="ki/">KI-Anbindung einrichten</a> und <a href="ki-labor/">Ergebnisse im KI-Labor</a></p>
-      </div>
-      <figure class="single" style="border:0">
-        <video controls playsinline preload="none" poster="practice-solid-tr16x4.jpg" width="1920" height="1080" aria-label="Übungs-Show-Modus: Die KI ersetzt die X-Welle der ATLAS-5 durch eine Tr 16×4-Spindel">
-          <source src="practice-solid-tr16x4.mp4" type="video/mp4">
-          <a href="practice-solid-tr16x4.mp4" data-download-event="open-video-example">Video öffnen</a>
-        </video>
-        <figcaption class="cap">Die X-Welle der ATLAS-5 wird in Solid durch eine durchgehende Tr 16×4-Spindel mit 548 mm Länge ersetzt. 53 Sekunden, Wartezeiten gekürzt.</figcaption>
-      </figure>
-    </div>
-  </section>
-
-  <section id="aufgaben" aria-labelledby="aufgaben-titel">
-    <div class="wrap">
-      <div class="tasks-head">
-        <h2 id="aufgaben-titel">Was du damit erledigst</h2>
-        <p class="lead">Die Aufgaben, wegen denen die meisten Leute Formnaro öffnen.</p>
-      </div>
-      <article class="task">
-        <div class="task-text">
-          <h3>STL in STEP umwandeln</h3>
-          <p class="lead">Eine STL besteht nur aus Dreiecken, Rundungen sind daher eckig. Der lokale Konverter baut daraus wieder Ebenen und Zylinder auf. Das Ergebnis vergleichst du mit dem Original und arbeitest als CAD-Körper weiter.</p>
-          <p class="small-links"><a href="https://github.com/andyy909/Formnaro-cad/blob/main/docs/GEMEINSAMER-KONVERTER.md">Konverter-Anleitung</a></p>
-        </div>
-        <div class="compare" style="aspect-ratio: 660 / 480">
-          <img src="bock-stl.webp" width="660" height="480" alt="Lagerbock als grobes Dreiecksnetz wie in einer STL-Datei" loading="lazy">
-          <img class="after" src="bock-step.webp" width="660" height="480" alt="Derselbe Lagerbock als CAD-Körper mit glatten Rundungen" loading="lazy">
-          <span class="bar"></span>
-          <span class="tag l">STL-Netz</span><span class="tag r">CAD-Körper</span>
-          <input type="range" min="0" max="100" value="50" aria-label="STL-Netz und CAD-Körper vergleichen">
-        </div>
-      </article>
-      <article class="task">
-        <div class="task-text">
-          <h3>Kanten verrunden</h3>
-          <p class="lead">Kanten anklicken, Radius eingeben, Vorschau prüfen. Hier sind die Außenkanten einer Schraubstockbacke mit 3&nbsp;mm verrundet.</p>
-        </div>
-        <div class="compare" style="aspect-ratio: 960 / 570">
-          <img src="backe-vorher.webp" width="960" height="570" alt="Schraubstockbacke mit scharfen Kanten" loading="lazy">
-          <img class="after" src="backe-nachher.webp" width="960" height="570" alt="Schraubstockbacke mit verrundeten Außenkanten" loading="lazy">
-          <span class="bar"></span>
-          <span class="tag l">Vorher</span><span class="tag r">Nachher</span>
-          <input type="range" min="0" max="100" value="50" aria-label="Vorher und Nachher vergleichen">
-        </div>
-      </article>
-      <article class="task">
-        <div class="task-text">
-          <h3>Baugruppen bewegen</h3>
-          <p class="lead">Gelenke, Kopplungen und Übersetzungen prüfen, bevor du druckst oder fräst. Die ATLAS-5 oben ist so ein Modell.</p>
-        </div>
-        <figure class="single"><img src="gallery-solid.webp" width="1538" height="817" alt="Modellbaum der ATLAS-5 mit 144 Objekten im Solid-Modus" loading="lazy"></figure>
-      </article>
-      <ul class="tools">
-        <li><strong>Konstruieren</strong><span>Bemaßte Skizzen, Extrusion, Bohrungen, Rundungen, Fasen, Muster, Loft und Sweep. Maße steuerst du über Parameter und Formeln.</span></li>
-        <li><strong>Netze bearbeiten</strong><span>Offene Kanten finden, Löcher schließen, Dreiecke reduzieren und Stellen glätten. Ergebnis mit dem Original vergleichen.</span></li>
-        <li><strong>Zeichnungen und Stücklisten</strong><span>Ansichten, Schnitte und Bemaßungen als PDF, SVG oder DXF. Stückliste als CSV, Baugruppen als Explosionsansicht.</span></li>
-      </ul>
-    </div>
-  </section>
-
-  <section id="fakten" aria-labelledby="fakten-titel">
-    <div class="wrap">
-      <h2 id="fakten-titel">Was du wissen solltest</h2>
-      <dl class="spec">
-        <div><dt>System</dt><dd>Windows (x64), als portable ZIP. <a href="#desktop-test-builds">Testversionen für Linux und macOS</a>.</dd></div>
-        <div><dt>Installation</dt><dd>Keine. FreeCAD und Python sind enthalten.</dd></div>
-        <div><dt>Internet</dt><dd>Zum Modellieren nicht nötig</dd></div>
-        <div><dt>Dateiformate</dt><dd><strong>Projekte</strong> OCAD, FNPACK<br><strong>3D-Modelle</strong> STEP/STP (inkl. Baugruppenbaum), STL, OBJ, 3MF, GLB/glTF<br><strong>CAD-Austausch</strong> FCStd für FreeCAD, FNEXCHANGE für Fusion<br><strong>2D-Skizzen</strong> SVG, DXF<br><strong>Zeichnungen</strong> PDF, SVG, DXF · <strong>Stücklisten</strong> CSV</dd></div>
-        <div><dt>Lizenz</dt><dd>MIT, <a href="https://github.com/andyy909/Formnaro-cad">Quellcode auf GitHub</a></dd></div>
-        <div><dt>Kosten</dt><dd>Kostenlos. <a href="https://www.paypal.com/donate/?hosted_button_id=TPZ9RQ242TJES">Spenden per PayPal</a> helfen bei der Entwicklung.</dd></div>
-      </dl>
-      <div class="closing">
-        <a class="btn btn-dl" href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.161.0-r14/Formnaro-v0.161.0-r14-Windows.zip" data-download-event="download-windows">Für Windows laden</a>
-        <a href="https://github.com/andyy909/Formnaro-cad/blob/main/README.de.md#schnell-starten">Erste Schritte</a>
-        <a href="entwicklung/">Versionsverlauf</a>
-      </div>
-    </div>
-  </section>
-</main>
-
-<footer>
-  <div class="wrap">
-    <span class="sp">Formnaro</span>
-    <a href="ki/">KI-Anbindung</a>
-    <a href="ki-labor/">KI-Labor</a>
-    <a href="entwicklung/">Entwicklung</a>
-    <a href="https://www.paypal.com/donate/?hosted_button_id=TPZ9RQ242TJES">Mit PayPal unterstützen</a>
-    <a href="en/" lang="en" hreflang="en">English</a>
-    <a href="impressum/">Impressum</a>
-    <a href="impressum/#webanalyse">Datenschutz zur Webanalyse</a>
-  </div>
-</footer>
-
-<script type="application/json" id="home-data">
-{
-  "base": "",
-  "play": "Alle Achsen vorführen",
-  "pause": "Vorführung anhalten",
-  "home": "Grundstellung",
-  "levelLabel": "Funktionsumfang",
-  "axes": ["Achse X: Querfahrt", "Achse Y: Tischvorschub", "Achse Z: Werkzeugzustellung", "Achse A: Schwenkwiege", "Achse C: Rundtisch", "Alle fünf Achsen gemeinsam"],
-  "modes": {
-    "easy": { "level": 1, "img": "gallery-easy.webp", "alt": "Easy Tinker: Lagerhalter mit Formenpalette", "who": "Für den ersten eigenen Halter am Wochenende.", "list": ["Grundformen per Klick: Quader, Zylinder, Zahnrad, Text", "Verschieben, Größe, Drehen direkt am Modell", "Ideal für 3D-Druck-Einsteiger"], "example": "Beispiel laden: Lagerhalter (.ocad)", "href": "modelle/lagerhalter.ocad" },
-    "normal": { "level": 2, "img": "gallery-normal.webp", "alt": "Normal: Präzisionsschraubstock mit Werkzeugleiste", "who": "Für alle, die maßgenau arbeiten und Hilfe dabeihaben wollen.", "list": ["CAD- und Netzwerkzeuge in einer Leiste", "KI-Chat am Rand, der Werkzeuge zeigt", "Ebenen und Ordner für größere Projekte"], "example": "Beispiel laden: Präzisionsschraubstock (.ocad)", "href": "modelle/solid-schraubstock.ocad" },
-    "solid": { "level": 3, "img": "gallery-solid.webp", "alt": "Solid: ATLAS-5-Portalfräse mit Modellbaum", "who": "Für Baugruppen mit vielen Teilen und echten Gelenken.", "list": ["Modellbaum mit Teilen und Baugruppen", "Gelenke, Kopplungen und Bewegung", "Muster, Spiegeln, Ausrichten an Bezügen"], "example": "Beispiel laden: ATLAS-5-Portalfräse (.ocad)", "href": "https://github.com/andyy909/Formnaro-cad/releases/download/v0.120.0-r4/atlas-5.ocad" },
-    "fusion": { "level": 4, "img": "gallery-fusion.webp", "alt": "Fusion: Schräggetriebe 6:1 mit Konstruktionszeitleiste", "who": "Für parametrische Konstruktion mit nachvollziehbaren Schritten.", "list": ["Extrusion, Abrunden, Fase, Arbeitsebenen", "Zeitleiste mit allen Konstruktionsschritten", "Skizzen mit Maßformeln"], "example": "Beispiel laden: Schräggetriebe 6:1 (.ocad)", "href": "modelle/schraeggetriebe-6zu1.ocad" }
-  }
-}
-</script>
-<script src="home.js?v=8" defer></script>
-</body>
-</html>
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"/><meta content="width=device-width,initial-scale=1" name="viewport"/><title>Formnaro | Kostenlose 3D-CAD-Software für Windows</title><link href="favicon.ico" rel="icon"/><link href="home.css" rel="stylesheet"/><link href="werkstatt.css?v=1798612412125602800" rel="stylesheet"/><link href="https://formnaro.de/" rel="canonical"/><link href="https://formnaro.de/" hreflang="de" rel="alternate"/><link href="https://formnaro.de/en/" hreflang="en" rel="alternate"/><link href="https://formnaro.de/" hreflang="x-default" rel="alternate"/><meta content="Konstruiere offline mit Formnaro CAD für Windows. Wandle STL in STEP um, plane Roboterbewegungen und erkunde vier kostenlose Beispielprojekte." name="description"/><meta content="summary_large_image" name="twitter:card"/><meta content="Formnaro | Kostenlose 3D-CAD-Software für Windows" property="og:title"/><meta content="Konstruiere offline mit Formnaro CAD für Windows. Wandle STL in STEP um, plane Roboterbewegungen und erkunde vier kostenlose Beispielprojekte." property="og:description"/><meta content="website" property="og:type"/><meta content="Formnaro CAD" property="og:site_name"/><meta content="https://formnaro.de/atlas-r6.webp" property="og:image"/><meta content="Roboterarm ATLAS R6 PRO" property="og:image:alt"/><meta content="https://formnaro.de/" property="og:url"/><meta content="de_DE" property="og:locale"/><meta content="en_US" property="og:locale:alternate"/><script async="" crossorigin="anonymous" data-do-not-track="true" data-domains="formnaro.de,www.formnaro.de" data-exclude-hash="true" data-exclude-search="true" data-website-id="28e63b9a-0cab-43bb-a065-15a43fd99cff" referrerpolicy="no-referrer" src="https://cloud.umami.is/script.js"></script></head>
+<body class="pg-home"><a class="jump" href="#main">Zum Inhalt</a><header class="mast"><div class="wrap bar">
+<a class="brand" href="index.html"><img alt="" height="40" src="apple-touch-icon.png" width="40"/>Formnaro</a>
+<nav aria-label="Hauptmenü" id="nav"><a href="beispiele/index.html">Beispiele</a><a href="anleitungen/index.html">Anleitungen</a><a href="tablet/index.html">Tablet</a><a href="ki/index.html">KI</a><a href="ki-labor/index.html">KI-Labor</a><a href="entwicklung/index.html">Entwicklung</a></nav>
+<a class="lang" href="en/index.html" hreflang="en"><svg aria-hidden="true" class="ic" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+<circle cx="12" cy="12" r="10"></circle>
+<path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"></path>
+<path d="M2 12h20"></path>
+</svg>EN</a><a class="primary topdl" href="index.html#downloads"><svg aria-hidden="true" class="ic" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+<polyline points="7 10 12 15 17 10"></polyline>
+<line x1="12" x2="12" y1="15" y2="3"></line>
+</svg><span>Downloads</span></a>
+<button aria-controls="nav" aria-expanded="false" aria-label="Menü" class="toggle"><svg aria-hidden="true" class="ic" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+<line x1="4" x2="20" y1="12" y2="12"></line>
+<line x1="4" x2="20" y1="6" y2="6"></line>
+<line x1="4" x2="20" y1="18" y2="18"></line>
+</svg><svg aria-hidden="true" class="ic" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+<path d="M18 6 6 18"></path>
+<path d="m6 6 12 12"></path>
+</svg></button></div></header><main id="main"><section class="opening"><div class="wrap"><div class="heroRow"><div>
+<div class="kicker">Open Source   /   Lokal   /   Ohne Konto</div>
+<h1 id="title">3D-CAD für deine <em>Werkstatt.</em></h1>
+<p>Konstruiere Bauteile, repariere STL-Dateien und plane Roboterbewegungen. Probiere vier Projekte aus, von der Fräse bis zur neuen Drehbank ATLAS T6.</p></div>
+<div class="heroActions"><a class="primary" href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.172.1-r2/Formnaro-v0.172.1-r2-Windows.zip" data-download-event="download-windows"><svg aria-hidden="true" class="ic" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+<polyline points="7 10 12 15 17 10"></polyline>
+<line x1="12" x2="12" y1="15" y2="3"></line>
+</svg>Für Windows laden</a><small>Windows x64 · 707 MB <span>0.172.1-r2</span></small></div></div>
+<div class="screen"><div class="hero-film">
+<video aria-label="ATLAS R6 setzt den Formnaro-Schriftzug zusammen und holt das weggerollte O zurück." height="480" id="r6-film" muted="" playsinline="" poster="atlas-r6.webp" preload="none" src="atlas-r6.mp4" width="1600"></video>
+<div class="film-controls" hidden="">
+<button aria-controls="r6-film" id="r6-play" type="button">
+<svg aria-hidden="true" viewbox="0 0 24 24"><path fill="currentColor"></path></svg>
+</button>
+<button aria-controls="r6-film" id="r6-sound" type="button">
+<svg aria-hidden="true" viewbox="0 0 24 24">
+<path d="M3 9h4l5-4v14l-5-4H3Z" fill="currentColor"></path>
+<path fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2"></path>
+</svg>
+</button>
+</div>
+</div><div class="strip"><div><strong>ATLAS R6 PRO</strong><span>502 Bauteile</span><a class="storylink" href="entwicklung/index.html#r6">Bildfolge</a></div>
+<a href="beispiele/index.html#robot">Roboter selbst bewegen <svg aria-hidden="true" class="ic" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+<path d="M5 12h14"></path>
+<path d="m12 5 7 7-7 7"></path>
+</svg></a></div></div></div></section><div class="wrap choices"><a class="tile" href="#atlas"><div class="symbol"><svg aria-hidden="true" class="ic" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+<path d="M5 3v16h16"></path>
+<path d="m5 19 6-6"></path>
+<path d="m2 6 3-3 3 3"></path>
+<path d="m18 16 3 3-3 3"></path>
+</svg></div><div><h3>Fräse bewegen</h3><span>Direkt im Browser</span></div><svg aria-hidden="true" class="ic" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+<path d="M5 12h14"></path>
+<path d="m12 5 7 7-7 7"></path>
+</svg></a><a class="tile" href="beispiele/index.html"><div class="symbol"><svg aria-hidden="true" class="ic" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+<path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"></path>
+<path d="m3.3 7 8.7 5 8.7-5"></path>
+<path d="M12 22V12"></path>
+</svg></div><div><h3>Modelle entdecken</h3><span>Vier Projekte im Detail</span></div><svg aria-hidden="true" class="ic" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+<path d="M5 12h14"></path>
+<path d="m12 5 7 7-7 7"></path>
+</svg></a><a class="tile" href="anleitungen/index.html"><div class="symbol"><svg aria-hidden="true" class="ic" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+<path d="M12 7v14"></path>
+<path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"></path>
+</svg></div><div><h3>Erstes Teil bauen</h3><span>Schritt für Schritt</span></div><svg aria-hidden="true" class="ic" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+<path d="M5 12h14"></path>
+<path d="m12 5 7 7-7 7"></path>
+</svg></a></div><section aria-labelledby="atlas-title" class="atlas" id="atlas">
+<div class="wrap" id="atlas-new" style="display:block">
+<div id="atlas-viewer">
+<h2 id="atlas-title" slot="title" style="font-size:clamp(20px,5.9vw,38px)">ATLAS-5 in Bewegung</h2>
+<p role="status" style="min-height:540px">3D-Modell wird geladen …</p>
+</div>
+<p class="rig-note" style="margin-top:1rem;max-width:none"><a class="go" data-download-event="download-atlas-5" download="" href="modelle/atlas-5.fnpack"><svg aria-hidden="true" class="ic" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+<polyline points="7 10 12 15 17 10"></polyline>
+<line x1="12" x2="12" y1="15" y2="3"></line>
+</svg>ATLAS-5 laden · 54 MB</a>   Beim Achswechsel kehren die übrigen Achsen in die Grundstellung zurück.</p>
+</div>
+<template id="atlas-fallback">
+<div class="wrap">
+<div class="atlas-text">
+<h2 id="atlas-legacy-title">ATLAS-5 in Bewegung</h2>
+<p class="lead">Bei der fünfachsigen Portalfräse zeigt sich, was Gelenke und Kopplungen bringen. Wähle eine Achse und zieh am Regler: Der Werkzeugkopf verfährt, der Rundtisch dreht sich, und beim Schwenken der Wiege läuft das Ritzel im Verhältnis 48:20 mit.</p>
+<div class="controls">
+<div aria-label="Achsen der ATLAS-5" class="axis-sliders" role="group">
+<div class="axis-row"><label for="ax-0"><b>X</b> Querfahrt</label><input class="axis-range" data-axis="0" id="ax-0" max="100" min="-100" step="1" type="range" value="0"/></div>
+<div class="axis-row"><label for="ax-1"><b>Y</b> Tischvorschub</label><input class="axis-range" data-axis="1" id="ax-1" max="100" min="-100" step="1" type="range" value="0"/></div>
+<div class="axis-row"><label for="ax-2"><b>Z</b> Werkzeugzustellung</label><input class="axis-range" data-axis="2" id="ax-2" max="100" min="-100" step="1" type="range" value="0"/></div>
+<div class="axis-row"><label for="ax-3"><b>A</b> Schwenkwiege</label><input class="axis-range" data-axis="3" id="ax-3" max="100" min="-100" step="1" type="range" value="0"/></div>
+<div class="axis-row"><label for="ax-4"><b>C</b> Rundtisch</label><input class="axis-range" data-axis="4" id="ax-4" max="100" min="-100" step="1" type="range" value="0"/></div>
+</div>
+<div class="axis-actions">
+<button class="btn play-all" id="play" type="button"><svg aria-hidden="true" height="12" viewbox="0 0 14 14" width="12"><path d="M3 1.5v11l9-5.5z" fill="currentColor" id="playIcon"></path></svg><span id="playLabel">Alle Achsen vorführen</span></button>
+<button class="btn ghost" id="home" type="button">Grundstellung</button>
+</div>
+<p class="rig-note">144 Bauteile, 78 Gelenke. Die Wiege treibt das Ritzel im Verhältnis 48:20 mit. Die Aufnahme aus Formnaro zeigt jeweils eine Achse; beim Ziehen eines Reglers fahren die anderen in die Grundstellung. <a data-download-event="download-example-model" href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.120.0-r4/atlas-5.ocad">Modell laden</a></p>
+</div>
+</div>
+<div aria-label="Interaktive Vorschau der Portalfräse ATLAS-5" class="rig" role="group">
+<div class="stage">
+<img alt="" aria-hidden="true" class="frame-b" height="490" id="frame2" src="atlas-5-frames/000.webp?v=3" width="540"/>
+<img alt="Fünfachsige Portalfräse ATLAS-5 in Formnaro; die gewählte Achse bewegt sich" height="490" id="frame" src="atlas-5-frames/000.webp?v=3" width="540"/>
+<span class="readout" id="readout">Grundstellung</span>
+</div>
+</div>
+</div>
+</template>
+</section><section aria-labelledby="tablet-titel" class="tablet-flow" id="tablet">
+<div class="wrap">
+<div class="tablet-text">
+<h2 id="tablet-titel">Am Tablet zeichnen, am PC weiterbauen</h2>
+<p class="lead">Wähle am PC eine Fläche, zeichne auf dem Tablet einen Kreis und schick die Skizze zurück. Am PC wird daraus eine Bohrung.</p>
+<a class="go" href="tablet/index.html">So verbindest du beide Geräte<svg aria-hidden="true" class="ic" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+<path d="M5 12h14"></path>
+<path d="m12 5 7 7-7 7"></path>
+</svg></a><p class="fineprint">Echter Transfer mit Entwicklungsständen, gekürzt. Stift und Berührungen sind eingeblendet.</p>
+</div>
+<figure class="tablet-video">
+<video aria-label="Die Oberseite eines eingespannten Werkstücks wird in der Draufsicht ans Tablet gesendet. Dort wird ein Kreis ergänzt, den Formnaro am PC als Durchbruch umsetzt." controls="" height="1080" muted="" playsinline="" poster="tablet-an-pc-echt-de.webp" preload="none" width="1920">
+<source src="tablet-an-pc-echt-de.webm" type="video/webm"/>
+</video>
+</figure>
+</div>
+</section><section aria-labelledby="ki-titel" class="ki" id="ki">
+<div class="wrap">
+<div class="ki-text">
+<h2 id="ki-titel">Die KI zeigt es vor. Du entscheidest.</h2>
+<p class="lead">Beschreibe eine Änderung an deinem Modell. Formnaro spielt sie Schritt für Schritt vor, ohne dein Modell anzufassen. Die KI ist optional, modellieren geht auch ohne.</p>
+<ol class="steps">
+<li><strong>Du beschreibst die Änderung</strong><span>Zum Beispiel: X-Welle durch eine Tr 16×4-Spindel ersetzen.</span></li>
+<li><strong>Formnaro arbeitet in einer Kopie</strong><span>Dein geöffnetes Projekt bleibt unverändert.</span></li>
+<li><strong>Du übernimmst oder verwirfst</strong><span>Erst nach deiner Freigabe landet das Ergebnis im Modell.</span></li>
+</ol>
+<p class="fineprint">Du nutzt deinen eigenen KI-Zugang oder ein lokales Modell. Bei Cloud-Modellen erhält der Anbieter deinen Auftrag und den nötigen CAD-Kontext. Je nach Tarif können Kosten entstehen.</p><p class="small-links"><a href="ki/index.html">KI-Anbindung einrichten</a> und <a href="ki-labor/index.html">Ergebnisse im KI-Labor</a></p>
+</div>
+<figure class="single" style="border:0">
+<video aria-label="Übungs-Show-Modus: Die KI ersetzt die X-Welle der ATLAS-5 durch eine Tr 16×4-Spindel" controls="" height="1080" playsinline="" poster="practice-solid-tr16x4.jpg" preload="none" width="1920">
+<source src="practice-solid-tr16x4.mp4" type="video/mp4"/>
+<a data-download-event="open-video-example" href="practice-solid-tr16x4.mp4">Video öffnen</a>
+</video>
+<figcaption class="cap">Die X-Welle der ATLAS-5 wird in Solid durch eine durchgehende Tr 16×4-Spindel mit 548 mm Länge ersetzt. 53 Sekunden, Wartezeiten gekürzt.</figcaption>
+</figure>
+</div>
+</section><section class="download-area"><div class="wrap"><section aria-labelledby="downloads-title" class="hero-downloads" id="downloads">
+<h2 id="downloads-title">Formnaro herunterladen</h2>
+<div class="download-grid">
+<div class="download-card">
+<a class="platform-download platform-windows" href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.172.1-r2/Formnaro-v0.172.1-r2-Windows.zip" data-download-event="download-windows"><span class="platform-label">Für Windows laden</span><span class="platform-version">0.172.1-r2</span></a>
+<p class="dl-meta">Windows x64 · 707 MB. Entpacke die unsignierte ZIP vollständig in einen neuen, beschreibbaren Ordner und öffne „Formnaro starten“. Sichere ältere Projekte vor dem Speichern. Frühere Versionen können Projektformat 45 eventuell nicht öffnen.
+ <a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.172.1-r2">Versionshinweise</a> · <a data-download-event="download-checksums" href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.172.1-r2/SHA256SUMS.txt">Prüfsummen</a></p>
+</div>
+<div class="download-card">
+<a class="platform-download platform-android" data-download-event="google-play" href="https://play.google.com/store/apps/details?id=de.formnaro.cad.tabletpilot"><span class="platform-label">Für Android installieren</span><span class="platform-version">Google Play ↗</span></a>
+<p class="dl-meta">Für Tablets ab Android 10 mit Android System WebView (Chromium 113 oder neuer) und WebGL 2. <a data-download-event="download-android" href="https://github.com/andyy909/Formnaro-Android/releases/download/v0.12.4/Formnaro-CAD-0.12.4-GitHub.apk">GitHub-APK 0.12.4</a> · <a href="https://github.com/andyy909/Formnaro-Android/releases/tag/v0.12.4">Versions- und Update-Hinweise</a> · <a href="datenschutz/android/index.html">Datenschutz</a></p>
+</div>
+</div>
+<div class="testrow"><b>Neu in 0.172.1-r2</b><a class="" href="entwicklung/index.html#current-release">Drehbank, Roboterprogramme und Bahnplanung</a></div><section aria-labelledby="desktop-test-builds-label" id="desktop-test-builds">
+<h3 id="desktop-test-builds-label">Desktop-Testversionen</h3>
+<div class="download-grid">
+<div class="download-card">
+<a class="platform-download platform-linux" data-download-event="download-linux" href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.1-r12"><span class="platform-label">Linux-Testversion</span><span class="platform-version">0.157.1-r12</span></a>
+<p class="dl-meta">Für Debian 13 (x86-64). Auf einem Dell und in einer Debian-13-VM geprüft.</p>
+</div>
+<div class="download-card">
+<details class="mac-download-picker">
+<summary class="platform-download platform-macos"><span class="platform-label">macOS-Testversionen</span><span class="platform-version mac-download-toggle">Auswählen</span></summary>
+<div class="mac-download-options">
+<a class="platform-download platform-macos" data-download-event="download-macos-arm64" href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-macos-r9103-r9202-test/Formnaro-v0.157.1-r9103-macOS-arm64-mit-Test.zip"><span class="platform-label">Apple Silicon (ARM64)</span><span class="platform-version">r9103</span></a>
+<a class="platform-download platform-macos" data-download-event="download-macos-x64" href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-macos-r9103-r9202-test/Formnaro-v0.157.1-r9202-macOS-x64-mit-Test.zip"><span class="platform-label">Intel (x64)</span><span class="platform-version">r9202</span></a>
+</div>
+</details>
+<p class="dl-meta">App, Teststarter und Anleitung als ZIP. Finder-Start auf Apple M4 geprüft, beim Intel-Paket mit Rosetta. Hinweise zur Gatekeeper-Freigabe stehen im Release. <a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v0.157.1-macos-r9103-r9202-test">Details auf GitHub</a></p>
+</div>
+</div>
+</section>
+<div class="download-related">
+<p class="small-links">
+<a href="https://github.com/andyy909/Formnaro-cad">GitHub-Repository</a> ·
+            <a href="entwicklung/index.html#current-release">Was ist neu?</a>
+</p>
+<a class="btn ghost" href="https://www.paypal.com/donate/?hosted_button_id=TPZ9RQ242TJES">Mit PayPal spenden</a>
+</div>
+</section></div></section><section aria-labelledby="fakten-titel" id="fakten">
+<div class="wrap">
+<h2 id="fakten-titel">Was du wissen solltest</h2>
+<dl class="spec">
+<div><dt>System</dt><dd>Windows (x64), als portable ZIP. <a href="#desktop-test-builds">Testversionen für Linux und macOS</a>.</dd></div>
+<div><dt>Installation</dt><dd>Keine. FreeCAD und Python sind enthalten.</dd></div>
+<div><dt>Internet</dt><dd>Zum Modellieren nicht nötig</dd></div>
+<div><dt>Lizenz</dt><dd>MIT, <a href="https://github.com/andyy909/Formnaro-cad">Quellcode auf GitHub</a></dd></div>
+<div><dt>Kosten</dt><dd>Kostenlos. <a href="https://www.paypal.com/donate/?hosted_button_id=TPZ9RQ242TJES">Spenden per PayPal</a> helfen bei der Entwicklung.</dd></div>
+<div><dt>Beispiele</dt><dd><a class="" href="beispiele/index.html">Vier Projekte</a> · inklusive ATLAS T6</dd></div><div class="formats"><dt>Dateiformate</dt><dd><strong>Projekte</strong> OCAD, FNPACK<br/><strong>3D-Modelle</strong> STEP/STP (inkl. Baugruppenbaum), STL, OBJ, 3MF, GLB/glTF<br/><strong>CAD-Austausch</strong> FCStd für FreeCAD, FNEXCHANGE für Fusion<br/><strong>2D-Skizzen</strong> SVG, DXF<br/><strong>Zeichnungen</strong> PDF, SVG, DXF · <strong>Stücklisten</strong> CSV</dd></div></dl><div class="rail"><a class="" href="anleitungen/index.html#stl-step">STL in STEP umwandeln</a><a class="" href="anleitungen/index.html#modi">Welcher Modus passt?</a></div>
+<div class="closing">
+<a class="btn btn-dl" href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.172.1-r2/Formnaro-v0.172.1-r2-Windows.zip" data-download-event="download-windows">Für Windows laden</a>
+<a href="anleitungen/index.html">Erste Schritte</a>
+<a href="entwicklung/index.html">Versionsverlauf</a>
+</div>
+</div>
+</section></main><footer class="end"><div class="wrap"><div><strong>Formnaro CAD</strong><small>Kostenlos und quelloffen · MIT</small></div>
+<div><a class="" href="anleitungen/index.html">Anleitungen</a><a class="" href="entwicklung/index.html">Entwicklung</a><a href="https://github.com/andyy909/Formnaro-cad">GitHub</a><a href="https://www.paypal.com/donate/?hosted_button_id=TPZ9RQ242TJES">Unterstützen</a></div>
+<div><a class="" href="impressum/index.html">Impressum</a><a class="" href="datenschutz/android/index.html">Android-Datenschutz</a><a href="mailto:kontakt@formnaro.de">Kontakt</a></div></div></footer><script src="werkstatt.js?v=1798612412125602800"></script><script defer="" src="download-events.js"></script><script id="home-data" type="application/json">{"base": "", "play": "Alle Achsen vorführen", "pause": "Vorführung anhalten", "home": "Grundstellung", "levelLabel": "Funktionsumfang", "axes": ["Achse X: Querfahrt", "Achse Y: Tischvorschub", "Achse Z: Werkzeugzustellung", "Achse A: Schwenkwiege", "Achse C: Rundtisch", "Alle fünf Achsen gemeinsam"], "modes": {"easy": {"level": 1, "img": "gallery-easy.webp", "alt": "Easy Tinker: Lagerhalter mit Formenpalette", "who": "Für den ersten eigenen Halter am Wochenende.", "list": ["Grundformen per Klick: Quader, Zylinder, Zahnrad, Text", "Verschieben, Größe, Drehen direkt am Modell", "Ideal für 3D-Druck-Einsteiger"], "example": "Beispiel laden: Lagerhalter (.ocad)", "href": "modelle/lagerhalter.ocad"}, "normal": {"level": 2, "img": "gallery-normal.webp", "alt": "Normal: Präzisionsschraubstock mit Werkzeugleiste", "who": "Für alle, die maßgenau arbeiten und Hilfe dabeihaben wollen.", "list": ["CAD- und Netzwerkzeuge in einer Leiste", "KI-Chat am Rand, der Werkzeuge zeigt", "Ebenen und Ordner für größere Projekte"], "example": "Schraubstock · FNPACK", "href": "modelle/schraubstock.fnpack"}, "solid": {"level": 3, "img": "gallery-solid.webp", "alt": "Solid: ATLAS-5-Portalfräse mit Modellbaum", "who": "Für Baugruppen mit vielen Teilen und echten Gelenken.", "list": ["Modellbaum mit Teilen und Baugruppen", "Gelenke, Kopplungen und Bewegung", "Muster, Spiegeln, Ausrichten an Bezügen"], "example": "ATLAS-5 · FNPACK", "href": "modelle/atlas-5.fnpack"}, "fusion": {"level": 4, "img": "gallery-fusion.webp", "alt": "Fusion: Schräggetriebe 6:1 mit Konstruktionszeitleiste", "who": "Für parametrische Konstruktion mit nachvollziehbaren Schritten.", "list": ["Extrusion, Abrunden, Fase, Arbeitsebenen", "Zeitleiste mit allen Konstruktionsschritten", "Skizzen mit Maßformeln"], "example": "Beispiel laden: Schräggetriebe 6:1 (.ocad)", "href": "modelle/schraeggetriebe-6zu1.ocad"}}}</script><script defer="" src="home.js"></script></body></html>

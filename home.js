@@ -109,14 +109,20 @@
     controls.hidden = false;
     checkPosition();
   }
-  setupBanner();
+  if(document.getElementById('r6-film'))setupBanner();
 
   const atlas = document.getElementById('atlas');
-  new IntersectionObserver(async ([entry], observer) => {
+  if(atlas) new IntersectionObserver(async ([entry], observer) => {
     if (!entry.isIntersecting) return;
     observer.disconnect();
     try {
-      const { mount } = await import('./atlas-3d/viewer.js');
+      const { mount } = await new Promise((resolve,reject)=>{
+        const loader=document.createElement('script');
+        loader.src=base+'atlas-3d/formnaro.js';
+        loader.onload=()=>resolve(window.FormnaroViewer);
+        loader.onerror=reject;
+        document.head.append(loader);
+      });
       await mount(document.getElementById('atlas-viewer'));
     } catch (error) {
       console.warn('ATLAS-5: 3D unavailable', error);
@@ -216,7 +222,7 @@
     const lv = document.getElementById('m-level');
     lv.replaceChildren(...[1, 2, 3, 4].map(i => { const sp = document.createElement('span'); if (i <= m.level) sp.className = 'on'; return sp; }), document.createTextNode(' ' + data.levelLabel));
     lv.setAttribute('aria-label', data.levelLabel + ' ' + m.level + ' / 4');
-    const link = document.getElementById('m-link'); link.textContent = m.example; link.href = m.href.startsWith('http') ? m.href : base + m.href;
+    const link = document.getElementById('m-link'); link.textContent = m.example; link.dataset.downloadEvent = 'download-' + m.href.split('/').pop().split('.')[0].toLowerCase(); link.href = m.href.startsWith('http') ? m.href : base + m.href;
     if (focus) t.focus();
   };
   tabs.forEach((t, i) => {
@@ -227,7 +233,7 @@
       setMode(tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length], true);
     });
   });
-  setMode(tabs[0]);
+  if(tabs.length)setMode(tabs[0]);
 
   // Vorher/Nachher
   document.querySelectorAll('.compare').forEach(cmp => {
