@@ -6,6 +6,8 @@
   // ATLAS R6: frames 800–1039 are the same still at 24 fps.
   function setupBanner() {
     const film = document.getElementById('r6-film');
+    const panel = film.closest('.screen');
+    const mill = document.getElementById('atlas');
     const header = document.querySelector('header');
     const controls = document.querySelector('.film-controls');
     const play = document.getElementById('r6-play');
@@ -17,6 +19,64 @@
     let phase = 'intro';
     let manualPause = reduced.matches;
     let visible = false;
+    let crossing, spin;
+
+    // Load the printed O only when the film reaches the loss scene.
+    const sheet = new Image();
+    sheet.alt = '';
+    sheet.onload = sheet.onerror = checkPosition;
+    const letter = document.createElement('div');
+    letter.id = 'r6-o';
+    letter.setAttribute('aria-hidden', 'true');
+    letter.append(sheet);
+
+    function clearLetter() {
+      crossing?.cancel();
+      spin?.cancel();
+      crossing = spin = null;
+      letter.remove();
+    }
+
+    function rollLetter(top) {
+      // Scroll only starts the shot. Both transforms share a timeline, so a
+      // second wheel event cannot interrupt the arc or restart the rotation.
+      const width = document.documentElement.clientWidth;
+      const height = Math.max(1, window.innerHeight - top);
+      const size = Math.min(120, Math.max(76, width * .085), height * .25);
+      const path = [], frames = [];
+      let lastX, lastY, roll = 0, time = 0;
+      for (let i = 0; i <= 420; i++) {
+        const p = .5 - .5 * Math.cos(Math.PI * i / 420);
+        const bow = 4 * p * (1 - p);
+        const x = width + size * .42 - (width + size * .84) * p;
+        const y = top + height * (.085 + .705 * bow);
+        const projected = size * (.64 + .36 * bow);
+        if (i) {
+          // The film letter is oval. Roll by the length of the arc, using
+          // its mean radius in the rendered image, and coast uphill.
+          const turn = Math.hypot(x - lastX, y - lastY) / (.394 * projected);
+          roll += turn;
+          time += turn / (1 + .22 * bow);
+        }
+        lastX = x;
+        lastY = y;
+        const lift = projected * .034 * (1 - Math.cos(2 * roll));
+        path.push({offset: time, transform: `translate3d(${x}px,${y - lift}px,0) scale(${projected / 192})`});
+        // 8 × 8 Blender views cover half a turn. Step between cells without blending.
+        const cell = Math.round(roll * 64 / Math.PI) % 64;
+        frames.push({offset: time, easing: 'step-end',
+          transform: `translate(${-(cell % 8) * 12.5}%, ${-Math.floor(cell / 8) * 12.5}%)`});
+      }
+      for (const keys of [path, frames]) for (const key of keys) key.offset /= time;
+      const timing = {duration: Math.min(6125, Math.max(4250, time * 105)), fill: 'both'};
+      document.body.append(letter);
+      crossing = letter.animate(path, timing);
+      spin = sheet.animate(frames, timing);
+      crossing.onfinish = () => {
+        clearLetter();
+        if (visible && !manualPause && phase === 'away') bringBack();
+      };
+    }
 
     function describe(button, title, icon) {
       button.title = title;
@@ -51,6 +111,7 @@
     }
 
     function bringBack() {
+      clearLetter();
       phase = 'return';
       film.currentTime = returnAt;
       start();
@@ -62,18 +123,25 @@
       const available = Math.min(rect.height, window.innerHeight - top);
       const shown = Math.min(rect.bottom, window.innerHeight) - Math.max(rect.top, top);
       const fraction = available > 0 ? Math.max(0, shown / available) : 0;
-      // Only a real scroll past the banner arms the return, not switching tabs.
-      if (phase === 'waiting' && rect.bottom <= top + rect.height * .15) phase = 'away';
+      // Start once after the automatic stop, when the visitor has scrolled
+      // past the mill heading into the viewer.
+      if (phase === 'waiting' && sheet.complete && !document.hidden && panel.getBoundingClientRect().bottom <= top
+          && mill.getBoundingClientRect().top <= top - Math.min(120, (window.innerHeight - top) * .13)) {
+        phase = 'away';
+        if (!reduced.matches && sheet.naturalWidth && letter.animate) rollLetter(top);
+      }
       const next = !document.hidden && fraction >= (visible ? .55 : .8);
       if (visible === next) return;
       visible = next;
       if (!visible) film.pause();
-      else if (!manualPause && phase === 'away') bringBack();
+      else if (!manualPause && phase === 'away' && !crossing) bringBack();
       else if (!manualPause && (phase === 'intro' || phase === 'return')) start();
     }
 
     film.addEventListener('timeupdate', () => {
-      if (phase !== 'intro' || film.currentTime < holdAt) return;
+      if (phase !== 'intro' || manualPause) return;
+      if (film.currentTime >= holdAt - 6 && !reduced.matches && !sheet.src) sheet.src = base + 'r6-o.webp';
+      if (film.currentTime < holdAt) return;
       phase = 'waiting';
       film.pause();
       checkPosition();
@@ -97,6 +165,7 @@
     sound.addEventListener('click', () => { film.muted = !film.muted; });
     reduced.addEventListener('change', () => {
       if (reduced.matches) {
+        clearLetter();
         manualPause = true;
         film.pause();
       }
@@ -109,7 +178,7 @@
     controls.hidden = false;
     checkPosition();
   }
-  if(document.getElementById('r6-film'))setupBanner();
+  if (document.getElementById('r6-film')) setupBanner();
 
   const atlas = document.getElementById('atlas');
   if(atlas) new IntersectionObserver(async ([entry], observer) => {

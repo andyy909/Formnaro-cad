@@ -251,3 +251,13 @@ footer .sp { margin-right: auto; color: var(--graphit); font-weight: 700 }
 .mac-download-picker[open] .mac-download-toggle::after { transform: translateY(.1rem) rotate(225deg) }
 .mac-download-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: .45rem; margin-top: .45rem }
 .mac-download-picker:not([open]) > .mac-download-options { display: none }
+
+/* The lost O sits above the page and below the sticky navigation. */
+#r6-o {
+  position: fixed; top: -96px; left: -96px; z-index: 20;
+  width: 192px; height: 192px; overflow: hidden;
+  pointer-events: none; user-select: none;
+  filter: drop-shadow(0 10px 7px #0209118c) drop-shadow(0 2px 2px #050d16a6);
+}
+#r6-o img { display: block; width: 800%; max-width: none; height: auto }
+@media (prefers-reduced-motion: reduce), print { #r6-o { display: none } }
