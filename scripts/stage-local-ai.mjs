@@ -74,8 +74,8 @@ export function packageLocalAI(resources) {
   trim(lib);
   // The embedded CPU runtime loads DLLs. Static linker inputs are only used to build native extensions.
   const torchLib = path.join(lib, 'torch', 'lib');
-  for (const entry of fs.readdirSync(torchLib, { withFileTypes: true })) {
-    if (entry.isFile() && entry.name.toLowerCase().endsWith('.lib')) fs.unlinkSync(path.join(torchLib, entry.name));
+  for (const entry of fs.readdirSync(torchLib, { withFileTypes: true, recursive: true })) {
+    if (entry.isFile() && entry.name.toLowerCase().endsWith('.lib')) fs.unlinkSync(path.join(entry.parentPath, entry.name));
   }
   fs.copyFileSync('licenses/manifold-3d-Apache-2.0.txt', path.join(lib, 'Apache-2.0.txt'));
   execFileSync(exe, ['-I', '-B', 'scripts/verify-local-ai.py'], {
