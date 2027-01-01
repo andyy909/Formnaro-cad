@@ -6,10 +6,10 @@ Download an `.ocad` or `.fnpack` file, choose **Open** in Formnaro and select th
 
 | Project | What to try |
 | --- | --- |
-| [ATLAS-5 mill](https://raw.githubusercontent.com/andyy909/Formnaro-cad/v0.173.0-r20/packaging/examples/atlas-5.fnpack) | Inspect the motor spindle, feed bearings and moving cables. |
-| [ATLAS T6 lathe](https://raw.githubusercontent.com/andyy909/Formnaro-cad/v0.173.0-r20/packaging/examples/atlas-t6.fnpack) | Inspect the linear guides and six-position turret. |
-| [ATLAS R6 PRO robot](https://raw.githubusercontent.com/andyy909/Formnaro-cad/v0.173.0-r20/packaging/examples/atlas-r6.fnpack) | Inspect camera C and the revised cable outlets at A3 and A5. Press **▶ Play** on the Windows welcome screen to run the built-in motion sequence offline. |
-| [Precision vise](https://raw.githubusercontent.com/andyy909/Formnaro-cad/v0.173.0-r20/packaging/examples/schraubstock.fnpack) | Explore the coupling between the Tr12×3 spindle and the moving jaw. |
+| [ATLAS-5 mill](https://raw.githubusercontent.com/andyy909/Formnaro-cad/v1.0.1-r1/packaging/examples/atlas-5.fnpack) | Inspect the motor spindle, feed bearings and moving cables. |
+| [ATLAS T6 lathe](https://raw.githubusercontent.com/andyy909/Formnaro-cad/v1.0.1-r1/packaging/examples/atlas-t6.fnpack) | Inspect the linear guides and six-position turret. |
+| [ATLAS R6 PRO robot](https://raw.githubusercontent.com/andyy909/Formnaro-cad/v1.0.1-r1/packaging/examples/atlas-r6.fnpack) | Inspect camera C and the revised cable outlets at A3 and A5. Press **▶ Play** on the Windows welcome screen to run the built-in motion sequence offline. |
+| [Precision vise](https://raw.githubusercontent.com/andyy909/Formnaro-cad/v1.0.1-r1/packaging/examples/schraubstock.fnpack) | Explore the coupling between the Tr12×3 spindle and the moving jaw. |
 
 ## Additional and earlier models
 

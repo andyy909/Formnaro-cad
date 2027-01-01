@@ -15,7 +15,9 @@ const tag = 'v' + version + '-' + revision;
 const base = 'https://github.com/andyy909/Formnaro-cad/releases/';
 const download = base + 'download/' + tag + '/';
 const archive = 'Formnaro-' + tag + '-Windows.zip';
-const required = [archive, 'SHA256SUMS.txt', 'Formnaro-Quellcode-' + tag + '.zip', 'Formnaro-CAD-Quellen.zip', 'Formnaro-FreeCAD-Quellen-1.1.4.zip'];
+const compact = 'Formnaro-' + tag + '-Kompakt-Windows.zip';
+const optional = ['converter', 'freecad', 'local-ai'].map((id) => 'Formnaro-' + tag + '-' + id + '.zip');
+const required = [archive, compact, ...optional, 'compact.json', 'SHA256SUMS.txt', 'Formnaro-Quellcode-' + tag + '.zip', 'Formnaro-CAD-Quellen.zip', 'Formnaro-FreeCAD-Quellen-1.1.4.zip'];
 
 for (const file of ['README.md', 'README.de.md', 'docs/AKTUELLER-STAND.md']) {
   const text = read(file);
@@ -50,11 +52,15 @@ if (pages) {
   }
   for (const file of ['index.html', 'en/index.html', 'entwicklung/index.html', 'en/development/index.html']) {
     const html = read(join(pages, file));
+    assert.ok(html.includes(download + compact), file + ' lacks the compact edition');
     assert.ok(html.includes(download + archive) && html.includes(base + 'tag/' + tag), file);
   }
   console.log(total, 'Windows download buttons checked');
 }
 if (assets) {
+  const catalog = JSON.parse(read(join(assets, 'compact.json')));
+  assert.equal(catalog.tag, tag, 'Wrong compact package catalog');
+  assert.deepEqual(Object.values(catalog.packages).map((entry) => entry.name).sort(), optional.sort());
   for (const file of required) assert.ok(statSync(join(assets, file)).size > 0, file);
 }
 console.log('Verified Windows release', tag);
