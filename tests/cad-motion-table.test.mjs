@@ -1,3 +1,5 @@
+import { inspectMotion } from '../src/cad-motion-inspection.js';
+import { recordVolumeMeasurement } from '../src/cad-motion-volume-review.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Matrix4 } from 'three';
@@ -112,4 +114,65 @@ test('motion program API reports failing frame and blocks playback', async () =>
   assert.equal(r.table.first.frame, 0);
   assert.equal(r.table.clear, false);
   await assert.rejects(programAccess(controller, { ...options, action: 'play' }, view), /Start gesperrt/);
+});
+
+test('native clearance only resolves the measured pair at the exact placements', async () => {
+  const p = fixture();
+  const hit = { method: 'native-brep', leftId: 'tool', rightId: 'base', passed: true, intersects: false, volume: 0 };
+  const measure = (options = {}) => recordVolumeMeasurement(p, { ...hit, ...options }, shift(0), shift(0));
+  const pair = async (project, sequence) => {
+    const report = await inspectMotion(project, sequence, () => []);
+    assert.equal(report.complete, true);
+    return report.pairs.find(h => h.leftId === 'base' && h.rightId === 'tool');
+  };
+  assert.equal((await pair(p)).level, 'warn');
+  measure({ method: 'mesh-kernel' });
+  measure({ passed: null });
+  measure({ passed: false });
+  measure({ volume: undefined });
+  assert.equal((await pair(p)).level, 'warn');
+  measure();
+  assert.equal(await pair(p), undefined);
+  assert.equal(await pair(structuredClone(p)), undefined);
+  const later = await pair(p, seq);
+  assert.equal(later.frame, 2);
+  assert.equal(later.level, 'warn');
+  const changed = structuredClone(p);
+  changed.nodes[0].recipe.size[1] += 0.00001;
+  assert.equal((await pair(changed)).level, 'warn');
+  measure({ passed: false, intersects: true, volume: 0.01 });
+  assert.equal((await pair(p, seq)).level, 'bad');
+});
+
+test('native review survives a profile reload and ignores damaged or unavailable storage', async t => {
+  const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  t.after(() => {
+    if (descriptor) Object.defineProperty(globalThis, 'localStorage', descriptor);
+    else delete globalThis.localStorage;
+  });
+  let data;
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    value: { getItem: () => data, setItem: (_, value) => { data = value; } },
+  });
+  const p = fixture();
+  const report = { method: 'native-brep', leftId: 'tool', rightId: 'base', passed: true, intersects: false, volume: 0 };
+  const pose = { transforms: new Map(p.nodes.map(n => [n.id, n.transform])) };
+  const first = await import('../src/cad-motion-volume-review.js?first');
+  first.recordVolumeMeasurement(p, report, shift(0), shift(0));
+  const reopened = await import('../src/cad-motion-volume-review.js?reopened');
+  const lookup = reopened.knownVolumes(p);
+  assert.equal(lookup('base', 'tool', pose), 0);
+  pose.transforms.set('tool', shift(1e-8));
+  assert.equal(lookup('base', 'tool', pose), undefined);
+  const records = JSON.parse(data);
+  records[0][2] = 'invalid';
+  data = JSON.stringify(records);
+  const damaged = await import('../src/cad-motion-volume-review.js?damaged');
+  assert.equal(damaged.knownVolumes(p), undefined);
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, get() { throw Error('unavailable'); } });
+  const blocked = await import('../src/cad-motion-volume-review.js?blocked');
+  assert.equal(blocked.knownVolumes(p), undefined);
+  blocked.recordVolumeMeasurement(p, report, shift(0), shift(0));
+  assert.ok(blocked.knownVolumes(p));
 });

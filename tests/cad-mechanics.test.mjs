@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { Worker } from 'node:worker_threads';
 import { createCadController } from '../src/cad-controller.js';
 import { createCadAutomationAccess } from '../src/cad-automation-access.js';
+import { inspectMotion } from '../src/cad-motion-inspection.js';
 import { inspectMechanics } from '../src/cad-mechanics.js';
 import { cadAIContext } from '../src/cad-ai-context.js';
 import { compactCadContext, cadCommandReference } from '../src/cad-command-reference.js';
@@ -128,7 +129,14 @@ test('automation expands native linear guide, samples two selected roots and nev
     const probe = async (kind, options = {}) =>
       (await access.dispatch('analysis', { revision: rev, queries: [{ id: 'm', engine: 'app', kind, options }] }))
         .results[0].value;
+    const pending = async () => {
+      const report = await inspectMotion(c.readSnapshot(), undefined, () => []);
+      assert.ok(report.complete);
+      return report.pairs.some(h => [h.leftId, h.rightId].includes(pair.leftId) && [h.leftId, h.rightId].includes(pair.rightId));
+    };
+    assert.equal(await pending(), true);
     const measured = await probe('measure_clearance', pair);
+    assert.equal(await pending(), false);
     assert.ok(Math.abs(measured.distance - 0.15) < 1e-4);
     const graph = await probe('trace_drive', { targetId: a.probe_slide });
     assert.equal(graph.axes.length, 1);
