@@ -1,13 +1,40 @@
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 async function verifyToolParity(win,{directory,files}={}){
- fs.mkdirSync(directory,{recursive:true});const checks=[],js=code=>win.webContents.executeJavaScript(code),proof=async(name,code)=>{await js(`(async()=>{window.__toolParityPhase=${JSON.stringify(name)};const a=window.__cadTest,p=window.__toolParity;const check=(ok,text)=>{if(!ok)throw Error(text);};{${code}}})()`);checks.push(name);};
+ fs.mkdirSync(directory,{recursive:true});
+ const checks=[],js=code=>win.webContents.executeJavaScript(code);
+ // Pass values through the debugger protocol, never as part of the proof source.
+ const debuggerApi=win.webContents.debugger;
+ let windowId;
+ async function callRenderer(functionDeclaration,...values){
+  const {result,exceptionDetails}=await debuggerApi.sendCommand('Runtime.callFunctionOn',{
+   objectId:windowId,functionDeclaration,arguments:values.map(value=>({value})),
+   awaitPromise:true,returnByValue:true,
+  });
+  if(exceptionDetails)throw Error(exceptionDetails.exception?.description??exceptionDetails.text);
+  return result.value;
+ }
+ async function proof(name,code,data=null){
+  await callRenderer(`async function(phase,input){
+   window.__toolParityPhase=phase;
+   const a=window.__cadTest,p=window.__toolParity;
+   const check=(ok,text)=>{if(!ok)throw Error(text);};
+   {${code}}
+  }`,name,data);
+  checks.push(name);
+ }
  const attached=win.webContents.debugger.isAttached();if(!attached)win.webContents.debugger.attach('1.3');
  let pressed=false;
  async function mouse(point,type='click'){
   const p={x:Math.round(point.x),y:Math.round(point.y)};for(const event of type==='down'?['mouseMoved','mousePressed']:type==='up'?['mouseMoved','mouseReleased']:['mouseMoved','mousePressed','mouseReleased']){if(event==='mousePressed')pressed=true;if(event==='mouseReleased')pressed=false;await win.webContents.debugger.sendCommand('Input.dispatchMouseEvent',{...p,type:event,button:pressed||event==='mouseReleased'?'left':'none',buttons:pressed?1:0,clickCount:1});}
  }
- async function pick(point){await win.webContents.executeJavaScript('window.__cadTest.view.renderReady()');await mouse(await js('window.__cadTest.projectPoint('+JSON.stringify(point)+')'));}
+ async function pick(point){
+  await js('window.__cadTest.view.renderReady()');
+  await mouse(await callRenderer('function(point){return window.__cadTest.projectPoint(point)}',point));
+ }
  try{
+ const {result}=await debuggerApi.sendCommand('Runtime.evaluate',{expression:'window'});
+ windowId=result.objectId;
+ assert.ok(windowId,'Renderer window unavailable');
  await proof('tools-real-ui-primitives-and-unrelated-native-source',`
   await a.resetProject();await a.addShape('box');await a.mutate(d=>{d.nodes[0].transform[12]=-55;});await a.settled();window.__toolParity={};const p=window.__toolParity;p.native=a.getModel().nodes[0];
   p.wait=async(fn,message='Tool UI timeout')=>{const start=Date.now();while(!fn()){if(Date.now()-start>30000)throw Error(message+' · '+document.getElementById('extra-status')?.textContent+' · '+document.getElementById('toast')?.textContent);await new Promise(r=>setTimeout(r,20));}await a.settled();};
@@ -20,8 +47,8 @@ async function verifyToolParity(win,{directory,files}={}){
  `);
  const inventory=JSON.parse(fs.readFileSync(path.join(__dirname,'../docs/WERKZEUG-ABGLEICH.json'),'utf8'));assert.equal(inventory.netz.length,44);assert.equal(inventory.cad.length,46);
  await proof('tools-complete-44-netz-and-46-cad-command-inventory-remains-reachable',`
-  for(const action of ${JSON.stringify([...new Set([...inventory.netz,...inventory.cad].map(v=>v.action))])})check(action==='stl-to-step'?a.functionPlugins.list().some(p=>p.manifest.functions.some(f=>f.action===action)):typeof a.actions[action]==='function','Missing preserved command '+action);p.intact();
- `);
+  for(const action of input)check(action==='stl-to-step'?a.functionPlugins.list().some(p=>p.manifest.functions.some(f=>f.action===action)):typeof a.actions[action]==='function','Missing preserved command '+action);p.intact();
+ `,[...new Set([...inventory.netz,...inventory.cad].map(v=>v.action))]);
  await proof('tools-bundled-net-functions-open-the-shared-tools-beside-the-converter',`
   p.select(p.mesh);p.click('[data-action="functions"]');check(document.querySelectorAll('#function-list .function-card').length===12&&document.getElementById('function-stl-file'),'Preserved converter/mesh functions missing');p.click('[data-function-plugin="formnaro-mesh-tools"][data-function-id="reference-place"]');await p.wait(()=>a.meshExtras.state()?.kind==='reference');p.click('#extra-cancel');p.intact();
  `);
@@ -78,8 +105,8 @@ async function verifyToolParity(win,{directory,files}={}){
   p.select(p.mesh);const before=a.serialize();await p.extra('fit');p.set('#extra-gap','.35');p.set('#extra-preset-name','Technisches Druckspiel');p.click('#extra-preset-save');await p.wait(()=>document.getElementById('extra-preset').options.length===2);const id=document.getElementById('extra-preset').value;p.set('#extra-gap','.1');p.set('#extra-preset',id);p.near(Number(document.getElementById('extra-gap').value.replace(',','.')),.35,'Saved clearance');p.click('#extra-preset-remove');await p.wait(()=>document.getElementById('extra-preset').options.length===1);p.click('#extra-cancel');check(a.serialize()===before,'Preset storage changed geometry');
  `);
  for(const kind of ['line','grid','circle'])await proof('tools-'+kind+'-pattern-preview-cancel-apply-one-undo',`
-  p.select(p.mesh);const before=a.serialize(),count=a.getModel().nodes.length,undo=a.undoDepth(),source=JSON.stringify(a.getModel().nodes.find(n=>n.id===p.mesh).meshSource);await p.extra('array');p.set('#extra-pattern','${kind}');p.set('#extra-count','4');await p.preview();check(a.serialize()===before&&a.undoDepth()===undo,'Pattern preview committed');p.click('#extra-cancel');check(a.serialize()===before,'Pattern cancel committed');await p.extra('array');p.set('#extra-pattern','${kind}');p.set('#extra-count','4');await p.preview();await p.apply();check(a.getModel().nodes.length===count+3&&a.undoDepth()===undo+1,'Pattern not one operation');check(a.getModel().nodes.filter(n=>n.kind==='mesh').every(n=>n.meshSource),'Pattern source missing');check(JSON.stringify(a.getModel().nodes.find(n=>n.id===p.mesh).meshSource)===source,'Pattern changed source');await p.undo(before);
- `);
+  p.select(p.mesh);const before=a.serialize(),count=a.getModel().nodes.length,undo=a.undoDepth(),source=JSON.stringify(a.getModel().nodes.find(n=>n.id===p.mesh).meshSource);await p.extra('array');p.set('#extra-pattern',input);p.set('#extra-count','4');await p.preview();check(a.serialize()===before&&a.undoDepth()===undo,'Pattern preview committed');p.click('#extra-cancel');check(a.serialize()===before,'Pattern cancel committed');await p.extra('array');p.set('#extra-pattern',input);p.set('#extra-count','4');await p.preview();await p.apply();check(a.getModel().nodes.length===count+3&&a.undoDepth()===undo+1,'Pattern not one operation');check(a.getModel().nodes.filter(n=>n.kind==='mesh').every(n=>n.meshSource),'Pattern source missing');check(JSON.stringify(a.getModel().nodes.find(n=>n.id===p.mesh).meshSource)===source,'Pattern changed source');await p.undo(before);
+ `,kind);
  await proof('tools-fit-preview-cancel-keeps-exact-sources',`
   p.select(p.mesh);const before=a.serialize();await p.extra('fit');p.set('#extra-gap','0.2');await p.preview();check(a.serialize()===before,'Fit preview committed');p.click('#extra-cancel');check(a.serialize()===before,'Fit cancel committed');
  `);
@@ -157,8 +184,8 @@ async function verifyToolParity(win,{directory,files}={}){
  `);
  for(const format of ['svg','3mf','glb','obj']){
  await proof('tools-normal-physical-'+format+'-export-preserves-confirmed-state',`
-  a.select([]);const before=a.serialize(),undo=a.undoDepth();p.click('[data-action="export"]');p.set('#export-format','${format}');p.click('#export-confirm');await p.wait(()=>!document.getElementById('modal').open,'${format} export');check(a.serialize()===before&&a.undoDepth()===undo,'${format} export changed state');p.intact();
- `);
+  a.select([]);const before=a.serialize(),undo=a.undoDepth();p.click('[data-action="export"]');p.set('#export-format',input);p.click('#export-confirm');await p.wait(()=>!document.getElementById('modal').open,input+' export');check(a.serialize()===before&&a.undoDepth()===undo,input+' export changed state');p.intact();
+ `,format);
  const extension=format==='obj'?'zip':format,file=path.join(directory,'exports','Eigenschaften und Werkzeuge.'+extension);assert.ok(fs.statSync(file).size>100);if(format==='svg'){const svg=fs.readFileSync(file,'utf8');assert.match(svg,/viewBox=/);assert.match(svg,/mm/);}checks.push('tools-'+format+'-export-file-exists');
  }
  await proof('tools-final-normal-save-and-open-retain-all-new-sources',`
@@ -166,7 +193,10 @@ async function verifyToolParity(win,{directory,files}={}){
  `);
  const saved=JSON.parse(fs.readFileSync(files.save));assert.ok(saved.nodes.some(n=>n.meshSource?.version===3));assert.ok(saved.nodes.some(n=>n.meshSource?.node.text==='O8'));checks.push('tools-physical-project-has-text-svg-sketch-and-repair-sources');
  await js('window.__cadTest.view.fit()');await js('window.__cadTest.view.renderReady()');const screenshot=path.join(directory,'tool-parity.png');fs.writeFileSync(screenshot,(await win.webContents.capturePage()).toPNG());return {ok:true,checks,projectFile:files.save,screenshot};
- }finally{if(!attached&&win.webContents.debugger.isAttached())win.webContents.debugger.detach();}
+ }finally{
+  if(windowId)await debuggerApi.sendCommand('Runtime.releaseObject',{objectId:windowId}).catch(()=>{});
+  if(!attached&&debuggerApi.isAttached())debuggerApi.detach();
+ }
 }
 function verificationDialogs(directory){return require('./mixed-project-verification.cjs').verificationDialogs(directory);}
 module.exports={verifyToolParity,verificationDialogs};
