@@ -4,12 +4,12 @@ const path = require('node:path');
 const exec = require('node:util').promisify(require('node:child_process').execFile);
 const { installModel } = require('./local-ai-download.cjs');
 const wheel = {
-  name: 'torch-2.8.0+cu128-cp312-cp312-win_amd64.whl',
-  bytes: 3461384651,
-  sha256: '0ad925202387f4e7314302a1b4f8860fa824357f9b1466d7992bf276370ebcff',
+  name: 'torch-2.14.1+cu130-cp312-cp312-win_amd64.whl',
+  bytes: 1990608063,
+  sha256: '0a09031e93632d14ef49553acd6211ece3ae9cdc0969a369b8c24e3cc4d15be9',
 };
 function download(name, offset, signal) {
-  return fetch('https://download-r2.pytorch.org/whl/cu128/' + encodeURIComponent(wheel.name), {
+  return fetch('https://download-r2.pytorch.org/whl/cu130/' + encodeURIComponent(wheel.name), {
     redirect: 'error',
     signal: AbortSignal.any([signal, AbortSignal.timeout(3600000)]),
     headers: { 'accept-encoding': 'identity', ...(offset ? { Range: 'bytes=' + offset + '-' } : {}) },
@@ -44,7 +44,7 @@ function createCuda(root, dir) {
       signal,
       get: download,
       list: [wheel],
-      progress: (n) => progress(n, n === wheel.bytes ? 'CUDA · Prüfung / Setup' : 'PyTorch CUDA 12.8'),
+      progress: (n) => progress(n, n === wheel.bytes ? 'CUDA · Prüfung / Setup' : 'PyTorch CUDA 13.0'),
     });
     const stage = await fs.mkdtemp(path.join(dir, 'setup-'));
     try {

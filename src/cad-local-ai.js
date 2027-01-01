@@ -24,7 +24,7 @@ export function mountLocalAI(api, language, preview, openTraining) {
    <p id="local-state" role="status"></p><progress hidden></progress>
    <section id="local-gpu" hidden>
     <small id="local-card"></small>
-    <button id="local-cuda">${t('CUDA herunterladen · 3,46 GB', 'Download CUDA · 3.46 GB')}</button>
+    <button id="local-cuda">${t('CUDA herunterladen · 1,99 GB', 'Download CUDA · 1.99 GB')}</button>
    </section>
    <section id="local-setup" hidden>
     <div class="local-example">

@@ -16,7 +16,7 @@ for dist in distributions(path=[str(lib)]):
     notices = sorted(str(f) for f in dist.files or [] if
                      ".dist-info/" in str(f) and f.name.lower().startswith(("license", "copying", "licence", "notice"))
                      and (lib / f).is_file())
-    if not notices and pin == "tokenizers==0.22.2":
+    if not notices and pin in {"tokenizers==0.23.3", "kernels==0.19.3"}:
         notices = ["Apache-2.0.txt"]
         assert (lib / notices[0]).is_file()
     if not notices:
@@ -35,6 +35,6 @@ for file in root.rglob("*"):
 import torch
 import transformers
 import peft
-assert torch.__version__ == "2.8.0+cpu" and torch.version.cuda is None
+assert torch.__version__ == "2.14.1+cpu" and torch.version.cuda is None
 print(f"Verified {len(pins)} CPU packages, license inventory and training workers")
 
