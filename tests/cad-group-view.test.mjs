@@ -174,6 +174,67 @@ test('FNPACK group edits and history restore native-equivalent views with scoped
 
     await checkHistory('undo', [front.id, group, middle.id, tail.id]);
     await checkHistory('redo', [front.id, body.id, cutter.id, middle.id, tail.id]);
+
+    const visible = [front.id, body.id, cutter.id, middle.id, tail.id];
+    const inserted = 'new-box';
+    await check(
+      { kind: 'create', recipe: { type: 'box', size: [11, 8, 4] }, options: { id: inserted } },
+      [inserted],
+      [...visible.slice(0, 4), unloaded.id, tail.id, inserted],
+      [...visible, inserted],
+    );
+    assert.deepEqual(reads, [], 'adding a solid must not reload the assembly');
+    const scoped = phasedView;
+    await checkHistory('undo', visible);
+    await checkHistory('redo', [...visible, inserted]);
+    // Explicit selection and a fresh display on the confirmed project bypass the proposal cache.
+    const nativeScene = await controller.describe(undefined, [inserted]);
+    assert.deepEqual(scoped.scene.objects, nativeScene.objects);
+    assert.deepEqual(scoped.meshes, (await controller.display()).meshes);
+
+    reads.length = requests.length = 0;
+    await controller.execute({ kind: 'create', recipe: { type: 'box', size: [5, 6, 8] } });
+    assert.deepEqual(reads, [], 'automatically generated IDs also keep geometry deferred');
+    const lastId = controller.snapshot().nodes.at(-1).id;
+    assert.deepEqual(requests.find((r) => r.job === 'display').ids, [lastId]);
+    assert.deepEqual(requests.find((r) => r.job === 'query').sceneRootIds, [lastId]);
+
+    const step = await controller.exportModel({ format: 'step', ids: [lastId] });
+    const bytes = typeof step.data === 'string' ? new TextEncoder().encode(step.data) : new Uint8Array(step.data);
+    reads.length = requests.length = 0;
+    const proposal = await controller.preview({ kind: 'importStepAssembly', bytes, options: { id: 'imported' } });
+    assert.equal(reads.length, 0);
+    const jobs = requests.length;
+    assert.deepEqual(
+      requests.map((request) => request.job),
+      ['command'],
+      'single STEP preview includes the native scene and display in the command reply',
+    );
+    const draft = structuredClone(proposal.project);
+    draft.nodes.at(-1).transform[12] += 20;
+    const placed = await controller.preview(undefined, { project: draft });
+    assert.equal(requests.length, jobs, 'placing the validated STEP preview needs no new worker job');
+    assert.equal(reads.length, 0);
+    const cached = phasedView;
+    controller.discard(proposal.previewId);
+    assert.equal(controller.apply(placed).changed, true);
+    const imported = controller.snapshot().nodes.at(-1);
+    assert.equal(imported.transform[12], draft.nodes.at(-1).transform[12]);
+    await checkHistory('undo', [...visible, inserted, lastId]);
+    await checkHistory('redo', [...visible, inserted, lastId, imported.id]);
+    const placedScene = await controller.describe(undefined, [imported.id]);
+    assert.deepEqual(cached.scene.objects, placedScene.objects);
+    assert.deepEqual(cached.meshes, (await controller.display()).meshes);
+
+    const other = await controller.preview({ kind: 'importStepAssembly', bytes, options: { id: 'another' } });
+    const modified = structuredClone(other.project);
+    modified.nodes.at(-1).transform[12] += 10;
+    modified.nodes.at(-1).transform[0] = 2;
+    const before = requests.length;
+    const scaled = await controller.preview(undefined, { project: modified });
+    assert.ok(requests.length > before, 'a scaled STEP preview requires fresh native evidence');
+    controller.discard(scaled.previewId);
+    controller.discard(other.previewId);
   } finally {
     controller.dispose();
   }

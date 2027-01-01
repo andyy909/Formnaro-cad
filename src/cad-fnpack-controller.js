@@ -305,6 +305,8 @@ export function fnpackRequestRoots(project, request, { getDisplayIds = () => nul
     'sourceIds',
   ];
   function visit(value, key = '') {
+    // STEP bytes and other binary buffers cannot contain project selectors.
+    if (ArrayBuffer.isView(value)) return;
     if (typeof value === 'string') {
       if (!selectors.includes(key)) return;
       if (byId.has(value)) found.add(byId.get(value));
@@ -326,7 +328,9 @@ export function fnpackRequestRoots(project, request, { getDisplayIds = () => nul
   if (found.size) return [...found];
   if (
     request.job === 'command' &&
-    ['importStepAssembly', 'importStep', 'freecadImportStep', 'importStlHousing'].includes(request.operation?.kind)
+    ['create', 'importStepAssembly', 'importStep', 'freecadImportStep', 'importStlHousing'].includes(
+      request.operation?.kind,
+    )
   )
     return [];
   if (

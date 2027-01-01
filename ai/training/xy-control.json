@@ -1,0 +1,22 @@
+[
+  ["Platte X30 Y25, Durchgang Ø6", ["bore", 30, 25, 6, 0]],
+  ["Kernloch in der Platte bei X64 Y15, M8 rechts", ["pilot", 64, 15, 8, "right"]],
+  ["Mach in die Platte bei X10 und Y32 ein Loch von 4 mm Durchmesser durch.", ["bore", 10, 32, 4, 0]],
+  ["Bei Y35 und X27 bitte in die Platte ein Sackloch Ø7 bohren, 3 mm tief.", ["bore", 27, 35, 7, 3]],
+  ["Ich brauche auf der Platte bei X54 Y27 eine durchgehende Bohrung Ø12.", ["bore", 54, 27, 12, 0]],
+  ["Auf der Platte soll bei X45 Y19 ein Sackloch entstehen. Ø5, Tiefe 6 mm.", ["bore", 45, 19, 5, 6]],
+  ["Platte, 8 mm tief bohren, Ø6, X50 Y50.", ["bore", 50, 50, 6, 8]],
+  ["Einmal durch die Platte mit Ø4 bei X39 Y52.", ["bore", 39, 52, 4, 0]],
+  ["In das Kernloch bei X16 Y45 der Platte bitte ein M10-Linksgewinde schneiden.", ["pilot", 16, 45, 10, "left"]],
+  ["Mach am vorhandenen Kernloch der Platte M6. Es liegt bei X16 Y15.", ["pilot", 16, 15, 6, "right"]],
+  ["Platte bei Y15 X64, M8 links in das Kernloch.", ["pilot", 64, 15, 8, "left"]],
+  ["Bitte M10 in der Platte in das vorhandene Kernloch X16 Y45.", ["pilot", 16, 45, 10, "right"]],
+  ["Ist das Kernloch der Platte bei X64 Y15 schon M8?", null],
+  ["Platte, X30 Y25, Ø5, wie tief ist die Bohrung?", null],
+  ["Kernloch M8 bei Y15 auf der Platte schneiden.", null],
+  ["Platte X16 Y45, Gewindegröße fürs Kernloch kommt später.", null],
+  ["Durchbohrung Ø6 bei X20 Y30, welches Teil?", null],
+  ["Platte X30 Y40, von unten 4 mm tief bohren mit Ø6.", null],
+  ["Bohre die Platte bei X44 Y27 gleichzeitig durch und 5 mm tief mit Ø8.", null],
+  ["Lösche die Bohrung der Platte bei X41 Y28.", null]
+]

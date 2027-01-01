@@ -341,7 +341,7 @@ export function createCadMeshHollowUI({
     const s = active;
     if (s.blocked) throw Error(s.blocked);
     return validateMeshHollowOptions({
-      method: 'signed-distance-shell-v1',
+      method: 'signed-distance-shell-v2',
       geometryDigest: s.catalog.geometryDigest,
       wallThickness: number('thickness'),
       resolution: number('resolution'),
@@ -357,7 +357,14 @@ export function createCadMeshHollowUI({
       parts.push(
         `Geprüfte untere Wandstärkengrenze vor den ausdrücklich eingestellten Ablauföffnungen: ${lowerBound(r.minimumWallThicknessBound)} mm (nach unten gerundet).`,
       );
-    if (Number.isFinite(r.approximationMargin))
+    if (r.wallSamples) {
+      const { count, median, p95 } = r.wallSamples;
+      parts.push(
+        `Bei ${fmt(count)} Stichproben auf der Innenfläche vor den Ablauföffnungen lag der Median der Wandstärke bei ${fmt(median)} mm. 95 % der Abstände lagen bei höchstens ${fmt(p95)} mm. An Engstellen und Kanten kann mehr Material stehen bleiben.`,
+      );
+      if (r.skippedPockets)
+        parts.push(`${fmt(r.skippedPockets)} einzelne Hohlräume unter einer Rasterzelle wurden ausgelassen.`);
+    } else if (Number.isFinite(r.approximationMargin))
       parts.push(
         `Berücksichtigter Spielraum der Innenraum-Annäherung: ${fmt(r.approximationMargin)} mm. Der Innenraum kann dadurch kleiner werden.`,
       );
@@ -571,7 +578,7 @@ export function createCadMeshHollowUI({
       '<div class="mesh-hollow-heading"><strong>Netzkörper aushöhlen</strong><button id="mesh-hollow-x" aria-label="Aushöhlen abbrechen">×</button></div><p id="mesh-hollow-name"></p><p class="small-note">Ein geschlossener Materialkörper erhält einen neuen Innenraum. Das Ergebnis entsteht als <strong>zusätzliche Kopie</strong>; das gesamte Original bleibt unverändert erhalten. Dünne oder zu kleine Bereiche können massiv bleiben.</p><p id="mesh-hollow-source" class="small-note"></p>' +
       field('thickness', 'Wandstärke im Weltmaß (mm)', 1.5) +
       field('resolution', 'Auflösung der Innenraum-Annäherung (mm)', 0.4) +
-      '<p class="small-note">Die Auflösung steuert die Innenfläche. Kleine Werte benötigen mehr Rechenaufwand. Eine kleinere nutzbare Höhlung oder ein sicherer Abbruch sind bei engen, dünnen oder numerisch unklaren Formen möglich.</p><details id="mesh-hollow-drain-settings" open><summary>Ablauföffnungen</summary><p id="mesh-hollow-drain-count" class="small-note"></p><div class="edge-actions-inline"><button id="mesh-hollow-drain-add">Ablauföffnung ergänzen</button><button id="mesh-hollow-drain-remove">Gewählte entfernen</button></div><label>Ablauföffnung bearbeiten<select id="mesh-hollow-drain-index"></select></label><div id="mesh-hollow-drain-editor" hidden><button id="mesh-hollow-drain-pick">Originalfläche als Mittelpunkt wählen</button>' +
+      '<p class="small-note">Die Wandstärke ist das Mindestmaß vor den Ablauföffnungen. Die Innenfläche wird an engen Stellen lokal angepasst. Eine feinere Auflösung benötigt mehr Rechenzeit. Eine kleinere nutzbare Höhlung oder ein sicherer Abbruch sind bei engen, dünnen oder numerisch unklaren Formen möglich.</p><details id="mesh-hollow-drain-settings" open><summary>Ablauföffnungen</summary><p id="mesh-hollow-drain-count" class="small-note"></p><div class="edge-actions-inline"><button id="mesh-hollow-drain-add">Ablauföffnung ergänzen</button><button id="mesh-hollow-drain-remove">Gewählte entfernen</button></div><label>Ablauföffnung bearbeiten<select id="mesh-hollow-drain-index"></select></label><div id="mesh-hollow-drain-editor" hidden><button id="mesh-hollow-drain-pick">Originalfläche als Mittelpunkt wählen</button>' +
       vector('drain-center', 'Mittelpunkt des vollständigen Ablaufzylinders in Weltkoordinaten (mm)', [0, 0, 0]) +
       '<label>Zylinderachse<select id="mesh-hollow-drain-axis"><option value="x">X</option><option value="y">Y</option><option value="z">Z</option><option value="custom">Eigene Richtung / Flächennormale</option></select></label>' +
       vector('drain-direction', 'Richtung des Zylinders (wird normalisiert)', [0, 0, 1]) +

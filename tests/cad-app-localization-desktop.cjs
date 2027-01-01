@@ -31,8 +31,13 @@ app.whenReady().then(async () => {
     await js("document.querySelector('#settings-open').click()");
     await chooseLanguage('en');
     await waitFor("document.documentElement.lang === 'en'");
+    const { examples } = require('../packaging/examples/manifest.json');
+    const size = id => ' · ' + Math.round(examples.find(e => e.id === id).bytes / 1e6) + ' MB';
     const controls = [
       ['[data-settings-tab="files"]', 'Files', 'Dateien'],
+      ['[data-teach]', 'Robot control', 'Robotersteuerung'],
+      ['[data-motion-start]', '＋ Motion sequence', '＋ Bewegungsfolge'],
+      ['[data-motion-inspect]', 'Check mechanism', 'Mechanik prüfen'],
       ['#settings-tab-context', 'Right click', 'Rechtsklick'],
       ['#settings-theme option[value="system"]', 'Follow Windows (startup default)', 'Wie Windows (Startstandard)'],
       ['#settings-meshDisplayStyle option[value="blue"]', 'Technical · Blue', 'Technisch · Blau'],
@@ -40,14 +45,16 @@ app.whenReady().then(async () => {
       ['[data-action="linked-contours"]', 'Linked contours …', 'Konturverknüpfungen …'],
       ['#ai-chat-pick-feature', 'Attach model feature', 'Stelle anhängen'],
       ['[data-example="atlas"] strong', 'ATLAS-5 milling machine', 'ATLAS-5-Fräse'],
-      ['[data-example="atlas"] span', 'Motor spindle and feed bearings', 'Motorspindel und Vorschublager'],
+      ['[data-example="atlas"] span', 'Motor spindle and feed bearings' + size('atlas'), 'Motorspindel und Vorschublager' + size('atlas')],
       ['[data-example="robot"] strong', 'ATLAS R6 PRO', 'ATLAS R6 PRO'],
       ['[data-example="lathe"] strong', 'ATLAS T6 · CNC lathe', 'ATLAS T6 · Drehbank'],
-      ['[data-example="robot"] span', 'Camera C and arm cabling', 'Kamera C und Armleitungen'],
+      ['[data-example="lathe"] span', 'Linear guides and turret' + size('lathe'), 'Linearführungen und Revolver' + size('lathe')],
+      ['[data-example="robot"] span', 'Camera C and arm cabling' + size('robot'), 'Kamera C und Armleitungen' + size('robot')],
       ['[data-example="vise"] strong', 'Precision vise', 'Präzisionsschraubstock'],
-      ['[data-example="vise"] span', 'Tr12×3 lead screw', 'Trapezspindel Tr12×3'],
+      ['[data-example="vise"] span', 'Tr12×3 lead screw' + size('vise'), 'Trapezspindel Tr12×3' + size('vise')],
     ];
     for (const [selector, en] of controls) assert.equal(await label(selector), en, selector);
+    assert.equal(await js("document.querySelector('[data-motion-load]').title"), 'Load motion sequence (JSON)');
     await js("document.querySelector('#settings-done').click(); document.querySelector('[data-action=export]').click()");
     await waitFor("document.querySelector('#export-confirm')?.textContent === 'Export'");
     assert.equal(await label('#export-format option[value="stl"]'), 'STL · 3D printing');
@@ -58,6 +65,28 @@ app.whenReady().then(async () => {
     await chooseLanguage('de');
     await waitFor("document.documentElement.lang === 'de'");
     for (const [selector, , de] of controls) assert.equal(await label(selector), de, selector);
+    assert.equal(await js("document.querySelector('[data-motion-load]').title"), 'Bewegungsfolge laden (JSON)');
+    await js("document.querySelector('#settings-done').click()");
+    const checks = await js(`(async () => {
+      const a = window.__cadTest;
+      const view = a.view;
+      const initial = view.viewState();
+      view.restoreView({ ...initial, position: [2400, -3100, 2600], target: [400, 500, 300] });
+      const moved = view.viewState();
+      const pending = a.actions.new();
+      document.querySelector('#project-change-cancel').click();
+      await pending;
+      const cancelled = view.viewState();
+      await a.resetProject();
+      await a.settled();
+      return { initial, moved, cancelled, fresh: view.viewState() };
+    })()`);
+    for (const [actual, expected] of [[checks.cancelled, checks.moved], [checks.fresh, checks.initial]]) {
+      for (const key of ['position', 'target', 'up'])
+        assert.ok(actual[key].every((v, i) => Math.abs(v - expected[key][i]) < 1e-8), key);
+      assert.equal(actual.projection, expected.projection);
+      assert.equal(actual.zoom, expected.zoom);
+    }
     console.log('PASS: Windows localization follows the live language switch and export dialog.');
   } finally {
     win.destroy();

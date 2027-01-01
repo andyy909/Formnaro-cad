@@ -21,6 +21,22 @@ async function execute(exe,args,{cwd,env,signal,timeout=300000}={}){
  const clean=()=>{clearTimeout(timer);signal?.removeEventListener('abort',abort);};child.once('error',e=>{clean();reject(e);});child.once('close',code=>{clean();if(signal?.aborted)reject(failure('FreeCAD-Python abgebrochen.','ABORTED'));else if(timedOut)reject(failure('FreeCAD-Python-Zeitlimit erreicht.','FREECAD_TIMEOUT'));else if(code!==0)reject(failure('FreeCAD-Python-Prozess ('+code+'): '+log,'FREECAD_PYTHON_FAILED'));else resolve(log);});
  });
 }
+// Windows AppContainer resolves package state under the registered local profile.
+// A portable launcher's LOCALAPPDATA override must not change this system path.
+let nativeLocalData;
+async function windowsLocalData(){
+ const normal=path.join(os.homedir(),'AppData','Local');
+ if(process.env.LOCALAPPDATA&&path.resolve(process.env.LOCALAPPDATA).toLowerCase()===normal.toLowerCase())return normal;
+ if(!nativeLocalData){
+  const powershell=path.join(process.env.SystemRoot,'System32','WindowsPowerShell','v1.0','powershell.exe');
+  const command="[Console]::OutputEncoding=[Text.Encoding]::UTF8;[Environment]::GetFolderPath('LocalApplicationData')";
+  nativeLocalData=require('node:util').promisify(require('node:child_process').execFile)(powershell,
+   ['-NoLogo','-NoProfile','-NonInteractive','-Command',command],{windowsHide:true,timeout:10000,encoding:'utf8'})
+   .then(({stdout})=>{const folder=stdout.trim();return path.isAbsolute(folder)?folder:normal;})
+   .catch(()=>normal);
+ }
+ return nativeLocalData;
+}
 async function runPythonJob({job,exe,script,scripts,inputs,inspectOnly,signal,timeout,documentJob,planJob}){
  if(!['win32','linux'].includes(process.platform))throw failure('Die vollständige lokale FreeCAD-Python-Umgebung benötigt zurzeit Windows oder Linux. Die vorhandenen CAD-Pläne bleiben verfügbar.','FREECAD_PYTHON_UNAVAILABLE');
  if(process.platform==='linux'){
@@ -59,8 +75,8 @@ async function runPythonJob({job,exe,script,scripts,inputs,inspectOnly,signal,ti
  await fs.writeFile(path.join(job,'input.json'),JSON.stringify(planJob??(documentJob?{documentJob}:scripts?{scripts}:{script,inspectOnly,inputs})));
  // Deliberately create a fresh minimal environment: provider credentials and
  // unrelated application variables never reach the native Python process.
- const env={};for(const k of ['SystemRoot','WINDIR','SystemDrive','ComSpec','ProgramData','ProgramFiles','ProgramFiles(x86)','LOCALAPPDATA','USERPROFILE','USERNAME','USERDOMAIN','OS','PROCESSOR_ARCHITECTURE','NUMBER_OF_PROCESSORS','PATHEXT'])if(process.env[k])env[k]=process.env[k];
- Object.assign(env,{PATH:path.dirname(exe)+';'+path.join(process.env.WINDIR,'System32'),TEMP:job,TMP:job,HOME:job,APPDATA:job,FREECAD_USER_HOME:job,FREECAD_USER_DATA:job,FREECAD_USER_TEMP:job,FORMNARO_FREECAD_JOB:job,PYTHONDONTWRITEBYTECODE:'1',QT_QPA_PLATFORM:'offscreen'});
+ const env={};for(const k of ['SystemRoot','WINDIR','SystemDrive','ComSpec','ProgramData','ProgramFiles','ProgramFiles(x86)','USERPROFILE','USERNAME','USERDOMAIN','OS','PROCESSOR_ARCHITECTURE','NUMBER_OF_PROCESSORS','PATHEXT'])if(process.env[k])env[k]=process.env[k];
+ Object.assign(env,{LOCALAPPDATA:await windowsLocalData(),PATH:path.dirname(exe)+';'+path.join(process.env.WINDIR,'System32'),TEMP:job,TMP:job,HOME:job,APPDATA:job,FREECAD_USER_HOME:job,FREECAD_USER_DATA:job,FREECAD_USER_TEMP:job,FORMNARO_FREECAD_JOB:job,PYTHONDONTWRITEBYTECODE:'1',QT_QPA_PLATFORM:'offscreen'});
  let worker=path.join(job,'worker.py');if(script.gui){exe=path.join(path.dirname(exe),'FreeCAD.exe');worker=path.join(job,'worker.FCMacro');await fs.writeFile(worker,"from pathlib import Path\nimport FreeCADGui\nfrom PySide import QtCore\ntry:\n exec(compile((Path.cwd()/'worker.py').read_text(encoding='utf-8'),str(Path.cwd()/'worker.py'),'exec'),{'__file__':str(Path.cwd()/'worker.py'),'__name__':'__main__'})\nfinally:\n QtCore.QTimer.singleShot(0,FreeCADGui.getMainWindow().close)\n");}
  const containerName='formnaro.cad.'+require('node:crypto').randomUUID().replaceAll('-','');
  try{await execute(path.join(host,'container.exe'),[exe,job,worker,containerName],{cwd:job,env,signal,timeout});}

@@ -25,6 +25,8 @@ export function createWorkspaceIO({
   scheduleRefresh,
   updateIsolation,
   setQuality,
+  stageOpeningQuality,
+  packagePreview,
   setPreferences,
   setMode,
   select,
@@ -149,7 +151,12 @@ export function createWorkspaceIO({
         const prior = runtime.activeProjectFile?.id;
         runtime.activeProjectFile = result.file ? { ...result.file, projectVersion: storedVersion } : null;
         let warning = result.warning;
-        if (exceedsLegacyCapacity(project()) || (pack && result.fnpack?.indexBytes > 16 * 1024 * 1024)) {
+        if (project().nodes.some(hasLargeBrep)) {
+          warning = [warning, 'Einzelteil über 12 MiB gespeichert. Zum Öffnen ist Formnaro 0.173.0-r25 oder neuer erforderlich.']
+            .filter(Boolean)
+            .join(' ');
+          result = { ...result, warning };
+        } else if (exceedsLegacyCapacity(project()) || (pack && result.fnpack?.indexBytes > 16 * 1024 * 1024)) {
           warning = [warning, 'Große Baugruppe gespeichert. Zum Öffnen ist Formnaro 0.163 oder neuer erforderlich.']
             .filter(Boolean)
             .join(' ');
@@ -161,7 +168,10 @@ export function createWorkspaceIO({
           warning = 'Projekt gespeichert. Tablet-Notizen konnten nicht mitkopiert werden. ' + error.message;
         }
         toast(warning ?? 'Projekt gespeichert.');
-        if (pack && result.file) cacheWelcomePackageThumbnail(result.file);
+        if (pack && result.file) {
+          packagePreview?.remember(result.fnpack?.identity);
+          cacheWelcomePackageThumbnail(result.file);
+        }
       }
       updateState();
       return result;
@@ -227,7 +237,8 @@ export function createWorkspaceIO({
     runtime.partPropertiesUI?.restoreExplosion(state.explosion ?? null);
   }
 
-  async function openEncoded(encoded, file = null, { allowCatalog = false } = {}) {
+  async function openEncoded(encoded, file = null, { allowCatalog = false, identity } = {}) {
+    let releaseQuality, closePreview;
     const operation = taskFeedback?.begin('open', 'read');
     try {
       runtime.partPropertiesUI?.close();
@@ -244,6 +255,11 @@ export function createWorkspaceIO({
       const assemblySetChanged = JSON.stringify(oldLoadSet) !== JSON.stringify(assemblyDisplay.ids(checked));
       if (assemblySetChanged) controller.invalidateDisplayView();
       try {
+        if (allowCatalog && state?.quality) releaseQuality = stageOpeningQuality?.(state.quality);
+        if (allowCatalog && identity && packagePreview) {
+          closePreview = packagePreview.show(checked, identity, assemblyDisplay.displayIds(checked, checked));
+          if (closePreview && $('modal').open) $('modal').close();
+        }
         operation?.stage('geometry');
         await controller.open(checked);
       } catch (error) {
@@ -259,7 +275,8 @@ export function createWorkspaceIO({
       runtime.nextImportIndex = 0;
       runtime.isolation.end();
       updateIsolation();
-      if (assemblySetChanged) {
+      // A package commit already schedules a refresh with the new load set.
+      if (assemblySetChanged && !allowCatalog) {
         runtime.lastDisplayed = null;
         await scheduleRefresh();
       } else await runtime.refreshTask;
@@ -274,6 +291,8 @@ export function createWorkspaceIO({
       runtime.cleanWorkspaceSignature = runtime.savedWorkspaceSignature;
       updateState();
     } finally {
+      closePreview?.();
+      releaseQuality?.();
       operation?.finish();
     }
   }
@@ -310,7 +329,10 @@ export function createWorkspaceIO({
         packFiles.register(result.fnpack);
         const beforeFormat = runtime.preferredProjectFormat;
         try {
-          await openEncoded(result.bytes ?? result.project, result.file, { allowCatalog: !!result.fnpack });
+          await openEncoded(result.bytes ?? result.project, result.file, {
+            allowCatalog: !!result.fnpack,
+            identity: result.fnpack?.identity,
+          });
           runtime.preferredProjectFormat = result.fnpack ? 'fnpack' : 'ocad';
         } catch (error) {
           runtime.preferredProjectFormat = beforeFormat;
@@ -318,7 +340,10 @@ export function createWorkspaceIO({
         }
         $('modal').close();
         if (result.warning) toast(result.warning);
-        if (result.fnpack) cacheWelcomePackageThumbnail(result.file);
+        if (result.fnpack) {
+          packagePreview?.remember(result.fnpack.identity);
+          cacheWelcomePackageThumbnail(result.file);
+        }
         return true;
       }
     } finally {
@@ -338,7 +363,8 @@ export function createWorkspaceIO({
         const pack = await window.offlinecadDesktop.openProject({ example: example.id });
         if (!pack?.opened || !pack.fnpack) throw Error('Beispielprojekt konnte nicht geladen werden.');
         packFiles.register(pack.fnpack);
-        await openEncoded({ ...pack.project, name: example.name }, null, { allowCatalog: true });
+        await openEncoded({ ...pack.project, name: example.name }, null, { allowCatalog: true, identity: pack.fnpack.identity });
+        packagePreview?.remember(pack.fnpack.identity);
         runtime.preferredProjectFormat = 'fnpack';
       } else {
         const { readWebExample } = await import('../cad-web-example.js');
@@ -365,6 +391,11 @@ export function createWorkspaceIO({
     openProject,
     openWelcomeExample,
   };
+}
+
+// OpenCascade BRep is ASCII. Unloaded FNPACK blocks carry their byte count.
+function hasLargeBrep(node) {
+  return (node.brep?.bytes ?? node.brep?.data?.length) > 12 * 1024 * 1024 || node.children?.some(hasLargeBrep);
 }
 
 function exceedsLegacyCapacity(project) {

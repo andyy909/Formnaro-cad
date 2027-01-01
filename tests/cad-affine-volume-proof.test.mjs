@@ -51,3 +51,87 @@ test('Cold rigid inspection measures imported BRep bytes and exact rotated bound
     service.dispose();
   }
 });
+
+// Analytic reference, independent of the CAD integrator. Replace the two
+// planar Z faces by clamped splines. Greville abscissae preserve x. One
+// raised pole adds 3 * (width/9) * (20/3) mm^3; all four edges stay straight.
+function splineBox(width = 0.0009) {
+  const maker = new oc.BRepPrimAPI_MakeBox(width, 20, 10),
+    box = maker.Shape();
+  const raw = oc.BRepToolsWrapper.Write(box);
+  box.delete();
+  maker.delete();
+  const knots = [0, 0, 0, ...Array.from({ length: 10 }, (_, i) => (width * i) / 9), width, width, width];
+  function patch(z) {
+    const rows = ['9 0 0 0 0 3 2 12 3 10 2'];
+    for (let i = 0; i < 12; i++) {
+      const x = (knots[i + 1] + knots[i + 2] + knots[i + 3]) / 3;
+      rows.push([x, 0, z, x, 10, z + (z && i === 5 ? 3 : 0), x, 20, z].join(' '));
+    }
+    for (let i = 0; i <= 9; i++) rows.push((width * i) / 9 + ' ' + (i === 0 || i === 9 ? 4 : 1));
+    rows.push('0 3', '20 3');
+    return rows.join('\n');
+  }
+  const brep = raw
+    .replace(/^1 0 0 10 0 0 1 1 0 -?0 -?0 1 0 .*$/m, patch(10))
+    .replace(/^1 0 0 0 0 0 1 1 0 -?0 -?0 1 0 .*$/m, patch(0));
+  assert.equal(brep.match(/^9 0 0 0 0 3 2 /gm)?.length, 2);
+  return oc.BRepToolsWrapper.Read(brep);
+}
+test('Trimmed spline volume handles opposite orientations and preserves the exact BRep', () => {
+  const solid = splineBox(),
+    before = oc.FormnaroCadBridge.WriteNoTriangles(solid);
+  const native = oc.BRepGProp.VolumePropertiesGK,
+    calls = [];
+  try {
+    oc.BRepGProp.VolumePropertiesGK = new Proxy(native, {
+      apply(target, receiver, args) {
+        calls.push(args[0].ShapeType());
+        return Reflect.apply(target, receiver, args);
+      },
+    });
+    const stats = validateCadSolid(oc, solid);
+    near(stats.volume, 0.182, 1e-11);
+    assert.deepEqual(calls, Array(4).fill(oc.TopAbs_ShapeEnum.TopAbs_FACE));
+    assert.equal(oc.FormnaroCadBridge.WriteNoTriangles(solid), before);
+    solid.Reverse();
+    assert.throws(() => validateCadSolid(oc, solid), /positivem Volumen/);
+    assert.equal(calls.at(-1), oc.TopAbs_ShapeEnum.TopAbs_SOLID);
+  } finally {
+    oc.BRepGProp.VolumePropertiesGK = native;
+    solid.delete();
+  }
+});
+test('Non-converging spline flux and unsupported spans revert to native whole-solid GK', () => {
+  const native = oc.BRepGProp.VolumePropertiesGK,
+    normal = oc.BRepGProp_Face.prototype.Normal;
+  const calls = [];
+  let samples = 0;
+  try {
+    oc.BRepGProp.VolumePropertiesGK = new Proxy(native, {
+      apply(target, receiver, args) {
+        calls.push([args[0].ShapeType(), args[3], args[4], args[5]]);
+        return Reflect.apply(target, receiver, args);
+      },
+    });
+    oc.BRepGProp_Face.prototype.Normal = new Proxy(normal, {
+      apply(target, receiver, args) {
+        Reflect.apply(target, receiver, args);
+        if (++samples % 7 === 0) args[3].SetZ(300);
+      },
+    });
+    for (const width of [0.00045, 0.009]) {
+      const solid = splineBox(width);
+      try {
+        near(validateCadSolid(oc, solid).volume, width * (200 + 20 / 9), 1e-10);
+      } finally {
+        solid.delete();
+      }
+    }
+    assert.ok(samples > 0);
+    assert.deepEqual(calls, Array(2).fill([oc.TopAbs_ShapeEnum.TopAbs_SOLID, 1e-10, true, true]));
+  } finally {
+    oc.BRepGProp.VolumePropertiesGK = native;
+    oc.BRepGProp_Face.prototype.Normal = normal;
+  }
+});

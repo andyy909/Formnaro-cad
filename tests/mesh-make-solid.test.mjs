@@ -6,7 +6,7 @@ import {makeSolidMesh,validateMeshMakeSolidOptions,MESH_MAKE_SOLID_LIMIT,MESH_MA
 import {meshSelectionGeometryDigest,buildMeshSelectionTopology} from '../src/mesh-selection-data.js';
 import {inspectMeshTopology} from '../src/mesh-inspector.js';
 import {fromMesh,meshData} from '../src/mesh-engine/geometry.js';
-import {meshNode,reductionKernel} from './fixtures/mesh-reduce-fixtures.mjs';
+import {meshNode,reductionKernel,denseDrilledMesh} from './fixtures/mesh-reduce-fixtures.mjs';
 const fixture=()=>JSON.parse(fs.readFileSync(new URL('../backend/mesh-make-solid-fixture.json',import.meta.url),'utf8'));
 const options=(n,patch={})=>({method:'voxel-wrap-v1',geometryDigest:meshSelectionGeometryDigest(n),resolution:.6,closingRadius:.6,offset:0,...patch});
 const run=async(n,patch={},extra={})=>makeSolidMesh(n,options(n,patch),{kernel:await reductionKernel(),...extra});
@@ -27,3 +27,69 @@ test('Padding encloses closing and offset work and output remains clear of every
 test('Tiny resolutions, oversized input, empty area and vanished negative-offset wraps fail safely before publishing anything',async()=>{const n=await box(),before=structuredClone(n);await assert.rejects(()=>run(n,{resolution:.0001,closingRadius:0}),{code:'MESH_MAKE_SOLID_LIMIT'});assert.throws(()=>makeSolidMesh({...n,mesh:{...n.mesh,triangles:{length:(MESH_MAKE_SOLID_LIMIT+1)*3}}},options(n),{kernel:{Manifold:{levelSet(){}}}}),{code:'MESH_MAKE_SOLID_LIMIT'});const flat=meshNode({verts:[0,0,0,1,0,0,2,0,0],triangles:[0,1,2]});await assert.rejects(()=>run(flat,{resolution:.5,closingRadius:0}),/Oberfläche/);const sheet=meshNode({verts:[0,0,0,3,0,0,0,3,0],triangles:[0,1,2]});await assert.rejects(()=>run(sheet,{resolution:.5,closingRadius:0,offset:-1.5}),/Körper/);assert.deepEqual(n,before);});
 test('Cancellation before work and from the native level-set callback preserves the original source',async()=>{const n=await box(),before=structuredClone(n),kernel=await reductionKernel(),ac=new AbortController();ac.abort();assert.throws(()=>makeSolidMesh(n,options(n),{kernel,signal:ac.signal}),{name:'AbortError'});const late=new AbortController(),wrapped={...kernel,Manifold:new Proxy(kernel.Manifold,{get(target,key,receiver){if(key==='levelSet')return(sdf,...rest)=>target.levelSet(p=>{late.abort();return sdf(p);},...rest);return Reflect.get(target,key,receiver);}})};assert.throws(()=>makeSolidMesh(n,options(n),{kernel:wrapped,signal:late.signal}),{name:'AbortError'});assert.deepEqual(n,before);});
 test('Repeated approximation is deterministic in arrays and measurements and does not mutate the source',async()=>{const n=await box(),before=structuredClone(n),a=await run(n),b=await run(n);assert.deepEqual(a,b);assert.deepEqual(n,before);});
+
+const precise = { method: 'precision-wrap-v2', closingRadius: 0, resolution: 0.5 };
+test('A certified shell retains a through bore and its exact coordinates in a mirrored affine frame', async () => {
+  const node = meshNode(await denseDrilledMesh(1));
+  node.transform = [-1.2,.15,0,0,.2,.9,.05,0,.1,0,1.1,0,20,-15,8,1];
+  const before = structuredClone(node);
+  const {mesh, report} = await run(node, precise);
+  assert.equal(report.construction, 'verified-surface');
+  assert.equal(report.globalSurfaceDeviationBound, 0);
+  assert.equal(report.boundsDifference, 0);
+  assert.equal(report.gridCellCount, 0);
+  assert.deepEqual(mesh, node.mesh);
+  assert.notEqual(mesh.verts, node.mesh.verts);
+  assert.notEqual(mesh.triangles, node.mesh.triangles);
+  assert.deepEqual(node, before);
+  healthy(mesh);
+});
+
+test('Planar opening is capped without moving surviving faces, including unindexed STL vertices', async () => {
+  const node = await box([4,5,6]);
+  const ids = node.mesh.triangles;
+  const soup = ids.flatMap(i=>node.mesh.verts.slice(3*i,3*i+3));
+  node.mesh = {verts:soup.slice(9), triangles:ids.slice(3).map((_,i)=>i)};
+  const original = structuredClone(node);
+  const {mesh, report} = await run(node,precise);
+  assert.equal(report.construction,'planar-cap');
+  assert.equal(report.addedTriangles,1);
+  assert.equal(report.boundaryEdgesBefore,3);
+  assert.equal(report.globalSurfaceDeviationBound,null);
+  assert.deepEqual(mesh.triangles.slice(0,-3).flatMap(i=>mesh.verts.slice(i*3,i*3+3)), original.mesh.verts);
+  assert.ok(Math.abs(report.volumeAfter-120)<1e-6);
+  assert.deepEqual(node,original);
+  healthy(mesh);
+});
+
+test('Forced raster reconstruction removes the outward bias on a non-grid-aligned box and still honors offsets',async()=>{
+  const node=await box([6.2,5.1,4.4]);
+  const old=await run(node,{...precise,method:'voxel-wrap-v1'});
+  const result=await run(node,{...precise,method:'voxel-wrap-v2'});
+  const inside=await run(node,{...precise,offset:-.2});
+  const outside=await run(node,{...precise,offset:.2});
+  const target=6.2*5.1*4.4;
+  assert.ok(Math.abs(result.report.volumeAfter-target)<Math.abs(old.report.volumeAfter-target)*.25);
+  assert.ok(result.report.boundsDifference<.08);
+  assert.ok(result.report.sampledSurfaceDeviation.rms<old.report.sampledSurfaceDeviation.rms*.5);
+  assert.ok(inside.report.volumeAfter<target && outside.report.volumeAfter>target);
+  for(const r of [inside,result,outside]){
+    assert.equal(r.report.construction,'subcell-wrap');
+    assert.ok(r.report.correctedCells>0);
+    healthy(r.mesh);
+  }
+});
+
+test('Unsupported sheets, intersecting shells and an explicit closing radius stay on the raster path', async()=>{
+  const node=await box(), sheet=meshNode({verts:[0,0,0,6,0,0,6,6,0,0,6,0],triangles:[0,1,2,0,2,3]});
+  const joined=structuredClone(node);
+  joined.mesh.triangles.push(...node.mesh.triangles.map(v=>v+node.mesh.verts.length/3));
+  joined.mesh.verts.push(...node.mesh.verts.map(v=>v+1));
+  for (const [source,closingRadius] of [[sheet,0],[joined,0],[node,.5]]){
+    const r=await run(source,{...precise,closingRadius});
+    assert.equal(r.report.construction,'subcell-wrap');
+    assert.equal(r.report.detailPreservationGuaranteed,false);
+    assert.ok(r.report.volumeAfter>0);
+    healthy(r.mesh);
+  }
+});

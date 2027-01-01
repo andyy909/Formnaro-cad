@@ -1,0 +1,50 @@
+[
+  {
+    "name": "Gedrehte Platte · 30° Bohrung",
+    "size": [120, 72, 16],
+    "offset": [-21, 35, 18],
+    "rotation": [28, -18, 14],
+    "holes": [[40, 30, 10, 30, 25]]
+  },
+  {
+    "name": "Zwei Achsen · 0° und 35°",
+    "size": [112, 68, 17],
+    "offset": [24, -14, 8],
+    "rotation": [41, 25, -20],
+    "holes": [
+      [26, 19, 7, 0, 0],
+      [83, 44, 9, 35, 165]
+    ]
+  },
+  {
+    "name": "Senkrecht gebohrt · Platte gekippt",
+    "size": [110, 74, 14],
+    "offset": [19, 23, -34],
+    "rotation": [-30, 38, 17],
+    "holes": [[60, 40, 9, 0, 0]]
+  },
+  {
+    "name": "Gleiches X · zwei Eintritte",
+    "size": [115, 79, 16],
+    "offset": [9, 4, 36],
+    "rotation": [25, 30, 23],
+    "holes": [
+      [48, 22, 10, 20, 0],
+      [48, 58, 8, 30, 15]
+    ]
+  },
+  {
+    "name": "Platte ohne Bohrung",
+    "size": [103, 64, 9],
+    "offset": [14, -7, 38],
+    "rotation": [-37, 33, 12],
+    "holes": []
+  },
+  {
+    "name": "Quadrat · Bezug offen",
+    "size": [77, 77, 12],
+    "offset": [-18, 27, 42],
+    "rotation": [12, 11, 45],
+    "holes": [[23, 23, 7, 0, 0]]
+  }
+]

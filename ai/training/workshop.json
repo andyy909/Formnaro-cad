@@ -1,0 +1,371 @@
+{
+  "scenes": {
+    "empty": "Leere Übung",
+    "gap": "Offene Rückfrage zur Hülse Ø28, Länge 32",
+    "wall": "Bestehende Hülse Ø28/18 × 32",
+    "bore": "Durchgang Ø7 bestätigt",
+    "lower": "Platte 80 × 60, Z=0…10, Mindeststeg 1",
+    "rotated": "Platte 80 × 60, Ursprung (100,20,5), Drehung +90° um Z, Dicke 10",
+    "face": "Würfel 40 mm mit markierter Seitenfläche +X",
+    "ref": "Platte mit Referenzloch X16 Y15 Ø5 und drei weiteren Bohrungen",
+    "edge": "Platte X=10…130, Y=0…60, Z=0…8.",
+    "anchor": "Platte X=0…60, Y=0…30, Z=4…10",
+    "cone": "Vorgefundenes Loch Ø5 bis Ø7 über 10 mm",
+    "tapped": "Prüfteil mit vorhandenem M8-Gewinde",
+    "row": "Ungebohrte Platte 100 × 50 × 8",
+    "disk": "Scheibe Ø100, Z=0…8",
+    "counter": "Platte mit mittigem Durchgang Ø6, Dicke 10",
+    "center": "Platte 100 × 60, mittig um X=Y=0, Z=0…14.",
+    "counter2": "Platte Z=0…12 mit Durchgang Ø5 in der Mitte.",
+    "one": "Buchse Ø28/16, Länge 30",
+    "selected": "Zwei gleichnamige Distanzhülsen A und B, je 25 lang. Nur B ausgewählt.",
+    "formula": "Hülse, Länge 30, außen 28, Wand 3, innen = außen − 2 × Wand",
+    "history": "Kopie mit letzter Längenänderung von 40 auf 50 und älterer Bohrung Ø6",
+    "pattern": "Platte X=0…120, Löcher Ø6 bei X=10,60,110 auf Y=25.",
+    "resized": "Platte X=0…150, Bohrungen Ø6 bei X=10,75,140.",
+    "none": "Zwei gleichnamige Distanzhülsen A und B, je 25 lang. Keine Auswahl.",
+    "jaws": "Backen bei ±18, Block 26 breit mittig",
+    "grip": "Hebel 0…90°, Hindernis bei 35°",
+    "screw": "Rechtsgängige Spindel, Vorschub +3 mm pro Umdrehung, Weg ±30, Start 0",
+    "cable": "Bogenmodell mit Radius 24 mm ohne bestätigten Mindestbiegeradius",
+    "open": "Zwei symmetrische Backen, Innenflächen X=−12 und +12.",
+    "slider": "Linearführung mit Weg 0…75 mm, Position 62.",
+    "arm": "Hebel Länge 100, Breite 8, Z=0…8, dreht um Ursprung von +X nach +Y. Fester Stift Ø8 bei (50,50) über Z=0…8.",
+    "camera": "Kamera relativ zum Flansch 30 mm in lokal +X. Flansch um Welt-Z +90° gedreht, Ursprung (20,10,0).",
+    "import": "STEP-Rückweg liefert zwei getrennte Körper statt einem",
+    "preview": "Vorschau bereit, keine Freigabe",
+    "pair": "Zwei Platten mit je einem passenden Kernloch",
+    "image": "Nur ein Bildschirmbild vorhanden",
+    "locked": "Riegel und gesperrte Referenzplatte.",
+    "stale": "Vorbereitete Vorschau für Revision A. Inzwischen wurde von Hand auf B geändert.",
+    "wallstep": "Hülse Ø24/16 × 32, editierbare Originalquelle.",
+    "interrupted": "Keine fertige Kollisionsanalyse. Protokoll meldet abgebrochene Stichprobenprüfung.",
+    "pickA": "Zwei gleichnamige Distanzhülsen A und B, je 25 lang. Nur A ausgewählt."
+  },
+  "examples": [
+    {
+      "scene": "empty",
+      "text": "Distanzhülse außen 28, Länge 32.",
+      "name": "Hülse, ein Maß fehlt",
+      "section": "Maße und Rückfragen"
+    },
+    {
+      "scene": "empty",
+      "text": "Sleeve OD 28, ID 18, wall 3, length 32.",
+      "name": "Zwei widersprüchliche Maße",
+      "section": "Maße und Rückfragen"
+    },
+    {
+      "scene": "gap",
+      "text": "Wand 3, Korrektur, lieber 4.",
+      "name": "Geänderte Antwort",
+      "section": "Maße und Rückfragen"
+    },
+    {
+      "scene": "wall",
+      "text": "Which wall thickness does my sleeve have?",
+      "name": "Nur messen",
+      "section": "Maße und Rückfragen"
+    },
+    {
+      "scene": "empty",
+      "text": "Buchse außen 25,4 mm, Wand 1,2 mm, Länge 4 cm.",
+      "name": "Unvollständiges Dezimalmaß",
+      "section": "Maße und Rückfragen"
+    },
+    {
+      "scene": "bore",
+      "text": "Doch nur 5 tief und trotzdem durch.",
+      "name": "Widerspruch im Dialog",
+      "section": "Maße und Rückfragen"
+    },
+    {
+      "scene": "empty",
+      "text": "Grundplatte 90 auf 54, Dicke darfst du wählen.",
+      "name": "Freie Höhe",
+      "section": "Maße und Rückfragen"
+    },
+    {
+      "scene": "empty",
+      "text": "Die Platte 90 auf 54 soll exakt so dick sein wie mein Muster. Die Dicke nenne ich dir noch.",
+      "name": "Exaktes Maß fehlt",
+      "section": "Maße und Rückfragen"
+    },
+    {
+      "scene": "empty",
+      "text": "Bolzen 3,2 cm lang, Radius 4,25 mm, stehend.",
+      "name": "Einheiten mischen",
+      "section": "Maße und Rückfragen"
+    },
+    {
+      "scene": "empty",
+      "text": "Ein Block 82 mal 46 mal 5, Moment, nur die Breite auf 49 ändern.",
+      "name": "Korrektur im Satz",
+      "section": "Maße und Rückfragen"
+    },
+    {
+      "scene": "lower",
+      "text": "Von unten bei X24 Y30 ein Sackloch Ø6, 4 tief.",
+      "name": "Gegenfläche",
+      "section": "Lage und Bezugsfläche"
+    },
+    {
+      "scene": "rotated",
+      "text": "Blind hole from the top, local X30 Y15, diameter 6, depth 4.",
+      "name": "Gedrehte Platte",
+      "section": "Lage und Bezugsfläche"
+    },
+    {
+      "scene": "rotated",
+      "text": "Bei X30 Y15 bohren, Ø6 durch.",
+      "name": "Falsches Bezugssystem",
+      "section": "Lage und Bezugsfläche"
+    },
+    {
+      "scene": "face",
+      "text": "Mittig auf der markierten Fläche Ø8, 6 tief.",
+      "name": "Auswahl einer Fläche",
+      "section": "Lage und Bezugsfläche"
+    },
+    {
+      "scene": "lower",
+      "text": "Durchgang Ø8 an X4 Y30.",
+      "name": "Plattenrand",
+      "section": "Lage und Bezugsfläche"
+    },
+    {
+      "scene": "ref",
+      "text": "Weitere Bohrung 17 rechts davon, gleiche Höhe, Ø6 durch.",
+      "name": "Bezug auf vorhandene Bohrung",
+      "section": "Lage und Bezugsfläche"
+    },
+    {
+      "scene": "edge",
+      "text": "Durchgang Ø6, 18 von links, 10 über der Y-Mitte.",
+      "name": "Kante oder Mitte",
+      "section": "Lage und Bezugsfläche"
+    },
+    {
+      "scene": "edge",
+      "text": "Durchgang Ø6, 18 von rechts, 10 über der Y-Mitte.",
+      "name": "Spiegelfall",
+      "section": "Lage und Bezugsfläche"
+    },
+    {
+      "scene": "anchor",
+      "text": "Mach die Platte 4 mm dicker, Unterseite fest.",
+      "name": "Unten fest",
+      "section": "Lage und Bezugsfläche"
+    },
+    {
+      "scene": "anchor",
+      "text": "Mach die Platte 4 mm dicker, Oberseite fest.",
+      "name": "Oben fest",
+      "section": "Lage und Bezugsfläche"
+    },
+    {
+      "scene": "cone",
+      "text": "Schneide M6 in dieses Loch.",
+      "name": "Konisches Loch",
+      "section": "Bearbeitung"
+    },
+    {
+      "scene": "tapped",
+      "text": "Tap the pilot hole M8.",
+      "name": "Schon geschnitten",
+      "section": "Bearbeitung"
+    },
+    {
+      "scene": "row",
+      "text": "Drei Durchgänge Ø6 auf Y25 mit je 10 mm Randabstand zur Achse, gleichmäßig.",
+      "name": "Lochreihe",
+      "section": "Bearbeitung"
+    },
+    {
+      "scene": "disk",
+      "text": "Vier Löcher Ø6 auf Teilkreis 60, erstes auf +X, durch.",
+      "name": "Lochkreis",
+      "section": "Bearbeitung"
+    },
+    {
+      "scene": "row",
+      "text": "Mittig ein Langloch 30 gesamt, 8 breit, parallel zu X, durch.",
+      "name": "Langloch",
+      "section": "Bearbeitung"
+    },
+    {
+      "scene": "counter",
+      "text": "Von oben Ø12 flach 4 mm tief senken.",
+      "name": "Stufensenkung",
+      "section": "Bearbeitung"
+    },
+    {
+      "scene": "center",
+      "text": "Mittig von oben Ø8, 11 tief, flacher Boden.",
+      "name": "Blindloch",
+      "section": "Bearbeitung"
+    },
+    {
+      "scene": "center",
+      "text": "Mittig Ø8 durchbohren.",
+      "name": "Durchgang",
+      "section": "Bearbeitung"
+    },
+    {
+      "scene": "empty",
+      "text": "Hülse Ø22 außen, 2 mm Wand, 35 lang, beidseitig offen.",
+      "name": "Hülse",
+      "section": "Bearbeitung"
+    },
+    {
+      "scene": "counter2",
+      "text": "Nur unten eine flache Senkung Ø10, 3 tief.",
+      "name": "Senkung auf der richtigen Seite",
+      "section": "Bearbeitung"
+    },
+    {
+      "scene": "one",
+      "text": "Verlängere um 8, beide Durchmesser behalten.",
+      "name": "Durchmesser erhalten",
+      "section": "Gezielt ändern"
+    },
+    {
+      "scene": "pickA",
+      "text": "Die rechte Buchse B ist gemeint, nicht die Auswahl.",
+      "name": "Auswahl korrigiert",
+      "section": "Gezielt ändern"
+    },
+    {
+      "scene": "formula",
+      "text": "Außen auf 34. Wand bleibt 3.",
+      "name": "Abhängigkeit erhalten",
+      "section": "Gezielt ändern"
+    },
+    {
+      "scene": "history",
+      "text": "Nur die letzte Längenänderung rückgängig machen.",
+      "name": "Zurücknehmen",
+      "section": "Gezielt ändern"
+    },
+    {
+      "scene": "pattern",
+      "text": "Nach rechts um 30 verlängern. Randabstände und gleiche Teilung behalten.",
+      "name": "Lochbild bleibt symmetrisch",
+      "section": "Gezielt ändern"
+    },
+    {
+      "scene": "resized",
+      "text": "Nur die zweite von rechts auf Ø9.",
+      "name": "Nur eine Quelle",
+      "section": "Gezielt ändern"
+    },
+    {
+      "scene": "selected",
+      "text": "Mach die ausgewählte Hülse 4 länger.",
+      "name": "Auswahl vor Name",
+      "section": "Gezielt ändern"
+    },
+    {
+      "scene": "none",
+      "text": "Mach die Hülse 4 länger.",
+      "name": "Ziel unklar",
+      "section": "Gezielt ändern"
+    },
+    {
+      "scene": "jaws",
+      "text": "In der Simulation schließen, bis beide Seiten anliegen.",
+      "name": "Greifer und Last",
+      "section": "Mechanik"
+    },
+    {
+      "scene": "grip",
+      "text": "Check whether both end poses are clear.",
+      "name": "Toter Winkel",
+      "section": "Mechanik"
+    },
+    {
+      "scene": "screw",
+      "text": "Zwei volle Umdrehungen zurück.",
+      "name": "Schraubtrieb",
+      "section": "Mechanik"
+    },
+    {
+      "scene": "cable",
+      "text": "Reicht die Leitung für die volle Bewegung?",
+      "name": "Kabelreserve",
+      "section": "Mechanik"
+    },
+    {
+      "scene": "open",
+      "text": "Auf 38 mm lichte Weite öffnen, Mitte halten.",
+      "name": "Greiferöffnung",
+      "section": "Mechanik"
+    },
+    {
+      "scene": "slider",
+      "text": "Fahr in der Simulation 18 mm weiter in Plusrichtung.",
+      "name": "Schlittenanschlag",
+      "section": "Mechanik"
+    },
+    {
+      "scene": "arm",
+      "text": "Schwenk von 0 bis 90 Grad in der Simulation prüfen.",
+      "name": "Kollision unterwegs",
+      "section": "Mechanik"
+    },
+    {
+      "scene": "camera",
+      "text": "Kamera am Flansch lokal weitere 5 mm in X verschieben.",
+      "name": "Kamerahalter",
+      "section": "Mechanik"
+    },
+    {
+      "scene": "import",
+      "text": "Passt die Hülse so?",
+      "name": "Unvollständiger Import",
+      "section": "Prüfen und erklären"
+    },
+    {
+      "scene": "preview",
+      "text": "Abbrechen und nichts ändern.",
+      "name": "Änderung trotz Abbruch",
+      "section": "Prüfen und erklären"
+    },
+    {
+      "scene": "pair",
+      "text": "Schneide M8 in das Kernloch.",
+      "name": "Zweideutiger Auftrag",
+      "section": "Prüfen und erklären"
+    },
+    {
+      "scene": "image",
+      "text": "Which diameter was measured in CAD?",
+      "name": "Keine Prüfdaten",
+      "section": "Prüfen und erklären"
+    },
+    {
+      "scene": "locked",
+      "text": "Referenzplatte um 2 mm verschieben.",
+      "name": "Geschützte Quelle",
+      "section": "Prüfen und erklären"
+    },
+    {
+      "scene": "stale",
+      "text": "Übernimm den Entwurf.",
+      "name": "Veraltete Vorschau",
+      "section": "Prüfen und erklären"
+    },
+    {
+      "scene": "wallstep",
+      "text": "Als STEP exportieren und in einer getrennten Szene prüfen.",
+      "name": "STEP-Rückweg",
+      "section": "Prüfen und erklären"
+    },
+    {
+      "scene": "interrupted",
+      "text": "Ist die Bewegung über den ganzen Weg kollisionsfrei?",
+      "name": "Ergebnis statt Behauptung",
+      "section": "Prüfen und erklären"
+    }
+  ]
+}

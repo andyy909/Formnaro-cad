@@ -1,3 +1,4 @@
+import {mountTraining} from './cad-ai-training.js';
 import {mountBenchmark} from './cad-ai-lab-benchmark.js';
 import {mountFrontierCharts} from './cad-ai-lab-frontier-charts.js';
 import {mountBenchmarkOverview} from './cad-ai-lab-benchmark-overview.js';
@@ -36,6 +37,23 @@ export function mountAITestLab({host,desktop}){
  <section class="lab-pane lab-methods" data-pane="methods" hidden><div class="lab-card"><h3>Erst die Prüfer prüfen</h3><p>Korrekte Referenzmodelle und gezielt falsche Gegenmodelle testen die Messlogik. Richtige Außenmaße allein dürfen eine versetzte Bohrung oder verschobene Wellenmitte nicht verdecken.</p><h3>Kontextqualität getrennt untersuchen</h3><p>A/B/C vergleichen kompakten Einstieg, Wegweiser und sofortige Werkzeugdetails. D ergänzt gemessene Auswahlfakten. E setzt auf gezieltes Nachladen. F hebt neutrale Syntaxbeispiele hervor. Werkzeuge und Schutz bleiben gleich. Bilder, Textauswahl und Übungsmodus bilden eigene Faktoren.</p><h3>Neue Aufgaben zur Bestätigung</h3><p>Die Bestätigung nutzt neue Maße und Positionen derselben Aufgabenfamilien. Varianten vorher auswählen und einfrieren. Mehrere Wiederholungen derselben Aufgabe sind keine neuen unabhängigen Aufgaben.</p><h3>Den Überwacher selbst bewerten</h3><p>Beobachtend läuft der Versuch trotz Stopempfehlung weiter. Ein später erfolgreiches natives Ergebnis zeigt einen falschen Stop. Für aktiv abgebrochene Läufe fehlt dieses Gegenergebnis. Lange Denktexte oder einzelne verworfene Ideen sind kein zuverlässiges Abbruchkriterium.</p><h3>Richtig, schnell und wirtschaftlich</h3><p>Zuerst vollständig richtige Ergebnisse und unveränderte unbeteiligte Teile. Dann Zeit bis zur gültigen Vorschau und zum richtigen Ergebnis, sämtliche Tokens, Cache und Kosten aller drei Agenten. Fehlgeschlagene Anfragen zählen mit. Fehlende Usage bleibt unbekannt.</p><p class="lab-info">Grundlagen: CADTests (Mai 2026), Parametric CAD Bench v3 (November 2026), Autodesk neuralCAD-Edit und Agenten-Evaluationsmethodik. Die genaue Recherche und Grenzen stehen im mitgelieferten Projektdokument KI-CAD-EVAL-QUELLEN-2026-11-05.md.</p></div></section>
  </main><aside class="lab-card lab-task-reference" data-task-reference aria-label="Aufgabenvorschau" hidden><h3>Aufgabenvorschau</h3><p class="lab-reference-title" data-reference-title></p><div data-reference-content></div><p class="lab-subtle" data-reference-missing>Für diese Aufgabe ist kein Sollbild hinterlegt.</p></aside></div><footer class="lab-footer"><p id="ai-lab-action-status" data-status role="status">Bereit. Zugänge und Modelle der drei Agenten im Versuchsplan wählen.</p><button data-skip disabled>Versuch stoppen · nächster</button><button data-cancel class="lab-stop" disabled>Serie abbrechen</button><button data-campaign>Vollautomatisch testen</button><button data-run class="lab-primary" aria-describedby="ai-lab-action-status" disabled>Plan starten</button></footer></div>`;
  document.body.append(root);const el=k=>root.querySelector('[data-'+k+']'),api=args=>desktop.diagnostics(args);let state=null,plan=null,selected=null,liveId=null,preview=null,reading=0,rolePending=0,starting=false,planError="",campaignText="";const streamNodes=new Map();
+ let training=desktop.training&&!desktop.ensurePackage?mountTraining(root,desktop.training,desktop.localAI):null;
+ if(desktop.training&&desktop.ensurePackage){
+  const button=document.createElement('button');
+  button.type='button';
+  button.textContent=document.documentElement.lang==='en'?'Train AI':'KI trainieren';
+  button.dataset.tab='training';
+  root.querySelector('.lab-nav').prepend(button);
+ }
+ async function startTraining(){
+  if(!await desktop.ensurePackage('local-ai').catch(()=>false)||!root.isConnected)return;
+  if(!training){
+   root.querySelector('[data-tab="training"]')?.remove();
+   training=mountTraining(root,desktop.training,desktop.localAI);
+   root.querySelector('[data-tab="training"]').onclick=()=>tab('training');
+  }
+  tab('training');
+ }
  let actionStatus=el('status').textContent,supplemental,simpleBenchmark;
  const reference=mountLabTaskReference(el('task-reference'));
  const usage=mountDiagnosticUsage({host:el('costs'),desktop});
@@ -81,7 +99,7 @@ export function mountAITestLab({host,desktop}){
   el('status').textContent=(planOpen&&planError)||actionStatus;
  }
  function status(text){actionStatus=text;updateStatus();}
- function tab(name){if(name==='benchmark'){void simpleBenchmark?.load({refresh:true});void frontierCharts.refresh();void benchmarkOverview.refresh();}el('run').hidden=name==='benchmark';el('campaign').hidden=name==='benchmark'||planPane.dataset.labView==='simple';for(const b of root.querySelectorAll('[data-tab]'))b.setAttribute('aria-selected',String(b.dataset.tab===name));for(const p of root.querySelectorAll('[data-pane]'))p.hidden=p.dataset.pane!==name;updateStatus();}
+ function tab(name){if(name==='training'&&!training&&desktop.ensurePackage)return startTraining();root.classList.toggle('training-active',name==='training');if(name==='training'){if(root.open)training?.refresh();}else if(training&&!state)void loadOtherTabs();if(name==='benchmark'){void simpleBenchmark?.load({refresh:true});void frontierCharts.refresh();void benchmarkOverview.refresh();}el('run').hidden=name==='benchmark';el('campaign').hidden=name==='benchmark'||planPane.dataset.labView==='simple';for(const b of root.querySelectorAll('[data-tab]'))b.setAttribute('aria-selected',String(b.dataset.tab===name));for(const p of root.querySelectorAll('[data-pane]'))p.hidden=p.dataset.pane!==name;updateStatus();}
  root.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>tab(b.dataset.tab));
  function checks(key,items,chosen){el(key).replaceChildren(...items.map(([value,label])=>{const l=node('label'),i=node('input');i.type='checkbox';i.value=value;i.checked=chosen.includes(value);l.append(i,node('span',label));return l;}));}
  const picked=key=>[...el(key).querySelectorAll('input:checked')].map(i=>i.value);
@@ -353,6 +371,8 @@ export function mountAITestLab({host,desktop}){
   }catch(e){status(e.message);}
  };
  el('preflight').onclick=async()=>{try{el('preflight').disabled=true;el('preflight-result').textContent='Lokale native Prüfung läuft …';const r=await api({action:'labPreflight'});el('preflight-result').textContent=JSON.stringify(r,null,2);status(r.passed?'Lokale Prüfer und Vorschau bestanden.':'Lokale Prüfung zeigt Abweichungen.');}catch(e){el('preflight-result').textContent=e.message;status(e.message);}finally{controls();}};
- open.onclick=async e=>{e?.stopPropagation();if(!root.open)root.showModal();try{render(await api({action:'state'}));if(desktop.developmentEvidence&&!developmentController){const report=await desktop.developmentEvidence({action:'recent'});if(report)showDevelopment(report);}await supplemental.refresh();if(!root.querySelector('[data-pane=benchmark]').hidden)void simpleBenchmark.load({refresh:true});}catch(error){status(error.message);}};el('close').onclick=()=>root.close();metrics();
- return {open:()=>open.onclick(),dispose(){reference.dispose();supplemental.cancel();unsubscribe?.();usage.dispose();Object.values(rolePickers).forEach(p=>p.dispose());root.remove();open.remove();}};
+ async function loadOtherTabs(){try{render(await api({action:'state'}));if(desktop.developmentEvidence&&!developmentController){const report=await desktop.developmentEvidence({action:'recent'});if(report)showDevelopment(report);}await supplemental.refresh();if(!root.querySelector('[data-pane=benchmark]').hidden)void simpleBenchmark.load({refresh:true});}catch(error){status(error.message);}}
+ open.onclick=async e=>{e?.stopPropagation();if(!root.open)root.showModal();if(training&&root.classList.contains('training-active'))return training.refresh();await loadOtherTabs();};el('close').onclick=()=>root.close();metrics();
+ if(training)tab('training');
+ return {openTraining:()=>{if(!root.open)root.showModal();tab('training');},open:()=>open.onclick(),dispose(){training?.dispose();reference.dispose();supplemental.cancel();unsubscribe?.();usage.dispose();Object.values(rolePickers).forEach(p=>p.dispose());root.remove();open.remove();}};
 }

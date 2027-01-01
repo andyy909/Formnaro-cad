@@ -1,7 +1,7 @@
-# Aushöhlen mit Originalvergleich – Paket 26
+# Aushöhlen mit Originalvergleich
 
-Formnaro 0.49.0 höhlt einen geschlossenen Netzkörper innen aus. Die angegebene
-Wandstärke und die Auflösung werden in Weltmillimetern ausgewertet. Bis zu acht
+Formnaro höhlt einen geschlossenen Netzkörper innen aus. Die angegebene
+Mindestwandstärke und die Auflösung werden in Weltmillimetern ausgewertet. Bis zu acht
 Ablauföffnungen können die neue innere Höhlung mit der Umgebung verbinden.
 **Als neues Teil übernehmen** legt ein neues Objekt an; das vollständige Original bleibt erhalten.
 
@@ -20,7 +20,7 @@ Ablauföffnungen können die neue innere Höhlung mit der Umgebung verbinden.
    ein bloßer Kontakt an einem Punkt genügt nicht. Unpassende Öffnungen werden
    abgewiesen. Die Richtung lässt sich per Achse oder drei Komponenten festlegen.
 4. **Vorschau** berechnen. Bericht zu Materialvolumen, Innenhöhlung, Wandstärke,
-   Rastertoleranz und Öffnungen lesen. **Original**, **Ergebnis** und
+   Stichproben und Öffnungen lesen. **Original**, **Ergebnis** und
    **Überlagerung** nutzen dieselbe Kamera. Die **Schnittansicht zum Innenraum** zeigt die tatsächlich
    erzeugten Innenflächen; ihre Achse und Weltposition beeinflussen nur die
    Darstellung. Die Zylinderanzeige hilft beim Ausrichten der Ablauföffnungen.
@@ -34,11 +34,25 @@ Ein Export aller Teile enthält auch das erhaltene massive Original.
 
 ## Wandstärke, Auflösung und Grenzen
 
-Das Verfahren berechnet einen konservativ zurückgesetzten inneren Hohlraum aus
-Abständen zur Originaloberfläche. Der Bericht nennt den nachgewiesenen unteren
-Wandstärkenwert und den zusätzlichen Näherungsspielraum. Das Raster kann die
-Innenform gröber machen und dickere Wände erzeugen. Die Ablauföffnungen entfernen
-absichtlich Wandmaterial; für ihre Flächen gilt keine durchgehende Wandstärke.
+Die Quelle darf bis zu 150.000 Dreiecke und 450.000 gespeicherte Punkte enthalten.
+Die neue Hülle einschließlich Innenflächen darf insgesamt 150.000 Dreiecke haben.
+
+Die eingestellte Wandstärke ist der Mindestabstand der ganzen Innenfläche zur
+ursprünglichen Außenfläche vor den Ablauföffnungen. Das Werkzeug nähert die
+Innenfläche dem Sollmaß an. Wo eine Fläche die Wand unterschreitet oder sich
+Innenflächen an Punkten oder Kanten berühren, wird die Höhlung lokal verkleinert.
+Jeder neue Entwurf wird vollständig geprüft, auch zwischen den Eckpunkten.
+Nach höchstens sechs Korrekturen muss die Mindestwand einschließlich der
+Rundungsreserven für die Speicherung erreicht sein. Andernfalls bricht die
+Berechnung ab. Eigenständige Hohlräume unter dem Volumen einer Rasterzelle
+bleiben gefüllt. Die Vorschau nennt deren Anzahl.
+
+Neben der geprüften Untergrenze zeigt die Vorschau den Median und das
+95. Perzentil von 2.048 nach Innenfläche verteilten Abstandsstichproben.
+Die Werte beschreiben die typische Wandstärke. Größere lokale Abstände sind
+möglich, etwa an Ecken oder im Übergang zu massiven Stegen. Die Außenflächen
+bleiben ohne Abläufe exakt erhalten. Die Ablauföffnungen entfernen absichtlich
+Wandmaterial. Für ihre Flächen gilt keine durchgehende Mindestwand.
 Dies ist keine Druckbarkeits- oder Festigkeitsprüfung.
 
 Das Ausgangsnetz muss ein einzelner gesunder geschlossener positiver
@@ -60,13 +74,6 @@ speichert die vollständige Originalquelle und die gebundenen Maße, Lage und
 Ablauföffnungen. Historische Geometrieänderungen sind gesperrt. Projektformat 8
 und Arbeitsplatzformat 4 bleiben bestehen.
 
-## Separate Ausgabe und Nachweise
-
-Easy Tinker verwendet dasselbe Projekt und dieselbe Änderungshistorie.
-Aushöhlen befindet sich im Modus Normal. Die getrennte Ausgabe liegt unter
-`F:/Formnaro-Ausgaben/Aushoehlen-v0.49.0/Formnaro-win32-x64/Formnaro.exe`.
-Die ZIP vollständig separat entpacken und `App/Formnaro.exe` starten. Quellen,
-passende Kernelquellen, Lizenzen, Anleitungen und synthetische Prüfteile liegen
-bei. Vorige Ausgaben bleiben erhalten. Verbindliche Abschlussnachweise sind
-`work/mesh-hollow/checks/final-audit.json` und `delivery.json`; erst beide
-bestätigen die fertig geprüfte Ausgabe.
+Ältere Rezepte mit `signed-distance-shell-v1` verwenden bei erneuter Berechnung
+weiter den bisherigen Rasterzuschlag. Neue Rezepte mit `signed-distance-shell-v2`
+benötigen Formnaro 0.172.2-r4 oder neuer.

@@ -7,6 +7,7 @@ import latheImage from './assets/welcome/lathe.png';
 import robotImage from './assets/welcome/robot.png';
 import viseImage from './assets/welcome/vise.png';
 import './cad-welcome.css';
+import catalog from '../packaging/examples/manifest.json';
 
 export const welcomeExamples = [
   { id: 'atlas', name: 'ATLAS-5-Fräse', detail: 'Motorspindel und Vorschublager', url: atlas, image: atlasImage },
@@ -51,7 +52,10 @@ export function mountCadWelcome({ root, open, safe, t = (v) => v }) {
     const name = document.createElement('strong');
     name.textContent = t(example.name);
     const detail = document.createElement('span');
-    detail.textContent = t(example.detail);
+    const size = Math.round(catalog.examples.find((e) => e.id === example.id).bytes / 1e6);
+    const description = t(example.detail) + ' · ' + size + ' MB';
+    button.title = t('Beim ersten Öffnen herunterladen und lokal speichern');
+    detail.textContent = description;
     button.append(image, name, detail);
     button.onclick = () =>
       safe(async () => {
@@ -64,7 +68,7 @@ export function mountCadWelcome({ root, open, safe, t = (v) => v }) {
           if (await open(example)) dismiss();
         } finally {
           loading = false;
-          detail.textContent = t(example.detail);
+          detail.textContent = description;
           list.removeAttribute('aria-busy');
           for (const b of list.children) b.disabled = !ready;
         }

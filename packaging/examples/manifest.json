@@ -4,8 +4,8 @@
       "id": "atlas",
       "file": "atlas-5.fnpack",
       "name": "ATLAS-5 · Fräse mit Motorspindel und Vorschublagern",
-      "bytes": 54187593,
-      "sha256": "7720203dfef59916b916a4fe9cb771b72c675e8aaba96e6691453dd721396143",
+      "bytes": 54187583,
+      "sha256": "28cc5792199f5607468fcf70cf128d37ca14ffbe8e064e3ee2d64d12e8877a18",
       "nodes": 472,
       "joints": 254,
       "drives": 3,
@@ -29,15 +29,15 @@
     {
       "id": "robot",
       "file": "atlas-r6.fnpack",
-      "name": "ATLAS R6 PRO · Kamera C und Armleitungen",
-      "bytes": 26327921,
-      "sha256": "a60d8c320ab6d7f47e69467dae5beb54d130c68b25d62238388158f854745c87",
-      "nodes": 502,
-      "joints": 324,
+      "name": "ATLAS R6 PRO - Roboterarm",
+      "bytes": 22146063,
+      "sha256": "cb75ca1e61968fb3c6bc4e56828b5ddcd5bdb6e8e3a6b08fb7ffe1f503ea1d62",
+      "nodes": 320,
+      "joints": 319,
       "drives": 2,
       "gears": 12,
       "followCables": 9,
-      "blocks": 342
+      "blocks": 256
     },
     {
       "id": "vise",

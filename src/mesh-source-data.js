@@ -159,7 +159,16 @@ export function validateMeshSource(value, { validateSourceNode } = {}) {
     )
       throw Error('Ungültige erhaltene Netzparameter.');
     if (op.type === 'repair' && op.options?.method !== undefined) {
-      if (op.options.method === 'planar-cap-v1') validateHoleFillOptions(op.options);
+      if (op.options.method === 'automatic-v1') {
+        if (
+          clean.sources.length !== 1 ||
+          Object.keys(op).some((k) => !['type', 'options'].includes(k)) ||
+          Object.keys(op.options).some((k) => !['method', 'geometryDigest'].includes(k)) ||
+          typeof op.options.geometryDigest !== 'string' ||
+          !/^[a-f0-9]{64}$/.test(op.options.geometryDigest)
+        )
+          throw Error('Ungültige erhaltene automatische Reparatur.');
+      } else if (op.options.method === 'planar-cap-v1') validateHoleFillOptions(op.options);
       else validateSimpleRepairOptions(op.options);
     }
     if (op.type === 'reduce') {

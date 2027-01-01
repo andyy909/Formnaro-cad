@@ -1,0 +1,332 @@
+#ai-diagnostics.training-active :is(.lab-footer, .lab-top-status, .lab-task-reference, .lab-header small) {
+  display: none !important;
+}
+#ai-diagnostics.training-active .lab-workspace {
+  grid-template-columns: 1fr;
+}
+#ai-diagnostics .lab-nav:has([data-tab='training']) {
+  flex-wrap: wrap;
+}
+#ai-diagnostics .learn {
+  --muted: #4b6176;
+  --line: #dbe4eb;
+  --accent: #086e61;
+  --paper: #f0f6fa;
+  font-size: 14px;
+  max-width: 1380px;
+  margin: auto;
+}
+[data-theme='dark'] #ai-diagnostics .learn {
+  --muted: #b2c5d8;
+  --line: #3a526a;
+  --accent: #6ed7bd;
+  --paper: #162d40;
+  color: #ecf5f9;
+}
+#ai-diagnostics .learn .lt-grid {
+  display: grid;
+  grid-template-columns: minmax(320px, 0.76fr) minmax(420px, 1.35fr);
+  gap: 18px;
+  margin-top: 16px;
+  align-items: start;
+}
+.learn .lt-grid > * {
+  min-width: 0;
+}
+.learn .lt-line,
+.learn .lt-buttons {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+#ai-diagnostics .learn label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-weight: 600;
+  font-size: 13px;
+  margin: 10px 0;
+  min-width: 0;
+}
+#ai-diagnostics .learn :is(input, select) {
+  font-size: 14px;
+  font-weight: 400;
+  padding: 8px;
+  min-width: 0;
+}
+#ai-diagnostics .learn .lab-card > label:first-child {
+  margin-top: 0;
+}
+#ai-diagnostics .learn p,
+.learn small,
+.learn .lt-path {
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+  display: block;
+  margin: 6px 0;
+}
+#ai-diagnostics .learn .lt-path {
+  color: var(--accent);
+  font-weight: 600;
+}
+.learn .lt-facts,
+.learn .lt-numbers {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin: 14px 0;
+}
+.learn .lt-facts > div,
+.learn .lt-numbers > div {
+  background: var(--paper);
+  border-radius: 8px;
+  padding: 8px 12px;
+}
+.learn .lt-numbers {
+  grid-template-columns: repeat(3, 1fr);
+}
+.learn .lt-numbers small,
+.learn .lt-facts small {
+  margin: 0;
+  font-size: 12px;
+}
+.learn .lt-numbers strong,
+.learn .lt-facts strong {
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+}
+.learn :is(hr, details) {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 10px 0;
+  padding-top: 10px;
+}
+.learn summary {
+  font-weight: 600;
+  cursor: pointer;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.learn .lt-options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.learn .lt-dims {
+  grid-template-columns: repeat(3, 1fr);
+}
+.learn .lt-metric {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 175px minmax(50px, 1fr) 116px;
+  gap: 8px;
+  margin: 10px 0;
+  font-size: 13px;
+}
+.learn .lt-metric b {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.learn progress {
+  width: 100%;
+  height: 13px;
+  accent-color: #0a8c79;
+}
+#ai-diagnostics .learn .lt-live {
+  border-top: 4px solid #148c79;
+}
+#ai-diagnostics .learn [data-lt='scores'] h2 {
+  color: var(--accent);
+  margin-top: 10px;
+}
+.learn [data-lt='checklist'] {
+  margin-top: 14px;
+}
+.learn pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 150px;
+  overflow: auto;
+  background: var(--paper);
+  padding: 8px;
+  border-radius: 6px;
+}
+.learn pre:empty {
+  display: none;
+}
+.learn .lt-scroll,
+.learn [data-lt='own'] {
+  max-height: 320px;
+  overflow: auto;
+}
+.learn [data-lt='own'] .lt-line {
+  padding: 8px 0;
+  overflow-wrap: anywhere;
+}
+.learn .lt-pass summary {
+  color: var(--accent);
+}
+.learn .lt-fail summary {
+  color: #bd5227;
+}
+[data-theme='dark'] .learn .lt-fail summary {
+  color: #ffb291;
+}
+.learn canvas {
+  width: 100%;
+  height: 82px;
+  background: var(--paper);
+}
+.learn [data-lt='error'] {
+  padding: 10px;
+  border: 1px solid #c56438;
+  border-radius: 8px;
+  margin: 10px 0;
+  overflow-wrap: anywhere;
+}
+#ai-diagnostics .learn [data-lt='stop'] {
+  color: #a5362b;
+  background: #ffede9;
+}
+#ai-diagnostics .learn [hidden] {
+  display: none !important;
+}
+@media (max-width: 1110px) {
+  #ai-diagnostics .learn .lt-metric {
+    grid-template-columns: 145px 1fr 105px;
+  }
+  #ai-diagnostics .learn .lt-grid {
+    grid-template-columns: 350px minmax(380px, 1fr);
+  }
+}
+@media (max-width: 900px) {
+  #ai-diagnostics .learn .lt-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.learn .lt-change {
+  color: var(--accent);
+  font-weight: 600;
+  background: var(--paper);
+  padding: 8px 10px;
+  border-radius: 6px;
+  margin: 10px 0;
+}
+#ai-diagnostics.training-active .lab-nav label {
+  display: none;
+}
+.learn .lt-pack {
+  background: var(--paper);
+  border-radius: 9px;
+  margin-top: 12px;
+  padding: 11px 13px;
+  font-size: 13px;
+}
+.learn .lt-pack strong {
+  color: var(--accent);
+}
+.learn .lt-pack .lt-line {
+  margin-top: 6px;
+}
+.learn .lt-pack b {
+  font-variant-numeric: tabular-nums;
+}
+.learn .lt-retention h3 {
+  margin: 14px 0 6px;
+}
+.learn .lt-retention h3:first-child {
+  margin-top: 0;
+}
+.learn .lt-retention small {
+  font-variant-numeric: tabular-nums;
+}
+.learn select {
+  max-width: 100%;
+}
+
+.learn .lt-reply {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  margin: 8px 0;
+  background: rgba(35, 180, 158, 0.08);
+  border-left: 3px solid #35bca9;
+}
+
+.learn [data-lt='replyError'] {
+  color: #fbaf91;
+  font-weight: 600;
+}
+.learn [data-lt='turns'] {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.learn .lt-reply {
+  min-width: 0;
+}
+.learn .lt-reply input {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.learn .lt-memory {
+  border: 1px solid rgba(61, 188, 171, 0.32);
+  background: rgba(61, 188, 171, 0.075);
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin-top: 12px;
+  display: grid;
+  gap: 4px;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.learn .lt-memory strong {
+  color: var(--accent);
+}
+.learn .lt-memory small:empty {
+  display: none;
+}
+
+.learn .lt-update {
+  margin-top: 10px;
+  padding: 10px 14px;
+  border-radius: 9px;
+  background: var(--paper);
+  border-left: 3px solid var(--accent);
+  overflow-wrap: anywhere;
+}
+.learn .lt-update[hidden] {
+  display: none;
+}
+.learn .lt-update strong {
+  color: var(--accent);
+}
+.learn .lt-update small {
+  margin-bottom: 0;
+}
+
+.learn .lt-plot {
+  margin-top: 10px;
+}
+.learn .lt-plot canvas {
+  height: auto;
+  background: #091e2b;
+  border-radius: 8px;
+  width: 100%;
+  display: block;
+}
+#ai-diagnostics .learn .lt-lock {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+#ai-diagnostics .learn .lt-lock input {
+  width: auto;
+  margin: 0;
+}

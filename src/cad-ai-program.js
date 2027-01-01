@@ -289,7 +289,7 @@ export const AI_PROGRAM_TOOLS = {
     ],
   },
   partProperties:
-    'cad/partProperties with {id} and mesh/partProperties with {id} query native or stored-triangle volumeMm3 and centerMm. Mesh requires a complete bounded intersection/body proof (up to 30000 triangles). These are volume centroids; mass requires an explicit homogeneous density in metadata.partProperties.material.densityGcm3, with massG = volumeMm3 * densityGcm3 / 1000. Never infer a material or density from a face color. Saved surface groups are geometry-bound; stale groups do not paint changed topology. Explosions are workspace-only display transforms; measurements and model exports retain assembly placement.',
+    'cad/partProperties with {id} and mesh/partProperties with {id} query native or stored-triangle volumeMm3 and centerMm. Mesh requires a complete bounded intersection/body proof (up to 150000 triangles). These are volume centroids; mass requires an explicit homogeneous density in metadata.partProperties.material.densityGcm3, with massG = volumeMm3 * densityGcm3 / 1000. Never infer a material or density from a face color. Saved surface groups are geometry-bound; stale groups do not paint changed topology. Explosions are workspace-only display transforms; measurements and model exports retain assembly placement.',
   commonTools:
     'engine:"app" operations: {kind:"fit",target,options:{gap,axes:[0,1],kind:"insert"|"opening"},copy?}; {kind:"reference",target,source:[x,y,z],reference:{point,normal},offset?}; {kind:"floor",target,triangleIndex,point,ground?}; {kind:"magnet",target,reference:{point,normal}}; {kind:"ruler",origin:[x,y,z]|null,mode:"min"|"center"}. These are the same shared UI helpers. Fit scales along chosen object axes; it is not a true arbitrary-surface offset. Use measured world coordinates. floor refers to a real source mesh triangle. app/bounds queries use options {id,frame?}. UI selection/brush/lasso data can also be calculated locally from api.model and queried mesh selections.',
   converter:
@@ -401,14 +401,14 @@ export const AI_PROGRAM_TOOLS = {
       triangleIds: ['actual selected face IDs'],
     },
     'mesh-make-solid': {
-      method: 'voxel-wrap-v1',
+      method: 'precision-wrap-v2',
       geometryDigest: 'from makeSolidCatalog',
       resolution: 1,
       closingRadius: 0,
       offset: 0,
     },
     'mesh-hollow': {
-      method: 'signed-distance-shell-v1',
+      method: 'signed-distance-shell-v2',
       geometryDigest: 'from hollowCatalog',
       wallThickness: 2,
       resolution: 0.5,

@@ -1,3 +1,4 @@
+import { MESH_EDIT_LABEL } from './mesh-edit-limits.js';
 import { deformSelectedMesh, MESH_SMOOTH_LIMIT } from './mesh-smooth.js';
 import { remeshPlanarMesh } from './mesh-remesh.js';
 import { buildMeshSelectionTopology } from './mesh-selection-data.js';
@@ -98,7 +99,7 @@ export function sculptMesh(node, options, { signal } = {}) {
   const o = validateMeshSculptOptions(options),
     count = node?.mesh?.triangles?.length / 3;
   if (!Number.isSafeInteger(count) || count > MESH_SCULPT_LIMIT)
-    fail('Modellierpinsel unterstützen bis zu 30.000 Dreiecke je Netz.', 'MESH_SCULPT_LIMIT');
+    fail(`Modellierpinsel unterstützen bis zu ${MESH_EDIT_LABEL} Dreiecke je Netz.`, 'MESH_SCULPT_LIMIT');
   if (o.triangleIds?.some((v) => v >= count))
     fail('Die Flächenauswahl ist veraltet. Pinsel erneut öffnen.', 'MESH_SCULPT_STALE');
   let refinement = null,
@@ -186,7 +187,7 @@ export function sculptMesh(node, options, { signal } = {}) {
         );
         if (r.mesh.triangles.length / 3 > MESH_SCULPT_LIMIT)
           fail(
-            'Die lokale Verfeinerung überschreitet 30.000 Dreiecke. Größere Kantenlänge oder weniger Durchgänge wählen.',
+            `Die lokale Verfeinerung überschreitet ${MESH_EDIT_LABEL} Dreiecke. Größere Kantenlänge oder weniger Durchgänge wählen.`,
             'MESH_SCULPT_LIMIT',
           );
         working = {

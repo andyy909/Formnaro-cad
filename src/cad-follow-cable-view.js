@@ -2,7 +2,7 @@ import { Group, Mesh, MeshStandardMaterial, TubeGeometry, CatmullRomCurve3, Line
 import { contactResolver, refineCable } from './cad-motion-contact.js';
 import { compileCableScene } from './cad-follow-cable.js';
 
-// Display-only, never part of CAD picking, body geometry or manufacturing export.
+// Own selection channel, separate from body geometry and manufacturing exports.
 export function createFollowCableView({ visible, invalidate, motionSurfaces }) {
   const group = new Group();
   let owner,
@@ -91,6 +91,11 @@ export function createFollowCableView({ visible, invalidate, motionSurfaces }) {
       owner = null;
     },
     dispose: clear,
+    highlight(id) {
+      for (const mesh of group.children)
+        mesh.material.emissive.setHex(mesh.userData.cable.id === id ? 0x287eff : 0);
+      invalidate('follow-cable');
+    },
     state: () => structuredClone(reports),
     pose(project, next) {
       placements = next;

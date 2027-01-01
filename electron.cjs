@@ -31,13 +31,17 @@ app.whenReady().then(async () => {
     if(verifyPath&&/^https?:/i.test(details.url))toolVerificationExternal.push(details.url);
     callback({ cancel: /^https?:/i.test(details.url) });
   });
+  const localRoot=path.join(process.resourcesPath,'local-ai');
+  const compact=app.isPackaged&&process.platform==='win32'&&!practiceChild&&!verifyPath&&!companion&&!diagnosticHost&&fs.existsSync(path.join(__dirname,'backend','compact.json'));
+  const localAI=app.isPackaged&&!practiceChild&&!verifyPath&&!companion&&(compact||fs.existsSync(path.join(localRoot,'modules.json')));
+  const trainingHome=require('./backend/training-runtime.cjs').trainingRuntime({diagnosticHost,practiceChild,verifyPath,companion,app});
   const hiddenLab = diagnosticHost && process.argv.includes('--formnaro-lab-background');
   const win = new BrowserWindow({ show:!verifyPath&&!diagnosticChild&&!backgroundPractice&&!hiddenLab, width: 1500, height: 950, minWidth: 1000, minHeight: 680,
     title: practiceChild?'Formnaro · Übungsmodus':'Formnaro', icon:path.join(__dirname,'dist','formnaro-icon.png'), backgroundColor: nativeTheme.shouldUseDarkColors ? '#1f2d3d' : '#edf1f5',
     // Native/Python previews also run while an external assistant covers this
     // window. Throttling those renderers can turn a valid batch into a timeout.
     // The viewport already uses an idle render scheduler rather than a busy loop.
-    webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true, offscreen:!!verifyPath||backgroundPractice, preload:path.join(__dirname,'preload.cjs'), additionalArguments:['--formnaro-portable-data','--formnaro-stl-converter','--formnaro-error-log',...(portableAIEnabled?['--formnaro-portable-ai']:[]),...(practiceChild&&!diagnosticChild?['--formnaro-practice']:[])], backgroundThrottling:false } });
+    webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true, offscreen:!!verifyPath||backgroundPractice, preload:path.join(__dirname,'preload.cjs'), additionalArguments:[...(compact?['--formnaro-compact']:[]),...(localAI?['--formnaro-local-ai']:[]),...(trainingHome?['--formnaro-training']:[]),'--formnaro-portable-data','--formnaro-stl-converter','--formnaro-error-log',...(portableAIEnabled?['--formnaro-portable-ai']:[]),...(practiceChild&&!diagnosticChild?['--formnaro-practice']:[])], backgroundThrottling:false } });
   const practiceAudit=practiceChild&&process.env.FORMNARO_PRACTICE_AUDIT==='1';
   const auditDirectory=verifyPath&&aiResultChecksVerifyArg&&process.env.FORMNARO_VERIFY_PRACTICE_ONLY==='1'&&
     process.env.FORMNARO_VERIFY_PRACTICE_EVIDENCE==='1'?path.join(path.dirname(verifyPath),'child-audit'):undefined;
@@ -81,6 +85,15 @@ app.whenReady().then(async () => {
   });
   if(!practiceChild)require('./backend/purchase-download.cjs').installPurchaseDownloads(win);
   const desktopAI=require('./backend/desktop-ai.cjs').installDesktopAI(win,{portableAI,settingsFile:path.join(dataPath,'ai-settings.json'),toolLibraryStatus:()=>toolLibrary.status(),fallbackFile:fs.existsSync(path.join(dataPath,'profil.json'))?undefined:legacyAIFile,initialSettings});
+  let aiMounted=false;
+  function activatePackage(id){
+    if(id!=='local-ai'||aiMounted)return;
+    require('./backend/local-ai.cjs').installLocalAI(win,localRoot,path.join(process.env.LOCALAPPDATA||app.getPath('userData'),'Formnaro','LocalAI','Qwen3-0.6B'),undefined,path.join(dataPath,'KI-Training'));
+    aiMounted=true;
+  }
+  if(localAI&&!compact)activatePackage('local-ai');
+  if(compact)require('./backend/compact.cjs').mount(win,process.resourcesPath,require('./backend/compact.json'),activatePackage);
+  if(trainingHome)require('./backend/ai-training.cjs').installTraining(win,path.join(dataPath,'KI-Training'),trainingHome.home,trainingHome.source);
   if(!practiceChild) require('./backend/ai-lab-development-evidence.cjs').installDevelopmentEvidence(win,path.join(dataPath,'KI-Diagnose'));
   const speechService=require('./backend/speech.cjs').installSpeech(win,{settingsDirectory:dataPath});
   let quittingForDownloads=false;
@@ -105,7 +118,7 @@ app.whenReady().then(async () => {
   const performanceFixtures=cadMiniPerformanceVerifyArg&&process.env.FORMNARO_PERFORMANCE_FIXTURES;
   const performanceDialogs=performanceFixtures?require('./backend/mixed-project-verification.cjs').verificationDialogs(path.dirname(verifyPath)):null;
   const projects=companion&&!verifyPath&&!diagnosticHost?path.join(profilePath,'Projekte'):projectDirectory(app,{verificationPath:verifyPath});
-  const projectStore=installProjects(win,{directory:projects,...(fnpackVerifyArg?{onPackRead:event=>packReads.push(event)}:{}),...((performanceDialogs??mixedDialogs)?{dialog:(performanceDialogs??mixedDialogs).projectDialog}:{})});
+  const projectStore=installProjects(win,{directory:projects,downloadExamples:app.isPackaged&&process.platform==="win32"&&!verifyPath&&!practiceChild,...(fnpackVerifyArg?{onPackRead:event=>packReads.push(event)}:{}),...((performanceDialogs??mixedDialogs)?{dialog:(performanceDialogs??mixedDialogs).projectDialog}:{})});
   if(!practiceChild) {
     const {ipcMain,dialog,shell,clipboard}=require('electron');
     require('./backend/tablet-transfer.cjs').installTabletTransfer(win,{ipcMain,dialog,shell,clipboard,

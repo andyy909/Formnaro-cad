@@ -42,6 +42,38 @@ async function verifyToolParity(win,{directory,files}={}){
  await proof('tools-pending-preview-cancel-does-not-leak-a-late-result',`
   p.select(p.mesh);const before=a.serialize(),undo=a.undoDepth();await p.extra('array');p.click('#extra-preview');p.click('#extra-cancel');await a.settled();check(!a.meshExtras.state()&&!a.view.groups.preview.children.length,'Cancelled result leaked');check(a.serialize()===before&&a.undoDepth()===undo,'Pending cancellation committed');p.intact();
  `);
+ await proof('tools-cad-fit-preset-maintains-mode-axes-clearance-and-preview',`
+  p.select(p.native.id);
+  const before=a.serialize(),depth=a.undoDepth();
+  a.actions['general-fit']();
+  const field=key=>document.getElementById('general-fit-'+key);
+  p.set('#general-fit-kind','opening','input');
+  p.set('#general-fit-axis-1',false);
+  p.set('#general-fit-axis-2',true);
+  p.set('#general-fit-gap','0,55');
+  p.set('#general-fit-name','Test XZ');
+  const preview=field('result').textContent;
+  const intact=()=>{
+   check(field('kind').value==='opening'&&field('gap').value==='0,55','CAD fit settings reset');
+   check(field('axis-0').checked&&!field('axis-1').checked&&field('axis-2').checked,'CAD fit axes reset');
+   check(field('result').textContent===preview&&!field('apply').disabled,'CAD fit preview changed');
+   check(a.serialize()===before&&a.undoDepth()===depth,'Preset storage changed geometry or history');
+  };
+  p.click('#general-fit-save');
+  await p.wait(()=>field('preset').options.length===2);
+  intact();
+  const id=field('preset').value;
+  check(id&&field('preset').selectedOptions[0].textContent==='Test XZ','Saved preset not selected');
+  p.set('#general-fit-name','Test XZ 2');
+  p.click('#general-fit-save');
+  await p.wait(()=>field('preset').selectedOptions[0].textContent==='Test XZ 2');
+  check(field('preset').options.length===2&&field('preset').value===id,'Duplicate preset on update');
+  intact();
+  p.click('#general-fit-remove');
+  await p.wait(()=>field('preset').options.length===1);
+  intact();
+  p.click('#general-fit-cancel');
+ `);
  await proof('tools-fit-presets-can-be-saved-selected-and-removed',`
   p.select(p.mesh);const before=a.serialize();await p.extra('fit');p.set('#extra-gap','.35');p.set('#extra-preset-name','Technisches Druckspiel');p.click('#extra-preset-save');await p.wait(()=>document.getElementById('extra-preset').options.length===2);const id=document.getElementById('extra-preset').value;p.set('#extra-gap','.1');p.set('#extra-preset',id);p.near(Number(document.getElementById('extra-gap').value.replace(',','.')),.35,'Saved clearance');p.click('#extra-preset-remove');await p.wait(()=>document.getElementById('extra-preset').options.length===1);p.click('#extra-cancel');check(a.serialize()===before,'Preset storage changed geometry');
  `);

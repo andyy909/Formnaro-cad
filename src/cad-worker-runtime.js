@@ -32,10 +32,11 @@ import {cadFontInfo} from './cad-font-outline.js';
 import {assertCadKernelUsable,isCadKernelFatal,isCadKernelPoisoned,poisonCadKernel} from './cad-kernel-fatal.js';
 import {cadBooleanMemoryMessage,cadMemoryExhaustion} from './cad-memory-guard.js';
 import {setCadExactUnions} from './cad-native-kernel.js';
+import {stepMeshTask} from './cad-step-mesh.js';
 
 // Transport-independent entry point; the browser and native test thread use
 // the same service. Responses carry both worker generation and model revision.
-export function createCadWorkerRuntime({createKernel,postMessage,makeRecipe=nativeRecipeForInput,editRecipe=nativeRecipeEdit,memoryPolicy=CAD_MEMORY_POLICY}={}){
+export function createCadWorkerRuntime({createKernel,postMessage,createStepWorker,makeRecipe=nativeRecipeForInput,editRecipe=nativeRecipeEdit,memoryPolicy=CAD_MEMORY_POLICY}={}){
   const hostRequests=new Map();let hostSequence=0;
   let generation=null,ready=null,service=null,kernel=null,router=null,precision=null,tail=Promise.resolve(),closed=false,fonts=[];
   function reply(request,payload){if(!closed&&generation===request.generation)postMessage({id:request.id,generation,revision:request.revision,heapBytes:kernel?.wasmMemory?.buffer?.byteLength??0,...(['result','error'].includes(payload.type)&&kernel?{memory:{...cadNativeMemory(kernel).state(),constructions:service?.constructionState().total??0}}:{}),...payload});}
@@ -88,6 +89,22 @@ export function createCadWorkerRuntime({createKernel,postMessage,makeRecipe=nati
             else if(request.operation.consumerBindings!==undefined)throw Error('Gemeinsame Kopienbezüge benötigen eine betroffene Musteränderung.');
             else if(project.contourLinks?.links.length||request.operation.data?.version===2)result=await updateCadAssociative(project,{...request.operation,kind:'associativeUpdate'},{oc:kernel,service,freecadRun:value=>hostRequest(message,value),editRecipe:(node,patch)=>editRecipe(kernel,node,patch,{fonts})});
             else result={...await updateCadProjectParameters(project,request.operation.data,{service,editRecipe:(node,patch)=>editRecipe(kernel,node,patch,{fonts}),variantId:request.operation.variantId}),changes:[{op:'projectParameters',label:'Projektmaße aktualisieren'}],aliases:{},warnings:[]};
+          }else if(request.operation?.kind==='importStepAssembly' && request.stepQuality){
+            const stepMesh=request.parallelStepMesh ? stepMeshTask(request.stepQuality,createStepWorker) : undefined;
+            try{
+              result=await router.run(project,request.operation,{baseline,progress,stepMesh});
+              await stepMesh?.finish();
+            }finally{stepMesh?.dispose();}
+            // One appended STEP body can return its native scene and display
+            // with the command. Do not send the full project back twice.
+            const added=result.project.nodes.at(-1);
+            if(result.project.nodes.length===project.nodes.length+1 && added?.source==='step' &&
+               !added.hidden && !added.suppressed && !project.nodes.some(node=>node.id===added.id)){
+              const view=cadProjectReadView(result.project),ids=[added.id],quality=request.stepQuality;
+              const scene=router.scene(view,[],ids);
+              const meshes=service.display(view,quality,{colored:true,ids});
+              result.stepView={id:added.id,quality,scene,meshes};
+            }
           }else result=await router.run(project,request.operation,{baseline,progress,freecadRun:value=>hostRequest(message,value)});
           if(request.display)result.display=service.display(result.project,request.quality);break;
         case 'rebuild':result={project:await service.rebuild(project,{progress,baseline,restoreUnresolvedSources:request.restoreUnresolvedSources===true})};if(request.display)result.display=service.display(result.project,request.quality);break;

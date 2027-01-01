@@ -10,6 +10,17 @@ on:
       - 'converter/**'
       - 'packaging/**'
       - 'scripts/package-windows.mjs'
+      - 'packaging/ai-modules/**'
+      - 'ai/training/**'
+      - 'scripts/stage-local-*.mjs'
+      - 'scripts/setup-local-ai.mjs'
+      - 'scripts/verify-local-ai*.py'
+      - 'tests/local-*.test.cjs'
+      - 'backend/local-ai*'
+      - 'backend/ai-training*'
+      - 'backend/ai-resident.cjs'
+      - 'src/cad-local-ai.js'
+      - 'src/cad-ai-training.*'
       - 'scripts/verify-windows-extended.mjs'
       - 'scripts/verify-windows-runtime.mjs'
       - 'scripts/verify-storage-failures.mjs'
@@ -76,8 +87,15 @@ jobs:
       - run: node cad-kernel-build/verify-runtime.mjs
       - run: npm run setup:cad-runtime
       - run: npm run setup:converter-runtime
+      - name: Verify the local AI release inputs
+        run: |
+          node scripts/setup-local-ai.mjs
+          node --test tests/local-*.test.cjs
+          python -B -m unittest discover -s ai/training -p "test_*.py"
       - name: Build and verify the portable package
         run: npm run package:windows
+      - name: Check packaged AI and license inventory
+        run: python -B scripts/verify-local-ai-archive.py
       - name: Keep acceptance summaries on success or failure
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

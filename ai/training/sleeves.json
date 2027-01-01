@@ -1,0 +1,188 @@
+[
+  [
+    "Hülse Ø22 außen, 2 mm Wand, 35 lang, beidseitig offen.",
+    {
+      "op": "sleeve",
+      "outer": 22,
+      "wall": 2,
+      "length": 35
+    }
+  ],
+  [
+    "Hülse Ø24/16 × 32",
+    {
+      "op": "sleeve",
+      "outer": 24,
+      "inner": 16,
+      "length": 32
+    }
+  ],
+  [
+    "Hülse Außen-Ø 30, Innen-Ø 18, Länge 40",
+    {
+      "op": "sleeve",
+      "outer": 30,
+      "inner": 18,
+      "length": 40
+    }
+  ],
+  [
+    "Distanzhülse Länge 25, Außen-Ø 20, Innen-Ø 12",
+    {
+      "op": "sleeve",
+      "outer": 20,
+      "inner": 12,
+      "length": 25
+    }
+  ],
+  [
+    "Bitte Hülse mit Außen-Ø 45, Wanddicke 6, Länge 60",
+    {
+      "op": "sleeve",
+      "outer": 45,
+      "wall": 6,
+      "length": 60
+    }
+  ],
+  [
+    "Hülse Innen-Ø 10, Außen-Ø 24, Länge 15",
+    {
+      "op": "sleeve",
+      "outer": 24,
+      "inner": 10,
+      "length": 15
+    }
+  ],
+  [
+    "Hülse Länge 35, Wanddicke 5, Außen-Ø 28",
+    {
+      "op": "sleeve",
+      "outer": 28,
+      "wall": 5,
+      "length": 35
+    }
+  ],
+  [
+    "Bitte Distanzhülse Außen-Ø 16, Innen-Ø 8, Länge 10",
+    {
+      "op": "sleeve",
+      "outer": 16,
+      "inner": 8,
+      "length": 10
+    }
+  ],
+  [
+    "Hülse Außen-Ø 40, Wanddicke 8, Länge 55",
+    {
+      "op": "sleeve",
+      "outer": 40,
+      "wall": 8,
+      "length": 55
+    }
+  ],
+  [
+    "Zeig mir nur die Hülse, ohne Eingabe",
+    null
+  ],
+  [
+    "Hülse Außen-Ø 30, Länge 40",
+    null
+  ],
+  [
+    "Hülse Außen-Ø 30, Innen-Ø 32, Länge 40",
+    null
+  ],
+  [
+    "Hülse Außen-Ø 30, Innen-Ø 28, Länge 40",
+    {
+      "op": "sleeve",
+      "outer": 30,
+      "inner": 28,
+      "length": 40
+    }
+  ],
+  [
+    "Spacer sleeve outer Ø 30, inner Ø 18, length 40",
+    {
+      "op": "sleeve",
+      "outer": 30,
+      "inner": 18,
+      "length": 40
+    }
+  ],
+  [
+    "Bushing length 25, outer Ø 20, inner Ø 12",
+    {
+      "op": "sleeve",
+      "outer": 20,
+      "inner": 12,
+      "length": 25
+    }
+  ],
+  [
+    "Please make a sleeve with outer Ø 45, wall thickness 6, length 60",
+    {
+      "op": "sleeve",
+      "outer": 45,
+      "wall": 6,
+      "length": 60
+    }
+  ],
+  [
+    "Sleeve inner Ø 10, outer Ø 24, length 15",
+    {
+      "op": "sleeve",
+      "outer": 24,
+      "inner": 10,
+      "length": 15
+    }
+  ],
+  [
+    "Sleeve length 35, wall thickness 5, outer Ø 28",
+    {
+      "op": "sleeve",
+      "outer": 28,
+      "wall": 5,
+      "length": 35
+    }
+  ],
+  [
+    "Please create a spacer sleeve outer Ø 16, inner Ø 8, length 10",
+    {
+      "op": "sleeve",
+      "outer": 16,
+      "inner": 8,
+      "length": 10
+    }
+  ],
+  [
+    "Bushing outer Ø 40, wall thickness 8, length 55",
+    {
+      "op": "sleeve",
+      "outer": 40,
+      "wall": 8,
+      "length": 55
+    }
+  ],
+  [
+    "Just show me the sleeve, no input",
+    null
+  ],
+  [
+    "Sleeve outer Ø 30, length 40",
+    null
+  ],
+  [
+    "Spacer sleeve outer Ø 10, inner Ø 16, length 20",
+    null
+  ],
+  [
+    "Sleeve outer Ø 30, inner Ø 28, length 40",
+    {
+      "op": "sleeve",
+      "outer": 30,
+      "inner": 28,
+      "length": 40
+    }
+  ]
+]

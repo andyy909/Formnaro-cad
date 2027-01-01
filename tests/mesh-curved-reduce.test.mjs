@@ -1,3 +1,5 @@
+import { largeMeshCatalog, largeMeshDigest, reduceLargeMesh } from '../src/mesh-large-reduce.js';
+import { BufferGeometry, EdgesGeometry, Float32BufferAttribute } from 'three';
 import test from 'node:test';import assert from 'node:assert/strict';
 import {reduceCurvedMesh} from '../src/mesh-curved-reduce.js';
 import {denseBoxMesh,meshNode,reductionOptions,reductionKernel} from './fixtures/mesh-reduce-fixtures.mjs';
@@ -14,3 +16,82 @@ test('Independent 1-percent closed-volume guard rejects an over-aggressive curve
 test('World-millimeter budgets respect mirrored translated placements and protected non-Float32 coordinates stay exact',async()=>{const n=await sphere();n.mesh.verts=n.mesh.verts.map((v,i)=>v+(i%3===0?.123456789012345:0));n.transform=[-1,0,0,0,0,1,0,0,0,0,1,0,1000000,17,11,1];protect(n,[0,1,2,3]);const before=JSON.stringify(n),r=await reduceCurvedMesh(n,options(n)),after={...n,mesh:r.mesh,metadata:{...n.metadata,meshProtection:r.protection}};assert.ok(r.report.removedTriangles>0);assert.ok(r.report.sampledDeviation.sampledMaximum<=.0200001);assert.equal(exactReductionProtectionRemap(n,after),true);assert.equal(JSON.stringify(n),before);});
 
 test('A sheared far-from-origin candidate over the measured budget is rejected rather than forcing the target',async()=>{const n=await sphere();n.mesh.verts=n.mesh.verts.map((v,i)=>v+(i%3===0?.123456789012345:0));n.transform=[-1,0,0,0,.2,1,0,0,0,0,1.2,0,1000000,17,11,1];protect(n,[0,1,2,3]);const before=JSON.stringify(n);await assert.rejects(reduceCurvedMesh(n,options(n)),/Oberflächenabstände.*überschreiten/);assert.equal(JSON.stringify(n),before);});
+
+// Alternating offsets create narrow triangles like the seams of a tessellated CAD ring.
+function staggeredRing(offset, rows) {
+  const columns = 48, verts = [], triangles = [];
+  const index = (i, j) => (i % columns) * rows + (j % rows);
+  for (let i = 0; i < columns; i++) {
+    for (let j = 0; j < rows; j++) {
+      const u = ((i + offset * (j % 2)) * Math.PI * 2) / columns, v = (j * Math.PI * 2) / rows;
+      const radius = 3 + Math.cos(v);
+      verts.push(radius * Math.cos(u), radius * Math.sin(u), Math.sin(v));
+      const a = index(i, j), b = index(i + 1, j), c = index(i + 1, j + 1), d = index(i, j + 1);
+      triangles.push(a, b, c, a, c, d);
+    }
+  }
+  return meshNode({ verts, triangles });
+}
+
+function visibleCreases(mesh) {
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new Float32BufferAttribute(mesh.verts, 3));
+  geometry.setIndex(mesh.triangles);
+  const edges = new EdgesGeometry(geometry, 35);
+  const count = edges.attributes.position.count / 2;
+  edges.dispose();
+  geometry.dispose();
+  return count;
+}
+
+test('50% curved reduction retries a smooth ring without introducing sharp edges', async () => {
+  const n = staggeredRing(0.25, 96), before = structuredClone(n);
+  assert.equal(visibleCreases(n.mesh), 0);
+  const r = await reduceCurvedMesh(n, options(n, { target: 50 }));
+  assert.equal(visibleCreases(r.mesh), 0);
+  assert.equal(r.report.afterTriangles, 4608);
+  assert.ok(r.report.additionalPinnedVertices > 0);
+  assert.ok(r.report.adaptiveAttempts > 1);
+  assert.ok(r.report.patchCheck.points > 0);
+  assert.ok(r.report.patchCheck.maximum <= 0.02);
+  assert.deepEqual(n, before);
+});
+
+test('Curved reduction retains more triangles if the ring needs them', async () => {
+  const n = staggeredRing(0.45, 64);
+  const r = await reduceCurvedMesh(n, options(n, { target: 50 }));
+  assert.equal(visibleCreases(r.mesh), 0);
+  assert.ok(r.report.removedTriangles > 0);
+  assert.ok(r.report.afterTriangles > r.report.beforeTriangles / 2);
+  assert.equal(r.report.limitedBySafety, true);
+  assert.equal(r.report.targetReached, false);
+  assert.ok(r.report.patchCheck.maximum <= 0.02);
+});
+
+test('Large reduction checks the resulting creases and preserves the exact source', async () => {
+  const n = staggeredRing(0.25, 96), before = structuredClone(n);
+  const options = { method: 'large-v1', geometryDigest: largeMeshCatalog(n).geometryDigest,
+    target: 4608, quality: 30, preserveFeatures: true };
+  const r = await reduceLargeMesh(n, options);
+  assert.equal(visibleCreases(r.mesh), 0);
+  assert.ok(r.report.creaseRetries > 0);
+  assert.ok(r.report.afterTriangles < r.report.beforeTriangles);
+  assert.equal(r.report.before.euler, r.report.after.euler);
+  assert.deepEqual(n, before);
+});
+
+test('Local crease protection reaches half density and can replay a previous large-v1 mesh', async () => {
+  const n = staggeredRing(0.45, 48);
+  const opts = { method: 'large-v1', geometryDigest: largeMeshCatalog(n).geometryDigest,
+    target: 2304, quality: 30, preserveFeatures: true };
+  const r = await reduceLargeMesh(n, opts);
+  assert.equal(visibleCreases(r.mesh), 0);
+  assert.equal(r.report.afterTriangles, opts.target);
+  assert.equal(r.report.targetReached, true);
+  assert.equal(r.report.fallbackTarget, null);
+  // Digest from the original large-v1 retry schedule for this ring.
+  const digest = '61670250c956ef0329cd22843a8838b5ace902f8875db4f0e0061da8d38945bd';
+  const restored = await reduceLargeMesh(n, opts, { verifyStoredDigest: digest });
+  assert.equal(restored.report.afterTriangles, 3286);
+  assert.equal(largeMeshDigest(restored.mesh), digest);
+});

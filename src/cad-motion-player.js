@@ -17,7 +17,6 @@ export function mountMotionPlayer({ host, welcome, controller, view, open, ready
   const inspect=document.createElement('button');
   inspect.type='button';
   inspect.dataset.motionInspect='';
-  inspect.textContent=t('Mechanik prüfen');
   panel.append(inspect);
   const rate=document.createElement('select');
   rate.dataset.a2Speed='';
@@ -36,8 +35,7 @@ export function mountMotionPlayer({ host, welcome, controller, view, open, ready
   const input = document.createElement('input');
   input.type = 'file';
   input.accept = '.json,application/json';
-  load.title = t('Bewegungsfolge laden') + ' (JSON)';
-  load.setAttribute('aria-label', load.title);
+  let languageLabel;
   let custom, selected, running, current, starting = false, demo;
   const seconds = value => Math.floor(value / 60) + ':' + String(Math.floor(value % 60)).padStart(2, '0');
 
@@ -45,12 +43,18 @@ export function mountMotionPlayer({ host, welcome, controller, view, open, ready
   function update() {
     teach.update();
     const project = controller.readSnapshot();
-    if (current !== project) {
+    const loadLabel = t('Bewegungsfolge laden') + ' (JSON)';
+    if (current !== project || languageLabel !== loadLabel) {
+      languageLabel = loadLabel;
+      load.title = loadLabel;
+      load.setAttribute('aria-label', loadLabel);
+      inspect.textContent = t('Mechanik prüfen');
       current = project;
       const joints = project.joints?.joints ?? [];
       panel.hidden = !project.motionPrograms?.length && !joints.some(j => j.kind !== 'fixed');
       const byId = new Map(joints.map(j => [j.id, j]));
       selected = [custom, ...presets].find(p => p &&
+        (p.name !== 'ATLAS R6 PRO - Roboterarm' || !byId.has('A7')) &&
         (!p.tracks || p.tracks.every(track => project.nodes.some(n => n.id === track.rootId))) && p.bindings.every(([id, kind, a, b]) => {
         const joint = byId.get(id);
         return joint && joint.kind === kind && joint.parentId === a && joint.childId === b;
@@ -64,7 +68,10 @@ export function mountMotionPlayer({ host, welcome, controller, view, open, ready
     rate.disabled=blocked || !!running;
     inspect.disabled = load.disabled = blocked || !!running;
     play.disabled = blocked && !running;
-    if (!running) {
+    if (running) {
+      play.textContent = '■ ' + t('Stopp');
+      play.title = t('Wiedergabe stoppen') + ' (Esc)';
+    } else {
       play.textContent = selected ? '▶ Play' : '＋ ' + t('Bewegungsfolge');
       play.title = selected?.name ?? load.title;
       clock.hidden = !selected;
@@ -84,8 +91,6 @@ export function mountMotionPlayer({ host, welcome, controller, view, open, ready
       const frames=selected.frames.slice(begin,end);
       const tracks = compileMotionTracks(controller.readSnapshot(), selected);
       running = new AbortController();
-      play.textContent = '■ ' + t('Stopp');
-      play.title = t('Wiedergabe stoppen') + ' (Esc)';
       panel.classList.add('playing');
       update();
       let frame = 0;
@@ -141,7 +146,7 @@ export function mountMotionPlayer({ host, welcome, controller, view, open, ready
     } catch (e) { toast(e.message); }
   };
 
-  const example = presets.find(p => p.example === 'motionDemo');
+  const example = presets.find(p => p.example === 'motionDemo' && !p.jointIds.includes('A7'));
   if (example && window.offlinecadDesktop?.openProject) {
     demo = document.createElement('button');
     demo.id = 'motion-demo';

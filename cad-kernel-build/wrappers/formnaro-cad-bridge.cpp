@@ -2,6 +2,11 @@
 // Linked into the SAME replicad/OCCT module; TopoDS shapes never cross a second
 // wasm heap. The bridge avoids unsupported stream/enum/out-parameter bindings.
 #include <BRepAdaptor_Surface.hxx>
+#include <BRepBndLib.hxx>
+#include <Bnd_Box.hxx>
+#include <Geom_BSplineSurface.hxx>
+#include <Geom_ToroidalSurface.hxx>
+#include <gp_Torus.hxx>
 #include <BRepBuilderAPI_GTransform.hxx>
 #include <BRepClass3d_SolidClassifier.hxx>
 #include <BRepLProp_SLProps.hxx>
@@ -41,6 +46,65 @@
 
 class FormnaroCadBridge {
 public:
+  // A positive-weight B-spline surface lies inside the convex hull of its
+  // control points. Only skip it if that hull, in world coordinates, is
+  // strictly inside bounds already established by exact OCCT face extrema.
+  // A torus patch is bounded by the projections of its entire generating
+  // circle plus the minor radius. Use the same enclosure test for fillets.
+  // Non-solids and loose edges/vertices retain OCCT's whole-shape path.
+  static void AddSolidBounds(const TopoDS_Shape& shape, Bnd_Box& box) {
+    if (shape.ShapeType()!=TopAbs_SOLID ||
+        TopExp_Explorer(shape, TopAbs_EDGE, TopAbs_FACE).More() ||
+        TopExp_Explorer(shape, TopAbs_VERTEX, TopAbs_EDGE).More()) {
+      BRepBndLib::AddOptimal(shape, box, false, false);
+      return;
+    }
+    for (int pass=0; pass<2; ++pass) {
+      for (TopExp_Explorer it(shape, TopAbs_FACE); it.More(); it.Next()) {
+        const TopoDS_Face& face=TopoDS::Face(it.Current());
+        TopLoc_Location location;
+        const auto& surface=BRep_Tool::Surface(face, location);
+        const auto spline=occ::handle<Geom_BSplineSurface>::DownCast(surface);
+        const auto toroidal=occ::handle<Geom_ToroidalSurface>::DownCast(surface);
+        if (spline.IsNull() && toroidal.IsNull()) {
+          if (!pass) BRepBndLib::AddOptimal(face, box, false, false);
+          continue;
+        }
+        if (!pass) continue;
+        bool inside=!box.IsVoid() && !box.IsOpen();
+        if (inside) {
+          double x0,y0,z0,x1,y1,z1;
+          box.Get(x0,y0,z0,x1,y1,z1);
+          if (!toroidal.IsNull()) {
+            const gp_Torus torus=BRepAdaptor_Surface(face, false).Torus();
+            const auto& center=torus.Location();
+            const auto axis=torus.Axis().Direction();
+            const auto within=[&](double c, double a, double b, double lo, double hi) {
+              const double r=torus.MajorRadius()*std::hypot(a,b)+torus.MinorRadius();
+              const double pad=0.1*Precision::Confusion()+1e-12*(std::abs(c)+r);
+              return c-r>lo+pad && c+r<hi-pad;
+            };
+            if (within(center.X(),axis.Y(),axis.Z(),x0,x1) &&
+                within(center.Y(),axis.Z(),axis.X(),y0,y1) &&
+                within(center.Z(),axis.X(),axis.Y(),z0,z1)) continue;
+            BRepBndLib::AddOptimal(face, box, false, false);
+            continue;
+          }
+          const double margin=10*Precision::Confusion()+BRep_Tool::Tolerance(face);
+          const auto& trsf=location.Transformation();
+          for (int i=1; inside && i<=spline->NbUPoles(); ++i)
+            for (int j=1; inside && j<=spline->NbVPoles(); ++j) {
+              const auto p=spline->Pole(i,j).Transformed(trsf);
+              inside=spline->Weight(i,j)>0 &&
+                p.X()>x0+margin && p.X()<x1-margin &&
+                p.Y()>y0+margin && p.Y()<y1-margin &&
+                p.Z()>z0+margin && p.Z()<z1-margin;
+            }
+        }
+        if (!inside) BRepBndLib::AddOptimal(face, box, false, false);
+      }
+    }
+  }
   // XCAF owns the assembly graph and STEP unit/name/color interpretation.
   // Instances are separate leaves, never fused. Only this input's virtual
   // filesystem is visible; missing external documents are an explicit error.
@@ -147,7 +211,7 @@ public:
         TopoDS_Shape local=shapes->GetShape(definition);
         if(local.IsNull())throw Standard_Failure("STEP component has no geometry");
         const std::string brep=WriteNoTriangles(local); brepBytes+=brep.size();
-        if(brep.size()>12*1024*1024 || brepBytes>40*1024*1024)throw Standard_Failure("STEP BRep exceeds project byte limits");
+        if(brep.size()>24*1024*1024 || brepBytes>40*1024*1024)throw Standard_Failure("STEP BRep exceeds project byte limits");
         // brepVersion 2 documents the meaning of "brep" above. Version 1 is the
         // implicit former contract with the instance placement baked in.
         result+=",\"brepVersion\":2,\"brep\":"+quote(brep);

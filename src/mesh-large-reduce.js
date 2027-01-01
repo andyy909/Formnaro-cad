@@ -111,7 +111,23 @@ const same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
 // A vertex may join several disconnected triangle fans even when every edge
 // has only two incident faces. These pinches must be pinned as well. The
 // sortable 64-bit records hold exact edge keys plus original corner indices.
-function pinDisjointFans(v, t, locks, signal) {
+function pinDisjointFans(v, t, locks, signal, world) {
+  // Reuse the sorted edge records. A Map per edge is too costly on million-face scans.
+  const sharp = world ? new Float64Array(Math.floor(t.length / 2)) : null;
+  let count = 0;
+  const cos = Math.cos((35 * Math.PI) / 180);
+  function faceNormal(i) {
+    const a = 3 * t[i],
+      b = 3 * t[i + 1],
+      c = 3 * t[i + 2];
+    const x = world[b] - world[a],
+      y = world[b + 1] - world[a + 1],
+      z = world[b + 2] - world[a + 2];
+    const u = world[c] - world[a],
+      w = world[c + 1] - world[a + 1],
+      h = world[c + 2] - world[a + 2];
+    return [y * h - z * w, z * u - x * h, x * w - y * u];
+  }
   const n = v.length / 3,
     stride = BigInt(t.length),
     records = new BigUint64Array(t.length),
@@ -146,6 +162,12 @@ function pinDisjointFans(v, t, locks, signal) {
         b = Number(records[i + 1] % stride),
         A = a - (a % 3),
         B = b - (b % 3);
+      if (sharp) {
+        const p = faceNormal(A),
+          q = faceNormal(B);
+        if (p[0] * q[0] + p[1] * q[1] + p[2] * q[2] < cos * Math.hypot(...p) * Math.hypot(...q))
+          sharp[count++] = Number(key);
+      }
       for (const x of [a, A + (((a % 3) + 1) % 3)]) {
         const y = [b, B + (((b % 3) + 1) % 3)].find((y) => t[y] === t[x]);
         if (y !== undefined) join(x, y);
@@ -161,7 +183,29 @@ function pinDisjointFans(v, t, locks, signal) {
     if (first[id] < 0) first[id] = root;
     else if (first[id] !== root) locks[id] = 1;
   }
+  return sharp?.subarray(0, count);
 }
+
+// Both lists refer to original vertex IDs. A changed crease pins the endpoints
+// and their source neighbourhood for the next attempt, even if the endpoints
+// themselves had already been locked on the first pass.
+function markChangedCreases(before, after, pin) {
+  let i = 0,
+    j = 0,
+    changed = false;
+  while (i < before.length || j < after.length) {
+    if (before[i] === after[j]) {
+      i++;
+      j++;
+      continue;
+    }
+    const key = j === after.length || before[i] < after[j] ? before[i++] : after[j++];
+    pin[Math.floor(key / pin.length)] = pin[key % pin.length] = 1;
+    changed = true;
+  }
+  return changed;
+}
+
 export function largeMeshCatalog(node) {
   arrays(node.mesh);
   return {
@@ -172,7 +216,21 @@ export function largeMeshCatalog(node) {
   };
 }
 
-export async function reduceLargeMesh(node, options, { signal } = {}) {
+function compact(verts, combined) {
+  const remap = new Int32Array(verts.length / 3).fill(-1),
+    result = { verts: [], triangles: new Array(combined.length) };
+  for (let i = 0; i < combined.length; i++) {
+    const id = combined[i];
+    if (remap[id] < 0) {
+      remap[id] = result.verts.length / 3;
+      result.verts.push(verts[id * 3], verts[id * 3 + 1], verts[id * 3 + 2]);
+    }
+    result.triangles[i] = remap[id];
+  }
+  return result;
+}
+
+export async function reduceLargeMesh(node, options, { signal, verifyStoredDigest } = {}) {
   const o = validateLargeMeshReduceOptions(options),
     mesh = node.mesh;
   arrays(mesh);
@@ -201,7 +259,7 @@ export async function reduceLargeMesh(node, options, { signal } = {}) {
   const fixed = new Uint8Array(count),
     locks = state.bad.slice(),
     regions = node.metadata?.meshProtection?.regions ?? [];
-  pinDisjointFans(verts, t, locks, signal);
+  const originalCreases = pinDisjointFans(verts, t, locks, signal, o.preserveFeatures && world);
   // Existing damaged neighborhoods are copied exactly, rather than claiming a
   // repair or silently allowing additional nonmanifold connections.
   for (let i = 0; i < t.length; i += 3) if (locks[t[i]] || locks[t[i + 1]] || locks[t[i + 2]]) fixed[i / 3] = 1;
@@ -256,81 +314,122 @@ export async function reduceLargeMesh(node, options, { signal } = {}) {
   }
   await MeshoptSimplifier.ready;
   abort(signal);
-  let candidate,
-    error,
-    attempts = 0,
-    combined,
-    after,
-    post;
-  const target = Math.max(3, (o.target - outside.length / 3) * 3),
-    budget = maxDeviation - precision * 4;
-  for (; attempts < 5; attempts++) {
-    [candidate, error] = MeshoptSimplifier.simplifyWithAttributes(
-      Uint32Array.from(selected),
-      positions,
-      3,
-      new Float32Array(0),
-      0,
-      [],
-      locks,
-      Math.min(selected.length, target),
-      budget,
-      ['LockBorder', 'ErrorAbsolute'],
-    );
-    abort(signal);
-    combined = new Uint32Array(outside.length + candidate.length);
-    combined.set(outside);
-    combined.set(candidate, outside.length);
-    after = inspectImportTopology({ verts, triangles: combined }, { signal });
-    post = edgeState(verts, combined, signal);
-    if (
-      same(state.boundary, post.boundary) &&
-      same(state.issues, post.issues) &&
-      state.degenerate.length === post.degenerate.length &&
-      before.components === after.components &&
-      before.euler === after.euler
-    )
-      break;
-    // A collapse can expose a pinched vertex in a damaged input. Pin the
-    // implicated original vertices and their source one-ring, then recompute.
-    const pin = post.bad.slice();
-    pinDisjointFans(verts, combined, pin, signal);
-    for (const key of post.boundary) {
-      pin[Math.floor(key / locks.length)] = pin[key % locks.length] = 1;
+  let attempts = 0,
+    creaseRetries = 0,
+    delayed = false;
+  function optimize(goal, adaptive) {
+    const target = Math.max(3, (goal - outside.length / 3) * 3),
+      maxAttempts = o.preserveFeatures ? 12 : 5,
+      pinned = locks.slice();
+    let budget = maxDeviation - precision * 4,
+      retries = 0;
+    delayed = false;
+    for (let pass = 0; pass < maxAttempts; pass++) {
+      attempts++;
+      const [candidate, error] = MeshoptSimplifier.simplifyWithAttributes(
+        Uint32Array.from(selected),
+        positions,
+        3,
+        new Float32Array(0),
+        0,
+        [],
+        pinned,
+        Math.min(selected.length, target),
+        budget,
+        ['LockBorder', 'ErrorAbsolute'],
+      );
+      abort(signal);
+      const combined = new Uint32Array(outside.length + candidate.length);
+      combined.set(outside);
+      combined.set(candidate, outside.length);
+      const after = inspectImportTopology({ verts, triangles: combined }, { signal });
+      const post = edgeState(verts, combined, signal);
+      const topologyOK =
+        same(state.boundary, post.boundary) &&
+        same(state.issues, post.issues) &&
+        state.degenerate.length === post.degenerate.length &&
+        before.components === after.components &&
+        before.euler === after.euler;
+      if (topologyOK) {
+        const result = { candidate, combined, after, error, budget };
+        if (!originalCreases) return result;
+        // Only a previously stored, byte-identical result may replay without
+        // today's crease guard. New previews never supply a stored digest.
+        if (verifyStoredDigest && largeMeshDigest(compact(verts, combined)) === verifyStoredDigest) return result;
+        const pin = new Uint8Array(locks.length);
+        const current = pinDisjointFans(verts, combined, pin, signal, world);
+        if (!markChangedCreases(originalCreases, current, pin)) {
+          if (verifyStoredDigest && delayed) return null;
+          return result;
+        }
+        creaseRetries++;
+        retries++;
+        let added = false;
+        for (let i = 0; i < t.length; i += 3) {
+          tick(i, signal);
+          const a = t[i],
+            b = t[i + 1],
+            c = t[i + 2];
+          if (pin[a] || pin[b] || pin[c]) {
+            if (!pinned[a] || !pinned[b] || !pinned[c]) added = true;
+            pinned[a] = pinned[b] = pinned[c] = 1;
+          }
+        }
+        // A local crease does not justify discarding detail across the whole part.
+        // Keep pinning its neighbourhood while the target is still attainable.
+        if (retries >= 3) {
+          if (adaptive && added && candidate.length <= target && error > budget / 2) delayed = true;
+          else budget /= 2;
+        }
+        if (pass + 1 === maxAttempts) return null;
+        continue;
+      }
+      if (pass + 1 === maxAttempts) {
+        if (delayed) return null;
+        throw Object.assign(
+          Error('Die Nachprüfung findet neue Verbindungsfehler. Höhere Qualität oder Kantenschutz wählen.'),
+          {
+            code: 'LARGE_MESH_TOPOLOGY',
+            feedback: {
+              before,
+              after,
+              oldIssues: state.issues.slice(0, 30),
+              newIssues: post.issues.slice(0, 30),
+              oldBoundary: state.boundary.length,
+              newBoundary: post.boundary.length,
+              pinned: pinned.reduce((s, v) => s + v, 0),
+            },
+          },
+        );
+      }
+      // A collapse can expose a pinched vertex in a damaged input. Pin the
+      // implicated original vertices and their source one-ring, then recompute.
+      const pin = post.bad.slice();
+      pinDisjointFans(verts, combined, pin, signal);
+      for (const key of post.boundary) {
+        pin[Math.floor(key / locks.length)] = pin[key % locks.length] = 1;
+      }
+      for (let i = 0; i < t.length; i += 3)
+        if (pin[t[i]] || pin[t[i + 1]] || pin[t[i + 2]]) pinned[t[i]] = pinned[t[i + 1]] = pinned[t[i + 2]] = 1;
     }
-    for (let i = 0; i < t.length; i += 3)
-      if (pin[t[i]] || pin[t[i + 1]] || pin[t[i + 2]]) locks[t[i]] = locks[t[i + 1]] = locks[t[i + 2]] = 1;
+    return null;
   }
-  if (attempts === 5)
-    throw Object.assign(
-      Error('Die Nachprüfung findet neue Verbindungsfehler. Höhere Qualität oder Kantenschutz wählen.'),
-      {
-        code: 'LARGE_MESH_TOPOLOGY',
-        feedback: {
-          before,
-          after,
-          oldIssues: state.issues.slice(0, 30),
-          newIssues: post.issues.slice(0, 30),
-          oldBoundary: state.boundary.length,
-          newBoundary: post.boundary.length,
-          pinned: locks.reduce((s, v) => s + v, 0),
-        },
-      },
-    );
+
+  let reduction = optimize(o.target, true);
+  // Retain the former budget schedule for saved recipes and difficult inputs.
+  if (!reduction && delayed) reduction = optimize(o.target, false);
+  // A strong reduction can exhaust all crease retries. Retry from the original
+  // locks at half density, without changing the requested target in the report.
+  const fallbackTarget = !reduction && o.target < Math.floor(count / 2) ? Math.floor(count / 2) : null;
+  if (fallbackTarget) reduction = optimize(fallbackTarget, true);
+  if (!reduction)
+    fail('Knickkanten würden verändert. Mehr Dreiecke beibehalten oder Qualität erhöhen.', 'MESH_REDUCE_NO_CHANGE');
+  const { candidate, combined, after, error, budget } = reduction;
   if (candidate.length >= selected.length)
     fail('Innerhalb der gewählten Qualität und Schutzbereiche keine Reduktion möglich.', 'MESH_REDUCE_NO_CHANGE');
   if (!Number.isFinite(error) || error > Math.fround(budget))
     fail('Optimiererschätzung überschreitet das gewählte Budget.');
-  const remap = new Int32Array(verts.length / 3).fill(-1),
-    result = { verts: [], triangles: new Array(combined.length) };
-  for (let i = 0; i < combined.length; i++) {
-    const id = combined[i];
-    if (remap[id] < 0) {
-      remap[id] = result.verts.length / 3;
-      result.verts.push(verts[id * 3], verts[id * 3 + 1], verts[id * 3 + 2]);
-    }
-    result.triangles[i] = remap[id];
-  }
+  const result = compact(verts, combined);
   let protection = null;
   if (regions.length) {
     const digest = meshSelectionGeometryDigest(result);
@@ -353,6 +452,7 @@ export async function reduceLargeMesh(node, options, { signal } = {}) {
       beforeTriangles: count,
       afterTriangles: combined.length / 3,
       target: o.target,
+      fallbackTarget,
       targetReached: combined.length / 3 <= o.target,
       quality: o.quality,
       maxDeviation,
@@ -365,7 +465,9 @@ export async function reduceLargeMesh(node, options, { signal } = {}) {
       sourceDefects: { boundary: before.boundary, nonmanifold: before.nonmanifold, degenerate: before.degenerate },
       before,
       after,
-      attempts: attempts + 1,
+      attempts,
+      creaseRetries,
+      preserveFeatures: o.preserveFeatures,
       solidProven: false,
     },
   };

@@ -65,6 +65,8 @@ export function createCadRenderer({
   getScene,
   getSelection,
   select,
+  onCable = () => {},
+  canPickCable = () => false,
   canEdit = () => true,
   onGesture,
   onSnapGesture,
@@ -1267,6 +1269,50 @@ export function createCadRenderer({
     cast(event);
     return cadVisibleRayHit(raycaster, sources.children, [...bodies.children, ...assemblyBoxes.proxies]);
   }
+  function cableHit(event, body = visualHit(event)) {
+    if (!cableView.group.visible || !canPickCable() || interaction || dragInteraction || cornerDimensions || !canEdit())
+      return;
+    const visible = cableView.group.children.filter((m) => m.visible);
+    const front = (solid) => {
+      const hit = raycaster.intersectObjects(visible, false)[0];
+      return hit && (!solid || hit.distance < solid.distance) ? hit.object.userData.cable : null;
+    };
+    const exact = front(body);
+    if (exact || body || !visible.length) return exact;
+    // Allow a thin wire to be picked just off its silhouette, only on empty background.
+    const original = mouse.clone(),
+      rect = renderer.domElement.getBoundingClientRect();
+    try {
+      for (const [x, y] of [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+        [2, 0],
+        [-2, 0],
+        [0, 2],
+        [0, -2],
+      ]) {
+        raycaster.setFromCamera(
+          { x: original.x + (2 * x) / rect.width, y: original.y + (2 * y) / rect.height },
+          camera,
+        );
+        const wire = front(null);
+        if (
+          wire &&
+          front(cadVisibleRayHit(raycaster, sources.children, [...bodies.children, ...assemblyBoxes.proxies]))
+        )
+          return wire;
+      }
+    } finally {
+      raycaster.setFromCamera(original, camera);
+    }
+  }
+  function selectCable(cable) {
+    select([]);
+    cableView.highlight(cable.id);
+    onCable(cable);
+  }
   function hitHandle(event) {
     const hits = new Set(raycaster.intersectObjects(handles.children, false).map(({ object }) => object));
     let nearest,
@@ -1421,6 +1467,13 @@ export function createCadRenderer({
       }
       cast(event);
       const handle = hitHandle(event);
+      const wire = !handle && cableHit(event, hit);
+      if (wire) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        selectCable(wire);
+        return;
+      }
       if (handle) {
         event.preventDefault();
         event.stopImmediatePropagation();
@@ -2077,6 +2130,9 @@ export function createCadRenderer({
     canvas: renderer.domElement,
     cadRay,
     visualHit,
+    cableHit,
+    selectCable,
+    clearCable: () => cableView.highlight(null),
     visualTargets,
     highlightPick,
     projectPoint: projected,

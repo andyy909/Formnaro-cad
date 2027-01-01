@@ -1,0 +1,8 @@
+#cable-editor{position:fixed;inset:0 16px 0 auto;margin:auto 0;width:min(365px,94vw);max-height:92vh;overflow:auto;padding:16px;border-radius:10px}
+#cable-editor form,#cable-editor label,#cable-editor details[open]{display:grid;gap:8px;min-width:0}
+#cable-editor section,#cable-editor footer{display:flex;gap:8px;justify-content:flex-end}
+#cable-editor label{flex:1;font-size:12px;gap:3px}
+#cable-editor input{min-width:0;width:100%;height:30px}
+#cable-editor summary{cursor:pointer}
+#cable-editor small,#cable-editor output{font-size:12px;overflow-wrap:anywhere}
+#cable-editor::backdrop{background:rgba(0,0,0,.1)}

@@ -265,3 +265,33 @@ body main > aside > .cad-ai-chat.chat-focus{
 }
 
 .ai-benchmark-comparison-label{display:grid;gap:4px;font-size:12px;margin:10px 0}.ai-benchmark-comparison-label select{max-width:100%;width:100%}
+
+.local-ai{width:min(540px,92vw);box-sizing:border-box;max-height:90vh;overflow:auto;line-height:1.5;font-size:14px;border:1px solid var(--line);border-radius:12px;padding:20px;color:inherit;background:var(--panel,#fff);box-shadow:0 12px 50px #0004}
+.local-ai::backdrop{background:#10232d77}
+.local-ai header{display:flex;align-items:center;justify-content:space-between;font-size:16px}
+.local-ai button{margin:4px 4px 4px 0}
+.local-ai pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:30vh;overflow:auto}
+.local-ai progress,.local-ai textarea{width:100%;box-sizing:border-box;accent-color:#078c99}
+.local-ai [role=alert]{color:#ce562d}
+[data-theme=dark] .local-ai{background:#223444;color:#e1edf3}
+
+.local-ai .local-intro{margin:14px 0 10px}
+.local-ai .local-intro strong{font-size:18px}
+.local-ai p{margin:8px 0 12px}
+.local-ai p:empty,.local-ai pre:empty{display:none}
+.local-ai .local-example{display:flex;align-items:center;gap:14px;background:#128d9812;border:1px solid #128d9840;padding:10px 14px;border-radius:9px;margin:14px 0}
+.local-ai .local-example svg{color:#087d89;flex:none}
+.local-ai .local-example small{font-weight:600;opacity:.82}
+.qwen-download-card,.local-ai #local-addons,.local-ai #local-gpu{background:#128d9812;border:1px solid #128d9840;padding:10px 14px;border-radius:9px;margin:12px 0}
+.local-ai #local-card{display:block;line-height:1.45}
+.local-ai #local-cuda{margin:8px 0 0}
+.local-ai #local-install{padding:9px 14px;font-weight:600}
+.local-ai #local-state{font-weight:600}
+.local-ai #local-close{font-size:20px;line-height:1;margin:0}
+[data-theme=dark] .local-ai .local-example svg{color:#63d8df}
+@media(max-width:420px){.local-ai .local-example svg{display:none}.local-ai #local-setup button{width:100%}}
+
+.local-models{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.local-models label{flex:1;min-width:160px}
+.local-models select{width:100%;padding:6px;max-width:100%}
+.local-ai #local-lab-note{display:block;margin:5px 0 12px}

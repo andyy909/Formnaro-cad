@@ -3,5 +3,6 @@
   "nodes": 20000,
   "stepEntries": 4000,
   "indexMiB": 64,
+  "brepMiB": 24,
   "blocks": 80000
 }

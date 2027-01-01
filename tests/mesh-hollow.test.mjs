@@ -40,3 +40,78 @@ test('Make Solid facets with nearly parallel edges sharing an exact endpoint can
  assert.deepEqual(original,before);assert.deepEqual(r.mesh.verts.slice(0,n.mesh.verts.length),n.mesh.verts);assert.deepEqual(r.mesh.triangles.slice(0,n.mesh.triangles.length),n.mesh.triangles);assert.equal(r.report.cavityCount,1);assert.ok(r.report.minimumWallThicknessBound>=1.5);assert.ok(r.report.volumeAfter<wrapped.report.volumeAfter);healthy(r.mesh);
  const crossed=structuredClone(n);crossed.mesh.verts.splice(0,3,0,0,0);await assert.rejects(()=>run(crossed,{wallThickness:1.5,resolution:.8}),e=>['MESH_HOLLOW_INTERSECTION','MESH_HOLLOW_NUMERIC','MESH_HOLLOW'].includes(e.code));
 });
+
+test('An exact Float32 frame avoids rounding away a very narrow valid STL facet',async()=>{
+  const n=hollowNode(),m=n.mesh;
+  // Split a box edge near its endpoint. The corner-relative native frame
+  // rounds the translated coordinates while the original is lossless.
+  m.verts[0]=m.verts[3]=m.verts[6]=m.verts[9]=Math.fround(-6.1);
+  m.verts.push(Math.fround(6-.00005),-5,0);
+  m.triangles.splice(0,6,1,0,8,1,8,4,2,4,8,2,8,0);
+  const before=structuredClone(n);
+  const result=await run(n,{resolution:1});
+  assert.equal(result.report.sourceNativeRoundingBound,0);
+  assert.ok(result.report.minimumWallThicknessBound>=1);
+  assert.equal(result.report.outerSurfaceCoordinatesExact,true);
+  assert.deepEqual(n,before);
+});
+
+const accurate = {method:'signed-distance-shell-v2',wallThickness:.8,resolution:.5,drains:[]};
+test('Adaptive cavity hits the requested thickness on a box without adding a voxel diagonal',async()=>{
+  const n=hollowNode(),before=structuredClone(n), legacy=await run(n,{wallThickness:.8});
+  for (const resolution of [.5,.8]){
+    const {mesh,report:r}=await run(n,{...accurate,resolution});
+    assert.ok(r.minimumWallThicknessBound>=.8 && r.minimumWallThicknessBound<.81);
+    assert.ok(r.wallSamples.median>=.8 && r.wallSamples.median<.81);
+    assert.ok(r.wallSamples.p95>=r.wallSamples.median);
+    assert.ok(r.removedVolume>legacy.report.removedVolume);
+    assert.equal(r.boundsDifference,0);
+    assert.deepEqual(mesh.verts.slice(0,n.mesh.verts.length),n.mesh.verts);
+    assert.deepEqual(mesh.triangles.slice(0,n.mesh.triangles.length),n.mesh.triangles);
+    let minimum=Infinity;
+    for(let i=n.mesh.verts.length;i<mesh.verts.length;i+=3){
+      const [x,y,z]=mesh.verts.slice(i,i+3);
+      minimum=Math.min(minimum,x+6,6-x,y+5,5-y,z,8-z);
+    }
+    assert.ok(Math.abs(minimum-r.measuredMinimumCavityDistance)<1e-5);
+    healthy(mesh);
+  }
+  assert.deepEqual(n,before);
+});
+
+test('Local correction around a through bore checks the entire cavity, not only its vertices',async()=>{
+ const k=await reductionKernel(),box=k.Manifold.cube([12,10,8],true),cylinder=k.Manifold.cylinder(12,1.5,1.5,32,true),body=box.subtract(cylinder);
+ try{
+  const n=meshNode(meshData(body)),{mesh,report:r}=await run(n,accurate);
+  assert.ok(r.refinementPasses>0 && r.maxLocalCorrection>0);
+  assert.ok(r.minimumWallThicknessBound>=.8 && r.minimumWallThicknessBound<.81);
+  assert.ok(r.safety.completeCavityDistanceChecked && r.safety.cavityContained);
+  assert.ok(r.wallSamples.median<.82);
+  assert.equal(r.outerSurfaceCoordinatesExact,true);
+  healthy(mesh);
+ }finally{body.delete();cylinder.delete();box.delete();}
+});
+
+test('An accurate shell keeps a real drain open and refuses a wall with no interior',async()=>{
+ const n=hollowNode(),before=structuredClone(n);
+ const {mesh,report:r}=await run(n,{...accurate,...release});
+ assert.equal(r.drainedCavityCount,1);
+ assert.ok(r.minimumWallThicknessBound>=1.5 && r.minimumWallThicknessBound<1.51);
+ assert.equal(r.drains[0].actualStoredPassageVerified,true);
+ healthy(mesh);
+ await assert.rejects(()=>run(n,{...accurate,wallThickness:4}),{code:'MESH_HOLLOW_NO_CAVITY'});
+ assert.deepEqual(n,before);
+});
+
+test('Mirrored affine storage preserves the requested minimum and all exterior points on a sphere',async()=>{
+ const k=await reductionKernel(),sphere=k.Manifold.sphere(5,24);
+ try{
+   const n=meshNode(meshData(sphere));
+   n.transform=new THREE.Matrix4().set(-1,.15,0,20,0,1.2,0,10,0,0,1.1,7,0,0,0,1).toArray();
+   const {mesh,report:r}=await run(n,accurate);
+   assert.ok(r.minimumWallThicknessBound>=.8 && r.minimumWallThicknessBound<.81);
+   assert.ok(r.wallSamples.median<.83);
+   assert.deepEqual(mesh.verts.slice(0,n.mesh.verts.length),n.mesh.verts);
+   healthy(mesh);
+ }finally{sphere.delete();}
+});

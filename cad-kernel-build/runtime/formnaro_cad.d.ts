@@ -32933,6 +32933,7 @@ export declare class BRepToolsWrapper {
 
 export declare class FormnaroCadBridge {
   constructor();
+  static AddSolidBounds(shape: TopoDS_Shape, box: Bnd_Box): void;
   static ReadStepAssemblyJson(filename: string): string;
   static ClassifyPoint(shape: TopoDS_Shape, point: gp_Pnt, tolerance: number): string;
   static Transform(shape: TopoDS_Shape, matrix: gp_GTrsf): TopoDS_Shape;

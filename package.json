@@ -1,7 +1,7 @@
 {
   "name": "formnaro",
   "productName": "Formnaro",
-  "version": "0.172.1",
+  "version": "1.0.1",
   "private": true,
   "author": "Andreas Klisch",
   "license": "MIT",
@@ -61,6 +61,7 @@
     "test:feature-grips": "electron tests/feature-grips-desktop.cjs",
     "test:ai": "electron tests/ai-desktop.cjs",
     "ai:docs": "node scripts/generate-ai-docs.mjs",
+    "test:training": "node --test ai/training/check.cjs ai/training/*.test.cjs ai/training/*.test.mjs",
     "test:extensions": "electron tests/extensions-desktop.cjs",
     "test:load": "electron tests/load-desktop.cjs",
     "test:cad": "electron tests/cad-desktop.cjs",
@@ -119,7 +120,8 @@
     "test:shared-workspace": "node --test tests/mesh-workplane.test.mjs tests/shared-workspace-controller.test.mjs tests/cad-mesh-source-tree.test.mjs",
     "test:shared-workspace-ui": "electron tests/shared-workspace-desktop.cjs",
     "test:tool-parity": "node --test tests/tool-parity.test.mjs tests/tool-parity-controller.test.mjs tests/cad-function-plugins.test.mjs",
-    "test:tool-parity-ui": "electron tests/tool-parity-desktop.cjs",
+    "test:tool-parity-ui": "electron tests/tool-parity-desktop.cjs && npm run test:workshop-ui",
+    "test:workshop-ui": "node scripts/test-workshop.mjs",
     "test:converter-workspace": "node --test tests/converter-workspace.test.mjs tests/stl-converter.test.cjs",
     "test:converter-workspace-ui": "node tests/converter-workspace-desktop.cjs",
     "test:shared-ai": "node --test tests/shared-ai.test.mjs tests/shared-ai-service.test.cjs",
@@ -191,5 +193,10 @@
     "rolldown": "1.2.13",
     "vite": "8.3.7"
   },
-  "diagnosticEdition": false
+  "diagnosticEdition": false,
+  "overrides": {
+    "@electron/asar": {
+      "glob": "15.0.21"
+    }
+  }
 }

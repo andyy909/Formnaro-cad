@@ -4,8 +4,17 @@ async function invokeReply(name,value){try{practiceWindowOnly(name);return await
 async function invoke(name,value){try{practiceWindowOnly(name);const response=await ipcRenderer.invoke(name,value);if(!response.ok){const error=Error(response.error);if(response.code)error.code=response.code;if(response.feedback)error.feedback=response.feedback;if(response.aiUsage)error.aiUsage=response.aiUsage;if(response.aiRetryable)error.aiRetryable=true;throw error;}return response.value;}catch(error){if(process.argv.includes('--formnaro-error-log')&&!name.startsWith('cad-log:')&&error.name!=='AbortError')ipcRenderer.invoke('cad-log:write',{source:'desktop-ipc',operation:name,name:error.name,code:error.code,message:error.message,stack:error.stack}).catch(()=>{});throw error;}}
 function invokeSync(name,value){practiceWindowOnly(name);const response=ipcRenderer.sendSync(name,value);if(!response?.ok)throw Error(response?.error||'Portable Daten konnten nicht geladen werden.');return response.value;}
 function automationFailure(id,error){const errorCode=typeof error.code==='string'&&/^[A-Z][A-Z0-9_]{0,79}$/.test(error.code)?error.code:undefined;ipcRenderer.send('cad-ai:reply',{id,error:String(error.message),...(error.feedback?{feedback:error.feedback}:{}),...(errorCode?{errorCode}:{})});}
+const compact=process.argv.includes('--formnaro-compact');
+const ensurePackage=(id,english=document.documentElement.lang==='en')=>invoke('cad-compact:ensure',{id,english});
+async function withPackage(id,fn){
+ if(compact&&!await ensurePackage(id))throw Error('Installation abgebrochen / Installation cancelled');
+ return fn();
+}
 contextBridge.exposeInMainWorld('offlinecadDesktop',{
+ ...(compact?{ensurePackage}:{}),
  ...(!process.argv.includes('--formnaro-practice')?{purchaseRequest:value=>invoke('cad-purchase:request',value),orcaRequest:value=>invoke('cad-orca:request',value)}:{}),
+ ...(process.argv.includes('--formnaro-local-ai')?{localAI:value=>invoke('cad-ai:local',value),training:request=>invoke('cad-ai:local',{action:'training',request})}:{}),
+ ...(process.argv.includes('--formnaro-training')?{training:value=>invoke('cad-ai:training',value)}:{}),
  developmentEvidence:value=>invoke('cad-ai:development-evidence',value),
  diagnostics:value=>invoke('cad-ai:diagnostics',value),onDiagnosticEvent:callback=>{const fn=(_event,value)=>callback(value);ipcRenderer.on('cad-ai:diagnostic-event',fn);return ()=>ipcRenderer.removeListener('cad-ai:diagnostic-event',fn);},
  ...(!process.argv.includes('--formnaro-practice')?{openAboutLink:key=>invoke('cad-about:open',key)}:{}),
@@ -27,12 +36,12 @@ contextBridge.exposeInMainWorld('offlinecadDesktop',{
  ...(process.argv.includes('--formnaro-portable-data')?{initializeProgramData:value=>invokeSync('cad-data:initialize',value),initializeProgramDataAsync:value=>invoke('cad-data:initialize-async',value),changeProgramData:value=>({...invokeSync('cad-data:change',value),value:value.value}),changeRecoveryData:value=>invoke('cad-data:change-recovery',value),openProgramDataFolder:()=>invoke('cad-data:folder')}:{}),
  getOnlineSpeechStatus:()=>invoke('cad-speech:online-status'),saveOnlineSpeechKey:value=>invoke('cad-speech:online-save',value),transcribeSpeech:value=>invoke('cad-speech:transcribe',value),cancelSpeech:value=>invoke('cad-speech:cancel',value),
  ...(process.platform==='win32'?{openWindowsDictation:()=>invoke('cad-speech:windows-dictation')}:{}),
- getFreeCADStatus:()=>invoke('cad-freecad:status'),runFreeCADReply:value=>ipcRenderer.invoke('cad-freecad:run',value),cancelFreeCAD:value=>invoke('cad-freecad:cancel',value),
+ getFreeCADStatus:()=>invoke('cad-freecad:status'),runFreeCADReply:value=>withPackage('freecad',()=>ipcRenderer.invoke('cad-freecad:run',value)).catch(e=>({ok:false,error:e.message})),cancelFreeCAD:value=>invoke('cad-freecad:cancel',value),
  saveFile:value=>invoke('cad-file:save',value),
  cancelFileSave:value=>invoke('cad-file:cancel',value),
  readGeometryBlock:value=>invoke('cad-project:readBlock',value),openPackRecovery:()=>invoke('cad-project:openPackRecovery'),savePackRecovery:value=>invoke('cad-project:savePackRecovery',value),
  printDrawingPdf:value=>invoke('cad-drawing:pdf',value),
- ...(process.argv.includes('--formnaro-stl-converter')?{convertStl:value=>invoke('cad-stl:convert',value),analyseStl:value=>invoke('cad-stl:analyse',value),cancelStl:value=>invoke('cad-stl:cancel',value),onStlProgress:callback=>{const listener=(_event,value)=>callback(value);ipcRenderer.on('cad-stl:progress',listener);return ()=>ipcRenderer.removeListener('cad-stl:progress',listener);}}:{}),
+ ...(process.argv.includes('--formnaro-stl-converter')?{convertStl:value=>withPackage('converter',()=>invoke('cad-stl:convert',value)),analyseStl:value=>withPackage('converter',()=>invoke('cad-stl:analyse',value)),cancelStl:value=>invoke('cad-stl:cancel',value),onStlProgress:callback=>{const listener=(_event,value)=>callback(value);ipcRenderer.on('cad-stl:progress',listener);return ()=>ipcRenderer.removeListener('cad-stl:progress',listener);}}:{}),
  listProjects:()=>invoke('cad-project:list'),openProject:value=>invoke('cad-project:open',value),saveProject:value=>invoke('cad-project:save',value),saveProjectReply:value=>invokeReply('cad-project:save',value),openProjectsFolder:()=>invoke('cad-project:folder'),projectThumbnail:value=>invoke('cad-project:thumbnail',value),cacheProjectThumbnail:value=>invoke('cad-project:cacheThumbnail',value),
  ...(!process.argv.includes('--formnaro-practice')?{tabletAddresses:()=>invoke('cad-tablet:addresses'),
   tabletFaceSketchRecipients:()=>invoke('cad-tablet:faceSketchRecipients'),

@@ -12,7 +12,9 @@ export function openMotionInspection({ view, controller, sequence, host }) {
   <progress></progress><output aria-live="polite"></output>
   <section hidden><select aria-label="Befunde filtern"><option value="all">Alle Befunde</option><option value="cable">Leitungen und Gelenke</option><option value="new">Neue Hüllboxpaare</option><option value="base">Auch in Grundstellung</option><option value="apart">Getrennte Netzoberflächen</option></select>
   <div data-list></div><button data-more hidden>Weitere anzeigen</button>
-  <p data-detail></p><button data-native hidden>Volumenschnitt dieser Stellung prüfen</button></section>
+  <p data-detail></p><button data-native hidden>Volumenschnitt dieser Stellung prüfen</button>
+  <button data-hide hidden>Diesen Befund ausblenden</button><button data-restore hidden>Ausblendungen zurücksetzen</button>
+  <small data-hidden-count></small></section>
   <small>Stichproben · Kabel am Dreiecksnetz, bewegliche Körperpaare über Hüllboxen und Netzbereiche. Einschluss nur per Volumenprüfung erkennbar. Gelb bleibt ungeklärt. Keine Prüfung zwischen den Bildern oder innerhalb starrer Baugruppen.</small>`;
   host.append(dialog);
   const el = (q) => dialog.querySelector(q);
@@ -26,6 +28,8 @@ export function openMotionInspection({ view, controller, sequence, host }) {
     job = new AbortController();
   const { signal } = job;
   const hiddenMeshes = [];
+  const dismissed = new Set();
+  let populate = () => {};
   function restoreParts() {
     for (const mesh of hiddenMeshes) mesh.visible = true;
     hiddenMeshes.length = 0;
@@ -70,6 +74,7 @@ export function openMotionInspection({ view, controller, sequence, host }) {
       marks.clear();
       const tracked = hit.frame > 0 && sequence?.tracks?.some(t => t.rootId === hit.leftId || t.rootId === hit.rightId);
       native.hidden = !hit.body || tracked;
+      el('[data-hide]').hidden = !hit.body;
       detail.textContent = hit.text + (tracked ? ' · Die native Einzelmessung unterstützt nur Gelenkstellungen.' : '');
       if (hit.invalid) {
         if (preview) {
@@ -138,6 +143,26 @@ export function openMotionInspection({ view, controller, sequence, host }) {
       native.disabled = false;
     }
   };
+  el('[data-hide]').onclick = () => {
+    if (!active?.body || busy) return;
+    dismissed.add(active);
+    active = null;
+    restoreParts();
+    marks.clear();
+    if (preview) {
+      view.clearJointPreview({ restore: true });
+      view.restoreView(camera);
+      preview = false;
+    }
+    detail.textContent = '';
+    native.hidden = true;
+    el('[data-hide]').hidden = true;
+    populate();
+  };
+  el('[data-restore]').onclick = () => {
+    dismissed.clear();
+    populate();
+  };
   function render(r) {
     const warnings = r.findings.length;
     summary.textContent =
@@ -167,15 +192,19 @@ export function openMotionInspection({ view, controller, sequence, host }) {
       more = el('[data-more]'),
       filter = el('select');
     let limit = 30;
-    function populate() {
+    populate = function () {
       const items =
         filter.value === 'apart'
-          ? r.separated
+          ? r.separated.filter((h) => !dismissed.has(h))
           : hits.filter(
               (h) =>
-                filter.value === 'all' ||
-                (filter.value === 'cable' ? !h.body : h.body && h.initial === (filter.value === 'base')),
+                !dismissed.has(h) && (filter.value === 'all' ||
+                (filter.value === 'cable' ? !h.body : h.body && h.initial === (filter.value === 'base'))),
             );
+      el('[data-restore]').hidden = !dismissed.size;
+      el('[data-hidden-count]').textContent = dismissed.size
+        ? dismissed.size + ' ausgeblendet · Gesamtzahlen unverändert · nur in dieser Prüfung · keine Freigabe'
+        : '';
       list.replaceChildren();
       for (const h of items.slice(0, limit)) {
         const button = document.createElement('button');
@@ -190,7 +219,7 @@ export function openMotionInspection({ view, controller, sequence, host }) {
       }
       more.hidden = limit >= items.length;
       if (!items.length) list.textContent = 'Keine Befunde in dieser Auswahl.';
-    }
+    };
     filter.onchange = () => {
       limit = 30;
       populate();

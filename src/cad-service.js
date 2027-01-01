@@ -83,7 +83,12 @@ export function createCadService({oc,maxEntries:entryLimit,maxBytes=64*1024*1024
     const count=(constructions.get(node.id)??0)+1;constructions.delete(node.id);constructions.set(node.id,count);while(constructions.size>5000)constructions.delete(constructions.keys().next().value);onConstruct?.({id:node.id,source:node.source,type:node.recipe?.type});
     try{
       if(node.source==='native')shape=buildCadRecipe(oc,node.recipe,{affineTransform:(s,m)=>transformCad(oc,s,m),constructionBudget:nodeTolerance(node,world),separateChamfer});
-      else if(node.source==='step')shape=readCadBrep(oc,node.brep.data);
+      else if(node.source==='step'){
+        // Keep the triangulation-free source. The native reader already
+        // checked topology and measured this exact body.
+        const {shape:loaded,stats:{bounds:{min,max},volume,solids}}=readValidatedCadBrep(oc,node.brep.data);
+        return {shape:loaded,brep:node.brep.data,stats:{bounds:{min,max},volume,solids}};
+      }
       else if(node.drill)shape=node.drill.version===3?buildAssociativeStepDrill(oc,node.children[0],node.drill):buildAssociativeBoxDrill(oc,node.children[0],node.drill);
       else{
         if(node.source==='modeling'){
@@ -123,12 +128,7 @@ export function createCadService({oc,maxEntries:entryLimit,maxBytes=64*1024*1024
         if(node.partition){const divided=partitionCadNative(oc,shape,node.partition);shape.delete();shape=divided;}
         if(node.finish){if(typeof finish!=='function')throw Error('CAD-Kantenoperationen mit Herkunftszuordnung sind noch nicht angebunden.');const finished=finish(shape,node.finish,node);if(finished===shape)throw Error('CAD-Kantenprüfer muss einen eigenen Ergebniskörper liefern.');try{validateCadSolid(oc,finished);}catch(error){finished.delete();throw error;}shape.delete();shape=finished;}
       }
-      const record=bodyRecord(shape);
-      // The native reader has already validated the topology and excluded
-      // triangulations. Rewriting unchanged STEP/STL sources renormalizes
-      // axes by a few ulps and must not alter their saved source bytes.
-      if(node.source==='step')record.brep=node.brep.data;
-      return record;
+      return bodyRecord(shape);
     }catch(error){shape?.delete();error.message+=' ['+node.name+']';throw error;}
   }
   function sourceKey(node,budget){
@@ -183,11 +183,19 @@ export function createCadService({oc,maxEntries:entryLimit,maxBytes=64*1024*1024
     for(const key of Object.keys(metadata))if(!['color','opacity','hidden','locked','layerId','folderId','metadata'].includes(key))throw Error('Unbekannte STEP-Objekteigenschaft: '+key);
     return {id,kind:'cad',name,solid,source:'step',transform:[...transform],...metadata,...importCadStep(oc,bytes)};
   }
-  function stepAssembly(project,bytes,options={}){
+  function stepAssembly(project,bytes,options={},stepMesh){
     // C1-C5: the reader owns native validation and returns either world-baked
     // bodies (old runtime) or a definition-aware occurrence tree (new runtime).
     // The project mapping lives in its own module and accepts both contracts.
-    alive();return importStepProject(project,importCadStepAssembly(oc,bytes),options);
+    alive();
+    const prepare=stepMesh && ((source,checked)=>stepMesh.start(source,checked,displayCache));
+    const tree=importCadStepAssembly(oc,bytes,(brep,{shape,checkedBrep,stats:{bounds:{min,max},volume,solids}})=>{
+      stepMesh?.accept(checkedBrep,displayCache);
+      const key=sourceKey({source:'step',brep:{data:brep}});
+      const cost=utf8.encode(key).length+utf8.encode(brep).length;
+      return cache.set(key,{shape,brep,stats:{bounds:{min,max},volume,solids}},cost);
+    },prepare);
+    return importStepProject(project,tree,options);
   }
   function stlHousingNode(mesh,{id=globalThis.crypto.randomUUID(),name='STL-Gehäuse',transform=cadIdentity(),solid=true,...metadata}={},repair={}){
     alive();validateAffineMatrix(transform);
@@ -200,7 +208,8 @@ export function createCadService({oc,maxEntries:entryLimit,maxBytes=64*1024*1024
     const original=metadata.metadata??{},notes=[original.notes?.slice(0,Math.max(0,3998-summary.length-repairNote.length)),summary,repairNote].filter(Boolean).join('\n');
     return {id,kind:'cad',name,solid,source:'step',transform:[...transform],...metadata,metadata:{...original,notes},...geometry};
   }
-  function cachedThread(node,world=node.transform){
+  function cachedSource(node,world=node.transform){
+    if(node.source==='step')return cache.get(sourceKey(node));
     if(node.source!=='native'||node.recipe?.type!=='thread')return;
     const key=sourceKey(node,nodeTolerance(node,world));
     let entry=cache.get(key);
@@ -234,7 +243,7 @@ export function createCadService({oc,maxEntries:entryLimit,maxBytes=64*1024*1024
     // A rigid placement preserves the solid's topology. Only reuse results
     // proved by this worker for the same BRep. A saved or supplied BRep still
     // goes through the native reader and solid validation on a cold cache.
-    const cached=validated??cachedThread(node,world);
+    const cached=validated??cachedSource(node,world);
     const {shape:local, stats}=cached??readValidatedCadBrep(oc,node.brep.data);
     let transform,builder,placed;
     try{
@@ -452,7 +461,7 @@ export function createCadService({oc,maxEntries:entryLimit,maxBytes=64*1024*1024
       if(!mesh&&finer!==undefined)mesh=displayCache.get(JSON.stringify([node.brep.data,{...localQuality,deflection:finer}]));
       record('cacheLookupMs',lookupStart);
       if(!mesh){
-        const readStart=mark(),thread=cachedThread(node),validated=thread??readValidatedCadBrep(oc,node.brep.data),shape=validated.shape;
+        const readStart=mark(),source=cachedSource(node),validated=source??readValidatedCadBrep(oc,node.brep.data),shape=validated.shape;
         record('brepReadMs',readStart);
         try{
           // Opening a package also needs exact bounds. Record the native
@@ -468,7 +477,7 @@ export function createCadService({oc,maxEntries:entryLimit,maxBytes=64*1024*1024
           const tessStart=mark();mesh=cadDisplayMesh(oc,shape,localQuality);record('tessellationMs',tessStart);
           const bytes=utf8.encode(key).length+[mesh.vertices,mesh.normals,mesh.triangles,mesh.faceGroups].reduce((n,values)=>n+values.length*8,0);
           displayCache.set(key,mesh,Math.max(1,bytes));
-        }finally{if(!thread)shape.delete();}
+        }finally{if(!source)shape.delete();}
       }
       const faceColors=simplified||uniformStyle?[]:partFaceColors(node);
       result.push({id:node.id,kind:'cad',transform:node.transform,...(uniformStyle?{rootId:node.id,...uniformStyle}:{}),...(faceColors.length?{faceColors}:{}),...displayEnvelope(mesh,known)});

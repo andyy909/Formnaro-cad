@@ -157,7 +157,7 @@ const detail = {
     cad,
   ],
   'mesh-repair': [
-    'Das vorhandene begrenzte Netzreparaturwerkzeug verwenden. Reparaturen können Formabweichungen verursachen und werden nicht automatisch zu einem präzisen CAD-Nachbau.',
+    'Für die automatische Reparatur ein Netzteil rechts anklicken und „Reparieren“ wählen. Formnaro kann offene Ränder schließen und überlappende Teilkörper vereinigen. Strg+Z stellt das Original wieder her. Für einzelne Schritte die gezielte Netzreparatur öffnen.',
     'Ein entsperrtes vollständiges Netzteil; Werkzeuggrenzen beachten.',
     mesh,
   ],

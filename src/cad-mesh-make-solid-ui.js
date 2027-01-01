@@ -1,3 +1,4 @@
+import { MESH_EDIT_LABEL } from './mesh-edit-limits.js';
 import * as THREE from 'three';
 import { flags } from './organization.js';
 import { buildMeshSelectionTopology } from './mesh-selection-data.js';
@@ -5,7 +6,7 @@ import { validateMeshMakeSolidOptions } from './mesh-make-solid.js';
 import './cad-mesh-make-solid.css';
 
 const fmt = (n) => Number(n).toLocaleString('de-DE', { maximumFractionDigits: 6 });
-const distance = (n) => (n === 0 ? '0' : Number(n).toExponential(4).replace('.', ','));
+const distance = (n) => (n && Math.abs(n) < 1e-6 ? Number(n).toExponential(4).replace('.', ',') : fmt(n));
 export function createCadMeshMakeSolidUI({
   controller,
   view,
@@ -21,7 +22,7 @@ export function createCadMeshMakeSolidUI({
   panel.id = 'cad-mesh-make-solid';
   panel.className = 'edge-tool-panel';
   panel.hidden = true;
-  panel.setAttribute('aria-label', 'Geschlossene Annäherung erzeugen');
+  panel.setAttribute('aria-label', 'Make Solid');
   view.canvas.parentElement.append(panel);
   const overlay = new THREE.Group();
   overlay.name = 'mesh-make-solid-comparison';
@@ -211,7 +212,7 @@ export function createCadMeshMakeSolidUI({
       };
     if (s.blocked) throw Error(s.blocked);
     return validateMeshMakeSolidOptions({
-      method: 'voxel-wrap-v1',
+      method: $('raster').checked ? 'voxel-wrap-v2' : 'precision-wrap-v2',
       geometryDigest: s.catalog.geometryDigest,
       resolution: number('resolution'),
       closingRadius: number('closing'),
@@ -219,11 +220,27 @@ export function createCadMeshMakeSolidUI({
     });
   }
   function report(r, s) {
+    const preserved = r.construction === 'verified-surface',
+      cap = r.construction === 'planar-cap';
     const parts = [
-      `Neue unabhängige geschlossene Annäherung: ${fmt(r.beforeTriangles)} → ${fmt(r.afterTriangles)} Dreiecke. Das Original bleibt als eigenes Objekt unverändert.`,
-      `Rasterauflösung: ${fmt(r.resolution)} mm. Schließradius: ${fmt(r.closingRadius)} mm. Versatz: ${fmt(r.offset)} mm.`,
-      `Offene Netzkanten: Original ${fmt(s.boundaryEdges.length)}, neue Annäherung 0. Violette Originalränder im Vergleich ansehen. Dünne Wände, kleine Details, Bohrungen, Öffnungen und Innenräume können verändert, geschlossen oder ausgelassen werden. Eine offene Oberfläche kann zu einer Hülle werden.`,
+      `Geschlossenes Teil mit ${fmt(r.beforeTriangles)} → ${fmt(r.afterTriangles)} Dreiecken. Das Original bleibt als eigenes Objekt unverändert.`,
     ];
+    if (preserved) {
+      parts.push(
+        'Geschlossene Oberfläche geprüft und ohne Rasterung übernommen. Alle Dreiecke behalten ihre Lage und Form.',
+      );
+    } else if (cap) {
+      parts.push(
+        `Eine ebene Öffnung wurde mit ${fmt(r.addedTriangles)} Dreiecken geschlossen. Alle bisherigen Flächen bleiben erhalten. Bitte die neue Fläche am violetten Rand prüfen.`,
+      );
+    } else {
+      parts.push(
+        `Rasterauflösung ${fmt(r.resolution)} mm, Schließradius ${fmt(r.closingRadius)} mm, Versatz ${fmt(r.offset)} mm.`,
+        `Offene Netzkanten im Original ${fmt(s.boundaryEdges.length)}, im Ergebnis 0. Dünne Wände, kleine Details, Bohrungen, Öffnungen und Innenräume können verändert, geschlossen oder ausgelassen werden.`,
+      );
+      if (r.interiorFilledCells === 0)
+        parts.push('Kein eingeschlossener Innenraum im Raster gefunden. Es kann nur eine dünne Hülle entstanden sein.');
+    }
     const dimensions = r.gridDimensions ?? r.grid?.dimensions,
       cells = r.gridCellCount ?? r.grid?.cellCount;
     if (Array.isArray(dimensions))
@@ -248,10 +265,10 @@ export function createCadMeshMakeSolidUI({
         `Beidseitiger Formvergleich als Stichprobe: höchstens ${distance(sample.maximum)} mm; ${fmt(sample.sampleCountBefore)} + ${fmt(sample.sampleCountAfter)} Messpunkte. Dies ist keine globale maximale Abweichungsgrenze und kein Nachweis erhaltener Details.`,
       );
     if (Number.isFinite(r.volumeAfter)) {
-      parts.push(`Geprüftes Volumen der neuen Annäherung: ${fmt(r.volumeAfter)} mm³.`);
+      parts.push(`Geprüftes Ergebnisvolumen ${fmt(r.volumeAfter)} mm³.`);
       if (r.sourceSolidProven && Number.isFinite(r.volumeBefore))
         parts.push(
-          `Geprüftes Originalvolumen: ${fmt(r.volumeBefore)} mm³. Das Volumen wird bei dieser Annäherung nicht erhalten.`,
+          `Geprüftes Originalvolumen ${fmt(r.volumeBefore)} mm³. Änderung ${fmt(r.volumeAfter - r.volumeBefore)} mm³${r.volumeBefore > 0 ? ' (' + fmt(((r.volumeAfter - r.volumeBefore) * 100) / r.volumeBefore) + ' %)' : ''}.`,
         );
       else parts.push('Für das Original ist kein vergleichbares Materialvolumen belegt.');
     }
@@ -271,7 +288,7 @@ export function createCadMeshMakeSolidUI({
       s.busy = true;
       s.phase = 'preview';
       controls();
-      message('Neue geschlossene Annäherung berechnen und unabhängig prüfen …');
+      message('Geschlossenes Teil berechnen und unabhängig prüfen …');
       proposal = await controller.preview(
         { type: 'mesh-make-solid', id: s.id, resultId: s.resultId, options: settings },
         { revision: s.revision, label: 'Geschlossene Netzannäherung als neues Teil' },
@@ -301,7 +318,7 @@ export function createCadMeshMakeSolidUI({
       $('result').textContent = report(proposal.report, s);
       updateOverlay();
       message(
-        'Original, Annäherung und Überlagerung sorgfältig vergleichen. Erst Übernehmen fügt das neue Teil hinzu; das Original wird nicht ersetzt.',
+        'Original, Ergebnis und Überlagerung sorgfältig vergleichen. Erst Übernehmen fügt das neue Teil hinzu; das Original wird nicht ersetzt.',
       );
       return true;
     } catch (error) {
@@ -366,7 +383,7 @@ export function createCadMeshMakeSolidUI({
       await applyProposal(proposal);
       select([{ rootId: s.resultId, path: [] }]);
       toast(
-        'Neue Annäherung hinzugefügt. Original und Annäherung sind getrennte Objekte im Objektbaum; ihre Sichtbarkeit lässt sich einzeln ändern.',
+        'Neues Teil hinzugefügt. Original und Ergebnis sind getrennte Objekte im Objektbaum; ihre Sichtbarkeit lässt sich einzeln ändern.',
       );
       return true;
     } catch (error) {
@@ -417,14 +434,14 @@ export function createCadMeshMakeSolidUI({
       overlayOriginal: false,
       overlayResult: false,
     });
-    panel.innerHTML =
-      '<div class="mesh-make-solid-heading"><strong>Geschlossene Annäherung erzeugen</strong><button id="mesh-make-solid-x" aria-label="Annäherung abbrechen">×</button></div><p id="mesh-make-solid-name"></p><p class="small-note">Make Solid erzeugt ein <strong>neues</strong> geschlossenes Netz aus dem gesamten Original. Es ist eine Raster-Annäherung: Details, dünne Wände, Öffnungen und Innenräume können verloren gehen oder sich ändern. Das Original bleibt unverändert als separates Objekt erhalten.</p><p id="mesh-make-solid-source" class="small-note"></p><label>Rasterauflösung im Weltmaß (mm)<input id="mesh-make-solid-resolution" value="1" inputmode="decimal"></label><label>Zusätzlicher Schließradius (mm, 0–3 × Auflösung)<input id="mesh-make-solid-closing" value="0" inputmode="decimal"></label><label>Versatz (mm, ±3 × Auflösung; positiv nach außen)<input id="mesh-make-solid-offset" value="0" inputmode="decimal"></label><p class="small-note">Kleinere Rasterzellen können mehr Details zeigen und benötigen mehr Rechenaufwand. Auch bei Schließradius 0 kann die Rasterbildung Öffnungen schließen. Höchstens 30.000 Ausgangsdreiecke, 500.000 Rasterzellen und 160 Zellen je Achse. Kein formtreuer Ersatz und keine automatische Druckfreigabe.</p><label>Vergleich aus gleicher Ansicht<select id="mesh-make-solid-compare" disabled><option value="result">Neue Annäherung</option><option value="original">Original</option><option value="overlay">Original und Annäherung überlagert</option></select></label><label class="mesh-make-solid-check"><input id="mesh-make-solid-wireframe" type="checkbox" checked>Dreieckskanten vergleichen</label><label class="mesh-make-solid-check"><input id="mesh-make-solid-boundaries" type="checkbox" checked>Offene Netzkanten des Originals violett zeigen</label><label class="mesh-make-solid-check"><input id="mesh-make-solid-probes" type="checkbox" checked disabled>Geprüfte Öffnungspunkte zeigen</label><p id="mesh-make-solid-comparison-note" class="small-note"></p><p id="mesh-make-solid-result"></p><p id="mesh-make-solid-status" role="status"></p><div class="edge-actions"><button id="mesh-make-solid-preview">Vorschau</button><button id="mesh-make-solid-apply" class="primary" disabled>Als neues Teil übernehmen</button><button id="mesh-make-solid-cancel">Abbrechen</button></div>';
+    panel.innerHTML = `<div class="mesh-make-solid-heading"><strong>Make Solid</strong><button id="mesh-make-solid-x" aria-label="Annäherung abbrechen">×</button></div><p id="mesh-make-solid-name"></p><p class="small-note">Make Solid erzeugt ein <strong>neues</strong> geschlossenes Netz aus dem gesamten Original. Bei Schließradius und Versatz 0 bleiben geeignete Flächen erhalten. Eine einzelne ebene Öffnung kann geschlossen werden. Sonst wird das Netz im Raster neu aufgebaut. Dabei können Details verloren gehen. Das Original bleibt unverändert als separates Objekt erhalten.</p><p id="mesh-make-solid-source" class="small-note"></p><label class="mesh-make-solid-check"><input id="mesh-make-solid-raster" type="checkbox">Immer im Raster neu aufbauen</label><label>Rasterauflösung im Weltmaß (mm)<input id="mesh-make-solid-resolution" value="1" inputmode="decimal"></label><label>Zusätzlicher Schließradius (mm, 0–3 × Auflösung)<input id="mesh-make-solid-closing" value="0" inputmode="decimal"></label><label>Versatz (mm, ±3 × Auflösung; positiv nach außen)<input id="mesh-make-solid-offset" value="0" inputmode="decimal"></label><p class="small-note">Kleinere Rasterzellen können mehr Details zeigen und benötigen mehr Rechenaufwand. Auch bei Schließradius 0 kann die Rasterbildung Öffnungen schließen. Höchstens ${MESH_EDIT_LABEL} Ausgangsdreiecke, 500.000 Rasterzellen und 160 Zellen je Achse. Die Vorschau zeigt, welches Verfahren verwendet wurde.</p><label>Vergleich aus gleicher Ansicht<select id="mesh-make-solid-compare" disabled><option value="result">Ergebnis</option><option value="original">Original</option><option value="overlay">Original und Ergebnis überlagert</option></select></label><label class="mesh-make-solid-check"><input id="mesh-make-solid-wireframe" type="checkbox" checked>Dreieckskanten vergleichen</label><label class="mesh-make-solid-check"><input id="mesh-make-solid-boundaries" type="checkbox" checked>Offene Netzkanten des Originals violett zeigen</label><label class="mesh-make-solid-check"><input id="mesh-make-solid-probes" type="checkbox" checked disabled>Geprüfte Öffnungspunkte zeigen</label><p id="mesh-make-solid-comparison-note" class="small-note"></p><p id="mesh-make-solid-result"></p><p id="mesh-make-solid-status" role="status"></p><div class="edge-actions"><button id="mesh-make-solid-preview">Vorschau</button><button id="mesh-make-solid-apply" class="primary" disabled>Als neues Teil übernehmen</button><button id="mesh-make-solid-cancel">Abbrechen</button></div>`;
     $('name').textContent = node.name;
     panel.hidden = false;
     view.setInteraction(() => {});
     $('preview').onclick = () => void preview();
     $('apply').onclick = () => void apply();
     $('cancel').onclick = $('x').onclick = close;
+    $('raster').onchange = changed;
     for (const id of ['resolution', 'closing', 'offset']) $(id).oninput = changed;
     $('compare').onchange = () => void compare();
     $('wireframe').onchange =

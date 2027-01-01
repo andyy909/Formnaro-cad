@@ -1,3 +1,4 @@
+import CAPACITY from '../backend/cad-capacity.json' with { type: 'json' };
 /** File geometry references carry no native handle, path or display buffers. */
 export const GEOMETRY_REF_FORMAT = 'Formnaro-GeometryRef';
 export const isGeometryRef = (value) => value?.format === GEOMETRY_REF_FORMAT;
@@ -19,7 +20,7 @@ export function validateGeometryRef(value, kind) {
     !hash(value.sha256) ||
     !Number.isSafeInteger(value.bytes) ||
     value.bytes < 1 ||
-    value.bytes > (kind === 'brep' ? 12 : 128) * 1024 * 1024
+    value.bytes > (kind === 'brep' ? CAPACITY.brepMiB : 128) * 1024 * 1024
   )
     throw Error('Ungültiger Geometrieblock-Verweis.');
   const out = { format: GEOMETRY_REF_FORMAT, kind, sha256: value.sha256, bytes: value.bytes };

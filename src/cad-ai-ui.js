@@ -31,6 +31,7 @@ import {compactAIRequestContext} from './cad-ai-task-evidence.js';
 import './cad-ai-meter.css';
 import {formatAIUsage,formatAIUsageCompact} from './cad-ai-usage.js';
 import {readAIModelStrictness,readAIModelChecksEnabled,readAIModelLivePreviewEnabled,mountAIModelStrictness} from './ai-model-strictness.js';
+import {mountLocalAI} from './cad-local-ai.js';
 import {createCadAIChat} from './cad-ai-chat.js';
 import {inspectCadPracticeResult} from './cad-practice-project-copy.js';
 export function createCadAIUI({access,capturePracticeCopy,getPracticeQuality,getPracticeWorkbench,prepareSketchPracticePreview,modal,download,captureCanvas,language,showPreview,clearPreview,settingsOpen,programAssistant,photoStore,featureStore,openTaskBasis,cancelComputation=()=>{}}){
@@ -254,6 +255,20 @@ export function createCadAIUI({access,capturePracticeCopy,getPracticeQuality,get
   const checkSettings=document.createElement('button');checkSettings.id='ai-settings-model-checks';checkSettings.type='button';checkSettings.textContent=language()==='en'?'Model checks · Normal mode / Check mode…':'Modellprüfungen · Normalmodus / Prüfmodus …';checkSettings.onclick=()=>{try{if(requestRunning||pythonRunning||agentRunning)throw Error('Laufenden Auftrag zuerst abschließen.');openModelCheckSettings({language});}catch(e){say(e.message,true);}};root.prepend(checkSettings);
   const providerLabel=document.createElement('label');providerLabel.className='dialog-label ai-provider-label';providerLabel.textContent='KI-Anbieter';const providerSelect=document.createElement('select');providerSelect.id='ai-settings-provider';providerLabel.append(providerSelect);root.insertBefore(providerLabel,root.children[1]);const providerSummary=document.createElement('details');providerSummary.id='ai-saved-providers';const summaryTitle=document.createElement('summary');summaryTitle.textContent='Gespeicherte Zugänge / bereits eingerichtet';const summaryBody=document.createElement('div');providerSummary.append(summaryTitle,summaryBody);providerLabel.after(providerSummary);usagePanel.mount(root,el('ai-protocol').closest('label'));
   if(!desktop){root.querySelectorAll('input,select,button').forEach(e=>e.disabled=true);el('ai-static-context').disabled=false;el('ai-static-context').onclick=()=>download(JSON.stringify((access.context?.()??aiContext()),null,2),'Formnaro-KI-Werkzeugkontext.json','application/json');el('ai-settings-message').textContent='API-Anfragen stehen in der Windows-Anwendung zur Verfügung.';return;}
+  if(desktop.localAI){
+   const card=document.createElement('section');card.className='qwen-download-card';
+   const english=language()==='en';
+   card.innerHTML='<strong>Qwen3-0.6B · '+(english?'Local CAD AI':'Lokale CAD-KI')+'</strong><p>'+(english?'Optional downloads for offline chat and training.':'Optionale Downloads für Offline-Chat und Training.')+'</p><button id="ai-settings-qwen" type="button">'+(english?'Set up Qwen and 16 CAD modules':'Qwen und 16 CAD-Module einrichten')+'</button>';
+   card.querySelector('button').onclick=()=>{root.closest('dialog')?.close();document.getElementById('ai-local')?.click();};
+   if(desktop.ensurePackage){
+    const packages=document.createElement('button');
+    packages.type='button';packages.id='compact-packages';
+    packages.textContent=english?'Optional packages · FreeCAD, STL, AI':'Zusatzpakete · FreeCAD, STL, KI';
+    packages.onclick=()=>desktop.ensurePackage('list',english).catch(e=>{el('ai-settings-message').textContent=e.message;});
+    card.append(packages);
+   }
+   root.prepend(card);
+  }
   const memory=document.createElement('section');memory.innerHTML='<h3>Modelliergedächtnis</h3><p class="small-note">Hinweise und vergangene Prüfergebnisse werden bei neuen KI-Aufträgen mitgegeben. Die Markdown-Datei kannst du bearbeiten; Formnaro protokolliert zusätzlich Fehlertypen, bestandene Vorschauen und Übernahmen. Das ersetzt keine Prüfung eines neuen Teils.</p><p id="ai-modeling-context-state" class="small-note" data-no-translate></p><button id="ai-modeling-context-folder">Kontextordner öffnen</button>';root.append(memory);el('ai-modeling-context-folder').onclick=()=>desktop.openAIContextFolder?.().catch(e=>{el('ai-modeling-context-state').textContent=e.message;});
   const reasoningLabel=document.createElement('label');reasoningLabel.className='dialog-label';reasoningLabel.innerHTML='Denkaufwand / Reasoning<select id="ai-openai-effort"></select><span id="ai-reasoning-note" class="small-note"></span>';el('ai-model').closest('label').after(reasoningLabel);let reasoningTicket=0;
   const agentLabel=document.createElement('label');agentLabel.className='dialog-label';agentLabel.innerHTML='KI-Arbeitsschritte pro Auftrag<input id="ai-agent-steps" type="number" min="7" max="80" step="1"><span class="small-note">Standard: 24. Die KI kann wiederholt messen und verbessern. Mehr Schritte können länger dauern und mehr Tokens verbrauchen.</span>';reasoningLabel.after(agentLabel);
@@ -284,6 +299,12 @@ export function createCadAIUI({access,capturePracticeCopy,getPracticeQuality,get
   el('ai-save-settings').onclick=()=>save();el('ai-clear-key').onclick=()=>save(true);el('ai-bridge-enabled').onchange=()=>save();el('ai-web-research').onchange=async()=>{if(!await save())el('ai-web-research').checked=config.webResearchAllowed===true;};el('ai-test').onclick=async()=>{if(!await save())return;status(language()==='en'?'Testing connection …':'Verbindung wird geprüft …');try{const result=await desktop.testAI();status((language()==='en'?'Connection successful. Models: ':'Verbindung erfolgreich. Modelle: ')+result.models.slice(0,12).join(', '));}catch(e){status(e.message,true);}};el('ai-copy-connection').onclick=()=>copy(config.bridge.connectionFile);el('ai-static-context').onclick=()=>download(readContext(),'Formnaro-KI-Kontext.json','application/json');
  }
  chat=createCadAIChat({getSelection:access.chatSelection,canPracticeFromProject:!!capturePracticeCopy&&!!desktop?.startPractice,featureStore,photoStore,captureCanvas,download,host:document.querySelector('.right-panel'),language,onSend:requestAI,onCancel:cancelRequest,onApply:apply,onDiscard:discard,onPreview:async()=>{if(pending)await displayProposal(pending);},onWorkshop:open,onSettings:settingsOpen});
+ mountLocalAI(desktop?.localAI,language,async command=>{
+  if(pending||requestRunning||pythonRunning||agentRunning)throw Error('Zuerst den laufenden KI-Auftrag abschließen.');
+  const request={revision:access.scene().revision,label:'Formnaro 14e · Lokal',commands:[command]};
+  const result=await access.preview(request);
+  commandText=JSON.stringify(request,null,2);showResult(result);
+ },()=>diagnosticUI.openTraining());
  el('ai-chat-proposal').before(practiceCard);
  taskUI=mountAITaskUI({host:document.querySelector('#ai-chat-model-options'),request:args=>requestAITask(desktop,args),getScene:access.scene,language,onError:error=>{chat.feedback(error.message,true);say(error.message,true);},onResume:record=>requestAI(record.input,{saved:record}),onRestore:record=>requestAI(record.input,{saved:record,restoreOnly:true}),onOpenBasis:async record=>{if(requestRunning||pythonRunning)throw Error('Laufenden Auftrag zuerst abschließen.');if(pending)await discard({keepTask:true});if(!openTaskBasis)throw Error('Auftragsbasis kann hier nicht geöffnet werden.');if(await openTaskBasis(record.basis,record.binding))chat.feedback('Gespeichertes Auftragsmodell und Auswahl geöffnet. Fortsetzen in der Auftragsliste wählen.');}});
  const diagnosticUI=mountAIDiagnostics({host:document.querySelector('#ai-chat-model-options'),desktop});

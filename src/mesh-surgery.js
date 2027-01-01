@@ -1,3 +1,4 @@
+import { MESH_EDIT_TRIANGLES, MESH_EDIT_LABEL } from './mesh-edit-limits.js';
 import { ShapeUtils, Vector2 } from 'three';
 import { buildMeshSelectionTopology } from './mesh-selection-data.js';
 import { inspectMeshTopology } from './mesh-inspector.js';
@@ -8,7 +9,7 @@ import { remeshPlanarMesh } from './mesh-remesh.js';
 import { repairSimpleTopology } from './mesh-simple-repair.js';
 import { placement, bounds, quality, sampledDeviation } from './mesh-remesh-geometry.js';
 
-export const MESH_SURGERY_LIMIT = 30000;
+export const MESH_SURGERY_LIMIT = MESH_EDIT_TRIANGLES;
 const fail = (message, code = 'MESH_SURGERY') => {
   throw Object.assign(Error(message), { code });
 };
@@ -182,7 +183,7 @@ export function validateMeshSurgeryOptions(o) {
 }
 function topology(mesh, signal, { allowDamage = false } = {}) {
   if (mesh?.triangles?.length / 3 > MESH_SURGERY_LIMIT)
-    fail('Dieses Werkzeug unterstützt bis zu 30.000 Dreiecke je Netz.', 'MESH_SURGERY_LIMIT');
+    fail(`Dieses Werkzeug unterstützt bis zu ${MESH_EDIT_LABEL} Dreiecke je Netz.`, 'MESH_SURGERY_LIMIT');
   const t = buildMeshSelectionTopology(mesh, { signal }),
     r = inspectMeshTopology(t, { smallTriangleLimit: 0, signal });
   if (!allowDamage && bad.some((k) => r.categories[k].count))
@@ -606,7 +607,10 @@ function relief(node, t, o, signal) {
       { signal },
     );
     if (r.mesh.triangles.length / 3 > MESH_SURGERY_LIMIT)
-      fail('Die Reliefverfeinerung überschreitet 30.000 Dreiecke. Gröbere Kantenlänge wählen.', 'MESH_SURGERY_LIMIT');
+      fail(
+        `Die Reliefverfeinerung überschreitet ${MESH_EDIT_LABEL} Dreiecke. Gröbere Kantenlänge wählen.`,
+        'MESH_SURGERY_LIMIT',
+      );
     working = {
       ...node,
       mesh: r.mesh,

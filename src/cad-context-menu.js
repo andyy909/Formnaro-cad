@@ -22,6 +22,7 @@ export function createCadContextMenu({
   describePick,
   select,
   runCommand,
+  editCable,
   canRun = () => true,
   isIdle = () => true,
   safe,
@@ -158,8 +159,15 @@ export function createCadContextMenu({
       );
       return;
     }
+    if (s.cable) {
+      close();
+      if (isIdle()) return editCable(s.cable, key);
+      return;
+    }
     if (key === 'pick-other') return showPicks(s);
-    if (!['cancel', 'apply-active', 'customize'].includes(key) && !allowed(key)) return;
+    if (key === 'mesh-quick-repair') {
+      if (!s.target || !canRun(key) || !canRepair(getContexts())) return;
+    } else if (!['cancel', 'apply-active', 'customize'].includes(key) && !allowed(key)) return;
     const picked = { point: s.point, canvas: s.canvas, target: s.target };
     close();
     if (key === 'customize') {
@@ -169,6 +177,10 @@ export function createCadContextMenu({
     }
     const entry = isFunctionCommand(key) ? functionEntries().find((f) => f.key === key) : null;
     return runCommand(entry?.action ?? key, picked);
+  }
+  function canRepair(contexts) {
+    const [item] = contexts;
+    return contexts.length === 1 && item.kind === 'mesh' && item.root && !item.locked && !item.hidden;
   }
   function row(parent, key, text, enabled = true, icon = false) {
     const b = make('button', text);
@@ -186,7 +198,14 @@ export function createCadContextMenu({
   function show(
     x,
     y,
-    { background = false, focus = document.activeElement, canvas = false, target = null, beforeSelection = null } = {},
+    {
+      cable = null,
+      background = false,
+      focus = document.activeElement,
+      canvas = false,
+      target = null,
+      beforeSelection = null,
+    } = {},
   ) {
     close();
     const mode = getMode(),
@@ -196,16 +215,19 @@ export function createCadContextMenu({
     menu.id = 'cad-context-menu';
     menu.setAttribute('role', 'menu');
     menu.setAttribute('aria-label', word('Rechtsklick-Menü', 'Context menu'));
-    const title = background
-      ? word('Ansicht', 'View')
-      : contexts.length === 1
-        ? contexts[0].name
-        : contexts.length > 1
-          ? contexts.length + ' ' + word('Teile ausgewählt', 'parts selected')
-          : word('Ansicht', 'View');
+    const title = cable
+      ? cable.name
+      : background
+        ? word('Ansicht', 'View')
+        : contexts.length === 1
+          ? contexts[0].name
+          : contexts.length > 1
+            ? contexts.length + ' ' + word('Teile ausgewählt', 'parts selected')
+            : word('Ansicht', 'View');
     menu.append(make('strong', title, 'context-heading'));
     active = {
       node: menu,
+      cable,
       revision: getRevision(),
       scope: getProjectScope?.(),
       selection: signature(),
@@ -219,7 +241,11 @@ export function createCadContextMenu({
     if (canvas && ((idle && target) || active.pickTool)) {
       row(menu, 'pick-other', active.pickTool?.label ?? word('Andere auswählen', 'Select other'));
     }
-    if (!idle) {
+    if (cable) {
+      row(menu, 'cable-edit', word('Bearbeiten …', 'Edit …'));
+      row(menu, 'cable-route', word('Neu verlegen …', 'Reroute …'));
+      row(menu, 'cable-remove', word('Löschen …', 'Delete …'));
+    } else if (!idle) {
       row(menu, 'apply-active', word('Vorschau übernehmen', 'Apply preview'), canRun('apply-active'));
       row(menu, 'cancel', word('Bearbeitung abbrechen', 'Cancel operation'));
       row(menu, 'fit', commandName('fit'));
@@ -240,6 +266,16 @@ export function createCadContextMenu({
           b.setAttribute('aria-label', commandName(key));
         }
         menu.append(quick);
+      }
+      // Like "Select other", this applies to the actual right-click target.
+      // Also available with existing custom menus, in all four workbenches.
+      if (!background && target && contexts.length === 1 && contexts[0].kind === 'mesh' && contexts[0].root) {
+        row(
+          menu,
+          'mesh-quick-repair',
+          word('Reparieren', 'Repair'),
+          canRepair(contexts) && canRun('mesh-quick-repair'),
+        );
       }
       const configured = settings.get().modes[mode] ?? settings.get().modes.normal;
       const keys = background
@@ -297,8 +333,10 @@ export function createCadContextMenu({
   function location(event) {
     if (event.target === view.canvas) {
       const hit = view.visualHit(event),
+        cable = isIdle() && view.cableHit?.(event, hit),
         data = hit?.object?.userData,
         id = data?.rootId;
+      if (cable) return { cable, canvas: true };
       return { target: data?.sourceTarget ?? (id ? { rootId: id, path: [] } : null), canvas: true };
     }
     const row = event.target.closest('#object-list [data-root-id],#object-list [data-mesh-source-root]');
@@ -320,6 +358,7 @@ export function createCadContextMenu({
     event.preventDefault();
     event.stopPropagation();
     safe(() => {
+      if (place.cable) view.selectCable(place.cable);
       const beforeSelection = getSelection();
       if (
         isIdle() &&
@@ -330,6 +369,7 @@ export function createCadContextMenu({
       )
         select([place.target]);
       show(event.clientX, event.clientY, {
+        cable: place.cable,
         background: !place.target,
         focus: event.target,
         canvas: place.canvas,

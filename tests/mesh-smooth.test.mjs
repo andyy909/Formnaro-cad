@@ -31,3 +31,18 @@ test('Thin nearby surface clips a large smoothing move before a vertex or face c
 test('Very aggressive displacement retains nondegenerate orientation and unchanged connected topology',()=>{const n=sheet(6,(x,y)=>Math.sin(x*1.7)*Math.cos(y*2.1)*1.4),r=smoothSelectedMesh(n,options(n,{strength:1,iterations:25,maxDeviation:3,featureAngle:180}));assert.ok(r.report.movedVertices>0);assert.equal(r.report.componentCount,1);assert.deepEqual(r.mesh.triangles,n.mesh.triangles);for(let i=0;i<n.mesh.triangles.length/3;i++){const a=face(n.mesh,i).map(p=>new THREE.Vector3(...p)),b=face(r.mesh,i).map(p=>new THREE.Vector3(...p)),na=new THREE.Vector3().subVectors(a[1],a[0]).cross(new THREE.Vector3().subVectors(a[2],a[0])),nb=new THREE.Vector3().subVectors(b[1],b[0]).cross(new THREE.Vector3().subVectors(b[2],b[0]));assert.ok(na.dot(nb)>0);}healthy(r.mesh);});
 test('Protected-only, zero strength, invalid topology/placement and stale masks safely refuse a proposal',()=>{const n=sheet(),all=Array.from({length:n.mesh.triangles.length/3},(_,i)=>i);assert.throws(()=>smoothSelectedMesh(protect(structuredClone(n),all),options(n)),{code:'MESH_SMOOTH_NO_CHANGE'});assert.throws(()=>smoothSelectedMesh(n,options(n,{strength:0})),{code:'MESH_SMOOTH_NO_CHANGE'});const bad=structuredClone(n);bad.mesh.triangles.push(...bad.mesh.triangles.slice(0,3));assert.throws(()=>smoothSelectedMesh(bad,options(bad)),/mehrdeutige/);const matrix=structuredClone(n);matrix.transform[0]=0;assert.throws(()=>smoothSelectedMesh(matrix,options(matrix)),/invertierbar/);const stale=protect(structuredClone(n),[0]);stale.metadata.meshProtection.regions[0].geometryDigest='b'.repeat(64);assert.throws(()=>smoothSelectedMesh(stale,options(stale)),/Schutzbereich/);});
 test('Cancellation, oversized input and deterministic replay preserve untouched originals',()=>{const n=sheet(6),original=structuredClone(n),ac=new AbortController();ac.abort();assert.throws(()=>smoothSelectedMesh(n,options(n),{signal:ac.signal}),{name:'AbortError'});let calls=0;assert.throws(()=>smoothSelectedMesh(n,options(n),{signal:{get aborted(){return ++calls>30;}}}),{name:'AbortError'});assert.deepEqual(n,original);assert.throws(()=>smoothSelectedMesh({...n,mesh:{...n.mesh,triangles:{length:(MESH_SMOOTH_LIMIT+1)*3}}},options(n)),{code:'MESH_SMOOTH_LIMIT'});assert.throws(()=>smoothSelectedMesh({...n,mesh:{...n.mesh,verts:{length:(MESH_SMOOTH_VERTEX_LIMIT+1)*3}}},options(n)),{code:'MESH_SMOOTH_LIMIT'});const a=smoothSelectedMesh(n,options(n)),b=smoothSelectedMesh(n,options(n));assert.deepEqual(a,b);assert.deepEqual(n,original);});
+
+test('Large sheet accepts a local selection above face 30000 and rechecks only moving pairs', () => {
+  const size=126,n=sheet(size),before=structuredClone(n),selected=[];
+  for(let y=120;y<124;y++)for(let x=8;x<12;x++){
+    const f=2*(y*size+x);
+    selected.push(f,f+1);
+  }
+  assert.ok(Math.min(...selected)>30000);
+  const r=smoothSelectedMesh(n, options(n,{triangleIds:selected, iterations:2, maxDeviation:.01}));
+  assert.ok(r.report.movedVertices>0);
+  assert.equal(r.report.unselectedGeometryExact,true);
+  assert.equal(r.report.safety.adjacentIntersectionsChecked,true);
+  assert.deepEqual(n,before);
+  assert.throws(()=>smoothSelectedMesh(n, options(n,{triangleIds:[n.mesh.triangles.length/3]})),/veraltet/);
+});

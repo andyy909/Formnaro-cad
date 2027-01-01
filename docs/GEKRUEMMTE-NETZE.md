@@ -59,9 +59,9 @@ Verfeinerung gilt weiterhin die bisherige feste Dreiecksstruktur.
 
 ## Grenzen und lokale Schnittstelle
 
-- Gekrümmte Neuvernetzung: höchstens 30.000 Eingabe- und Ergebnisdreiecke,
+- Gekrümmte Neuvernetzung: höchstens 150.000 Eingabe- und Ergebnisdreiecke,
   1–8 Durchgänge, Formgrenze 0–1 mm, Formkantenwinkel 1–90 Grad.
-- Adaptive Pinsel: höchstens 30.000 Ergebnisdreiecke, 1–3
+- Adaptive Pinsel: höchstens 150.000 Ergebnisdreiecke, 1–3
   Verfeinerungsdurchgänge über die Schnittstelle, zwei in der Oberfläche.
 - Schutz, numerische Prüfbarkeit und begrenzte Rechenbudgets können die
   Zielkantenlänge verhindern. Es gibt keine Zusage einer bestimmten Reduktion.

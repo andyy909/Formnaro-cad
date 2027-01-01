@@ -1,5 +1,10 @@
 Formnaro – Schnellstart unter Windows x64
 
+Die KI-Einstellungen bieten 16 CAD-Module als Download von formnaro.de an. Unter KI-Chat
+→ Lokale KI kannst du Qwen3-0.6B einmalig laden oder importieren. Danach
+läuft das kleine Modell offline auf der CPU. Bei einer passenden NVIDIA-
+Karte kannst du CUDA zusätzlich herunterladen. Prüfe alle Maße vor der Übernahme.
+
 Windows-ZIP vollständig in einen beschreibbaren Ordner entpacken.
 „Formnaro starten“ öffnen und alle Unterordner beisammenlassen.
 Auf der Startseite die Fräse ATLAS-5, den Roboterarm ATLAS R6 PRO oder

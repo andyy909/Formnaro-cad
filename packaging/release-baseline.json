@@ -115,9 +115,10 @@
     "POST /v1/status",
     "POST /v1/ui"
   ],
+  "exampleSources": {"robot": "0.173.0-r10 standalone R6 arm replaces the 500-part workcell"},
   "examples": {
     "atlas": 472,
-    "robot": 500,
+    "robot": 318,
     "vise": 36
   },
   "node": [

@@ -1,17 +1,12 @@
 import { cadVertexBounds } from './cad-affine.js';
-import { meshSurgeryCatalog } from './mesh-surgery.js';
+import { solidGeometryIssue } from './mesh-solid-audit.js';
 
 export function meshPartProperties(node, { inspectSolid }) {
-  const catalog = meshSurgeryCatalog(node);
-  if (
-    !catalog.intersections?.complete ||
-    catalog.intersections.pairs.length ||
-    catalog.topology.boundary ||
-    catalog.topology.orientation ||
-    catalog.topology.degenerate ||
-    catalog.topology.duplicate
-  )
-    throw Error('Masse benötigt ein geschlossenes, orientiertes und vollständig schnittgeprüftes Netz.');
+  const issue = solidGeometryIssue(node.mesh);
+  if (issue)
+    throw Error(
+      'Masse benötigt ein geschlossenes, orientiertes und vollständig schnittgeprüftes Netz. ' + issue.reason,
+    );
   const proof = inspectSolid(node),
     world = new Float64Array(node.mesh.verts.length),
     bounds = cadVertexBounds(node.transform, node.mesh.verts, { world }),

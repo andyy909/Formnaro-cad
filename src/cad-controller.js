@@ -53,6 +53,8 @@ import { createCadTransactions } from './cad-transactions.js';
 import { CAD_EXCHANGE_IMPORT_EXTENSION } from './cad-exchange-package.js';
 import { CAD_EXCHANGE_PACKAGE_LIMITS, cadExchangeLimitText } from './cad-exchange-package-limits.js';
 import { openingConcurrency, preparePackageView } from './cad-package-opening.js';
+import { cadDisplaySnapshot } from './cad-display-cache.js';
+import { stepMeshCapacity } from './cad-step-mesh.js';
 import { createCadWorkerClient } from './cad-worker-client.js';
 import { decodeMeshProjectFile } from './mesh-engine/mesh-project-file.js';
 import { synchronizeMeshWorkplane, validateMeshWorkplaneReference } from './mesh-workplane.js';
@@ -200,7 +202,7 @@ export function createCadController({
   }
   // A group edit can change one subtree without changing its neighbours.
   // Compare complete roots, including sources, visibility and placement.
-  async function prepareGroupView(project, previous, quality, signal) {
+  async function prepareGroupView(project, previous, quality, signal, stepView) {
     const baseline = previous.project,
       prior = previous.view;
     // Appending a container for newly created parts does not invalidate
@@ -223,14 +225,26 @@ export function createCadController({
       .map((node) => node.id);
     if (changed.length === project.nodes.length) return;
     const revision = cadProjectRevision(project);
-    const scene = await worker.run(
-      { job: 'query', project, query: { kind: 'scene' }, sceneRootIds: changed },
-      { revision, signal },
-    );
     const displayIds = changed.filter((id) => displayed.has(id));
-    const meshes = displayIds.length
-      ? await worker.run({ job: 'display', project, quality, colored: true, ids: displayIds }, { revision, signal })
-      : [];
+    let scene, meshes;
+    if (
+      stepView &&
+      changed.length === 1 &&
+      displayIds[0] === stepView.id &&
+      stepView.scene.revision === revision &&
+      equalCadViewInput(stepView.quality, quality)
+    ) {
+      scene = stepView.scene;
+      meshes = stepView.meshes.map((item) => ({ ...item, mesh: cadDisplaySnapshot(item.mesh) }));
+    } else {
+      scene = await worker.run(
+        { job: 'query', project, query: { kind: 'scene' }, sceneRootIds: changed },
+        { revision, signal },
+      );
+      meshes = displayIds.length
+        ? await worker.run({ job: 'display', project, quality, colored: true, ids: displayIds }, { revision, signal })
+        : [];
+    }
     const updated = new Set(changed);
     function merge(oldRecords, newRecords, rootId) {
       const byRoot = new Map();
@@ -525,18 +539,31 @@ export function createCadController({
           revision = cadProjectRevision(candidate),
           included = getDisplayIds(candidate),
           quality = { ...displayQuality },
-          preparedView =
-            reuseTranslations && (!included || included.length === candidate.nodes.length)
-              ? await preparePackageView(candidate, {
-                  createWorker,
-                  resolveGeometry,
-                  quality,
-                  concurrency: packageWorkers,
-                  signal: context.signal,
-                  progress,
-                  onError,
-                })
-              : undefined,
+          previous =
+            reuseTranslations &&
+            candidate.nodes.length >= 80 &&
+            [...candidateViews.values()].find(
+              (entry) =>
+                entry.quality === qualityKey &&
+                entry.view.revision === revision &&
+                entry.view.scene.revision === revision &&
+                !entry.view.scene.selection?.length &&
+                sameDisplaySet(candidate, entry.view) &&
+                equalCadViewInput(entry.project, candidate),
+            ),
+          preparedView = reuseTranslations
+            ? await preparePackageView(candidate, {
+                previous: previous?.view,
+                createWorker,
+                resolveGeometry,
+                quality,
+                concurrency: packageWorkers,
+                included,
+                signal: context.signal,
+                progress,
+                onError,
+              })
+            : undefined,
           view = await prepareCommit(candidate, {
             signal: context.signal,
             revision: context.revision,
@@ -918,12 +945,28 @@ export function createCadController({
             }
           }
         }
-        const view = context.operation
+        let view = context.operation
           ? batch?.view
           : prepareCadTranslationView(confirmed, project, confirmedView.view, null, {
               rootRoles: true,
               simplified: isSimplifiedCadDisplay(displayQuality),
             });
+        // The import dialog places an already validated STEP preview. Only
+        // translate that exact proposal within its original project and view.
+        if (!view && !context.operation && project.nodes.length > confirmed.nodes.length) {
+          for (const prior of candidateViews.values()) {
+            if (prior.stepBase !== confirmed || prior.quality !== qualityKey || !sameDisplaySet(project, prior.view))
+              continue;
+            view = prepareCadTranslationView(prior.project, project, prior.view, null);
+            if (view) {
+              // Reserve one of the two history slots for Undo. The placed
+              // view supersedes the intermediate, unplaced STEP preview.
+              candidateViews.delete(confirmed);
+              candidateViews.set(confirmed, confirmedView);
+              break;
+            }
+          }
+        }
         if (view) {
           const candidate = cadProjectReadView(batch?.candidate ?? project);
           view.revision = view.scene.revision = cadProjectRevision(candidate);
@@ -947,6 +990,16 @@ export function createCadController({
         operation: nativeOperation,
         ...(context.replaceProject && !context.operation ? { restoreUnresolvedSources: true } : {}),
       };
+      if (
+        nativeOperation?.kind === 'importStepAssembly' &&
+        reuseTranslations &&
+        !context.replaceProject &&
+        confirmedView?.project === confirmed &&
+        confirmedView.quality === qualityKey
+      ) {
+        request.stepQuality = { ...displayQuality };
+        request.parallelStepMesh = await stepMeshCapacity(packageWorkers, nativeOperation.bytes?.byteLength);
+      }
       const associativeHostPlan =
         nativeOperation?.kind === 'associativeUpdate' && project.projectParameters?.version === 2
           ? planCadAssociativeFreeCAD(project, nativeOperation)
@@ -1172,21 +1225,29 @@ export function createCadController({
       const resultRevision = cadProjectRevision(result.project),
         preparedQuality = { ...displayQuality };
       progress({ phase: 'prepare-preview' });
-      const groupEdit =
+      const scopedEdit =
         (context.operation?.kind === 'tool' && ['previewDissolve', 'previewGroup'].includes(context.operation.name)) ||
         // Native feature evaluation has finished, including dependent sources.
         // Re-tessellate only roots whose complete inputs or visibility changed.
-        (['featureEdits', 'freecadRerun'].includes(context.operation?.kind) &&
+        ([
+          'create',
+          'importStep',
+          'importStepAssembly',
+          'freecadImportStep',
+          'importStlHousing',
+          'featureEdits',
+          'freecadRerun',
+        ].includes(context.operation?.kind) &&
           !context.replaceProject &&
           equalCadViewInput(result.project.projectParameters, confirmed.projectParameters)) ||
         context.operation?.kind === 'batch' ||
         (!context.operation && !context.replaceProject);
       const preparedView =
-        groupEdit &&
+        scopedEdit &&
         reuseTranslations &&
         confirmedView?.project === confirmed &&
         confirmedView.quality === JSON.stringify(preparedQuality)
-          ? await prepareGroupView(result.project, confirmedView, preparedQuality, context.signal)
+          ? await prepareGroupView(result.project, confirmedView, preparedQuality, context.signal, result.stepView)
           : undefined;
       const view = await prepareCommit(result.project, {
         preparedView,
@@ -1200,8 +1261,11 @@ export function createCadController({
         view.revision === resultRevision &&
         view.scene?.revision === resultRevision &&
         JSON.stringify(preparedQuality) === JSON.stringify(displayQuality)
-      )
+      ) {
         rememberView(result.project, view, JSON.stringify(preparedQuality));
+        if (context.operation?.kind === 'importStepAssembly' && !context.replaceProject)
+          candidateViews.get(result.project).stepBase = confirmed;
+      }
       const detached = project.workplane.reference?.kind === 'mesh' && !result.project.workplane.reference;
       if (ticket === previewSequence)
         metadata = {
@@ -2513,10 +2577,20 @@ export function createCadController({
     const encoded = value instanceof Uint8Array ? decodeMeshProjectFile(value) : value;
     if (typeof encoded === 'string' && new TextEncoder().encode(encoded).length > 50 * 1024 * 1024)
       throw Error('Projektdatei ist größer als 50 MB.');
-    const input = typeof encoded === 'string' ? JSON.parse(encoded) : encoded;
+    let input = encoded;
+    if (typeof encoded === 'string') {
+      try {
+        input = JSON.parse(encoded);
+      } catch {
+        input = null;
+      }
+      if (!input || typeof input !== 'object' || Array.isArray(input)) {
+        throw Error('Die Projektdatei ist beschädigt oder keine gültige Formnaro-Datei.');
+      }
+    }
     if (input?.format !== 'OfflineCAD' || ![1, 2, 3, 4, 6].includes(input.version)) {
       const project =
-          typeof encoded === 'string' ? parseCadProject(encoded, { repairSources: true }) : cadProjectSnapshot(encoded),
+          typeof encoded === 'string' ? parseCadProject(input, { repairSources: true }) : cadProjectSnapshot(encoded),
         problems = cadDrillSourceProblems(project, { includeHidden: true });
       return {
         project,

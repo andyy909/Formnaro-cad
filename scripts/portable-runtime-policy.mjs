@@ -111,6 +111,16 @@ export function copyBenchmarkSources(source,stage){
  return checked.map(({file})=>file);
 }
 export function copyPortableApp(source,stage){
+ const aiManifest='packaging/ai-modules/modules.json';
+ if(fs.existsSync(path.join(source,aiManifest))){
+  fs.mkdirSync(path.join(stage,'packaging/ai-modules'),{recursive:true});
+  fs.copyFileSync(path.join(source,aiManifest),path.join(stage,aiManifest));
+ }
+ const exampleManifest='packaging/examples/manifest.json';
+ if(fs.existsSync(path.join(source,exampleManifest))){
+  fs.mkdirSync(path.join(stage,'packaging/examples'),{recursive:true});
+  fs.copyFileSync(path.join(source,exampleManifest),path.join(stage,exampleManifest));
+ }
  const docs=new Set(['Formnaro-CAD-Handbuch-DE.txt']);
  for(const n of ['backend','ai','licenses','dist','electron.cjs','preload.cjs','package.json','LICENSE.txt','LIES-MICH.txt','THIRD-PARTY-LICENSES.txt'])fs.cpSync(path.join(source,n),path.join(stage,n),{recursive:true,filter:file=>{
   const name=path.basename(file);

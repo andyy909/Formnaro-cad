@@ -67,6 +67,8 @@ exports.verifyU05 = async (win, { directory, files }) => {
       15000,
       'Autosicherung nicht aktualisiert',
     );
+    // The disk write may be visible before the renderer receives its result.
+    await until(() => run('return !a.recovery.isWriting()'), 15000, 'Autosicherung nicht abgeschlossen');
     await step('Externe Änderung simulieren');
     const before = stamp();
     const t = new Date(Date.now() - 60000);

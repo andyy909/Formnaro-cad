@@ -32,8 +32,8 @@ Die Originalquelle und das Pinselrezept bleiben im Projekt erhalten.
 
 Die erste Ausbaustufe verformt die vorhandenen Dreiecke; sie fügt keine neue
 Vernetzung und keine neuen Löcher hinzu. Grobe Netze vorher gezielt mit dem
-vorhandenen Neuvernetzungswerkzeug unterteilen. Bis zu 30.000 Dreiecke,
-120.000 gespeicherte Punkte, 16 Striche und insgesamt 128 Ansatzpunkte je
+vorhandenen Neuvernetzungswerkzeug unterteilen. Bis zu 150.000 Dreiecke,
+450.000 gespeicherte Punkte, 16 Striche und insgesamt 128 Ansatzpunkte je
 Vorschau. Ein größerer Radius hilft, wenn kein beweglicher Netzpunkt getroffen
 wird. Der Pinsel wirkt auf zusammenhängende, passend orientierte Flächen in
 seinem räumlichen Radius; bei eng gefalteten Flächen den Radius klein wählen.

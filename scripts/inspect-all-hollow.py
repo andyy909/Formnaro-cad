@@ -365,7 +365,7 @@ def inspect_artifacts(report, prefix="source"):
     options = node["meshSource"]["operation"]["options"]
     fixture = fixture_data()
     assert fixture["format"] == "FormnaroSyntheticHollowFixture" and fixture["version"] == 1 and fixture["synthetic"]
-    assert options["method"] == "signed-distance-shell-v1"
+    assert options["method"] in ("signed-distance-shell-v1", "signed-distance-shell-v2")
     for key, value in fixture["options"].items():
         assert options[key] == value, key
     before, after = triangles(source), triangles(node)
@@ -425,4 +425,4 @@ if len(sys.argv) == 3 and sys.argv[1] == "--debug":
     print(json.dumps(result), flush=True)
     sys.exit(0)
 
-
+

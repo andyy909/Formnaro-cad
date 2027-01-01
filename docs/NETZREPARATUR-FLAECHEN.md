@@ -5,6 +5,37 @@ und 126 Prüfgruppen in vier echten Windows-Läufen bestanden. Paketbilder,
 physische Projekte und unabhängige STL-Rücklesung geprüft. Die allgemeine
 Gesamtprüfung folgt nach Paket 10.
 
+## Rechtsklick auf ein Netzteil
+
+Im Modell oder in der Objektliste mit der rechten Maustaste auf ein einzelnes
+Netzteil klicken und **Reparieren** wählen. Das funktioniert in allen vier
+Arbeitsbereichen. Die ursprüngliche STL-Datei bleibt erhalten. Das reparierte
+Teil kann anschließend als neue STL exportiert werden.
+
+Die Automatik entfernt doppelte oder entartete Dreiecke, korrigiert die
+Flächenrichtung, bearbeitet ebene Nähte und teilt geradlinige Kanten passend
+auf. Sie kann offene Ränder schließen und überlappende Teilkörper innerhalb
+eines Netzes vereinigen. Gewollte offene Flächen deshalb gezielt bearbeiten.
+Gesperrte Teile und geschützte Flächen bleiben unverändert.
+
+Bei vierfach belegten Kanten prüft die Automatik, ob sich die aneinander
+liegenden Flächen lokal trennen lassen. Bei Falten nahe einer ebenen
+Außenfläche kann sie deren Kontur aus einem benachbarten Schnitt neu
+aufbauen. Vor der Übernahme prüft sie zusätzlich das Volumen, die
+Eckpunkte und Oberflächenstichproben in beiden Richtungen. Diese
+Stichproben sind keine garantierte Maßtoleranz. Bei einer Vereinigung
+überlappender Teile können innen liegende Flächen entfallen.
+
+Der Befehl übernimmt nur ein geschlossenes Ergebnis nach Prüfung auf
+Verbindungsfehler, Überschneidungen und Materialrichtung. Die vollständige
+Prüfung unterstützt bis zu 150.000 Dreiecke. Bei unklarer Geometrie bleibt
+das Original bestehen. Mit **Strg+Z** lässt sich die gesamte Reparatur
+zurücknehmen. Das gespeicherte Reparaturverfahren `automatic-v1` enthält
+die ursprüngliche Quelle. Die Hintergrundprüfung beim Import bleibt
+zurückhaltender und schließt offene Importkonturen nicht automatisch.
+
+## Einzelne Schritte auswählen
+
 Ein sichtbares, entsperrtes Netzteil wählen, **Öffnung schließen** öffnen und
 **Erweiterte Netzreparatur und Flächen** wählen. Für Flächenoperationen zuerst
 die Netzflächen auswählen und die Auswahl übernehmen. Alle neuen Werkzeuge
@@ -26,7 +57,7 @@ verwerfen die bisherige Vorschau.
 
 ## Grenzen und Nachweise
 
-Höchstens 30.000 Eingabe- und Ergebnisdreiecke. Die Ergänzung fehlender Flächen
+Höchstens 150.000 Eingabe- und Ergebnisdreiecke. Die Ergänzung fehlender Flächen
 ist eine Annahme über unbekannte Geometrie. Der Anschluss ist G0; Tangenten-
 oder Krümmungsstetigkeit sowie die ursprüngliche fehlende Form sind nicht
 zugesagt. Nicht einfach projizierbare Ränder und ungeeignete lokale Anpassungen
@@ -79,6 +110,16 @@ gemeinsamen `AI_PROGRAM_TOOLS`-Vertrag. Auch Programmbefehle verwenden dieselben
 Geometrieprüfungen, Quellen und Vorschau-/Übernehmen-Transaktionen.
 
 ## Gezielte Entwicklungsprüfung
+
+Nach `npm run build` startet `npm run test:workshop-ui` die Bedienungsproben
+mit jeweils eigenem Testprofil. Einzelne Gruppen lassen sich über
+`npm run test:workshop-ui -- repair large` auswählen. Für einen Paketlauf
+`FORMNARO_WORKSHOP_PACKAGE` auf die absolute Datei `resources/app.asar`
+setzen. Der Paketlauf prüft zusätzlich die FreeCAD-Werkzeuge.
+`FORMNARO_WORKSHOP_ORCA=1` aktiviert den lokalen Slicertest mit installierten
+Profilen. Die Bedienungsproben sind auch in `test:tool-parity-ui` eingebunden.
+Die automatischen Reparaturfälle laufen mit
+`node --test tests/mesh-auto-repair.test.mjs tests/mesh-contact-predicates.test.mjs`.
 
 `npm run test:mesh-surgery` prüft den neuen Kern und Controller sowie die direkt
 betroffenen Lochfüllungs-, Ersatz-, Glättungs-, Reparatur- und Programmwege.

@@ -1,3 +1,4 @@
+import { MESH_EDIT_TRIANGLES, MESH_EDIT_LABEL } from './mesh-edit-limits.js';
 import { buildMeshSelectionTopology } from './mesh-selection-data.js';
 import { inspectMeshTopology } from './mesh-inspector.js';
 import { auditMeshIntersections } from './mesh-smooth.js';
@@ -11,7 +12,7 @@ import {
   sampledDeviation,
 } from './mesh-remesh-geometry.js';
 
-export const CURVED_REMESH_LIMIT = 30000;
+export const CURVED_REMESH_LIMIT = MESH_EDIT_TRIANGLES;
 const fail = (message, code = 'MESH_REMESH') => {
   throw Object.assign(Error(message), { code });
 };
@@ -140,7 +141,7 @@ export function certifySurfaceDeviation(
 export function remeshCurvedMesh(node, o, { signal } = {}) {
   abort(signal);
   if (node?.mesh?.triangles?.length / 3 > CURVED_REMESH_LIMIT)
-    fail('Gekrümmte Neuvernetzung unterstützt bis zu 30.000 Dreiecke je Netz.', 'MESH_REMESH_LIMIT');
+    fail(`Gekrümmte Neuvernetzung unterstützt bis zu ${MESH_EDIT_LABEL} Dreiecke je Netz.`, 'MESH_REMESH_LIMIT');
   const mesh = node.mesh,
     t = buildMeshSelectionTopology(mesh, { signal }),
     before = inspect(t, signal),
