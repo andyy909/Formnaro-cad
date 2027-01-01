@@ -2144,9 +2144,12 @@ export function createCadController({
           scope,
       };
       if (method === 'native-brep') {
-        recordVolumeMeasurement(base, report,
+        recordVolumeMeasurement(
+          base,
+          report,
           placements.get(request.leftId) ?? selected[0].transform,
-          placements.get(request.rightId) ?? selected[1].transform);
+          placements.get(request.rightId) ?? selected[1].transform,
+        );
       }
       return record ? rememberInspection('jointPose', report) : report;
     });
