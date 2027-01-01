@@ -1,5 +1,3 @@
-> Lokaler Prüfkandidat. Die Links für 1.0.2-r1 werden erst bei einer Veröffentlichung aktiv.
-
 <p align="center">
   <a href="https://formnaro.de/"><img src="https://formnaro.de/apple-touch-icon.png" width="56" alt="Formnaro"></a><br>
   <a href="https://formnaro.de/"><b>formnaro.de</b></a> &nbsp; · &nbsp; <a href="README.md">English</a> &nbsp; · &nbsp; <a href="#downloads">Downloads</a> &nbsp; · &nbsp; <a href="#entwickeln">Entwickeln</a>
@@ -63,7 +61,7 @@ Wähle am PC die Oberseite der eingespannten Platte. Schick die Fläche über de
 
 ### KI-Labor · Eine eigene KI anlernen
 
-Wann darf die KI eine Bohrung setzen, wann fehlt ein Maß? Im [KI-Labor](https://formnaro.de/ki-labor/#training) trainieren wir ein kleines Zusatzmodul für Qwen3-0.6B mit CAD-Beispielen. Das lokale Training gibt es bisher nur in einer separaten Testversion.
+Wann darf die KI eine Bohrung setzen, wann fehlt ein Maß? Im [KI-Labor](https://formnaro.de/ki-labor/#training) trainieren wir ein kleines Zusatzmodul für Qwen3-0.6B mit CAD-Beispielen. Unter Windows unterstützt die lokale KI-Laufzeit ab 1.0.2 das Offline-Training.
 
 - **[01 · Vier Trainingsrunden](https://formnaro.de/ki-labor/#report-01)** — Bei 48 neu formulierten Aufgaben lag eine andere Version vorn als im festen Test.
 - **[02 · Bohrpositionen und Kernlöcher](https://formnaro.de/ki-labor/#report-02)** — Auf der Prüfplatte stieg die Zahl richtiger Antworten von 15 auf 43 von 44. Bei frei formulierten Zusatzaufträgen gelangen im ersten Versuch 8 von 12.
@@ -72,7 +70,7 @@ Wann darf die KI eine Bohrung setzen, wann fehlt ein Maß? Im [KI-Labor](https:/
 
 | Plattform | Ausgabe | Download |
 | --- | --- | --- |
-| **Windows x64** | 1.0.2-r1 · Prüfkandidat · 4 Beispielprojekte auf Abruf | **[Vollversion](https://github.com/andyy909/Formnaro-cad/releases/download/v1.0.2-r1/Formnaro-v1.0.2-r1-Windows.zip)** · **[Kompakt](https://github.com/andyy909/Formnaro-cad/releases/download/v1.0.2-r1/Formnaro-v1.0.2-r1-Kompakt-Windows.zip)** · [Hinweise](https://github.com/andyy909/Formnaro-cad/releases/tag/v1.0.2-r1) · [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v1.0.2-r1/SHA256SUMS.txt) |
+| **Windows x64** | 1.0.2-r1 · Stabil · 4 Beispielprojekte auf Abruf | **[Vollversion · 857 MB](https://github.com/andyy909/Formnaro-cad/releases/download/v1.0.2-r1/Formnaro-v1.0.2-r1-Windows.zip)** · **[Kompakt · 240 MB](https://github.com/andyy909/Formnaro-cad/releases/download/v1.0.2-r1/Formnaro-v1.0.2-r1-Kompakt-Windows.zip)** · [Hinweise](https://github.com/andyy909/Formnaro-cad/releases/tag/v1.0.2-r1) · [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v1.0.2-r1/SHA256SUMS.txt) |
 | **Linux x64** | 0.172.0-r14 · Vorabversion | **[tar.gz · 1,33 GB](https://github.com/andyy909/Formnaro-cad/releases/download/v0.172.0-r14/Formnaro-v0.172.0-r14-Linux-x64.tar.gz)** · [Hinweise und SHA-256](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.172.0-r14) |
 | **Android** | Tablet ab Android 10 | **[Google Play](https://play.google.com/store/apps/details?id=de.formnaro.cad.tabletpilot)** · [GitHub APK 0.12.4](https://github.com/andyy909/Formnaro-Android/releases/download/v0.12.4/Formnaro-CAD-0.12.4-GitHub.apk) · [Update-Hinweise](https://github.com/andyy909/Formnaro-Android/releases/tag/v0.12.4) |
 | **macOS** | Apple Silicon · Testversion r9103 | [ARM64 ZIP](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-macos-r9103-r9202-test/Formnaro-v0.157.1-r9103-macOS-arm64-mit-Test.zip) · [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-macos-r9103-r9202-test/Formnaro-v0.157.1-r9103-macOS-arm64-mit-Test.zip.sha256) |
@@ -125,7 +123,7 @@ cd Formnaro-v0.172.0-r14-Linux/Formnaro-linux-x64 && ./Formnaro
 - Beschädigte Projektdateien lösen eine verständliche Meldung aus. Das bestehende Modell bleibt beim fehlgeschlagenen Öffnen verfügbar.
 - Die Robotersteuerung wechselt auch im offenen Projekt zwischen Deutsch und Englisch.
 - Beim Laden großer Baugruppen verarbeitet Formnaro mehrere Geometrien parallel. Zum Öffnen von Projekten mit einzelnen BRep-Geometrien über 12 MiB brauchst du Formnaro 0.173.0-r25 oder neuer.
-- Im einstündigen Test mit 1.386 Objekten stieg die Ladezeit nach mehreren Projektwechseln an. [Prüfdetails](docs/AKTUELLER-STAND.md)
+- In zwei parallelen Dauertests mit 1.386 Objekten schwankte die Ladezeit je nach Auslastung. [Prüfdetails](docs/AKTUELLER-STAND.md)
 
 - **STL** · Rechtsklick auf das Netz und „Reparieren“ wählen. Formnaro probiert mehrere Reparaturschritte automatisch. Prüfe bei großen Netzen anschließend Passungen und Wandstärken.
 - **Leitungen** · Kabel direkt anklicken und über das Kontextmenü bearbeiten, neu verlegen oder löschen. Beim ersten Klick lädt Formnaro das gewünschte Beispiel von formnaro.de und speichert es für die Offline-Nutzung. Das R6-Beispiel zeigt den Roboter ohne die umgebende Anlage.
@@ -172,7 +170,7 @@ Der lokale Konverter erkennt ebene und zylindrische Flächen im Netz und baut si
 
 ## Entwickeln
 
-Nutze für die Entwicklung `main`, Git und die Node.js-Version aus [.node-version](.node-version). Vorgesehener Windows-Tag [v1.0.2-r1](https://github.com/andyy909/Formnaro-cad/tree/v1.0.2-r1).
+Nutze für die Entwicklung `main`, Git und die Node.js-Version aus [.node-version](.node-version). Windows-Tag [v1.0.2-r1](https://github.com/andyy909/Formnaro-cad/tree/v1.0.2-r1).
 
 ```sh
 git clone --branch main https://github.com/andyy909/Formnaro-cad.git

@@ -1,5 +1,3 @@
-> Local test build. Links for 1.0.2-r1 become available upon publication.
-
 <p align="center">
   <a href="https://formnaro.de/en/"><img src="https://formnaro.de/apple-touch-icon.png" width="56" alt="Formnaro"></a><br>
   <a href="https://formnaro.de/en/"><b>formnaro.de</b></a> &nbsp; · &nbsp; <a href="README.de.md">Deutsch</a> &nbsp; · &nbsp; <a href="#downloads">Downloads</a> &nbsp; · &nbsp; <a href="#development">Development</a>
@@ -63,7 +61,7 @@ Select the top face of the plate in the vise. Send it to the tablet over your lo
 
 ### AI lab · Train a model locally
 
-When can the model place a hole, and when should it ask for a missing dimension? In the [AI lab](https://formnaro.de/en/ai-lab/#training) we train a small adapter for Qwen3-0.6B on CAD tasks. Local training is currently available only in a separate test build.
+When can the model place a hole, and when should it ask for a missing dimension? In the [AI lab](https://formnaro.de/en/ai-lab/#training) we train a small adapter for Qwen3-0.6B on CAD tasks. Windows 1.0.2 supports offline training with the local AI runtime.
 
 - **[01 · Four training rounds](https://formnaro.de/en/ai-lab/#report-01)** — A different version came out on top when we tried 48 new phrasings.
 - **[02 · Hole positions and tapping holes](https://formnaro.de/en/ai-lab/#report-02)** — On a fixed test plate, correct answers rose from 15 to 43 out of 44. The model solved 8 of 12 extra free-form requests on its first try.
@@ -72,7 +70,7 @@ When can the model place a hole, and when should it ask for a missing dimension?
 
 | Platform | Release | Download |
 | --- | --- | --- |
-| **Windows x64** | 1.0.2-r1 · test build · 4 example projects on demand | **[Full edition](https://github.com/andyy909/Formnaro-cad/releases/download/v1.0.2-r1/Formnaro-v1.0.2-r1-Windows.zip)** · **[Compact edition](https://github.com/andyy909/Formnaro-cad/releases/download/v1.0.2-r1/Formnaro-v1.0.2-r1-Kompakt-Windows.zip)** · [Notes](https://github.com/andyy909/Formnaro-cad/releases/tag/v1.0.2-r1) · [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v1.0.2-r1/SHA256SUMS.txt) |
+| **Windows x64** | 1.0.2-r1 · Stable · 4 example projects on demand | **[Full edition · 857 MB](https://github.com/andyy909/Formnaro-cad/releases/download/v1.0.2-r1/Formnaro-v1.0.2-r1-Windows.zip)** · **[Compact edition · 240 MB](https://github.com/andyy909/Formnaro-cad/releases/download/v1.0.2-r1/Formnaro-v1.0.2-r1-Kompakt-Windows.zip)** · [Notes](https://github.com/andyy909/Formnaro-cad/releases/tag/v1.0.2-r1) · [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v1.0.2-r1/SHA256SUMS.txt) |
 | **Linux x64** | 0.172.0-r14 · pre-release | **[tar.gz · 1.33 GB](https://github.com/andyy909/Formnaro-cad/releases/download/v0.172.0-r14/Formnaro-v0.172.0-r14-Linux-x64.tar.gz)** · [Notes and SHA-256](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.172.0-r14) |
 | **Android** | Tablet with Android 10 or later | **[Google Play](https://play.google.com/store/apps/details?id=de.formnaro.cad.tabletpilot)** · [GitHub APK 0.12.4](https://github.com/andyy909/Formnaro-Android/releases/download/v0.12.4/Formnaro-CAD-0.12.4-GitHub.apk) · [Update notes](https://github.com/andyy909/Formnaro-Android/releases/tag/v0.12.4) |
 | **macOS** | Apple Silicon · test build r9103 | [ARM64 ZIP](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-macos-r9103-r9202-test/Formnaro-v0.157.1-r9103-macOS-arm64-mit-Test.zip) · [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-macos-r9103-r9202-test/Formnaro-v0.157.1-r9103-macOS-arm64-mit-Test.zip.sha256) |
@@ -125,7 +123,7 @@ cd Formnaro-v0.172.0-r14-Linux/Formnaro-linux-x64 && ./Formnaro
 - Opening a damaged project now gives a readable error and keeps the current model available.
 - Robot controls follow changes between English and German while a project is open.
 - Formnaro loads several geometries in parallel for large assemblies. Projects with individual BRep blocks above 12 MiB require Formnaro 0.173.0-r25 or later.
-- Opening a 1,386-object assembly slowed down after repeated project switches in a one-hour test. [Test details](docs/AKTUELLER-STAND.md)
+- Opening times varied during two simultaneous hour-long sessions with a 1,386-object assembly. [Test details](docs/AKTUELLER-STAND.md)
 
 - **STL** · Right-click a mesh and choose Repair. Formnaro tries several repairs automatically. Check fits and wall thickness after processing large meshes.
 - **Cables** · Select a cable directly and use its context menu to edit, reroute or delete it. Clicking an example downloads it once from formnaro.de for offline use. The R6 example shows the robot without the surrounding cell.
@@ -172,7 +170,7 @@ The local converter looks for planes and cylinders in the mesh and rebuilds them
 
 ## Development
 
-Use `main`, Git and the Node.js version in [.node-version](.node-version) for development. The planned Windows tag is [v1.0.2-r1](https://github.com/andyy909/Formnaro-cad/tree/v1.0.2-r1).
+Use `main`, Git and the Node.js version in [.node-version](.node-version) for development. The Windows release tag is [v1.0.2-r1](https://github.com/andyy909/Formnaro-cad/tree/v1.0.2-r1).
 
 ```sh
 git clone --branch main https://github.com/andyy909/Formnaro-cad.git
