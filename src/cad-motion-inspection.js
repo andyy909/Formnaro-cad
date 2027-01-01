@@ -1,3 +1,4 @@
+import { beginVolumeReview, knownVolumes } from './cad-motion-volume-review.js';
 import { compileMotionTracks } from './cad-motion-tracks.js';
 import { Matrix4, Vector3 } from 'three';
 import { cadInterfaceLocalBounds } from './cad-interface-state.js';
@@ -119,6 +120,9 @@ function surfacePairs(resolver) {
 }
 
 export async function inspectMotion(project, sequence, records, options = {}) {
+  // A missing or unreadable review must never stop the live inspection.
+  let review = await beginVolumeReview(project, sequence).catch(() => undefined);
+  const measured = knownVolumes(project), candidates = new Set();
   const resolver = contactResolver(records);
   const findings = new Map(),
     pairs = new Map(),
@@ -199,13 +203,25 @@ export async function inspectMotion(project, sequence, records, options = {}) {
         const key = JSON.stringify([a.id, b.id,gripping]);
         const was = pairs.get(key);
         result.bodySamples++;
+        review?.add(a.id, b.id, pose);
+        candidates.add(key);
+        const volume = measured?.(a.id, b.id, pose);
+        if (volume === 0 || was?.level === 'bad') return;
         const overlap = a.lo.map((v, k) => Math.min(a.hi[k], b.hi[k]) - Math.max(v, b.lo[k]));
         const depth = Math.min(...overlap);
         // Keep the first reproducible suspect pose per pair, never infer a solid
         // intersection from bounding boxes or equate depth with penetration.
-        if (was) return;
-        const initial = separated.get(key)?.initial ?? frame === 0;
+        if (was && volume === undefined) return;
+        const initial = was?.initial ?? separated.get(key)?.initial ?? frame === 0;
         const point = overlap.map((v, k) => Math.max(a.lo[k], b.lo[k]) + v / 2);
+        if (volume > 0) {
+          separated.delete(key);
+          pairs.set(key, {
+            leftId: a.id, rightId: b.id, level: 'bad', body: true, initial, point, frame, depth,
+            text: a.name + ' / ' + b.name + ' · Volumenschnitt ' + Number(volume.toPrecision(6)) + ' mm³',
+          });
+          return;
+        }
         if (!candidate(a.id, b.id)) {
           if (!was && !separated.has(key))
             separated.set(key, {
@@ -235,6 +251,7 @@ export async function inspectMotion(project, sequence, records, options = {}) {
             a.name + ' / ' + b.name + (gripping ? ' · Greifkontakt geplant, Durchdringung prüfen' : initial ? ' · Hüllboxen auch in Grundstellung' : ' · neue Hüllboxüberdeckung'),
         });
       });
+      if (review) await review.endFrame(frame).catch(() => { review = undefined; });
       result.frames++;
     }
     result.complete = true;
@@ -257,5 +274,12 @@ export async function inspectMotion(project, sequence, records, options = {}) {
   result.findings = [...findings.values()].sort((a, b) => Number(b.level === 'bad') - Number(a.level === 'bad'));
   result.separated = [...separated.values()];
   result.pairs = [...pairs.values()].sort((a, b) => Number(a.initial) - Number(b.initial) || b.depth - a.depth);
+  result.candidatePairs = candidates.size;
+  if (review && !result.pairs.some(h => h.level === 'bad') && await review.matches(result).catch(() => false)) {
+    result.volumeReviewed = true;
+    result.pairs = [];
+    result.separated = [];
+  }
+  result.resolvedPairs = result.complete ? candidates.size - result.pairs.length - result.separated.length : 0;
   return result;
 }

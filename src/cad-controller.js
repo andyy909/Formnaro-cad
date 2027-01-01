@@ -1,4 +1,5 @@
 import { editFollowCable } from './cad-follow-cable-commands.js';
+import { recordVolumeMeasurement } from './cad-motion-volume-review.js';
 import { editInspection, inspectionStatus, inspectionBasis } from './cad-inspection-state.js';
 import { evaluateMotionSequence, validateMotionSequence } from './cad-motion-sequence.js';
 import { checkCadMotionRange } from './cad-motion-range.js';
@@ -2142,6 +2143,11 @@ export function createCadController({
               : 'Native BRep-Prüfung. ') +
           scope,
       };
+      if (method === 'native-brep') {
+        recordVolumeMeasurement(base, report,
+          placements.get(request.leftId) ?? selected[0].transform,
+          placements.get(request.rightId) ?? selected[1].transform);
+      }
       return record ? rememberInspection('jointPose', report) : report;
     });
   }

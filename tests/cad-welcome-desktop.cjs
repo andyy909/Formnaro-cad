@@ -62,6 +62,10 @@ app.whenReady().then(async()=>{
     assert.match(summary,/Geprüft · 404 Stellungen/);
     assert.match(summary,/Keine mitlaufenden Leitungen definiert/);
     assert.match(summary,/0 Befunde bei Gelenken/);
+    assert.match(summary,/795 K.rperpaare ohne Volumenschnitt/);
+    assert.equal(await run('document.querySelectorAll("#motion-inspection [data-list] button").length'),0);
+    await pause(250);
+    fs.writeFileSync(path.join(out,'inspection.png'),(await win.webContents.capturePage()).toPNG());
     await click('#motion-inspection [data-end]');
     checks.push(summary);
    }

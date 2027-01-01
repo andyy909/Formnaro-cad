@@ -15,7 +15,7 @@ export function openMotionInspection({ view, controller, sequence, host }) {
   <p data-detail></p><button data-native hidden>Volumenschnitt dieser Stellung prüfen</button>
   <button data-hide hidden>Diesen Befund ausblenden</button><button data-restore hidden>Ausblendungen zurücksetzen</button>
   <small data-hidden-count></small></section>
-  <small>Stichproben · Kabel am Dreiecksnetz, bewegliche Körperpaare über Hüllboxen und Netzbereiche. Einschluss nur per Volumenprüfung erkennbar. Gelb bleibt ungeklärt. Keine Prüfung zwischen den Bildern oder innerhalb starrer Baugruppen.</small>`;
+  <small>Stichproben · Kabel am Dreiecksnetz, bewegliche Körperpaare über Hüllboxen und Netzbereiche. Einschluss nur per Volumenprüfung erkennbar. Gelb bedeutet möglichen Kontakt. Eine erfolgreiche Volumenprüfung schließt Berührung nicht aus. Keine Prüfung zwischen den Bildern oder innerhalb starrer Baugruppen.</small>`;
   host.append(dialog);
   const el = (q) => dialog.querySelector(q);
   const bar = el('progress'),
@@ -29,6 +29,7 @@ export function openMotionInspection({ view, controller, sequence, host }) {
   const { signal } = job;
   const hiddenMeshes = [];
   const dismissed = new Set();
+  const hitKey = h => JSON.stringify([h.leftId, h.rightId, h.frame, h.level]);
   let populate = () => {};
   function restoreParts() {
     for (const mesh of hiddenMeshes) mesh.visible = true;
@@ -125,16 +126,15 @@ export function openMotionInspection({ view, controller, sequence, host }) {
       );
       current();
       const r = report.results[0].value;
-      const confirmed = r.method === 'native-brep' && r.intersects && r.volume > 0;
-      active.measurement = confirmed
-        ? 'Volumenschnitt ' + Number(r.volume.toPrecision(6)) + ' mm³'
-        : r.method === 'native-brep' && r.passed === true
-          ? 'Kein Volumenschnitt im gewählten Bild.'
-          : 'Volumenschnitt ungeklärt.';
-      if (confirmed) {
-        active.level = 'bad';
-        active.button.dataset.level = 'bad';
+      const clear = r.passed === true && r.intersects === false && r.volume === 0;
+      const confirmed = r.intersects === true && r.volume > 0;
+      if (r.method === 'native-brep' && (clear || confirmed)) {
+        resetPreview();
+        if (confirmed) el('select').value = 'all';
+        await refresh();
+        return;
       }
+      active.measurement = 'Volumenschnitt ungeklärt.';
       detail.textContent = active.text + ' · ' + active.measurement;
     } catch (error) {
       detail.textContent = error.message;
@@ -145,7 +145,11 @@ export function openMotionInspection({ view, controller, sequence, host }) {
   };
   el('[data-hide]').onclick = () => {
     if (!active?.body || busy) return;
-    dismissed.add(active);
+    dismissed.add(hitKey(active));
+    resetPreview();
+    populate();
+  };
+  function resetPreview() {
     active = null;
     restoreParts();
     marks.clear();
@@ -157,19 +161,22 @@ export function openMotionInspection({ view, controller, sequence, host }) {
     detail.textContent = '';
     native.hidden = true;
     el('[data-hide]').hidden = true;
-    populate();
-  };
+  }
   el('[data-restore]').onclick = () => {
     dismissed.clear();
     populate();
   };
   function render(r) {
     const warnings = r.findings.length;
+    const confirmed = r.pairs.filter(h => h.level === 'bad').length;
+    const pending = r.pairs.length - confirmed;
+    const visible = new Set([...r.pairs, ...r.separated].map(hitKey));
+    for (const key of dismissed) if (!visible.has(key)) dismissed.delete(key);
     summary.textContent =
       (r.complete ? 'Geprüft' : 'Abgebrochen') +
       ' · ' +
       r.frames +
-      ' Stellungen · ' +
+      (r.frames === 1 ? ' Stellung · ' : ' Stellungen · ') +
       (r.leads ? r.tests + ' Kabelprüfungen' : 'Keine mitlaufenden Leitungen definiert') +
       (r.minReserve !== null
         ? ' · min. Reserve ' +
@@ -180,11 +187,11 @@ export function openMotionInspection({ view, controller, sequence, host }) {
       (r.leads && r.complete && !warnings
         ? 'Kabel ohne Befund'
         : warnings + (warnings === 1 ? ' Befund' : ' Befunde') + (r.leads ? ' bei Leitungen und Gelenken' : ' bei Gelenken')) +
-      ' · ' +
-      r.pairs.length +
-      ' mögliche Kontakte (ungeprüft) · ' +
-      r.separated.length +
-      ' mit getrennten Netzoberflächen';
+      (r.resolvedPairs ? '\n' + r.resolvedPairs + (r.resolvedPairs === 1 ? ' Körperpaar' : ' Körperpaare') +
+        ' ohne Volumenschnitt' + (r.volumeReviewed ? ' · gespeicherte Prüfung stimmt überein' : '') : '') +
+      (confirmed ? '\n' + confirmed + ' mit Volumenschnitt' : '') +
+      (pending ? '\n' + pending + (pending === 1 ? ' möglicher Kontakt' : ' mögliche Kontakte') + ' (ungeprüft)' : '') +
+      (r.separated.length ? ' · ' + r.separated.length + ' mit getrennten Netzoberflächen' : '');
     summary.dataset.clear = String(r.complete && !warnings && !r.pairs.length && !r.separated.length);
     const hits = [...r.findings, ...r.pairs],
       list = el('[data-list]'),
@@ -194,10 +201,10 @@ export function openMotionInspection({ view, controller, sequence, host }) {
     populate = function () {
       const items =
         filter.value === 'apart'
-          ? r.separated.filter((h) => !dismissed.has(h))
+          ? r.separated.filter((h) => !dismissed.has(hitKey(h)))
           : hits.filter(
               (h) =>
-                !dismissed.has(h) && (filter.value === 'all' ||
+                !dismissed.has(hitKey(h)) && (filter.value === 'all' ||
                 (filter.value === 'cable' ? !h.body : h.body && h.initial === (filter.value === 'base'))),
             );
       el('[data-restore]').hidden = !dismissed.size;
@@ -230,24 +237,29 @@ export function openMotionInspection({ view, controller, sequence, host }) {
     populate();
     el('section').hidden = !hits.length && !r.separated.length;
   }
-  inspectMotion(project, sequence, view.motionSurfaces, {
-    signal,
-    current,
-    progress: (value, total) => {
-      bar.max = total;
-      bar.value = value;
-      summary.textContent = value + ' / ' + total + ' Stellungen';
-    },
-  })
-    .then((result) => {
+  async function refresh() {
+    bar.hidden = false;
+    end.textContent = 'Abbrechen';
+    el('section').hidden = true;
+    summary.dataset.clear = 'false';
+    try {
+      const result = await inspectMotion(project, sequence, view.motionSurfaces, {
+        signal,
+        current,
+        progress: (value, total) => {
+          bar.max = total;
+          bar.value = value;
+          summary.textContent = value + ' / ' + total + ' Stellungen';
+        },
+      });
       current();
       render(result);
-    })
-    .catch((error) => {
+    } catch (error) {
       summary.textContent = error.message;
-    })
-    .finally(() => {
+    } finally {
       bar.hidden = true;
       end.textContent = 'Schließen';
-    });
+    }
+  }
+  refresh();
 }
