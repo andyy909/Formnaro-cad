@@ -19,7 +19,7 @@
 
 [![ATLAS R6 PRO auf der Linearachse vor dem Formnaro-Schriftzug](https://formnaro.de/atlas-r6.webp)](https://formnaro.de/atlas-r6.mp4)
 
-**[▶ Roboterfilm ansehen](https://formnaro.de/atlas-r6.mp4)** · [ATLAS R6 PRO · 502 Bauteile](https://formnaro.de/beispiele/#robot) · [Vier Entwicklungsstufen](https://formnaro.de/entwicklung/#r6)
+**[▶ Roboterfilm ansehen](https://formnaro.de/atlas-r6.mp4)** · [ATLAS R6 Slim 950 · 1.386 Objekte](https://formnaro.de/beispiele/#robot) · [Vier Entwicklungsstufen](https://formnaro.de/entwicklung/#r6)
 
 <sub>Vom Roboter bis zum Schriftzug haben wir alles außer dem Hintergrund in Formnaro modelliert. Die Szene wurde in Blender nachbearbeitet.</sub>
 
@@ -31,15 +31,15 @@ Wie dreht sich der Rotor im Inneren der Fräse? Öffne die 3D-Ansicht im Browser
 
 ### Beispielprojekte
 
-Öffne eines der vier Projekte auf der Windows-Startseite. Du arbeitest in einer eigenen Kopie. Die FNPACK-Dateien kannst du auch einzeln laden.
+Lade eines der vier Projekte herunter und öffne die FNPACK-Datei in Formnaro. In der Windows-Version 1.0.2-r1 öffnet die Roboterkarte noch den R6 PRO. Für den Slim 950 nutze den Link unten.
 
 | [ATLAS-5 · Portalfräse](https://formnaro.de/beispiele/#atlas) | [ATLAS T6 · Drehbank](https://formnaro.de/beispiele/#lathe) |
 | :---: | :---: |
 | [![Portalfräse mit Motorspindel](src/assets/welcome/atlas.png)](https://formnaro.de/#atlas) | [![Drehbank mit Sechsfachrevolver](src/assets/welcome/lathe.png)](https://formnaro.de/beispiele/#lathe) |
 | Verfolge die Bewegung der fünf Achsen.<br>472 Bauteile · [FNPACK · 54 MB](https://raw.githubusercontent.com/andyy909/Formnaro-cad/v1.0.2-r1/packaging/examples/atlas-5.fnpack) | Finde alle sechs Werkzeugplätze am Revolver.<br>475 Bauteile · [FNPACK · 26 MB](https://raw.githubusercontent.com/andyy909/Formnaro-cad/v1.0.2-r1/packaging/examples/atlas-t6.fnpack) |
-| **[ATLAS R6 PRO · Roboterarm](https://formnaro.de/beispiele/#robot)** | **[Präzisionsschraubstock](https://formnaro.de/beispiele/#vise)** |
-| [![Roboterarm mit beweglichen Leitungen](src/assets/welcome/robot.png)](https://formnaro.de/beispiele/#robot) | [![Schraubstock mit eingespannter Platte](src/assets/welcome/vise.png)](https://formnaro.de/beispiele/#vise) |
-| Starte die Bewegung mit **Play**. **Esc** setzt den Arm zurück.<br>320 Bauteile · [FNPACK · 22 MB](https://raw.githubusercontent.com/andyy909/Formnaro-cad/v1.0.2-r1/packaging/examples/atlas-r6.fnpack) | Drehe die Spindel einmal. Wie weit fährt die Backe?<br>36 Bauteile · [FNPACK · 9 MB](https://raw.githubusercontent.com/andyy909/Formnaro-cad/v1.0.2-r1/packaging/examples/schraubstock.fnpack) |
+| **[ATLAS R6 Slim 950 · Roboterarm](https://formnaro.de/beispiele/#robot)** | **[Präzisionsschraubstock](https://formnaro.de/beispiele/#vise)** |
+| [![Werkstation mit Hand-E K31 und OpenMV N6](src/assets/welcome/robot.png)](https://formnaro.de/beispiele/#robot) | [![Schraubstock mit eingespannter Platte](src/assets/welcome/vise.png)](https://formnaro.de/beispiele/#vise) |
+| Probiere im Roboterpult den gespeicherten Schwenk aus.<br>1.386 Objekte · [FNPACK · 39 MB](https://formnaro.de/downloads/beispiele/d5314dc189b52457ca588d83fd0b9ee3730c72a448c28980b9c9627b9a909d5e/atlas-r6-slim-950.fnpack) | Drehe die Spindel einmal. Wie weit fährt die Backe?<br>36 Bauteile · [FNPACK · 9 MB](https://raw.githubusercontent.com/andyy909/Formnaro-cad/v1.0.2-r1/packaging/examples/schraubstock.fnpack) |
 
 ## Am Tablet zeichnen, am PC weiterbauen
 
@@ -126,7 +126,7 @@ cd Formnaro-v0.172.0-r14-Linux/Formnaro-linux-x64 && ./Formnaro
 - In zwei parallelen Dauertests mit 1.386 Objekten schwankte die Ladezeit je nach Auslastung. [Prüfdetails](docs/AKTUELLER-STAND.md)
 
 - **STL** · Rechtsklick auf das Netz und „Reparieren“ wählen. Formnaro probiert mehrere Reparaturschritte automatisch. Prüfe bei großen Netzen anschließend Passungen und Wandstärken.
-- **Leitungen** · Kabel direkt anklicken und über das Kontextmenü bearbeiten, neu verlegen oder löschen. Beim ersten Klick lädt Formnaro das gewünschte Beispiel von formnaro.de und speichert es für die Offline-Nutzung. Das R6-Beispiel zeigt den Roboter ohne die umgebende Anlage.
+- **Leitungen** · Kabel direkt anklicken und über das Kontextmenü bearbeiten, neu verlegen oder löschen. Beim ersten Klick lädt Formnaro das gewünschte Beispiel von formnaro.de und speichert es für die Offline-Nutzung. Beim Slim 950 sind die Leitungen als feste Körper modelliert.
 - **Lokale KI** · Über die KI-Einstellungen lädst du die [16 CAD-Module](https://formnaro.de/ki-labor/#qwen) für das Trainingslabor bei Bedarf herunter. Unter „KI-Chat → Lokale KI“ kannst du Qwen3-0.6B einmalig laden oder importieren. Danach läuft es offline auf der CPU. Bei geeigneter NVIDIA-Grafikkarte bietet Formnaro CUDA separat an. Das kleine Modell eignet sich vor allem für einfache Bauteile. Prüfe die Vorschau und Maße vor der Übernahme.
 
 [Änderungen im Detail](https://formnaro.de/entwicklung/#current-release) · [K31 · Prüflinie in 3D](https://formnaro.de/entwicklung/#k31) · [Pillow ImageMath](python-runtime/security-pillow/README.md) · [Alle Ausgaben](https://github.com/andyy909/Formnaro-cad/releases)

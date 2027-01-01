@@ -28,16 +28,17 @@
     },
     {
       "id": "robot",
-      "file": "atlas-r6.fnpack",
-      "name": "ATLAS R6 PRO - Roboterarm",
-      "bytes": 22146063,
-      "sha256": "cb75ca1e61968fb3c6bc4e56828b5ddcd5bdb6e8e3a6b08fb7ffe1f503ea1d62",
-      "nodes": 320,
-      "joints": 319,
+      "file": "atlas-r6-slim-950.fnpack",
+      "name": "ATLAS R6 Slim 950 · Hand-E K31 und OpenMV N6",
+      "bytes": 39409563,
+      "sha256": "d5314dc189b52457ca588d83fd0b9ee3730c72a448c28980b9c9627b9a909d5e",
+      "nodes": 1386,
+      "joints": 890,
       "drives": 2,
-      "gears": 12,
-      "followCables": 9,
-      "blocks": 256
+      "gears": 0,
+      "followCables": 0,
+      "blocks": 873,
+      "programId": "518de0ce-892a-42ac-990b-dd437e2f561f"
     },
     {
       "id": "vise",
@@ -52,5 +53,18 @@
       "followCables": 0,
       "blocks": 69
     }
-  ]
+  ],
+  "motionDemo": {
+    "id": "motionDemo",
+    "file": "atlas-r6.fnpack",
+    "name": "ATLAS R6 PRO - Roboterarm",
+    "bytes": 22146063,
+    "sha256": "cb75ca1e61968fb3c6bc4e56828b5ddcd5bdb6e8e3a6b08fb7ffe1f503ea1d62",
+    "nodes": 320,
+    "joints": 319,
+    "drives": 2,
+    "gears": 12,
+    "followCables": 9,
+    "blocks": 256
+  }
 }

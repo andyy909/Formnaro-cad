@@ -5,7 +5,7 @@ This guide covers the portable Windows application. The release page lists downl
 ## Start a project
 
 1. Extract the complete Windows ZIP into a writable folder and open **Formnaro starten**. Keep the executable and its `resources` directory together under `Programmdateien`.
-2. Choose the ATLAS-5 mill, ATLAS R6 PRO robot or precision vise on the welcome screen to open a copy. Press **▶ Play** there to run the robot offline and **Esc** to restore its starting position. Select **Open** for an existing `.ocad` or `.fnpack` project. The welcome screen also provides access to recent projects and an autosave restore button when a recovery is available. [Example projects](https://github.com/andyy909/Formnaro-cad/tree/main/beispiele)
+2. Choose the ATLAS-5 mill, ATLAS T6 lathe, ATLAS R6 Slim 950 robot or precision vise on the welcome screen to open a copy. Press **▶ Play** there to run the separate R6 PRO demo and **Esc** to restore its starting position. Select **Open** for an existing `.ocad` or `.fnpack` project. The welcome screen also provides access to recent projects and an autosave restore button when a recovery is available. [Example projects](https://github.com/andyy909/Formnaro-cad/tree/main/beispiele)
 3. Select a shape from the palette, place it on the workplane and edit its dimensions. Formnaro uses millimetres. Select an existing part in the model tree to inspect its properties or expand its editable construction sources.
 4. Save the project. Use **Save As** to keep a separate copy when exploring a sample or modifying a project from another release.
 

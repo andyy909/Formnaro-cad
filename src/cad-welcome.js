@@ -1,6 +1,6 @@
 import atlas from '../packaging/examples/atlas-5.fnpack?url';
 import lathe from '../packaging/examples/atlas-t6.fnpack?url';
-import robot from '../packaging/examples/atlas-r6.fnpack?url';
+import robot from '../packaging/examples/atlas-r6-slim-950.fnpack?url';
 import vise from '../packaging/examples/schraubstock.fnpack?url';
 import atlasImage from './assets/welcome/atlas.png';
 import latheImage from './assets/welcome/lathe.png';
@@ -12,7 +12,7 @@ import catalog from '../packaging/examples/manifest.json';
 export const welcomeExamples = [
   { id: 'atlas', name: 'ATLAS-5-Fräse', detail: 'Motorspindel und Vorschublager', url: atlas, image: atlasImage },
   { id: 'lathe', name: 'ATLAS T6 · Drehbank', detail: 'Linearführungen und Revolver', url: lathe, image: latheImage },
-  { id: 'robot', name: 'ATLAS R6 PRO', detail: 'Kamera C und Armleitungen', url: robot, image: robotImage },
+  { id: 'robot', name: 'ATLAS R6 Slim 950', detail: 'Hand-E K31 und OpenMV N6', url: robot, image: robotImage },
   { id: 'vise', name: 'Präzisionsschraubstock', detail: 'Trapezspindel Tr12×3', url: vise, image: viseImage },
 ];
 

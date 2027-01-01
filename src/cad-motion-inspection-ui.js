@@ -170,8 +170,7 @@ export function openMotionInspection({ view, controller, sequence, host }) {
       ' · ' +
       r.frames +
       ' Stellungen · ' +
-      r.tests +
-      ' Kabelprüfungen' +
+      (r.leads ? r.tests + ' Kabelprüfungen' : 'Keine mitlaufenden Leitungen definiert') +
       (r.minReserve !== null
         ? ' · min. Reserve ' +
           r.minReserve.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) +
@@ -180,10 +179,10 @@ export function openMotionInspection({ view, controller, sequence, host }) {
       '\n' +
       (r.leads && r.complete && !warnings
         ? 'Kabel ohne Befund'
-        : warnings + (warnings === 1 ? ' Befund' : ' Befunde') + ' bei Leitungen und Gelenken') +
+        : warnings + (warnings === 1 ? ' Befund' : ' Befunde') + (r.leads ? ' bei Leitungen und Gelenken' : ' bei Gelenken')) +
       ' · ' +
       r.pairs.length +
-      ' Körperpaare zur Klärung · ' +
+      ' mögliche Kontakte (ungeprüft) · ' +
       r.separated.length +
       ' mit getrennten Netzoberflächen';
     summary.dataset.clear = String(r.complete && !warnings && !r.pairs.length && !r.separated.length);

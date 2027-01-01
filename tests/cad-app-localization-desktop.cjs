@@ -46,10 +46,10 @@ app.whenReady().then(async () => {
       ['#ai-chat-pick-feature', 'Attach model feature', 'Stelle anhängen'],
       ['[data-example="atlas"] strong', 'ATLAS-5 milling machine', 'ATLAS-5-Fräse'],
       ['[data-example="atlas"] span', 'Motor spindle and feed bearings' + size('atlas'), 'Motorspindel und Vorschublager' + size('atlas')],
-      ['[data-example="robot"] strong', 'ATLAS R6 PRO', 'ATLAS R6 PRO'],
+      ['[data-example="robot"] strong', 'ATLAS R6 Slim 950', 'ATLAS R6 Slim 950'],
       ['[data-example="lathe"] strong', 'ATLAS T6 · CNC lathe', 'ATLAS T6 · Drehbank'],
       ['[data-example="lathe"] span', 'Linear guides and turret' + size('lathe'), 'Linearführungen und Revolver' + size('lathe')],
-      ['[data-example="robot"] span', 'Camera C and arm cabling' + size('robot'), 'Kamera C und Armleitungen' + size('robot')],
+      ['[data-example="robot"] span', 'Hand-E K31 and OpenMV N6' + size('robot'), 'Hand-E K31 und OpenMV N6' + size('robot')],
       ['[data-example="vise"] strong', 'Precision vise', 'Präzisionsschraubstock'],
       ['[data-example="vise"] span', 'Tr12×3 lead screw' + size('vise'), 'Trapezspindel Tr12×3' + size('vise')],
     ];

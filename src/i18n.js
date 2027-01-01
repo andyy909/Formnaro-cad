@@ -127,7 +127,8 @@ Motorspindel und Vorschublager|Motor spindle and feed bearings
 ATLAS R6 PRO|ATLAS R6 PRO
 ATLAS T6 · Drehbank|ATLAS T6 · CNC lathe
 Linearführungen und Revolver|Linear guides and turret
-Kamera C und Armleitungen|Camera C and arm cabling
+ATLAS R6 Slim 950|ATLAS R6 Slim 950
+Hand-E K31 und OpenMV N6|Hand-E K31 and OpenMV N6
 Trapezspindel Tr12×3|Tr12×3 lead screw
 Beispiel wird geladen …|Loading example …
 Schraubstock|Vise

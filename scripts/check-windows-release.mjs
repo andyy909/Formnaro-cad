@@ -29,10 +29,12 @@ for (const file of ['README.md', 'README.de.md', 'docs/AKTUELLER-STAND.md']) {
 
 const { examples } = JSON.parse(read('packaging/examples/manifest.json'));
 const models = 'https://raw.githubusercontent.com/andyy909/Formnaro-cad/' + tag + '/packaging/examples/';
-const expected = examples.map(({ file }) => models + file).sort();
+const expected = examples.map(({ id, file, sha256 }) =>
+  id === 'robot' ? 'https://formnaro.de/downloads/beispiele/' + sha256 + '/' + file : models + file,
+).sort();
 for (const file of ['README.md', 'README.de.md', 'beispiele/README.md']) {
   const text = read(file);
-  const links = [...text.matchAll(/\]\((https:\/\/raw\.githubusercontent\.com\/[^)]+\.fnpack)\)/g)];
+  const links = [...text.matchAll(/\]\((https:\/\/(?:raw\.githubusercontent\.com|formnaro\.de)\/[^)]+\.fnpack)\)/g)];
   assert.deepEqual(links.map((match) => match[1]).sort(), expected, file + ' example downloads');
   if (file.startsWith('README')) {
     const windows = text.split(/\r?\n/).find((line) => line.startsWith('|') && line.includes(download + archive));
