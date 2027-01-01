@@ -33,14 +33,15 @@
 </svg></button></div>
 <div class="k31-stage"><span role="status">Loading 3D demo…</span></div></dialog><div class="channels">
 <section aria-labelledby="current" class="release-current" id="current-release">
-<p class="channel"><span class="chip stable">Stable</span><span>1.0.1-r1</span><time datetime="2027-01-01">1 Jan 2027</time></p>
-<h2 id="current">Large projects and a fresh view</h2>
+<p class="channel"><span class="chip stable">Stable</span><span>1.0.2-r1</span><time datetime="2027-01-01">1 Jan 2027</time></p>
+<h2 id="current">Local AI and large assemblies</h2>
+<p>The updated AI runtime supports offline training on CPU and optionally on NVIDIA GPUs with a CUDA 13.0 compatible driver. Download the 16 CAD modules in AI settings.</p>
 <p>Open a large robot assembly, choose New and add a box. The camera resets so the first part is easy to see. Robot controls follow changes to the interface language. Damaged files show a clear message.</p>
-<p>Full includes FreeCAD, the converter and the local AI runtime. Compact can install each from GitHub or a matching ZIP. AI models download separately. Formnaro loads large assemblies in parallel. In a one-hour test with 1,386 objects, opening times rose from 26 to 50 seconds after repeated project switches.</p>
+<p>Full includes FreeCAD, the converter and the local AI runtime. Compact can install each from GitHub or a matching ZIP. AI models download separately. Formnaro loads large assemblies in parallel. A 1,386-object assembly opened in 27 to 29 seconds in individual tests. Two simultaneous sessions completed 49 cycles in just over an hour each. Under load, opening took up to two minutes.</p>
 <h3>Robot movements and examples</h3>
 <p>Move a joint on the robot panel. Coupled joints follow along. Save the complete pose and add more poses. Name, edit and replay the resulting program in your project.</p>
 <ul>
-<li><strong>Path planning</strong> · Check joint limits and obstacles on supported models. Optionally check table clearance frame by frame. This simulation sends no motor commands and does not validate machine safety. <a href="https://github.com/andyy909/Formnaro-cad/blob/v1.0.1-r1/docs/BAHNPLANUNG.md">Scope and limits ↗</a></li>
+<li><strong>Path planning</strong> · Check joint limits and obstacles on supported models. Optionally check table clearance frame by frame. This simulation sends no motor commands and does not validate machine safety. <a href="https://github.com/andyy909/Formnaro-cad/blob/v1.0.2-r1/docs/BAHNPLANUNG.md">Scope and limits ↗</a></li>
 <li><strong>ATLAS R6 PRO</strong> · The camera and laser cable at A3 and the power cable at A5 now have dedicated rounded outlets. The CAD demo completed 12,105 cable checks across 1,345 poses without a warning. <a class="" href="../examples/index.html#robot">View model</a></li>
 <li><strong>ATLAS T6</strong> · The lathe with a six-position turret joins the mill, robot arm and vise. <a class="" href="../examples/index.html">All four examples</a></li>
 </ul>
@@ -52,7 +53,7 @@
 <p>The local API can check or play motion programs for more than 45 seconds. Operations support cancellation on disconnect.</p>
 </details>
 <details class="release-extra" id="pillow-r2"><summary>Python scripts and Pillow</summary><p>Since 0.172.1-r1, Python analysis and bundled FreeCAD include the backported ImageMath fix. Their reported Pillow versions remain 13.0.0 and 12.0.0. The STL converter excludes the affected extension. For earlier affected builds see the <a href="https://github.com/advisories/GHSA-rr9w-vmjp-9cg9">Pillow advisory</a>.</p></details>
-<p class="release-links"><a href="https://github.com/andyy909/Formnaro-cad/releases/download/v1.0.1-r1/Formnaro-v1.0.1-r1-Windows.zip" data-download-event="download-windows">Windows x64 · Full · 838 MB ↗</a><a href="https://github.com/andyy909/Formnaro-cad/releases/download/v1.0.1-r1/Formnaro-v1.0.1-r1-Kompakt-Windows.zip" data-download-event="download-windows-compact">Compact · 241 MB ↗</a><a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v1.0.1-r1">Release notes ↗</a><a data-download-event="download-checksums" href="https://github.com/andyy909/Formnaro-cad/releases/download/v1.0.1-r1/SHA256SUMS.txt">SHA-256 checksums ↗</a></p><p class="release-links"><a data-download-event="download-source-formnaro" href="https://github.com/andyy909/Formnaro-cad/releases/download/v1.0.1-r1/Formnaro-Quellcode-v1.0.1-r1.zip">Formnaro sources ↗</a><a data-download-event="download-source-freecad" href="https://github.com/andyy909/Formnaro-cad/releases/download/v1.0.1-r1/Formnaro-FreeCAD-Quellen-1.1.4.zip">FreeCAD sources ↗</a><a data-download-event="download-source-cad-core" href="https://github.com/andyy909/Formnaro-cad/releases/download/v1.0.1-r1/Formnaro-CAD-Quellen.zip">CAD kernel sources ↗</a></p></section>
+<p class="release-links"><a href="https://github.com/andyy909/Formnaro-cad/releases/download/v1.0.2-r1/Formnaro-v1.0.2-r1-Windows.zip" data-download-event="download-windows">Windows x64 · Full · 857 MB ↗</a><a href="https://github.com/andyy909/Formnaro-cad/releases/download/v1.0.2-r1/Formnaro-v1.0.2-r1-Kompakt-Windows.zip" data-download-event="download-windows-compact">Compact · 240 MB ↗</a><a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v1.0.2-r1">Release notes ↗</a><a data-download-event="download-checksums" href="https://github.com/andyy909/Formnaro-cad/releases/download/v1.0.2-r1/SHA256SUMS.txt">SHA-256 checksums ↗</a></p><p class="release-links"><a data-download-event="download-source-formnaro" href="https://github.com/andyy909/Formnaro-cad/releases/download/v1.0.2-r1/Formnaro-Quellcode-v1.0.2-r1.zip">Formnaro sources ↗</a><a data-download-event="download-source-freecad" href="https://github.com/andyy909/Formnaro-cad/releases/download/v1.0.2-r1/Formnaro-FreeCAD-Quellen-1.1.4.zip">FreeCAD sources ↗</a><a data-download-event="download-source-cad-core" href="https://github.com/andyy909/Formnaro-cad/releases/download/v1.0.2-r1/Formnaro-CAD-Quellen.zip">CAD kernel sources ↗</a></p></section>
 <section aria-labelledby="android-release-heading" class="release-current" id="android-release">
 <p class="channel"><span>Android · GitHub 0.12.4</span></p>
 <h2 id="android-release-heading">Turn a photo into a relief</h2>
@@ -104,18 +105,18 @@
 <path d="M5 12h14"></path>
 <path d="m12 5 7 7-7 7"></path>
 </svg></button></div></dialog></aside><section class="feature release-current" id="preview"><img alt="ATLAS T6" src="../../lathe.png"/><div>
-<div class="kicker">Windows · stable 1.0.1-r1</div>
+<div class="kicker">Windows · stable 1.0.2-r1</div>
 <h2>ATLAS T6 lathe</h2>
 <p>Follow the linear guides from the machine bed to the carriage. Inspect the six tool positions on the turret. The T6 is the fourth example in the Windows package.</p>
 <div class="rail"><a class="go" href="../examples/index.html#lathe">Explore the lathe<svg aria-hidden="true" class="ic" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
 <path d="M5 12h14"></path>
 <path d="m12 5 7 7-7 7"></path>
 </svg></a></div></div></section></div><section aria-labelledby="training-title" class="release-current training-news" id="training">
-<div><p class="channel"><span class="chip">In development</span> AI lab · 1.0.1-r1</p>
+<div><p class="channel"><span class="chip">In development</span> AI lab · 1.0.2-r1</p>
 <h2 id="training-title">A small language model for CAD</h2>
 <p>How does AI learn where to drill a hole? We train a separate add-on for each new skill on a local PC. The base model stays the same.</p>
 <p>We started with basic solids, then added through holes, blind holes and threads. Now we’re testing whether the model can tap an existing hole. It still makes mistakes when people leave out dimensions in free-form requests.</p>
-<p class="version">Local training is only available in the test build.</p>
+<p class="version">Formnaro 1.0.2 for Windows supports offline training with the local AI runtime.</p>
 <a class="go" href="../ai-lab/index.html#training">See the training process and test reports<svg aria-hidden="true" class="ic" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
 <path d="M5 12h14"></path>
 <path d="m12 5 7 7-7 7"></path>

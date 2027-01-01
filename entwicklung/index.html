@@ -33,14 +33,15 @@
 </svg></button></div>
 <div class="k31-stage"><span role="status">3D-Demo wird geladen …</span></div></dialog><div class="channels">
 <section aria-labelledby="current" class="release-current" id="current-release">
-<p class="channel"><span class="chip stable">Stabil</span><span>1.0.1-r1</span><time datetime="2027-01-01">01.01.2027</time></p>
-<h2 id="current">Große Projekte und die Ansicht nach „Neu“</h2>
+<p class="channel"><span class="chip stable">Stabil</span><span>1.0.2-r1</span><time datetime="2027-01-01">01.01.2027</time></p>
+<h2 id="current">Lokale KI und große Baugruppen</h2>
+<p>Die aktualisierte KI-Laufzeit unterstützt Offline-Training auf der CPU und optional auf NVIDIA-Grafikkarten mit einem Treiber für CUDA 13.0. Über die KI-Einstellungen lädst du die 16 CAD-Module.</p>
 <p>Öffne eine große Roboterbaugruppe, wähle „Neu“ und füge einen Quader ein. Die Kamera zeigt das erste Teil wieder in passender Größe. Die Robotersteuerung übernimmt den Sprachwechsel. Bei beschädigten Projektdateien erscheint eine verständliche Meldung.</p>
-<p>Voll enthält FreeCAD, Konverter und die lokale KI-Laufzeit. Kompakt installiert sie einzeln über GitHub oder aus passenden ZIPs. Die KI-Modelle lädst du separat. Große Baugruppen laden parallel. Im Stundentest mit 1.386 Objekten stieg die Öffnungszeit nach mehreren Projektwechseln von 26 auf 50 Sekunden.</p>
+<p>Voll enthält FreeCAD, Konverter und die lokale KI-Laufzeit. Kompakt installiert sie einzeln über GitHub oder aus passenden ZIPs. Die KI-Modelle lädst du separat. Große Baugruppen laden parallel. Im Einzeltest öffnete sich eine Baugruppe mit 1.386 Objekten in 27 bis 29 Sekunden. Zwei parallele Sitzungen schlossen in jeweils gut einer Stunde zusammen 49 Zyklen ab. Unter Last dauerte das Öffnen bis zu zwei Minuten.</p>
 <h3>Roboterbewegungen und Beispiele</h3>
 <p>Bewege eine Achse am Roboterpult. Gekoppelte Achsen folgen mit. Speichere die vollständige Stellung und füge weitere hinzu. Das fertige Programm kannst du im Projekt benennen, bearbeiten und abspielen.</p>
 <ul>
-<li><strong>Bahnplanung</strong> · Prüfe bei unterstützten Modellen Achsgrenzen und Hindernisse. Auf Wunsch kontrolliert Formnaro den Tischabstand in jedem Bild. Die Simulation steuert keine Motoren und ersetzt keine Maschinenprüfung. <a href="https://github.com/andyy909/Formnaro-cad/blob/v1.0.1-r1/docs/BAHNPLANUNG.md">Umfang und Grenzen ↗</a></li>
+<li><strong>Bahnplanung</strong> · Prüfe bei unterstützten Modellen Achsgrenzen und Hindernisse. Auf Wunsch kontrolliert Formnaro den Tischabstand in jedem Bild. Die Simulation steuert keine Motoren und ersetzt keine Maschinenprüfung. <a href="https://github.com/andyy909/Formnaro-cad/blob/v1.0.2-r1/docs/BAHNPLANUNG.md">Umfang und Grenzen ↗</a></li>
 <li><strong>ATLAS R6 PRO</strong> · Die Kamera- und Laserleitung an A3 und die Leistungsleitung an A5 haben eigene abgerundete Ausgänge. Die CAD-Demo durchlief 12.105 Leitungsprüfungen in 1.345 Stellungen ohne Warnung. <a class="" href="../beispiele/index.html#robot">Zum Modell</a></li>
 <li><strong>ATLAS T6</strong> · Die Drehbank mit Sechsfachrevolver ergänzt Fräse, Roboterarm und Schraubstock. <a class="" href="../beispiele/index.html">Alle vier Beispiele</a></li>
 </ul>
@@ -52,7 +53,7 @@
 <p>Über die lokale API lassen sich Bewegungsprogramme auch länger als 45 Sekunden prüfen oder abspielen. Beim Trennen der Verbindung kann der Vorgang abgebrochen werden.</p>
 </details>
 <details class="release-extra" id="pillow-r2"><summary>Python-Skripte und Pillow</summary><p>Seit 0.172.1-r1 enthalten die Python-Analyse und das mitgelieferte FreeCAD die zurückportierte ImageMath-Korrektur. Die angezeigten Pillow-Versionen bleiben 13.0.0 und 12.0.0. Die betroffene Erweiterung ist im STL-Konverter nicht enthalten. Für ältere betroffene Pakete gilt weiterhin der <a href="https://github.com/advisories/GHSA-rr9w-vmjp-9cg9">Pillow-Hinweis</a>.</p></details>
-<p class="release-links"><a href="https://github.com/andyy909/Formnaro-cad/releases/download/v1.0.1-r1/Formnaro-v1.0.1-r1-Windows.zip" data-download-event="download-windows">Windows x64 · Voll · 838 MB ↗</a><a href="https://github.com/andyy909/Formnaro-cad/releases/download/v1.0.1-r1/Formnaro-v1.0.1-r1-Kompakt-Windows.zip" data-download-event="download-windows-compact">Kompakt · 241 MB ↗</a><a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v1.0.1-r1">Versionshinweise ↗</a><a data-download-event="download-checksums" href="https://github.com/andyy909/Formnaro-cad/releases/download/v1.0.1-r1/SHA256SUMS.txt">SHA-256-Prüfsummen ↗</a></p><p class="release-links"><a data-download-event="download-source-formnaro" href="https://github.com/andyy909/Formnaro-cad/releases/download/v1.0.1-r1/Formnaro-Quellcode-v1.0.1-r1.zip">Formnaro-Quellen ↗</a><a data-download-event="download-source-freecad" href="https://github.com/andyy909/Formnaro-cad/releases/download/v1.0.1-r1/Formnaro-FreeCAD-Quellen-1.1.4.zip">FreeCAD-Quellen ↗</a><a data-download-event="download-source-cad-core" href="https://github.com/andyy909/Formnaro-cad/releases/download/v1.0.1-r1/Formnaro-CAD-Quellen.zip">CAD-Kern-Quellen ↗</a></p></section>
+<p class="release-links"><a href="https://github.com/andyy909/Formnaro-cad/releases/download/v1.0.2-r1/Formnaro-v1.0.2-r1-Windows.zip" data-download-event="download-windows">Windows x64 · Voll · 857 MB ↗</a><a href="https://github.com/andyy909/Formnaro-cad/releases/download/v1.0.2-r1/Formnaro-v1.0.2-r1-Kompakt-Windows.zip" data-download-event="download-windows-compact">Kompakt · 240 MB ↗</a><a href="https://github.com/andyy909/Formnaro-cad/releases/tag/v1.0.2-r1">Versionshinweise ↗</a><a data-download-event="download-checksums" href="https://github.com/andyy909/Formnaro-cad/releases/download/v1.0.2-r1/SHA256SUMS.txt">SHA-256-Prüfsummen ↗</a></p><p class="release-links"><a data-download-event="download-source-formnaro" href="https://github.com/andyy909/Formnaro-cad/releases/download/v1.0.2-r1/Formnaro-Quellcode-v1.0.2-r1.zip">Formnaro-Quellen ↗</a><a data-download-event="download-source-freecad" href="https://github.com/andyy909/Formnaro-cad/releases/download/v1.0.2-r1/Formnaro-FreeCAD-Quellen-1.1.4.zip">FreeCAD-Quellen ↗</a><a data-download-event="download-source-cad-core" href="https://github.com/andyy909/Formnaro-cad/releases/download/v1.0.2-r1/Formnaro-CAD-Quellen.zip">CAD-Kern-Quellen ↗</a></p></section>
 <section aria-labelledby="android-release-heading" class="release-current" id="android-release">
 <p class="channel"><span>Android · GitHub 0.12.4</span></p>
 <h2 id="android-release-heading">Vom Foto zum Relief</h2>
@@ -104,18 +105,18 @@
 <path d="M5 12h14"></path>
 <path d="m12 5 7 7-7 7"></path>
 </svg></button></div></dialog></aside><section class="feature release-current" id="preview"><img alt="ATLAS T6" src="../lathe.png"/><div>
-<div class="kicker">Windows · stabil 1.0.1-r1</div>
+<div class="kicker">Windows · stabil 1.0.2-r1</div>
 <h2>Drehbank ATLAS T6</h2>
 <p>Verfolge die Linearführungen vom Maschinenbett bis zum Schlitten. Am Revolver siehst du die sechs Werkzeugpositionen. Die T6 ist das vierte Beispielprojekt im Windows-Paket.</p>
 <div class="rail"><a class="go" href="../beispiele/index.html#lathe">Drehbank ansehen<svg aria-hidden="true" class="ic" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
 <path d="M5 12h14"></path>
 <path d="m12 5 7 7-7 7"></path>
 </svg></a></div></div></section></div><section aria-labelledby="training-title" class="release-current training-news" id="training">
-<div><p class="channel"><span class="chip">In Entwicklung</span> KI-Labor · 1.0.1-r1</p>
+<div><p class="channel"><span class="chip">In Entwicklung</span> KI-Labor · 1.0.2-r1</p>
 <h2 id="training-title">Ein kleines Sprachmodell für CAD</h2>
 <p>Wie lernt eine KI, eine Bohrung an die richtige Stelle zu setzen? Wir trainieren auf dem PC für jede neue Fähigkeit ein eigenes Zusatzmodul. Das Basismodell bleibt gleich.</p>
 <p>Auf die ersten Grundkörper folgten Durchgangsbohrungen, Sacklöcher und Gewinde. Jetzt testen wir, ob die KI ein vorhandenes Kernloch für ein Gewinde nutzen kann. Bei frei formulierten Aufträgen mit fehlenden Maßen macht sie noch Fehler.</p>
-<p class="version">Das lokale Training gibt es bisher nur in der Testversion.</p>
+<p class="version">Formnaro 1.0.2 für Windows unterstützt Offline-Training mit der lokalen KI-Laufzeit.</p>
 <a class="go" href="../ki-labor/index.html#training">Training und Prüfberichte ansehen<svg aria-hidden="true" class="ic" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
 <path d="M5 12h14"></path>
 <path d="m12 5 7 7-7 7"></path>
