@@ -5,7 +5,7 @@ import cuda_setup
 
 
 class CudaSetupTests(unittest.TestCase):
-    def probe(self, version=12080, arch=8, memory=6144, count=1, init=0):
+    def probe(self, version=13000, arch=8, memory=6144, count=1, init=0):
         def set_value(pointer, value):
             pointer._obj.value = value
             return 0
@@ -27,7 +27,7 @@ class CudaSetupTests(unittest.TestCase):
         self.assertEqual(self.probe().args, ("RTX test",))
 
     def test_not_offered(self):
-        for config in (dict(version=12040), dict(arch=7), dict(memory=2048), dict(count=0), dict(init=100)):
+        for config in (dict(version=12080), dict(version=12999), dict(arch=7), dict(memory=2048), dict(count=0), dict(init=100)):
             with self.subTest(config=config):
                 self.assertIsNone(self.probe(**config))
 

@@ -10,7 +10,7 @@ Unter **KI-Einstellungen → Qwen und 16 CAD-Module einrichten** lassen sich die
 
 ## Eigenes Training mit automatischer Geräteauswahl
 
-Unter **KI-Chat → Lokale KI** erscheint **CUDA herunterladen** bei geeigneten NVIDIA-Karten (CUDA-Treiber ab 12.8, unterstützte Architektur ab Ampere, mindestens 2304 MiB Speicher). Die CPU funktioniert auch ohne Download. Für den optionalen Download von PyTorch 2.8.0 mit CUDA 12.8 werden 3,46 GB übertragen und während der Einrichtung bis zu 9 GB freier Speicher benötigt. Der Download kann abgebrochen und fortgesetzt werden. Formnaro prüft Größe und SHA-256 und aktiviert die Erweiterung nach einer erfolgreichen Testrechnung unter %LOCALAPPDATA%/Formnaro/LocalAI/CUDA für Chat und Training. Der Grafiktreiber bleibt unverändert.
+Unter **KI-Chat → Lokale KI** erscheint **CUDA herunterladen** bei geeigneten NVIDIA-Karten (CUDA-Treiber ab 13.0, unterstützte Architektur ab Ampere, mindestens 2304 MiB Speicher). Die CPU funktioniert auch ohne Download. Für den optionalen Download von PyTorch 2.14.1 mit CUDA 13.0 werden 1,99 GB übertragen und während der Einrichtung bis zu 9 GB freier Speicher benötigt. Der Download kann abgebrochen und fortgesetzt werden. Formnaro prüft Größe und SHA-256 und aktiviert die Erweiterung nach einer erfolgreichen Testrechnung unter %LOCALAPPDATA%/Formnaro/LocalAI/CUDA für Chat und Training. Der Grafiktreiber bleibt unverändert. Die bisherige CUDA-12.8-Erweiterung wird nicht übernommen. Mit älteren Treibern läuft die lokale KI auf der CPU.
 
 1. **KI-Chat → Lokale KI → Trainingslabor öffnen** wählen. Falls Qwen fehlt, zuerst herunterladen oder den Modellordner auswählen.
 2. **Formnaro 14e · Grundkörper** auswählen und unter **Eigene Beispiele** einen Satz und die passenden Maße eintragen. Im Labor lassen sich Quader, Kugeln, Zylinder und Anfragen ohne Einzelbefehl als Beispiele speichern. Für die Weiterarbeit an Fachmodulen gibt es außerdem das Paket **Formnaro 14e · DE/EN**.
@@ -23,7 +23,7 @@ Beim Laden und beim Training prüft Formnaro CUDA, nativen BF16-Support und frei
 
 Der Windows-Quellstart mit `--formnaro-diagnostics` und der Umgebungsvariable `FORMNARO_TRAINING_HOME` aktiviert im KI-Testlabor „KI trainieren“. Für die lokale Vorschau auf einem anderen PC ist folgende externe Laufzeit nötig.
 
-- Das Trainingsverzeichnis enthält `.venv/Scripts/python.exe` mit Python 3.12 und den Paketen in requirements.txt. Die getestete CUDA-Ausgabe von PyTorch stammt aus dem cu128-Index. Die GPU muss CUDA und BF16 unterstützen.
+- Das Trainingsverzeichnis enthält `.venv/Scripts/python.exe` mit Python 3.12 und den Paketen in requirements.txt. Die getestete CUDA-Ausgabe von PyTorch stammt aus dem cu130-Index. Die GPU muss CUDA und BF16 unterstützen.
 - Im Unterordner `Qwen3-0.6B` steht das vollständige lokale Basismodell mit Tokenizer und Lizenz. Erprobt wurde [Qwen3-0.6B](https://huggingface.co/Qwen/Qwen3-0.6B/tree/c1899de289a04d12100db370d81485cdf75e47ca). Das Labor lädt keine Gewichte selbst herunter. Die Laufzeit muss aus vertrauenswürdiger Quelle stammen.
 - `FORMNARO_DIAGNOSTIC_HOME` auf ein eigenes, beschreibbares Testprofil setzen. Den Renderer aus dem Repository mit Vite bauen und Electron mit dem genannten Argument starten. Ein Profil nur in einer Instanz öffnen.
 

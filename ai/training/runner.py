@@ -6,7 +6,8 @@ from types import SimpleNamespace
 HERE=Path(__file__).resolve().parent
 sys.path.insert(0,str(HERE))
 from examples import training
-os.environ.update(HF_HUB_OFFLINE="1",TRANSFORMERS_OFFLINE="1",TOKENIZERS_PARALLELISM="false")
+# Keep Qwen on packaged PyTorch operations even when Transformers detects CUDA.
+os.environ.update(HF_HUB_OFFLINE="1",TRANSFORMERS_OFFLINE="1",USE_HUB_KERNELS="0",TOKENIZERS_PARALLELISM="false")
 sys.stdout.reconfigure(encoding="utf8")
 def emit(**event):
     print(json.dumps(event,ensure_ascii=True,allow_nan=False),flush=True)
@@ -66,7 +67,7 @@ def peak_mib():
 SYSTEM="Formnaro. Antworte nur mit einem JSON-Befehl oder null."
 def prompt(tok,text):
     return tok.apply_chat_template([dict(role="system",content=SYSTEM),dict(role="user",content=text)],
-        tokenize=True,add_generation_prompt=True,enable_thinking=False)
+        tokenize=True,return_dict=False,add_generation_prompt=True,enable_thinking=False)
 
 def batchpad(seqs,pad,left=False):
     width=max(map(len,seqs))

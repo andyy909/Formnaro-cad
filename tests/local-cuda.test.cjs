@@ -5,6 +5,21 @@ const path = require('node:path');
 const os = require('node:os');
 const { createCuda } = require('../backend/local-ai-cuda.cjs');
 
+function requirements(suffix) {
+  return fs.readFileSync(path.join(__dirname, '../ai/training/requirements' + suffix + '.txt'), 'utf8')
+    .trim().split(/\r?\n/).sort();
+}
+
+test('CPU and CUDA environments differ only by the PyTorch build', () => {
+  const cpu = requirements('-cpu');
+  assert.ok(cpu.includes('torch==2.14.1+cpu'));
+  assert.ok(cpu.includes('transformers==5.27.1'));
+  assert.ok(cpu.includes('setuptools==84.2.1'));
+  const cuda = cpu.map((pin) => pin.replace('+cpu', '+cu130'));
+  assert.deepEqual(requirements('-auto'), cuda);
+  assert.deepEqual(requirements(''), cuda);
+});
+
 function setup(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'formnaro-cuda-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -55,6 +70,7 @@ test('CUDA is opt-in and damaged bytes cannot trigger extraction', async (t) => 
   const { cuda, exec } = withDriver(t, dir);
   const net = t.mock.method(global, 'fetch', async (url, options) => {
     assert.equal(new URL(url).hostname, 'download-r2.pytorch.org');
+    assert.equal(decodeURIComponent(new URL(url).pathname), '/whl/cu130/torch-2.14.1+cu130-cp312-cp312-win_amd64.whl');
     assert.equal(options.redirect, 'error');
     return new Response('invalid');
   });
