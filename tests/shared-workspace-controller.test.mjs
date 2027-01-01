@@ -22,6 +22,27 @@ async function anchoredCube(cad,{second=false}={}){
 }
 const workspace=version=>({version,view:{projection:'orthographic',position:[120,-140,90],target:[0,0,0],up:[0,0,1],zoom:1.25},selection:[{rootId:'native',path:[]}],mode:'translate',snap:.5,quality:structuredClone(CAD_QUALITY_DEFAULTS),layout:defaultLayout(),...(version===2?{tree:{expanded:[{kind:'object',rootId:'native',path:[]},{kind:'meshSource',rootId:'cube',path:['source']}]} }:{})});
 
+test('invalid project JSON shows a file error without changing the model or undo history', async () => {
+  const cad = fixture();
+  try {
+    const before = cad.serialize(), undo = cad.state().undo;
+    for (const bad of [
+      'Das ist keine Projektdatei',
+      JSON.stringify('Text'),
+      JSON.stringify(before),
+      new TextEncoder().encode('{"format":'),
+    ]) {
+      await assert.rejects(cad.readProject(bad), {
+        message: 'Die Projektdatei ist beschädigt oder keine gültige Formnaro-Datei.',
+      });
+      assert.equal(cad.serialize(), before);
+      assert.equal(cad.state().undo, undo);
+    }
+  } finally {
+    cad.dispose();
+  }
+});
+
 test('one controller follows mesh face anchors through native batch transforms and full affine draft edits',async()=>{
   const cad=fixture();try{
     const baseline=await anchoredCube(cad),native=baseline.nodes[0],mesh=structuredClone(baseline.nodes[1]),reference=structuredClone(baseline.workplane.reference),before=cad.serialize();

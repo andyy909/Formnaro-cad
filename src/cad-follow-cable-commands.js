@@ -118,6 +118,14 @@ export async function inspectFollowTravel(project, options, signal) {
 
 export function editFollowCable(project, { action, ...options }) {
   const list = project.followCables ?? [];
+  if (action === 'update') {
+    const old = list.find((c) => c.id === options.id);
+    if (!old) cableError('Leitung nicht gefunden.');
+    const definition = createFollowCable(project, { ...options, leftId: old.leftId, rightId: old.rightId });
+    const report = evaluateFollowCable(project, definition);
+    project.followCables = validateFollowCables(list.map((c) => c === old ? definition : c));
+    return { definition, summary: report.summary, warnings: report.warnings };
+  }
   if (action === 'reroute' && Object.keys(options).length === 2 && Object.hasOwn(options, 'direction')) {
     const index = list.findIndex((d) => d.id === options.id);
     if (index < 0) cableError('Leitung nicht gefunden.');

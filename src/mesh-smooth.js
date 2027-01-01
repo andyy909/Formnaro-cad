@@ -1,10 +1,11 @@
+import { MESH_EDIT_TRIANGLES, MESH_EDIT_VERTICES, MESH_VERTEX_LABEL, MESH_EDIT_LABEL } from './mesh-edit-limits.js';
 import { buildMeshSelectionTopology } from './mesh-selection-data.js';
 import { inspectMeshTopology } from './mesh-inspector.js';
 import { sharedSimplexSeparates } from './mesh-contact-predicates.js';
 
-export const MESH_SMOOTH_LIMIT = 30000;
-export const MESH_SMOOTH_VERTEX_LIMIT = 120000;
-const PAIR_LIMIT = 1000000;
+export const MESH_SMOOTH_LIMIT = MESH_EDIT_TRIANGLES;
+export const MESH_SMOOTH_VERTEX_LIMIT = MESH_EDIT_VERTICES;
+const PAIR_LIMIT = 3_000_000;
 const fail = (message, code = 'MESH_SMOOTH') => {
   throw Object.assign(Error(message), { code });
 };
@@ -361,7 +362,7 @@ export function deformSelectedMesh(node, options, { signal, deformation = null }
   abort(signal);
   if (mesh?.triangles?.length / 3 > MESH_SMOOTH_LIMIT || mesh?.verts?.length / 3 > MESH_SMOOTH_VERTEX_LIMIT)
     fail(
-      'Glätten unterstützt bis zu 30.000 Dreiecke und 120.000 Punkte je Netz. Einen kleineren Netzbereich als eigenes Teil verwenden.',
+      `Glätten unterstützt bis zu ${MESH_EDIT_LABEL} Dreiecke und ${MESH_VERTEX_LABEL} Punkte je Netz. Einen kleineren Netzbereich als eigenes Teil verwenden.`,
       'MESH_SMOOTH_LIMIT',
     );
   const topology = buildMeshSelectionTopology(mesh, { signal }),
@@ -477,10 +478,14 @@ export function deformSelectedMesh(node, options, { signal, deformation = null }
       ),
     };
   }
-  function intersectionAudit(ps) {
+  // After the complete source audit, every pair of stationary triangles has
+  // already been checked. Query each changed triangle against the entire BVH,
+  // including stationary neighbours with lower indices.
+  function intersectionAudit(ps, changed) {
     const index = indexTriangles(ids, ps, signal);
     for (const a of index.items) {
       tick(a.id, signal);
+      if (changed && !changed[a.id]) continue;
       const longest = Math.max(...a.p.map((p, k) => norm(sub(p, a.p[(k + 1) % 3])))),
         altitude = norm(cross(sub(a.p[1], a.p[0]), sub(a.p[2], a.p[0]))) / longest;
       if (!Number.isFinite(altitude) || altitude <= epsilon * 32)
@@ -489,7 +494,7 @@ export function deformSelectedMesh(node, options, { signal, deformation = null }
           'MESH_SMOOTH_NUMERIC',
         );
       index.query(expand(a.box, epsilon), (b) => {
-        if (b.id <= a.id) return;
+        if (b.id <= a.id && (!changed || changed[b.id])) return;
         intersectionChecks++;
         const pair = checkedPair(a, b, ps);
         if (pair.forbidden || (!pair.shared && pair.distance <= epsilon))
@@ -529,9 +534,9 @@ export function deformSelectedMesh(node, options, { signal, deformation = null }
     let factor = 1;
     for (const a of currentIndex.items) {
       tick(a.id, signal);
+      if (!faceSteps[a.id]) continue;
       currentIndex.query(expand(a.box, faceSteps[a.id] + maxStep + epsilon), (b) => {
-        if (b.id <= a.id || (!faceSteps[a.id] && !faceSteps[b.id]) || a.vertices.some((v) => b.vertices.includes(v)))
-          return;
+        if ((b.id <= a.id && faceSteps[b.id]) || a.vertices.some((v) => b.vertices.includes(v))) return;
         clearanceChecks++;
         const pair = checkedPair(a, b, positions),
           total = faceSteps[a.id] + faceSteps[b.id];
@@ -578,7 +583,7 @@ export function deformSelectedMesh(node, options, { signal, deformation = null }
         continue;
       }
       try {
-        accepted = { candidate, index: intersectionAudit(candidate) };
+        accepted = { candidate, index: intersectionAudit(candidate, faceSteps) };
         break;
       } catch (error) {
         if (error.code !== 'MESH_SMOOTH_INTERSECTION') throw error;
@@ -625,7 +630,8 @@ export function deformSelectedMesh(node, options, { signal, deformation = null }
   for (let v = 0; v < topology.vertices; v++)
     if (topology.representatives[v] === v) finalPositions[v] = transform.world(verts.slice(v * 3, v * 3 + 3));
   // Independently recheck actual stored coordinates, not just ideal candidates.
-  intersectionAudit(finalPositions);
+  const changed = ids.map((face) => face.some((v) => finalPositions[v].some((x, k) => x !== original[v][k])));
+  intersectionAudit(finalPositions, changed);
   maxDisplacement = 0;
   squared = 0;
   movedVertices = 0;

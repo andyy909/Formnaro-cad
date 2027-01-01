@@ -17,6 +17,8 @@ function controller() {
 
 const runtime = () => ({ signal: new AbortController().signal, createController: controller });
 
+import { r6HeightOffset } from '../src/cad-teach-spatial.js';
+import { createCadJoint } from '../src/cad-joints-data.js';
 import { openFnpack } from '../backend/fnpack.cjs';
 import { planMotionProgram } from '../src/cad-motion-path.js';
 import { planJointPath } from '../src/cad-joint-path.js';
@@ -31,7 +33,8 @@ test('R6 · räumlicher Planer, echte Zahnradgruppen, Schlitten und native Stell
  const p=await atlas();
  const copy=structuredClone(p);
  for(const task of spatialTasks()){
-  const opt={...task.spatial,obstacles:[]};
+  const opt={...structuredClone(task.spatial),obstacles:[]};
+  for(const zone of opt.zones) zone.center[2]+=r6HeightOffset(p);
   const direct=await planJointPath(p,{...opt,points:[opt.goal]});
   assert.equal(direct.status,'envelopeBlocked');
   const {report,draft,programSeconds}=await planMotionProgram(p,opt);
@@ -59,6 +62,13 @@ test('R6 · räumlicher Planer, echte Zahnradgruppen, Schlitten und native Stell
    }
   }
  }
+ assert.deepEqual(p,copy);
+ assert.ok(!p.joints.joints.some(j => j.id === 'A7'));
+ // Exercise the optional rail on a test assembly without shipping the workcell.
+ const childId=p.joints.bases[0], parentId='test-rail';
+ p.nodes.push({...structuredClone(p.nodes.find(n=>n.id===childId)),id:parentId});
+ p.joints=createCadJoint(p,{id:'A7',kind:'prismatic',parentId,childId,origin:[0,0,0],axis:[1,0,0]});
+ const railCopy=structuredClone(p);
  const rail={axes:['A7','A1'],goal:[40,12],obstacles:[],zones:[{center:[2000,0,500],size:[10,10,10]}]};
  assert.equal((await planJointPath(p,rail)).status,'clear');
  assert.equal((await planJointPath(p,{...rail,goal:[2000,12]})).status,'jointLimit');
@@ -67,7 +77,7 @@ test('R6 · räumlicher Planer, echte Zahnradgruppen, Schlitten und native Stell
  await assert.rejects(planJointPath(p,{...rail,zones:[]}),/Hindernis/);
  await assert.rejects(planJointPath(p,{...rail,points:[]}),/Achsen/);
  await assert.rejects(planJointPath(p,rail,AbortSignal.abort()),{name:'AbortError'});
- assert.deepEqual(p,copy);
+ assert.deepEqual(p,railCopy);
 });
 test('Arm · manuelle Messung kann keine automatische Route anfordern',async()=>{
  const task={...spatialTasks()[0],pathMode:'manual'};

@@ -5,6 +5,10 @@ test('The Windows package pins Electron and Undici, and the Android package has 
  assert.equal(pkg.devDependencies.electron,'44.10.0');
  assert.equal(lock.packages['node_modules/electron'].version,'44.10.0');
  for(const [name,p]of Object.entries(lock.packages))if(name.endsWith('/undici'))assert.equal(p.version,'7.30.1');
+ for(const [name,p] of Object.entries(lock.packages))if(name.endsWith('/glob')){
+  const [major,minor,patch]=p.version.split('.').map(Number);
+  assert.ok(major>15||(major===15&&(minor>0||patch>=14)),name+' requires the glob ignore and traversal fixes');
+ }
  const androidLock=json('mini/package-lock.json');
  assert.ok(!androidLock.packages['node_modules/electron']);
  assert.ok(!androidLock.packages['node_modules/@electron/packager']);

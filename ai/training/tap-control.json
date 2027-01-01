@@ -1,0 +1,22 @@
+[
+  ["Gewindebohrung M8 in die Platte, durchgehend", ["plate", 8, 1.25, 0, "right"]],
+  ["Innengewinde M6 in den Block, 8 mm tief", ["block", 6, 1, 8, "right"]],
+  ["In die Mitte der vorhandenen Platte bitte ein M5-Gewinde mit 6 mm Tiefe schneiden.", ["plate", 5, 0.8, 6, "right"]],
+  ["Der Block braucht ein durchgehendes M10-Innengewinde.", ["block", 10, 1.5, 0, "right"]],
+  ["Könntest du M6 in die Platte schneiden? 7 mm tief reicht.", ["plate", 6, 1, 7, "right"]],
+  ["Für den Block hätte ich gerne M8 x 1, und zwar durchgehend nach links.", ["block", 8, 1, 0, "left"]],
+  ["Ich brauche in der Platte mittig ein M12-Gewinde, 8 mm tief.", ["plate", 12, 1.75, 8, "right"]],
+  ["Erstelle im Block von oben ein Sackloch mit Gewinde M5, 10 mm tief.", ["block", 5, 0.8, 10, "right"]],
+  ["In der Platte soll M6 komplett durchgehen. Steigung 0,75 mm.", ["plate", 6, 0.75, 0, "right"]],
+  ["Bitte in den Block ein Gewinde M12 schneiden, 9 mm tief, links.", ["block", 12, 1.75, 9, "left"]],
+  ["M4 x 0,5 als Innengewinde durch den Block.", ["block", 4, 0.5, 0, "right"]],
+  ["Setz ganz mittig ein Gewindeloch M10 in die Platte, 5 mm tief.", ["plate", 10, 1.5, 5, "right"]],
+  ["Die Platte braucht ein Gewinde. Nimm M8.", null],
+  ["In den Block M6 einschneiden, genau 5,5 mm tief.", null],
+  ["Am Rand der Platte ein M6-Gewinde durchschneiden.", null],
+  ["Bitte ein durchgehendes Gewinde M9 in die Platte schneiden.", null],
+  ["Was für ein Gewinde ist schon im Block?", null],
+  ["Platte sperren und danach ein M6-Gewinde durchschneiden.", null],
+  ["Links und rechts in die Platte jeweils ein Loch mit M4-Gewinde, 8 mm tief.", null],
+  ["In den Block ein Gewindeloch M8 mit 4 mm Steigung schneiden, 5 mm tief.", null]
+]

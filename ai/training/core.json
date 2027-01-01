@@ -1,0 +1,482 @@
+[
+ [
+  "Quader 40 x 30 x 20 mm",
+  {
+   "op": "create",
+   "type": "box",
+   "size": [
+    40,
+    30,
+    20
+   ]
+  }
+ ],
+ [
+  "Bitte einen Quader mit Länge 55, Breite 25 und Höhe 15 mm",
+  {
+   "op": "create",
+   "type": "box",
+   "size": [
+    55,
+    25,
+    15
+   ]
+  }
+ ],
+ [
+  "Höhe 18, Breite 22, Länge 60 mm als Quader",
+  {
+   "op": "create",
+   "type": "box",
+   "size": [
+    60,
+    22,
+    18
+   ]
+  }
+ ],
+ [
+  "Quaderförmig, 100 mm lang, 12 mm hoch, 35 mm breit",
+  {
+   "op": "create",
+   "type": "box",
+   "size": [
+    100,
+    35,
+    12
+   ]
+  }
+ ],
+ [
+  "Gib mir eine Bodenplatte 83×62×7.",
+  {
+   "op": "create",
+   "type": "box",
+   "size": [
+    83,
+    62,
+    7
+   ]
+  }
+ ],
+ [
+  "Grundplatte 105 auf 85 bei einer Dicke von 11 mm",
+  {
+   "op": "create",
+   "type": "box",
+   "size": [
+    105,
+    85,
+    11
+   ]
+  }
+ ],
+ [
+  "Ein rechteckiger Block 32x24x9 mm wäre gut",
+  {
+   "op": "create",
+   "type": "box",
+   "size": [
+    32,
+    24,
+    9
+   ]
+  }
+ ],
+ [
+  "Für das Gehäuse eine Platte 121 mal 87 mal 6",
+  {
+   "op": "create",
+   "type": "box",
+   "size": [
+    121,
+    87,
+    6
+   ]
+  }
+ ],
+ [
+  "X=47 Y=13 Z=71 als Block",
+  {
+   "op": "create",
+   "type": "box",
+   "size": [
+    47,
+    13,
+    71
+   ]
+  }
+ ],
+ [
+  "Quader 213 x 101 x 19",
+  {
+   "op": "create",
+   "type": "box",
+   "size": [
+    213,
+    101,
+    19
+   ]
+  }
+ ],
+ [
+  "Platte, Dicke 4 mm, Länge 73, Breite 52",
+  {
+   "op": "create",
+   "type": "box",
+   "size": [
+    73,
+    52,
+    4
+   ]
+  }
+ ],
+ [
+  "Erzeuge einen 97 mm langen, 34 mm breiten und 8 mm hohen Quader.",
+  {
+   "op": "create",
+   "type": "box",
+   "size": [
+    97,
+    34,
+    8
+   ]
+  }
+ ],
+ [
+  "Würfel mit einer Kante von 37 Millimetern",
+  {
+   "op": "create",
+   "type": "box",
+   "size": [
+    37,
+    37,
+    37
+   ]
+  }
+ ],
+ [
+  "Ein 51er Würfel bitte",
+  {
+   "op": "create",
+   "type": "box",
+   "size": [
+    51,
+    51,
+    51
+   ]
+  }
+ ],
+ [
+  "Ich hätte gern einen Kubus mit 29 mm Seitenlänge",
+  {
+   "op": "create",
+   "type": "box",
+   "size": [
+    29,
+    29,
+    29
+   ]
+  }
+ ],
+ [
+  "Leg einen Würfel an, Kantenmaß 63",
+  {
+   "op": "create",
+   "type": "box",
+   "size": [
+    63,
+    63,
+    63
+   ]
+  }
+ ],
+ [
+  "Vollzylinder senkrecht, Durchmesser 20 mm, Höhe 50 mm",
+  {
+   "op": "create",
+   "type": "cylinder",
+   "size": [
+    20,
+    20,
+    50
+   ]
+  }
+ ],
+ [
+  "Senkrechter Vollzylinder Höhe 80 bei Durchmesser 12",
+  {
+   "op": "create",
+   "type": "cylinder",
+   "size": [
+    12,
+    12,
+    80
+   ]
+  }
+ ],
+ [
+  "Zylinder stehend, 30 mm hoch, Ø 16 mm",
+  {
+   "op": "create",
+   "type": "cylinder",
+   "size": [
+    16,
+    16,
+    30
+   ]
+  }
+ ],
+ [
+  "Durchmesser 45, Höhe 10, Vollzylinder senkrecht",
+  {
+   "op": "create",
+   "type": "cylinder",
+   "size": [
+    45,
+    45,
+    10
+   ]
+  }
+ ],
+ [
+  "Eine runde Scheibe, 6 dick und 81 im Durchmesser",
+  {
+   "op": "create",
+   "type": "cylinder",
+   "size": [
+    81,
+    81,
+    6
+   ]
+  }
+ ],
+ [
+  "Mach einen Zylinder mit D 27 und H 36",
+  {
+   "op": "create",
+   "type": "cylinder",
+   "size": [
+    27,
+    27,
+    36
+   ]
+  }
+ ],
+ [
+  "Rundstab: Ø19, Länge 127 mm",
+  {
+   "op": "create",
+   "type": "cylinder",
+   "size": [
+    19,
+    19,
+    127
+   ]
+  }
+ ],
+ [
+  "Zylinder 94 mm hoch bei 32 mm Durchmesser",
+  {
+   "op": "create",
+   "type": "cylinder",
+   "size": [
+    32,
+    32,
+    94
+   ]
+  }
+ ],
+ [
+  "Gib mir einen Rundling Ø34 x 83",
+  {
+   "op": "create",
+   "type": "cylinder",
+   "size": [
+    34,
+    34,
+    83
+   ]
+  }
+ ],
+ [
+  "Zylinder Ø205 mm und nur 3 mm hoch",
+  {
+   "op": "create",
+   "type": "cylinder",
+   "size": [
+    205,
+    205,
+    3
+   ]
+  }
+ ],
+ [
+  "Zylindrisch, Durchmesser 74 und Höhe 17",
+  {
+   "op": "create",
+   "type": "cylinder",
+   "size": [
+    74,
+    74,
+    17
+   ]
+  }
+ ],
+ [
+  "Stehender Zylinder (D=28 mm, H=9 mm)",
+  {
+   "op": "create",
+   "type": "cylinder",
+   "size": [
+    28,
+    28,
+    9
+   ]
+  }
+ ],
+ [
+  "Erzeuge eine Kugel mit einem Durchmesser von 38 Millimetern.",
+  {
+   "op": "create",
+   "type": "sphere",
+   "size": [
+    38,
+    38,
+    38
+   ]
+  }
+ ],
+ [
+  "Für das Lager brauche ich eine Kugel Ø14.",
+  {
+   "op": "create",
+   "type": "sphere",
+   "size": [
+    14,
+    14,
+    14
+   ]
+  }
+ ],
+ [
+  "Eine Vollkugel, 49 mm im Durchmesser",
+  {
+   "op": "create",
+   "type": "sphere",
+   "size": [
+    49,
+    49,
+    49
+   ]
+  }
+ ],
+ [
+  "Ø 61 mm soll die Kugel haben",
+  {
+   "op": "create",
+   "type": "sphere",
+   "size": [
+    61,
+    61,
+    61
+   ]
+  }
+ ],
+ [
+  "Ich möchte eine Kugel mit D 26",
+  {
+   "op": "create",
+   "type": "sphere",
+   "size": [
+    26,
+    26,
+    26
+   ]
+  }
+ ],
+ [
+  "Kugel, Außendurchmesser 201 mm",
+  {
+   "op": "create",
+   "type": "sphere",
+   "size": [
+    201,
+    201,
+    201
+   ]
+  }
+ ],
+ [
+  "Baue eine Kugel von 58 mm Durchmesser",
+  {
+   "op": "create",
+   "type": "sphere",
+   "size": [
+    58,
+    58,
+    58
+   ]
+  }
+ ],
+ [
+  "Kugelform mit Ø 93",
+  {
+   "op": "create",
+   "type": "sphere",
+   "size": [
+    93,
+    93,
+    93
+   ]
+  }
+ ],
+ [
+  "Kugel mit Radius 25 mm",
+  null
+ ],
+ [
+  "Bitte Kugel, r = 8 mm",
+  null
+ ],
+ [
+  "Zylinder mit 22 mm Durchmesser",
+  null
+ ],
+ [
+  "Ich möchte eine Platte",
+  null
+ ],
+ [
+  "Quader 18 x 13 mm",
+  null
+ ],
+ [
+  "Entferne alle Teile",
+  null
+ ],
+ [
+  "Erzeuge eine Bohrung mit 12 mm Durchmesser",
+  null
+ ],
+ [
+  "Speichere das Modell als STEP",
+  null
+ ],
+ [
+  "Quader 12x15x20 mit Loch Ø5",
+  null
+ ],
+ [
+  "Erstelle einen Würfel mit 8 cm Kante",
+  null
+ ],
+ [
+  "Rohr mit Ø 24 mm und 58 mm Länge",
+  null
+ ],
+ [
+  "Würfel 25 mm und eine Kugel Ø33",
+  null
+ ]
+]

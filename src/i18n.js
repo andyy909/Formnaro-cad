@@ -1,6 +1,81 @@
 // UI localization keeps authored text separately from rendered translations.
 // Project names, user object names and plugin metadata are never rewritten.
 const pairs = `
+Die Projektdatei ist beschädigt oder keine gültige Formnaro-Datei.|The project file is damaged or is not a valid Formnaro file.
+Robotersteuerung|Robot control
+Bewegungsfolge|Motion sequence
+Bewegungsfolge laden|Load motion sequence
+Mechanik prüfen|Check mechanism
+bewegliche Gelenke|movable joints
+feste Verbindungen|fixed connections
+Stopp|Stop
+Wiedergabe stoppen|Stop playback
+Stellungen|poses
+Kein bewegliches Gelenk|No movable joint
+Datei zu groß (maximal 2 MiB).|File too large (maximum 2 MiB).
+Modell geändert. Datei erneut wählen.|Model changed. Select the file again.
+ATLAS R6 · Zeitmaß der Vorschau|ATLAS R6 · Preview speed
+Film · 56 s|Movie · 56 s
+Langsam · 168 s|Slow · 168 s
+Bodengriff · 24 s|Ground pickup · 24 s
+Achsen|Axes
+Werkzeug|Tool
+Programm|Program
+Bahn|Path
+Achsen · PTP|Axes · PTP
+Hub · LIN|Lift · LIN
+Greifer|Gripper
+Warten|Wait
+Aufnehmen|Pick up
+Ablegen|Place
+Zahl eingeben.|Enter a number.
+Tischprüfung|Table check
+Tisch Z (mm)|Table Z (mm)
+Tischhöhe und Mindestabstand prüfen.|Check table height and minimum clearance.
+Tischprüfung …|Checking table …
+Tischprüfung abgebrochen.|Table check canceled.
+Übernehmen •|Apply •
+Projekt geändert. Entwurf prüfen.|Project changed. Check the draft.
+Programmnamen eingeben.|Enter a program name.
+Bewegungsprogramm|Motion program
+Dieses Bewegungsprogramm löschen?|Delete this motion program?
+Merken|Remember
+Eindeutigen Namen eingeben.|Enter a unique name.
+Position anzeigen|Show position
+Position entfernen|Remove position
+Stellung ins Modell übernehmen|Apply pose to model
+Flanschteil|Flange part
+Antrieb|Drive
+Öffnung bei 0 · mm|Opening at zero · mm
+Teil fehlt|Part missing
+Schritt bearbeiten|Edit step
++ Schritt|+ Step
+Werkstück|Workpiece
+Dauer · s|Duration · s
+Z-Hub · mm|Z travel · mm
+Öffnung · mm|Opening · mm
+Aktivieren|Enable
+Deaktivieren|Disable
+Schritt zeigen|Show step
+Prüfen|Check
+Raumbahn · 3D|3D path
+XY-Schlitten|XY carriage
+Neuer Entwurf|New draft
++ Neu|+ New
+Zuerst einen Schritt hinzufügen.|Add a step first.
+Befunde filtern|Filter findings
+Alle Befunde|All findings
+Leitungen und Gelenke|Cables and joints
+Neue Hüllboxpaare|New bounding box pairs
+Auch in Grundstellung|Also in the initial position
+Getrennte Netzoberflächen|Separate mesh surfaces
+Weitere anzeigen|Show more
+Volumenschnitt dieser Stellung prüfen|Check interference volume for this pose
+Diesen Befund ausblenden|Hide this finding
+Ausblendungen zurücksetzen|Reset hidden findings
+Keine Befunde in dieser Auswahl.|No findings in this selection.
+CAD-Körper werden gemessen …|Measuring CAD solids …
+Stichproben · Kabel am Dreiecksnetz, bewegliche Körperpaare über Hüllboxen und Netzbereiche. Einschluss nur per Volumenprüfung erkennbar. Gelb bleibt ungeklärt. Keine Prüfung zwischen den Bildern oder innerhalb starrer Baugruppen.|Sampled poses · Cables are checked against the triangle mesh. Moving body pairs are checked using bounding boxes and mesh regions. Detecting containment requires a volume check. Yellow indicates an unresolved result. No checks are made between frames or within rigid assemblies.
 Dateien|Files
 Rechtsklick|Right click
 Darstellung für diese Sitzung|Appearance for this session
@@ -47,6 +122,7 @@ KI-Merkmalsbezüge|AI feature references
 FreeCAD-Merkmale|FreeCAD features
 ATLAS-5-Fräse|ATLAS-5 milling machine
 Mit Schwenkrundtisch|With tilting rotary table
+Beim ersten Öffnen herunterladen und lokal speichern|Download on first open and save locally
 Motorspindel und Vorschublager|Motor spindle and feed bearings
 ATLAS R6 PRO|ATLAS R6 PRO
 ATLAS T6 · Drehbank|ATLAS T6 · CNC lathe
@@ -1274,6 +1350,7 @@ export function translateText(text, language) {
   let result = EN[trimmed];
   if (result === undefined) {
     const rules = [
+      [/^(.+?)( · \d+ MB)$/, (_, label, size) => (EN[label] ?? label) + size],
       [/^Unbekanntes Maß: (.*)$/, (_, v) => 'Unknown dimension: ' + v],
       [/^Zyklische Maßbeziehung: (.*)$/, (_, v) => 'Cyclic dimension relationship: ' + v],
       [

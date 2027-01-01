@@ -11,7 +11,8 @@
 </p>
 
 <p align="center">
-  <b><a href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.172.1-r2/Formnaro-v0.172.1-r2-Windows.zip">Download for Windows x64 · 707 MB</a></b> &nbsp; · &nbsp;
+  <b><a href="https://github.com/andyy909/Formnaro-cad/releases/download/v1.0.1-r1/Formnaro-v1.0.1-r1-Windows.zip">Windows x64 · Full edition</a></b> &nbsp; · &nbsp;
+  <a href="https://github.com/andyy909/Formnaro-cad/releases/download/v1.0.1-r1/Formnaro-v1.0.1-r1-Kompakt-Windows.zip">Compact edition</a> &nbsp; · &nbsp;
   <a href="https://github.com/andyy909/Formnaro-cad/releases/download/v0.172.0-r14/Formnaro-v0.172.0-r14-Linux-x64.tar.gz">Linux x64 · Pre-release r14 · 1.33 GB</a> &nbsp; · &nbsp;
   <a href="#downloads">Android &amp; macOS</a>
 </p>
@@ -35,10 +36,10 @@ Open any of the four projects from the Windows start screen. You’ll get your o
 | [ATLAS-5 · Gantry mill](https://formnaro.de/en/examples/#atlas) | [ATLAS T6 · Lathe](https://formnaro.de/en/examples/#lathe) |
 | :---: | :---: |
 | [![Gantry mill with motor spindle](src/assets/welcome/atlas.png)](https://formnaro.de/en/#atlas) | [![Lathe with six-position turret](src/assets/welcome/lathe.png)](https://formnaro.de/en/examples/#lathe) |
-| Follow the motion of the five axes.<br>472 parts · [FNPACK · 54 MB](https://raw.githubusercontent.com/andyy909/Formnaro-cad/v0.172.1-r2/packaging/examples/atlas-5.fnpack) | Find all six tool positions on the turret.<br>475 parts · [FNPACK · 26 MB](https://raw.githubusercontent.com/andyy909/Formnaro-cad/v0.172.1-r2/packaging/examples/atlas-t6.fnpack) |
+| Follow the motion of the five axes.<br>472 parts · [FNPACK · 54 MB](https://raw.githubusercontent.com/andyy909/Formnaro-cad/v1.0.1-r1/packaging/examples/atlas-5.fnpack) | Find all six tool positions on the turret.<br>475 parts · [FNPACK · 26 MB](https://raw.githubusercontent.com/andyy909/Formnaro-cad/v1.0.1-r1/packaging/examples/atlas-t6.fnpack) |
 | **[ATLAS R6 PRO · Robot arm](https://formnaro.de/en/examples/#robot)** | **[Precision vise](https://formnaro.de/en/examples/#vise)** |
 | [![Robot arm with moving cables](src/assets/welcome/robot.png)](https://formnaro.de/en/examples/#robot) | [![Vise holding a plate](src/assets/welcome/vise.png)](https://formnaro.de/en/examples/#vise) |
-| Press **Play** to run the demo and **Esc** to reset the arm.<br>502 parts · [FNPACK · 26 MB](https://raw.githubusercontent.com/andyy909/Formnaro-cad/v0.172.1-r2/packaging/examples/atlas-r6.fnpack) | Turn the spindle once. How far does the jaw move?<br>36 parts · [FNPACK · 9 MB](https://raw.githubusercontent.com/andyy909/Formnaro-cad/v0.172.1-r2/packaging/examples/schraubstock.fnpack) |
+| Press **Play** to run the demo and **Esc** to reset the arm.<br>320 parts · [FNPACK · 22 MB](https://raw.githubusercontent.com/andyy909/Formnaro-cad/v1.0.1-r1/packaging/examples/atlas-r6.fnpack) | Turn the spindle once. How far does the jaw move?<br>36 parts · [FNPACK · 9 MB](https://raw.githubusercontent.com/andyy909/Formnaro-cad/v1.0.1-r1/packaging/examples/schraubstock.fnpack) |
 
 ## Sketch on the tablet, keep building on the PC
 
@@ -69,13 +70,19 @@ When can the model place a hole, and when should it ask for a missing dimension?
 
 | Platform | Release | Download |
 | --- | --- | --- |
-| **Windows x64** | 0.172.1-r2 · stable · 4 example projects | **[ZIP · 707 MB](https://github.com/andyy909/Formnaro-cad/releases/download/v0.172.1-r2/Formnaro-v0.172.1-r2-Windows.zip)** · [Notes](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.172.1-r2) · [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v0.172.1-r2/SHA256SUMS.txt) |
+| **Windows x64** | 1.0.1-r1 · stable · 4 example projects on demand | **[Full edition · 838 MB](https://github.com/andyy909/Formnaro-cad/releases/download/v1.0.1-r1/Formnaro-v1.0.1-r1-Windows.zip)** · **[Compact edition · 241 MB](https://github.com/andyy909/Formnaro-cad/releases/download/v1.0.1-r1/Formnaro-v1.0.1-r1-Kompakt-Windows.zip)** · [Notes](https://github.com/andyy909/Formnaro-cad/releases/tag/v1.0.1-r1) · [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v1.0.1-r1/SHA256SUMS.txt) |
 | **Linux x64** | 0.172.0-r14 · pre-release | **[tar.gz · 1.33 GB](https://github.com/andyy909/Formnaro-cad/releases/download/v0.172.0-r14/Formnaro-v0.172.0-r14-Linux-x64.tar.gz)** · [Notes and SHA-256](https://github.com/andyy909/Formnaro-cad/releases/tag/v0.172.0-r14) |
 | **Android** | Tablet with Android 10 or later | **[Google Play](https://play.google.com/store/apps/details?id=de.formnaro.cad.tabletpilot)** · [GitHub APK 0.12.4](https://github.com/andyy909/Formnaro-Android/releases/download/v0.12.4/Formnaro-CAD-0.12.4-GitHub.apk) · [Update notes](https://github.com/andyy909/Formnaro-Android/releases/tag/v0.12.4) |
 | **macOS** | Apple Silicon · test build r9103 | [ARM64 ZIP](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-macos-r9103-r9202-test/Formnaro-v0.157.1-r9103-macOS-arm64-mit-Test.zip) · [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-macos-r9103-r9202-test/Formnaro-v0.157.1-r9103-macOS-arm64-mit-Test.zip.sha256) |
 | **macOS** | Intel · test build r9202 | [x64 ZIP](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-macos-r9103-r9202-test/Formnaro-v0.157.1-r9202-macOS-x64-mit-Test.zip) · [SHA-256](https://github.com/andyy909/Formnaro-cad/releases/download/v0.157.1-macos-r9103-r9202-test/Formnaro-v0.157.1-r9202-macOS-x64-mit-Test.zip.sha256) |
 
-**Windows** · Extract the entire unsigned ZIP into a new writable folder and open **Formnaro starten**. FreeCAD and Python are included. Back up older projects before saving. Older releases may be unable to open project format 45.
+**Windows** · Extract the entire unsigned ZIP into a new writable folder and open **Formnaro starten**. The full edition includes FreeCAD, the STL converter and the local AI lab. In the compact edition, install them on first use or via **AI settings → Optional packages**. Automatic repair uses a matching local ZIP or downloads the affected package from GitHub. For offline repair, place the ZIP next to **Formnaro starten**. When you next use the tool, Formnaro backs up damaged package folders under `Programmdateien/resources/.recovery-*` before replacing them. Both editions include Python scripting. Back up older projects before saving. Older releases may be unable to open project format 45.
+
+For the compact edition, you can also download the optional packages individually. Select “Choose local ZIP” during setup and open the matching archive.
+
+[FreeCAD · 266 MB](https://github.com/andyy909/Formnaro-cad/releases/download/v1.0.1-r1/Formnaro-v1.0.1-r1-freecad.zip) · [Converter · 162 MB](https://github.com/andyy909/Formnaro-cad/releases/download/v1.0.1-r1/Formnaro-v1.0.1-r1-converter.zip) · [Local AI · 160 MB](https://github.com/andyy909/Formnaro-cad/releases/download/v1.0.1-r1/Formnaro-v1.0.1-r1-local-ai.zip) · [Package manifest](https://github.com/andyy909/Formnaro-cad/releases/download/v1.0.1-r1/compact.json)
+
+Local AI models require a separate download. If the connection drops, retry the download.
 
 <details>
 <summary><b>Linux x64 · Verify, extract and run</b></summary>
@@ -106,12 +113,17 @@ cd Formnaro-v0.172.0-r14-Linux/Formnaro-linux-x64 && ./Formnaro
 </details>
 
 <!-- formnaro-development-status:start -->
-### What’s new in Windows 0.172.1-r2
+### What’s new in Windows 1.0.1-r1
 
-- **Robot controls** · Save poses as a motion program in your project. [Path planning](docs/BAHNPLANUNG.md) checks joint limits and obstacles on supported models, with an optional table clearance check. A simulation cannot establish that a real machine is safe.
-- **ATLAS** · The T6 lathe joins the sample projects. The R6 has revised cable outlets at A3 and A5.
-- **Assemblies** · Search the parts catalogue locally and fetch parts as needed. Large projects show progress as they open. Formnaro supports up to 2,000 top-level parts.
-- **Saving** · Formnaro handles conflicts between manual saves and autosaves more reliably and falls back to defaults if CAD quality settings are damaged.
+- Starting a new project after a large assembly restores the initial camera so the first part is easy to see.
+- Opening a damaged project now gives a readable error and keeps the current model available.
+- Robot controls follow changes between English and German while a project is open.
+- Formnaro loads several geometries in parallel for large assemblies. Projects with individual BRep blocks above 12 MiB require Formnaro 0.173.0-r25 or later.
+- Opening a 1,386-object assembly slowed down after repeated project switches in a one-hour test. [Test details](docs/AKTUELLER-STAND.md)
+
+- **STL** · Right-click a mesh and choose Repair. Formnaro tries several repairs automatically. Check fits and wall thickness after processing large meshes.
+- **Cables** · Select a cable directly and use its context menu to edit, reroute or delete it. Clicking an example downloads it once from formnaro.de for offline use. The R6 example shows the robot without the surrounding cell.
+- **Local AI** · Use AI settings to download the [16 CAD modules](https://formnaro.de/en/ai-lab/#qwen) for the training lab on demand. Download or import Qwen3-0.6B once under AI Chat → Local AI. It then runs offline on the CPU. Formnaro offers a separate CUDA download for compatible NVIDIA GPUs. This small model works best on simple parts. Check dimensions in the preview before applying changes.
 
 [Release highlights](https://formnaro.de/en/development/#current-release) · [K31 · 3D inspection line](https://formnaro.de/en/development/#k31) · [Pillow ImageMath](python-runtime/security-pillow/README.md) · [All releases](https://github.com/andyy909/Formnaro-cad/releases)
 <!-- formnaro-development-status:end -->
@@ -154,7 +166,7 @@ The local converter looks for planes and cylinders in the mesh and rebuilds them
 
 ## Development
 
-Use `main`, Git and the Node.js version in [.node-version](.node-version) for development. The published Windows build is based on [v0.172.1-r2](https://github.com/andyy909/Formnaro-cad/tree/v0.172.1-r2).
+Use `main`, Git and the Node.js version in [.node-version](.node-version) for development. The published Windows build is based on [v1.0.1-r1](https://github.com/andyy909/Formnaro-cad/tree/v1.0.1-r1).
 
 ```sh
 git clone --branch main https://github.com/andyy909/Formnaro-cad.git
@@ -167,7 +179,7 @@ npm start
 Formnaro downloads Electron on first launch if needed. For native FreeCAD features, run `npm run setup:cad-runtime` on Windows or `npm run setup:cad-runtime:linux` on Linux before `npm start`. See the [build guide](docs/BUILD.md) for the converter and packaging.
 
 - **Contribute** · [Tests and pull requests](CONTRIBUTING.md) · [Codespaces](CONTRIBUTING.md#browser-preview) · [Architecture](docs/ARCHITECTURE.md) · [Release checks](docs/AKTUELLER-STAND.md)
-- **Source archives · 0.172.1-r2** · [Formnaro](https://github.com/andyy909/Formnaro-cad/releases/download/v0.172.1-r2/Formnaro-Quellcode-v0.172.1-r2.zip) · [FreeCAD](https://github.com/andyy909/Formnaro-cad/releases/download/v0.172.1-r2/Formnaro-FreeCAD-Quellen-1.1.4.zip) · [CAD kernel](https://github.com/andyy909/Formnaro-cad/releases/download/v0.172.1-r2/Formnaro-CAD-Quellen.zip)
+- **Source archives · 1.0.1-r1** · [Formnaro](https://github.com/andyy909/Formnaro-cad/releases/download/v1.0.1-r1/Formnaro-Quellcode-v1.0.1-r1.zip) · [FreeCAD](https://github.com/andyy909/Formnaro-cad/releases/download/v1.0.1-r1/Formnaro-FreeCAD-Quellen-1.1.4.zip) · [CAD kernel](https://github.com/andyy909/Formnaro-cad/releases/download/v1.0.1-r1/Formnaro-CAD-Quellen.zip)
 - **Licence** · Formnaro’s own code uses the [MIT licence](LICENSE.txt). [Third-party components](THIRD-PARTY-LICENSES.txt) and parts of the [CAD kernel](licenses/CAD-Quellen-und-Build.txt) have their own licences.
 
 Found a bug? [Open an issue with your version and steps to reproduce it](https://github.com/andyy909/Formnaro-cad/issues). If Formnaro helps you, you can [support development via PayPal](https://www.paypal.com/donate/?hosted_button_id=TPZ9RQ242TJES).

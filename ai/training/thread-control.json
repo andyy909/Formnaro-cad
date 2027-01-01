@@ -1,0 +1,22 @@
+[
+  ["Gewindestange M8, 10 mm lang", ["external", 8, 1.25, 10, "right"]],
+  ["Rundmutter M6, Höhe 8 mm", ["nut", 6, 1, 8, "right"]],
+  ["Kannst du mir eine Stange mit Außengewinde M4 machen? 7 mm lang.", ["external", 4, 0.7, 7, "right"]],
+  ["Die Rundmutter soll M5 haben und 10 Millimeter hoch sein.", ["nut", 5, 0.8, 10, "right"]],
+  ["Ich hätte gern M16, links herum als Gewindebolzen. Länge 21 mm.", ["external", 16, 2, 21, "left"]],
+  ["Mach die runde Mutter 9 hoch. Das Gewinde soll M8 x 1 sein.", ["nut", 8, 1, 9, "right"]],
+  ["Gewindestab links M5x0,5 L=13 mm", ["external", 5, 0.5, 13, "left"]],
+  ["Ich brauche eine 14 mm hohe Rundmutter M16 mit Linksgewinde.", ["nut", 16, 2, 14, "left"]],
+  ["Auf 20 mm Länge bitte ein Außengewinde M10 x 1,25.", ["external", 10, 1.25, 20, "right"]],
+  ["Machst du die Rundmutter mit M12, 14 mm Höhe und 1,25 mm Steigung?", ["nut", 12, 1.25, 14, "right"]],
+  ["Ein Stück M6er Gewindestange, 13 mm.", ["external", 6, 1, 13, "right"]],
+  ["Innengewinde M4x0.5, Mutter rund, 6 mm hoch, links.", ["nut", 4, 0.5, 6, "left"]],
+  ["Ich brauche eine Rundmutter M12.", null],
+  ["Wie ist das mit der Gewindestange M6 in 10 mm Länge?", null],
+  ["In den Block soll eine Gewindebohrung M8 mit 15 mm Tiefe.", null],
+  ["Gewindestange M18, Länge 15 mm.", null],
+  ["Rundmutter M4, genau 8,5 mm hoch.", null],
+  ["Gewindestab M10×5, 17 mm Länge.", null],
+  ["Kannst du zwei Rundmuttern M8 mit je 10 mm Höhe anlegen?", null],
+  ["Ich hätte gern einen Gewindestab M6, 32 mm lang.", null]
+]

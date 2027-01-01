@@ -1,4 +1,19 @@
 import { planMotionProgram } from './cad-motion-path.js';
+import { cadPoint } from './cad-affine.js';
+
+// The lab cell is defined for the original rail-mounted R6 with its first pivot at Z385.
+export function r6HeightOffset(project) {
+  const axis = project.joints.joints.find(j => j.id === 'A1');
+  const base = project.nodes.find(n => n.id === axis?.parentId);
+  return base ? cadPoint(base.transform, axis.parentFrame.slice(12, 15))[2] - 385 : 0;
+}
+export function r6CellAtBase(project, spatial) {
+  const offset = r6HeightOffset(project);
+  if (!offset) return spatial;
+  const local = structuredClone(spatial);
+  for (const item of [...local.zones, ...Object.values(local.cell.grips)]) item.center[2] += offset;
+  return local;
+}
 const arm = Array.from({ length: 6 }, (_, i) => 'A' + (i + 1));
 const num = (v) => v.toLocaleString('de-DE', { maximumFractionDigits: 5 });
 const messages = {
@@ -13,6 +28,7 @@ export function mountSpatialTab({ body, project, fields, accept, check, el, row,
   const all = project.joints.joints.filter((j) => j.kind !== 'fixed');
   const byId = new Map(all.map((j) => [j.id, j]));
   const r6 = arm.every((id) => byId.has(id));
+  const toolZ = r6 ? 1060 + r6HeightOffset(project) : 0;
   const followers = new Set([
     ...(project.joints.gears ?? []).map((g) => g.jointB),
     ...(project.joints.drives ?? []).map((d) => d.linear),
@@ -239,8 +255,8 @@ export function mountSpatialTab({ body, project, fields, accept, check, el, row,
     const section = el('details');
     section.append(el('summary', '', 'Werkzeugposition · inverse Kinematik'));
     const target = (state.tool ??= {
-      home: r6 ? [875, 100, 1060] : [0, 0, 0],
-      position: r6 ? [875, 100, 1060] : [0, 0, 0],
+      home: r6 ? [875, 100, toolZ] : [0, 0, 0],
+      position: r6 ? [875, 100, toolZ] : [0, 0, 0],
       rotation: [0, 0, 0],
     });
     for (const [key, title] of [
@@ -297,6 +313,7 @@ export function mountSpatialTab({ body, project, fields, accept, check, el, row,
       const { cellTasks } = await import('./cad-lab-cell.js');
       const { expertCells } = await import('./cad-lab-cell-expert.js');
       task = [...cellTasks(), ...expertCells()][Number(choice.value)];
+      task = { ...task, spatial: r6CellAtBase(project, task.spatial) };
       const { parts, stations } = task.spatial.cell;
       info.textContent =
         task.prompt +

@@ -1,4 +1,6 @@
 import CAPACITY from '../backend/cad-capacity.json' with { type: 'json' };
+import { solidGeometryIssue } from './mesh-solid-audit.js';
+import { quickRepair } from './mesh-quick-repair.js';
 import { meshPartProperties } from './mesh-part-properties.js';
 import { performMeshSurgery, bridgeMeshNodes, meshSurgeryCatalog, validateMeshSurgeryOptions } from './mesh-surgery.js';
 import { prepareConstrainedSketch } from './sketch-constraints-solver.js';
@@ -18,7 +20,7 @@ import { eraseFillSelectedMesh, validateMeshEraseFillOptions, MESH_ERASE_FILL_LI
 import { sculptMesh, validateMeshSculptOptions } from './mesh-sculpt.js';
 import { smoothSelectedMesh, validateMeshSmoothOptions, MESH_SMOOTH_LIMIT } from './mesh-smooth.js';
 import { reduceCurvedMesh } from './mesh-curved-reduce.js';
-import { reduceLargeMesh, largeMeshCatalog, validateLargeMeshReduceOptions } from './mesh-large-reduce.js';
+import { reduceLargeMesh, largeMeshCatalog, largeMeshDigest } from './mesh-large-reduce.js';
 import { reducePlanarMesh, validateMeshReduceOptions } from './mesh-reduce.js';
 import { remeshPlanarMesh, validateMeshRemeshOptions } from './mesh-remesh.js';
 import {
@@ -662,14 +664,14 @@ export function createMeshEngineAdapter({ kernel } = {}) {
       report: { ...fixed.report, before: counts(before), after: counts(after) },
     };
   }
-  async function reduceSource(source, options) {
+  async function reduceSource(source, options, verifyStoredDigest) {
     const reduced = await (
         options.method === 'large-v1'
           ? reduceLargeMesh
           : options.method === 'curved-v1'
             ? reduceCurvedMesh
             : reducePlanarMesh
-      )(source, options),
+      )(source, options, { verifyStoredDigest }),
       node = {
         id: source.id,
         name: source.name,
@@ -830,6 +832,23 @@ export function createMeshEngineAdapter({ kernel } = {}) {
       };
     return { node, report: fixed.report };
   }
+  function quickRepairSource(source, options) {
+    if (options.geometryDigest !== meshSelectionGeometryDigest(source))
+      throw Error('Die ursprüngliche Netzgeometrie stimmt nicht mit der Reparatur überein.');
+    const fixed = quickRepair(source, { kernel, inspectSolid, simpleRepair, closeHole });
+    if (!fixed.mesh) return fixed;
+    return {
+      node: makeNode('import', [0, 0, 0], {
+        id: source.id,
+        name: source.name,
+        size: [1, 1, 1],
+        mesh: fixed.mesh,
+        solid: source.meshRole !== 'hole',
+        color: source.color,
+      }),
+      report: fixed.report,
+    };
+  }
   async function derive(sources, recipe) {
     if (recipe.type === 'surgery') return surgerySource(sources, recipe.options);
     if (recipe.type === 'counterpart') return counterpartSource(sources[0], recipe.options);
@@ -841,6 +860,8 @@ export function createMeshEngineAdapter({ kernel } = {}) {
     if (recipe.type === 'erase-fill') return eraseFillSource(sources[0], recipe.options);
     if (recipe.type === 'make-solid') return makeSolidSource(sources[0], recipe.options);
     if (recipe.type === 'hollow') return hollowSource(sources[0], recipe.options);
+    if (recipe.type === 'repair' && recipe.options?.method === 'automatic-v1')
+      return quickRepairSource(sources[0], recipe.options);
     if (recipe.type === 'repair' && recipe.options?.method === 'planar-cap-v1')
       return closeHole(sources[0], recipe.options);
     if (recipe.type === 'repair' && recipe.options?.method !== undefined)
@@ -926,11 +947,21 @@ export function createMeshEngineAdapter({ kernel } = {}) {
       return { status: 'skipped', reason: 'Das Netz ist zu groß für die automatische Reparatur.' };
     const geometryDigest = meshSelectionGeometryDigest(node);
     if (attemptedDigests.includes(geometryDigest)) return { status: 'skipped', geometryDigest };
+    const refuse = (issue) => ({
+      status: issue.code === 'incomplete' ? 'skipped' : 'unrepairable',
+      geometryDigest,
+      reason: issue.reason,
+    });
+    let validBody = false;
     try {
       inspectSolid(node);
-      return { status: 'healthy', geometryDigest };
+      validBody = true;
     } catch {
       /* Only damaged bodies need a repair attempt. */
+    }
+    if (validBody) {
+      const issue = solidGeometryIssue(node.mesh);
+      return issue ? refuse(issue) : { status: 'healthy', geometryDigest };
     }
     // Existing repair recipes retain the complete original source. Calculate
     // candidates in the worker and offer only independently checked solids.
@@ -947,6 +978,8 @@ export function createMeshEngineAdapter({ kernel } = {}) {
       const fixed = simpleRepair(node, options),
         candidate = { ...node, mesh: fixed.node.mesh };
       inspectSolid(candidate);
+      const issue = solidGeometryIssue(candidate.mesh);
+      if (issue) return refuse(issue);
       return {
         status: 'repaired',
         geometryDigest,
@@ -964,22 +997,42 @@ export function createMeshEngineAdapter({ kernel } = {}) {
     } catch {
       // Bewusst ignoriert: Freitextnotizen sind kein Importbericht; der Herkunftsmarker bleibt erhalten.
     }
-    if (tolerantImport)
+    const originalIssue = solidGeometryIssue(node.mesh);
+    // Only the single closed, intersection-free shell may be reversed.
+    // Never infer that a nested shell is a solid or cap an imported opening.
+    const flipOnly = originalIssue?.code === 'inward';
+    if (originalIssue && !['inward', 'open', 'topology'].includes(originalIssue.code)) return refuse(originalIssue);
+    if (tolerantImport && !flipOnly) {
+      if (originalIssue?.code !== 'open')
+        return refuse(originalIssue ?? { reason: 'Der Materialkörper konnte nicht bestätigt werden.' });
       return {
         status: 'unrepairable',
         geometryDigest,
         reason:
           'Offene Importkonturen bleiben erhalten. Für ein beabsichtigtes Schließen die gezielte Lochreparatur verwenden.',
       };
+    }
     try {
-      const fixed = repairStlMesh(node.mesh, { fillSmallHoles: true }),
+      const fixed = repairStlMesh(node.mesh, { fillSmallHoles: !flipOnly }),
         candidate = { ...node, mesh: fixed.mesh };
+      if (
+        flipOnly &&
+        (fixed.report.flippedFaces !== node.mesh.triangles.length / 3 ||
+          fixed.report.splitNeighborFaces ||
+          fixed.report.removedDegenerateFaces ||
+          fixed.report.removedDuplicateFaces ||
+          fixed.report.addedFaces ||
+          fixed.report.coordinatesMoved)
+      )
+        return refuse(originalIssue);
       inspectSolid(candidate);
+      const issue = solidGeometryIssue(candidate.mesh);
+      if (issue) return refuse(issue);
       return {
         status: 'repaired',
         geometryDigest,
         outputDigest: meshSelectionGeometryDigest(candidate),
-        operation: { type: 'mesh-repair', id, fillSmallHoles: true },
+        operation: { type: 'mesh-repair', id, fillSmallHoles: !flipOnly },
       };
     } catch (error) {
       return { status: 'unrepairable', geometryDigest, reason: error.message };
@@ -1216,7 +1269,10 @@ export function createMeshEngineAdapter({ kernel } = {}) {
         throw Error('Ein sichtbares, entsperrtes Netzteil auswählen.');
       if (n.mesh.triangles.length / 3 > MESH_SMOOTH_LIMIT)
         throw Error(
-          'Das Glätten unterstützt bis zu ' + MESH_SMOOTH_LIMIT.toLocaleString('de-DE') + ' Dreiecke je Netz.',
+          (kind === 'sculptCatalog' ? 'Der Modellierpinsel' : 'Das Glätten') +
+            ' unterstützt bis zu ' +
+            MESH_SMOOTH_LIMIT.toLocaleString('de-DE') +
+            ' Dreiecke je Netz.',
         );
       return {
         geometryDigest: meshSelectionGeometryDigest(n),
@@ -1485,7 +1541,16 @@ export function createMeshEngineAdapter({ kernel } = {}) {
     const legacy = localSource(node),
       source = node.meshSource;
     if (!Array.isArray(source?.sources)) return legacy;
-    const rebuilt = await derive(source.sources, source.operation),
+    const rebuilt =
+        source.operation.type === 'reduce' && ['curved-v1', 'large-v1'].includes(source.operation.options.method)
+          ? await reduceSource(
+              source.sources[0],
+              source.operation.options,
+              source.operation.options.method === 'large-v1'
+                ? largeMeshDigest(source.node.mesh)
+                : meshSelectionGeometryDigest(source.node),
+            )
+          : await derive(source.sources, source.operation),
       expectedNode = rebuilt.node ?? rebuilt.nodes[source.operation.part ?? 0];
     if (!expectedNode) throw Error('Die erhaltene Netzableitung lässt sich nicht mehr zuordnen.');
     const expected = [
@@ -2257,11 +2322,22 @@ export function createMeshEngineAdapter({ kernel } = {}) {
     } else if (op.type === 'mesh-role') {
       if (!['solid', 'hole'].includes(op.role)) throw Error('Unbekannte Netzrolle.');
       outputs = [{ ...first, meshRole: op.role }];
-    } else if (['mesh-simple-repair', 'mesh-close-hole'].includes(op.type)) {
-      if (Object.keys(op).some((k) => !['type', 'id', 'options'].includes(k)))
+    } else if (['mesh-simple-repair', 'mesh-close-hole', 'mesh-quick-repair'].includes(op.type)) {
+      const automatic = op.type === 'mesh-quick-repair';
+      if (Object.keys(op).some((k) => !(automatic ? ['type', 'id'] : ['type', 'id', 'options']).includes(k)))
         throw Error('Unbekanntes Feld der gezielten Netzreparatur.');
-      const fixed = op.type === 'mesh-close-hole' ? closeHole(first, op.options) : simpleRepair(first, op.options),
-        recipe = { type: 'repair', options: structuredClone(op.options) };
+      const recipe = {
+        type: 'repair',
+        options: automatic
+          ? { method: 'automatic-v1', geometryDigest: meshSelectionGeometryDigest(first) }
+          : structuredClone(op.options),
+      };
+      const fixed = automatic
+        ? quickRepairSource(first, recipe.options)
+        : op.type === 'mesh-close-hole'
+          ? closeHole(first, op.options)
+          : simpleRepair(first, op.options);
+      if (!fixed.node) return { project: draft, selectedIds: [first.id], report: fixed.report };
       outputs = [
         {
           ...structuredClone(first),

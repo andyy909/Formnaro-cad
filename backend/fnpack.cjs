@@ -10,10 +10,20 @@ async function fnpackPathStamp(file){
  try{return fnpackStamp(await fs.stat(file));}
  catch(error){if(error.code==='ENOENT')return 'missing';throw error;}
 }
+// A rename can change ctime. Device, file identity, size and mtime must
+// still describe the file we wrote before accepting its new stamp.
+async function publishRecovery(temporary,file,rename=fs.rename){
+ const before=await fs.stat(temporary);
+ await rename(temporary,file);
+ const after=await fs.stat(file);
+ if(['dev','ino','size','mtimeMs'].some(key=>before[key]!==after[key]))
+  throw Object.assign(Error('Paket-Autosicherung wurde inzwischen geändert.'),{code:'RECOVERY_CHANGED'});
+ return fnpackStamp(after);
+}
 function refs(value,result=new Map(),depth=0){
  need(depth<=100,'Paketkatalog ist zu tief.');
  if(value?.format==='Formnaro-GeometryRef'){
-  need(['brep','mesh'].includes(value.kind)&&/^[a-f0-9]{64}$/.test(value.sha256)&&Number.isSafeInteger(value.bytes)&&value.bytes>0&&value.bytes<=(value.kind==='brep'?12:128)*1024*1024,'Ungültiger Geometrieverweis.');
+  need(['brep','mesh'].includes(value.kind)&&/^[a-f0-9]{64}$/.test(value.sha256)&&Number.isSafeInteger(value.bytes)&&value.bytes>0&&value.bytes<=(value.kind==='brep'?CAPACITY.brepMiB:128)*1024*1024,'Ungültiger Geometrieverweis.');
   const old=result.get(value.sha256);need(!old||old.kind===value.kind&&old.bytes===value.bytes,'Widersprüchlicher Geometrieverweis.');result.set(value.sha256,value);
  }else if(value?.format==='OpenCascade-BRep'||Array.isArray(value?.verts)&&Array.isArray(value?.triangles))need(false,'Geometriepuffer gehören in Paketblöcke, nicht in den Index.');
  else if(Array.isArray(value)){for(const child of value)if(child&&typeof child==='object')refs(child,result,depth+1);}
@@ -38,7 +48,29 @@ async function openFnpack(file,{onRead=()=>{}}={}){
   async function range(operation){alive();const file=sourcePath,task=(async()=>{const input=await fs.open(file,'r');try{return await operation(input);}finally{await input.close();}})();pending.add(task);try{return await task;}finally{pending.delete(task);}}
   async function read(hash){return range(async input=>{const block=byHash.get(hash);need(block,'Geometrieblock ist nicht im Paket enthalten.');const bytes=await readExact(input,block.bytes,base+block.offset);onRead({kind:'geometry',sha256:hash,bytes:bytes.length});need(sha(bytes)===hash,'Geometrieblock-Prüfsumme stimmt nicht.');return bytes;});}
   async function copy(hash,target,{signal}={}){return range(async input=>{const block=byHash.get(hash);need(block,'Ungeladener Geometrieblock fehlt.');const digest=crypto.createHash('sha256');let copied=0;while(copied<block.bytes){if(signal?.aborted)throw new DOMException('Paketausgabe abgebrochen.','AbortError');const bytes=await readExact(input,Math.min(CHUNK,block.bytes-copied),base+block.offset+copied);digest.update(bytes);await target.writeFile(bytes);copied+=bytes.length;}onRead({kind:'copy',sha256:hash,bytes:copied});need(digest.digest('hex')===hash,'Ungeladener Geometrieblock ist beschädigt.');});}
-  return {index:structuredClone(index),indexBytes:raw.length,identity:{bytes:stat.size,indexSha256:sha(raw)},read,copy,sourcePath:()=>sourcePath,retarget:file=>{alive();sourcePath=path.resolve(file);},close:async()=>{closed=true;await Promise.allSettled([...pending]);}};
+  // One bounded range read, with a separate digest for every original block.
+  async function copyRun(hashes,target,{signal}={}){
+   return range(async input=>{
+    const blocks=hashes.map(hash=>byHash.get(hash));
+    const first=blocks[0]?.offset;
+    let size=0;
+    for(const block of blocks){
+     need(block&&block.offset===first+size,'Ungültige Blockfolge im Geometriepaket.');
+     size+=block.bytes;
+    }
+    need(size>0&&size<=CHUNK,'Ungültige Bereichsgröße im Geometriepaket.');
+    if(signal?.aborted)throw new DOMException('Paketausgabe abgebrochen.','AbortError');
+    const data=await readExact(input,size,base+first);
+    for(const block of blocks){
+     const start=block.offset-first;
+     need(sha(data.subarray(start,start+block.bytes))===block.sha256,'Ungeladener Geometrieblock ist beschädigt.');
+     onRead({kind:'copy',sha256:block.sha256,bytes:block.bytes});
+    }
+    if(signal?.aborted)throw new DOMException('Paketausgabe abgebrochen.','AbortError');
+    await target.writeFile(data);
+   });
+  }
+  return {copyRun,index:structuredClone(index),indexBytes:raw.length,identity:{bytes:stat.size,indexSha256:sha(raw)},read,copy,sourcePath:()=>sourcePath,retarget:file=>{alive();sourcePath=path.resolve(file);},close:async()=>{closed=true;await Promise.allSettled([...pending]);}};
  }catch(error){await handle.close().catch(()=>{});throw error;}
 }
 async function writeFnpack(file,{project,blocks=[],source,signal,createOnly=false,shouldCommit=()=>true,rename=fs.rename}={}){
@@ -48,7 +80,24 @@ async function writeFnpack(file,{project,blocks=[],source,signal,createOnly=fals
  const temporary=path.join(path.dirname(file),'.formnaro-'+crypto.randomUUID()+'.tmp');let target;
  try{
   target=await fs.open(temporary,'wx');await target.writeFile(header);await target.writeFile(raw);
-  for(const block of table){if(signal?.aborted)throw new DOMException('Paketausgabe abgebrochen.','AbortError');if(payloads.has(block.sha256))await target.writeFile(payloads.get(block.sha256));else await source.copy(block.sha256,target,{signal});}
+  const readerFor=hash=>source.readerFor?.(hash)??source;
+  for(let i=0;i<table.length;){
+   if(signal?.aborted)throw new DOMException('Paketausgabe abgebrochen.','AbortError');
+   const {sha256:hash,bytes}=table[i++];
+   if(payloads.has(hash)){await target.writeFile(payloads.get(hash));continue;}
+   // Never cross a source boundary, an intervening replacement or a gap.
+   const reader=readerFor(hash),first=sourceBlocks.get(hash).offset,hashes=[hash];
+   let size=bytes;
+   while(reader.copyRun&&i<table.length){
+    const next=table[i],key=next.sha256;
+    if(size+next.bytes>CHUNK||payloads.has(key)||readerFor(key)!==reader||sourceBlocks.get(key).offset!==first+size)break;
+    hashes.push(key);
+    size+=next.bytes;
+    i++;
+   }
+   if(hashes.length>1)await reader.copyRun(hashes,target,{signal});
+   else await source.copy(hash,target,{signal});
+  }
   await target.sync();await target.close();target=null;
   const delays=[10,20,40,80,160];for(let attempt=0;;attempt++){if(signal?.aborted)throw new DOMException('Paketausgabe abgebrochen.','AbortError');if(!await shouldCommit())throw Object.assign(Error('Paket-Zieldatei inzwischen geändert.'),{code:'ABORTED'});try{if(createOnly)await fs.link(temporary,file);else await rename(temporary,file);break;}catch(error){if(process.platform!=='win32'||!['EPERM','EACCES','EBUSY'].includes(error.code)||attempt>=delays.length)throw error;await new Promise(r=>setTimeout(r,delays[attempt]));}}
   return {bytes:HEADER+raw.length+offset,indexSha256:sha(raw),geometryBlocks:table.length};
@@ -62,10 +111,10 @@ function combineFnpackSources(readers){
   blocks.set(block.sha256,block);
   owners.set(block.sha256,reader);
  }
- return {index:{blocks:[...blocks.values()]},copy:(hash,target,options)=>{
+ return {index:{blocks:[...blocks.values()]},readerFor:hash=>owners.get(hash),copy:(hash,target,options)=>{
   const reader=owners.get(hash);
   if(!reader)throw Error('Erforderlicher Geometrieblock fehlt.');
   return reader.copy(hash,target,options);
  }};
 }
-module.exports={openFnpack,writeFnpack,combineFnpackSources,fnpackStamp,fnpackPathStamp,validateIndex,geometryReferences:refs,HEADER,MAX_INDEX,MAX_PACK};
+module.exports={publishRecovery,openFnpack,writeFnpack,combineFnpackSources,fnpackStamp,fnpackPathStamp,validateIndex,geometryReferences:refs,HEADER,MAX_INDEX,MAX_PACK};

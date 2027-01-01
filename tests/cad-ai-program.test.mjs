@@ -142,7 +142,7 @@ test('Model node aliases, direct catalogs, target shorthand and proven closure h
    const result=await api.run({op:'tool',engine:'mesh',as:'shell',operation:{type:'mesh-hollow',target:original.id,options:{geometryDigest:catalog.geometryDigest,wallThickness:3,resolution:2,drains:[]}}});
    const proof=await api.query({engine:'mesh',kind:'inspectSolid',options:{target:result.aliases.shell}});
    if(!proof.ok||!proof.closed)throw Error('No proven closed body');return {volume:proof.volume};
-  `)]));assert.equal(p.project.nodes.length,2);assert.equal(p.project.nodes[1].meshSource.operation.options.method,'signed-distance-shell-v1');assert.equal(cad.serialize(),before);
+  `)]));assert.equal(p.project.nodes.length,2);assert.equal(p.project.nodes[1].meshSource.operation.options.method,'signed-distance-shell-v2');assert.equal(cad.serialize(),before);
   await assert.rejects(cad.preview(batch([mesh({type:'mesh-role',id:'a',target:'other',role:'hole'})])),/eindeutiges/);
  }finally{cad.dispose();}
 });

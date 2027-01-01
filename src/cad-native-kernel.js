@@ -1,6 +1,7 @@
 // CAD-only operations shared by the new model service and independent proofs.
 // The caller owns the OCCT module and every returned TopoDS_Shape. This module
 // never imports Manifold, creates CAD from a mesh, or treats a mesh as evidence.
+import { checkedSplineVolume } from './cad-spline-volume.js';
 import { createCadCache } from './cad-worker-client.js';
 import { validateAffineMatrix } from './cad-project.js';
 import { cadCleanExportTriangles } from './cad-export-triangles.js';
@@ -140,7 +141,8 @@ export function cadBounds(oc, shape) {
   try {
     // Both switches deliberately false: ignore display triangulations and do
     // not inflate construction dimensions by topological shape tolerances.
-    oc.BRepBndLib.AddOptimal(shape, box, false, false);
+    if (oc.FormnaroCadBridge?.AddSolidBounds) oc.FormnaroCadBridge.AddSolidBounds(shape, box);
+    else oc.BRepBndLib.AddOptimal(shape, box, false, false);
     if (box.IsVoid() || box.IsWhole()) throw Error('Keine endlichen CAD-Grenzen.');
     const min = [box.GetXMin(), box.GetYMin(), box.GetZMin()],
       max = [box.GetXMax(), box.GetYMax(), box.GetZMax()];
@@ -172,7 +174,7 @@ function volumeWithFingerprint(oc, shape, projection, brep, bounds) {
   // For the unit normal n, div(n*(n·(P-P0)))=1. Thus OCCT's plane-flux
   // integral has the same signed closed volume as its point-flux integral.
   // It avoids near-zero radial flux and pathological adaptive iterations on
-  // generally transformed NURBS. Keep native GK, spans and the same epsilon.
+  // generally transformed NURBS. Use scoped quadrature only on validated solids.
   try {
     let error;
     if (projection === 'point')
@@ -181,6 +183,13 @@ function volumeWithFingerprint(oc, shape, projection, brep, bounds) {
       point = new oc.gp_Pnt(...(bounds ?? cadBounds(oc, shape)).center);
       normal = new oc.gp_Dir(1, Math.SQRT2, Math.sqrt(3));
       plane = new oc.gp_Pln(point, normal);
+      if (bounds) {
+        const integrated = checkedSplineVolume(oc, shape, brep, plane, point, normal);
+        if (integrated !== null) {
+          rememberVolume(oc, shape, integrated, brep);
+          return integrated;
+        }
+      }
       error = oc.BRepGProp.VolumePropertiesGK(shape, props, plane, 1e-10, true, true, false, false, false);
     }
     const volume = props.Mass();
@@ -288,6 +297,9 @@ function validateNativeResult(oc, shape, derivedVolume, record) {
         all.forEach((entity) => entity.delete());
       }
     }
+    // The independent display copy may start after topology and coverage.
+    // The final fingerprint must still match before the mesh can be used.
+    record?.onTopology?.(brep);
     const bounds = cadBounds(oc, shape);
     const volume = volumeWithFingerprint(oc, shape, 'plane', brep, bounds);
     if (!Number.isFinite(volume) || volume <= 1e-10) throw Error('Keine gültigen CAD-Körper mit positivem Volumen.');
@@ -1008,12 +1020,15 @@ export function writeCadBrep(oc, shape) {
   return result;
 }
 
-export function readValidatedCadBrep(oc, data) {
+export function readValidatedCadBrep(oc, data, onTopology) {
   assertCadKernelUsable(oc);
   if (!brepHasNoTriangulation(data)) throw Error('CAD-BRep muss triangulierungsfrei sein.');
   const shape = oc.BRepToolsWrapper.Read(data);
   try {
-    return { shape, stats: validateCadSolid(oc, shape) };
+    if (!onTopology) return { shape, stats: validateCadSolid(oc, shape) };
+    const proof = { onTopology };
+    const stats = validateNativeResult(oc, shape, undefined, proof);
+    return { shape, stats, checkedBrep: proof.brep };
   } catch (error) {
     shape.delete();
     throw cadKernelFailure(oc, error);
@@ -1256,7 +1271,17 @@ export function cadExportMesh(oc, shape, { deflection = 0.01, angleDegrees = 5 }
   return cadCleanExportTriangles(result);
 }
 
-export function cadDisplayMesh(oc, shape, { deflection = 0.02, angleDegrees = 8 } = {}) {
+export function cadDisplayMesh(oc, shape, quality) {
+  return displayFromCopy(oc, writeCadBrep(oc, shape), quality);
+}
+
+export function cadDisplayMeshFromBrep(oc, brep, quality) {
+  assertCadKernelUsable(oc);
+  if (!brepHasNoTriangulation(brep)) throw Error('CAD-BRep muss triangulierungsfrei sein.');
+  return displayFromCopy(oc, brep, quality);
+}
+
+function displayFromCopy(oc, brep, { deflection = 0.02, angleDegrees = 8 } = {}) {
   if (
     !Number.isFinite(deflection) ||
     deflection <= 0 ||
@@ -1268,7 +1293,7 @@ export function cadDisplayMesh(oc, shape, { deflection = 0.02, angleDegrees = 8 
   // OCCT meshing also updates transient shape flags/tolerances. Tessellate an
   // independent geometric BRep copy so native mass proofs and source geometry
   // remain byte-identical at every display/export quality.
-  const copy = oc.BRepToolsWrapper.Read(writeCadBrep(oc, shape));
+  const copy = oc.BRepToolsWrapper.Read(brep);
   let raw;
   try {
     raw = oc.ReplicadMeshExtractor.extract(copy, deflection, (angleDegrees * Math.PI) / 180, false);

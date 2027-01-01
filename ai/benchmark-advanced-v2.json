@@ -1,7 +1,7 @@
 {
   "id": "formnaro-practice-advanced",
   "label": "Aufbaubenchmark",
-  "version": "2.0.43",
+  "version": "2.0.45",
   "knownDevelopmentTasks": true,
   "limits": {
     "seconds": 600,
@@ -127,7 +127,7 @@
     },
     {
       "path": "src/cad-service.js",
-      "sha256": "9a3d98eef9345ee8bb1b4abfd394862a0fde602fe3285eb7444c2a387af7e2a6"
+      "sha256": "6ef570f0543d42bcde41b8807ab62dcadd6fe9b0e0fedb70327ae53a46b0e895"
     },
     {
       "path": "src/cad-drill-stock-native.js",
@@ -206,5 +206,5 @@
     "negativeNative": 24,
     "providerRequests": 0
   },
-  "revisionReason": "Combine Linux runtime and multi-solid STL export with cancellable desktop motion checks."
+  "revisionReason": "Reuse display meshes built alongside STEP validation and return the single-body view with the import result."
 }

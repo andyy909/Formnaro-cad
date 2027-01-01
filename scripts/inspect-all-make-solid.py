@@ -359,7 +359,7 @@ def inspect_artifacts(report, prefix="source"):
     options = node["meshSource"]["operation"]["options"]
     fixture = fixture_data()
     assert fixture["format"] == "FormnaroSyntheticMakeSolidFixture" and fixture["version"] == 1 and fixture["synthetic"]
-    assert options["method"] == "voxel-wrap-v1"
+    assert options["method"] in ("voxel-wrap-v1", "precision-wrap-v2", "voxel-wrap-v2")
     for key, value in fixture["options"].items():
         assert options[key] == value, key
     before, after = triangles(source), triangles(node)
@@ -400,4 +400,4 @@ def inspect_artifacts(report, prefix="source"):
     assert stl_points == [positions[i] for i in indices] and stl.count("facet normal ") == len(indices)//3, "Physical STL differs from NEW result world geometry"
     return {"ok": True, "package25": True, "meshMakeSolid": True, "syntheticOnly": True, "newSolidVerified": True, "originalNodeExact": True, "sourceArchiveExact": True, "newResultId": node["id"], "originalId": source["id"], "sourceSolidProven": False, "sourceVolume": None, "beforeFaces": len(before), "afterFaces": len(after), "closedResults": 1, "resultWorldVolume": volume(world_after), "noSelfIntersections": True, "intersectionPairsChecked": pair_count, "originalBoreAxisClear": probes[0]["originalClear"], "newBoreAxisClear": probes[0]["newClear"], "boreProbes": probes, "sampledComparisonMaximum": max(original_to_new, new_to_original), "originalToNewSampleMaximum": original_to_new, "newToOriginalSampleMaximum": new_to_original, "surfaceSamples": len(original_samples)+len(new_samples), "surfaceDistanceMethod": "Independent BVH nearest-triangle distances at vertices, edge midpoints and centroids in both directions; sampled, not a global bound", "exactStlObjWorldGeometry": True, "exportedFaces": len(indices)//3}
 
-
+

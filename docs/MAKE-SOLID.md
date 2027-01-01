@@ -1,23 +1,24 @@
-# Make Solid mit Originalvergleich – Paket 25
+# Make Solid mit Originalvergleich
 
-Formnaro 0.48.0 erstellt aus einem Netzteil eine neue geschlossene Annäherung.
-Das vollständige Original bleibt als eigenes Objekt erhalten. Kleine Öffnungen,
-Bohrungen, schmale Spalten und feine Details können dabei verschwinden; Maße und
-Volumen können sich ändern. Die Vorschau dient dazu, diese Folgen zu vergleichen.
+Make Solid erzeugt ein neues geschlossenes Netz. Das vollständige Original
+bleibt als eigenes Objekt erhalten. In der Vorschau steht, ob die Oberfläche
+direkt übernommen, eine Öffnung geschlossen oder ein Raster verwendet wurde.
 
 ## Bedienung
 
 1. Im Modus **Normal** ein sichtbares, entsperrtes Netzteil auswählen.
 2. **Netz-Werkzeuge → Make Solid …** öffnen.
-3. **Auflösung**, **Schließradius** und **Versatz** in Millimetern einstellen.
-   Eine kleinere Auflösung erfasst mehr Details, benötigt aber mehr Rechenarbeit.
-   Der Schließradius schließt zusätzliche kleine Zwischenräume. Positiver Versatz
-   vergrößert die Annäherung, negativer Versatz verkleinert sie.
+3. Für maßhaltige Teile **Schließradius** und **Versatz** bei **0 mm** belassen.
+   **Immer im Raster neu aufbauen** nur aktivieren, wenn die Oberfläche auch
+   bei einem intakten Netz neu erzeugt werden soll. Ein positiver Schließradius
+   oder ein Versatz erzwingt ebenfalls den Rasteraufbau. Positiver Versatz
+   vergrößert das Ergebnis, negativer Versatz verkleinert es.
 4. **Vorschau** berechnen. **Original**, **Ergebnis** und **Überlagerung** aus
    derselben Kameralage vergleichen. Blau zeigt das Original, Orange die neue
    Oberfläche; violette Linien markieren vorhandene offene Originalkanten.
-5. Dreiecke, Außenmaße, nachgewiesenes Ergebnisvolumen und beidseitige
-   Abweichungsstichproben prüfen. Feinere und gröbere Einstellungen vergleichen.
+5. Verfahrenshinweis, Dreiecke, Außenmaße und Ergebnisvolumen prüfen.
+   Im Rastermodus die beidseitigen Abweichungsstichproben vergleichen.
+   Kleinere Zellen benötigen mehr Rechenarbeit.
 6. **Übernehmen** fügt genau ein neues Objekt und einen Rückgängig-Schritt hinzu.
    Original und Annäherung sind danach beide sichtbar. Für die getrennte Ansicht
    eines Objekts die Sichtbarkeit im Objektbaum verwenden. **Abbrechen** oder
@@ -34,9 +35,20 @@ keinen Schutz stillschweigend und ändert keine geschützte Quelle. Das Werkzeug
 verarbeitet ein ganzes Teil; eine Flächenauswahl begrenzt seinen Umfang nicht.
 Gesperrte, ausgeblendete, native CAD- oder als Loch markierte Teile sind ungeeignet.
 
-Die Oberfläche wird in einem Raster in Weltmaßen erfasst. Dreiecke sperren die
-geschnittenen Rasterzellen; ein begrenzter Schließschritt und eine Außenfüllung
-bestimmen anschließend Material. Daraus entsteht eine geschlossene Oberfläche.
+Die Automatik prüft eine einzelne geschlossene Schale auf Topologie,
+Selbstschnitte und Materialrichtung. Bei positivem Ergebnis bleiben die
+Dreiecksflächen exakt erhalten. Identische Koordinaten können sich danach
+einen Punktindex teilen. Bei einem einzigen einfachen ebenen Rand mit bis zu
+32 Kanten versucht die Automatik, ausschließlich die fehlende Fläche zu ergänzen.
+Auch dafür muss der gesamte Körper die Prüfung bestehen. Die neue Fläche
+am markierten Rand auf beabsichtigte Öffnungen prüfen.
+
+In allen anderen Fällen wird die Oberfläche in einem Raster in Weltmaßen erfasst.
+Dreiecke sperren die geschnittenen Rasterzellen. Ein begrenzter Schließschritt und eine Außenfüllung
+bestimmen anschließend Material. Wo Innen- und Außenseite erkennbar sind,
+wird die Grenzfläche anhand der Abstände zu den Originaldreiecken innerhalb
+der Zellen bestimmt. Bei Punkt- oder Kantenkontakten kann das Werkzeug
+dasselbe Feld mit versetzten Abtastpunkten erneut auswerten.
 Bereits die Rasterauflösung kann kleine Öffnungen schließen, auch bei
 Schließradius null. Große Lücken oder offene Blätter können eine dünne geschlossene
 Hülle ergeben. Das Verfahren rekonstruiert keine unbekannte ursprüngliche Form.
@@ -57,24 +69,18 @@ Kollisions- oder Festigkeitsnachweis.
 
 ## Grenzen, Speicherung und Ausgabe
 
-Bis 30.000 Eingangsdreiecke, 120.000 Punkte und 500.000 Rasterpunkte, höchstens
+Bis 150.000 Eingangsdreiecke, 450.000 Punkte und 500.000 Rasterpunkte, höchstens
 160 Punkte pro Rasterachse. Schließradius und Betrag des Versatzes dürfen jeweils
 höchstens drei Rasterweiten betragen. Weitere feste Arbeitsbudgets begrenzen
-Erfassung, Füllung und Oberflächenerzeugung; das Ergebnis darf höchstens 150.000
+Erfassung, Füllung und Oberflächenerzeugung. Das Ergebnis darf höchstens 150.000
 Dreiecke enthalten. Zu feine, numerisch unklare oder nicht sicher prüfbare Fälle
 brechen ab und erhalten das Projekt unverändert.
 
 Die neue Kopie übernimmt Lage, Darstellung und Organisation. Ihre Herkunft
 verweist auf das unveränderte Original, das zusätzlich vollständig im Rezept
-gespeichert wird. Netzquellformat 3 mit `make-solid` benötigt mindestens 0.48.0;
-Projektformat 8 und Arbeitsplatzformat 4 bleiben bestehen. Historische
-Geometrieänderungen am archivierten Original sind gesperrt. Für andere Parameter
-Rückgängig verwenden und neu berechnen.
-
-Easy Tinker verwendet weiter dasselbe Projekt und dieselbe Historie. Make Solid
-befindet sich im Modus Normal. Die getrennte Ausgabe liegt unter
-`F:/Formnaro-Ausgaben/Make-Solid-v0.48.0/Formnaro-win32-x64/Formnaro.exe`.
-Die ZIP vollständig separat entpacken und `App/Formnaro.exe` starten. Quellen,
-Lizenzen, Anleitungen und synthetische Prüfteile liegen bei. Vorige Ausgaben
-bleiben erhalten. Die verbindlichen Abschlussnachweise sind
-`work/mesh-make-solid/checks/final-audit.json` und `delivery.json`.
+gespeichert wird. Projektformat 8 und Netzquellformat 3 bleiben erhalten.
+Alte Rezepte mit `voxel-wrap-v1` verwenden weiter die bisherige Rechnung.
+Neue Rezepte mit `precision-wrap-v2` (Automatik) oder `voxel-wrap-v2`
+(Raster erzwungen) benötigen Formnaro 0.172.2-r3 oder neuer.
+Historische Geometrieänderungen am archivierten Original sind gesperrt.
+Für andere Parameter Rückgängig verwenden und neu berechnen.

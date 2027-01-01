@@ -178,3 +178,28 @@ test('invalid input or persisted data is rejected instead of coercing or silentl
   assert.throws(() => createFollowCable(p, { ...pair, reserve: -1 }), { code: 'FOLLOW_CABLE_INVALID' });
   assert.throws(() => createFollowCable(p, { ...pair, end: [NaN, 0, 0] }), { code: 'FOLLOW_CABLE_INVALID' });
 });
+import { editFollowCable } from '../src/cad-follow-cable-commands.js';
+
+test('Direct cable edits preserve identity, attachment, list order and the original on validation failure', () => {
+  const p = machine();
+  const a = createFollowCable(p, { ...fixed, id: 'sensor' });
+  const b = createFollowCable(p, { ...fixed, id: 'power' });
+  p.followCables = [a, b];
+  const request = { ...fixed, action: 'update', id: a.id, name: 'Probe', diameter: 2, color: '#b9e237',
+    leftId: 'base', direction: [0, 0, 1], reserve: 12 };
+  editFollowCable(p, request);
+  const [updated, second] = p.followCables;
+  assert.equal(updated.id, a.id);
+  assert.equal(updated.leftId, a.leftId);
+  assert.equal(updated.rightId, a.rightId);
+  assert.equal(updated.length, 112);
+  assert.deepEqual(updated.direction, request.direction);
+  assert.deepEqual(second, b);
+  const before = structuredClone(p);
+  for (const invalid of [{id: 'missing'}, {diameter: 0}, {direction: [0,0,0]}, {start: fixed.end}]) {
+    assert.throws(() => editFollowCable(p, {...request, ...invalid}));
+    assert.deepEqual(p, before);
+  }
+  editFollowCable(p, {action:'remove', id:a.id});
+  assert.deepEqual(p.followCables, [b]);
+});

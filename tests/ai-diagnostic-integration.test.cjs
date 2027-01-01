@@ -1,5 +1,11 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
+// The RPC fixtures share a single immutable checkout. Capture the full source
+// once so each mock conversation doesn't rescan 1,000+ files on Windows.
+const source = require('../backend/ai-test-lab-source.cjs');
+const snapshot = source.sourceManifest();
+const fixtureSource = require('node:test').mock.method(source, 'sourceManifest', () => structuredClone(snapshot));
 const {createDiagnostics}=require('../backend/ai-diagnostics.cjs');
+fixtureSource.mock.restore();
 const revision='0123456789abcdef';
 function harness(t,completeModel,onEvent=()=>{},closeResult={code:0,signal:null}){
  const directory=fs.mkdtempSync(path.join(os.tmpdir(),'formnaro-diagnostic-test-'));t.after(()=>fs.rmSync(directory,{recursive:true,force:true}));

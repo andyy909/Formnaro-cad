@@ -582,7 +582,7 @@ export function createCadToolsUI({
     const [item] = chosen({ one: true }),
       revision = controller.revision();
     if (item.locked) throw Error('Die CAD-Quelle ist gesperrt.');
-    const presets = loadPresets();
+    let presets = loadPresets();
     modal(
       'Passungshilfe',
       `<p>Spiel je Seite in Millimetern entlang der CAD-Formachsen. Komplexe Konturen werden skaliert; die vollständige Matrix und Scherung bleiben erhalten.</p><label class="dialog-label">Bearbeitung<select id="general-fit-kind"><option value="opening">Öffnung vergrößern</option><option value="insert">Einsatz verkleinern</option></select></label><label class="dialog-label">Spiel je Seite (mm)<input id="general-fit-gap" inputmode="decimal" value="0,2"></label><div class="three-buttons">${[0, 1, 2].map((k) => `<label><input id="general-fit-axis-${k}" type="checkbox" ${k < 2 ? 'checked' : ''}>${'XYZ'[k]}</label>`).join('')}</div><p id="general-fit-result" role="status"></p><label class="dialog-label">Gespeichertes Druckspiel<select id="general-fit-preset"><option value="">Eigener Wert</option>${presets.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select></label><label class="dialog-label">Vorlagenname<input id="general-fit-name" maxlength="100" value="Meine Passung"></label><div class="two-buttons"><button id="general-fit-save">Spiel speichern</button><button id="general-fit-remove">Vorlage entfernen</button></div><div class="modal-actions"><button id="general-fit-cancel">Abbrechen</button><button id="general-fit-hole">Lochform als Gegenstück</button><button id="general-fit-apply" class="primary">Maße übernehmen</button></div>`,
@@ -612,8 +612,20 @@ export function createCadToolsUI({
       };
     for (const id of ['general-fit-kind', 'general-fit-gap', ...['0', '1', '2'].map((k) => 'general-fit-axis-' + k)])
       $(id).oninput = update;
-    $('general-fit-preset').onchange = () => {
-      const preset = presets.find((p) => p.id === $('general-fit-preset').value);
+    const presetSelect = $('general-fit-preset');
+    function savePresets(next, selectedId) {
+      storage.setItem('offlinecad-general-fits-v1', JSON.stringify(next));
+      presets = next;
+      // The preset stores clearance only. Keep the current mode, axes and input text.
+      presetSelect.replaceChildren(presetSelect.options[0], ...next.map((p) => new Option(p.name, p.id)));
+      presetSelect.value = selectedId;
+      $('general-fit-remove').disabled = !selectedId;
+      update();
+    }
+    $('general-fit-remove').disabled = true;
+    presetSelect.onchange = () => {
+      const preset = presets.find((p) => p.id === presetSelect.value);
+      $('general-fit-remove').disabled = !preset;
       if (preset) {
         $('general-fit-gap').value = preset.gap;
         $('general-fit-name').value = preset.name;
@@ -626,21 +638,17 @@ export function createCadToolsUI({
         cadFitDimensions(item, options());
         const name = $('general-fit-name').value.trim();
         if (!name) throw Error('Vorlagenname fehlt.');
-        const current = presets.filter((p) => p.id !== $('general-fit-preset').value);
+        const id = presetSelect.value || crypto.randomUUID();
+        const current = presets.filter((p) => p.id !== id);
         if (current.length >= 50) throw Error('Maximal 50 Passungsvorlagen.');
-        storage.setItem(
-          'offlinecad-general-fits-v1',
-          JSON.stringify([...current, { id: $('general-fit-preset').value || crypto.randomUUID(), name, gap }]),
-        );
-        generalFit();
+        savePresets([...current, { id, name, gap }], id);
       });
     $('general-fit-remove').onclick = () =>
       run(() => {
-        storage.setItem(
-          'offlinecad-general-fits-v1',
-          JSON.stringify(presets.filter((p) => p.id !== $('general-fit-preset').value)),
+        savePresets(
+          presets.filter((p) => p.id !== presetSelect.value),
+          '',
         );
-        generalFit();
       });
     $('general-fit-cancel').onclick = closeModal;
     async function apply(copy) {

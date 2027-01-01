@@ -15,7 +15,7 @@ const save = (name, value) => fs.writeFileSync(path.join(dir, name), JSON.string
 const reader = await packs.openFnpack(file);
 const project = reader.index.project;
 await reader.close();
-const seq = JSON.parse(fs.readFileSync(path.join(root, 'src/motion-presets/atlas.json'), 'utf8'));
+const seq = JSON.parse(fs.readFileSync(path.join(root, 'src/motion-presets/atlas-arm.json'), 'utf8'));
 const asset = verifyPackedMotion(path.resolve(path.dirname(python), '../../app.asar'), seq);
 assert.equal(seq.frames.length, 1344);
 const joints = new Map(project.joints.joints.map((j) => [j.id, j]));

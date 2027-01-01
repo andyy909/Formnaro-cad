@@ -3390,3 +3390,10 @@ Sicherheitsaktualisierung 0.103.1: Die lokale Analyse verwendet Pillow 13.0.0 un
 qrcode-generator 2.0.4: local QR invitation encoding in the PC companion.
 Copyright (c) 2009 Kazuhiko Arase. MIT. License notice in the distributed package.
 https://github.com/kazuhikoarase/qrcode-generator
+
+Formnaro Windows local AI
+Python 3.12.10 and CPU dependencies including PyTorch, Transformers and PEFT
+are distributed in resources/local-ai. See python/LICENSE.txt and licenses.json
+there. Dependency notice paths are relative to python/Lib/site-packages.
+Hugging Face Tokenizers 0.22.2 (https://github.com/huggingface/tokenizers)
+uses Apache License 2.0. Qwen and the optional CUDA wheel are separate downloads.

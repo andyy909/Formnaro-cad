@@ -91,17 +91,19 @@ test('Zelle · Stufen 3 bis 8 unabhängig kalibriert, Fehlgriff, Puffer, Takt un
     cad.dispose();
   }
 });
+import { r6CellAtBase, r6HeightOffset } from '../src/cad-teach-spatial.js';
 test('Zelle · echte R6-Baugruppe, inverse Zielpose mit Drehung', async () => {
   const h = await openFnpack('packaging/examples/atlas-r6.fnpack');
   const p = h.index.project;
   await h.close();
   const a = cellTasks()[0];
-  const r = await planJointPath(p, { ...a.spatial, transfers: ['W>T@R'] });
+  assert.equal(r6HeightOffset(p), -205);
+  const r = await planJointPath(p, { ...r6CellAtBase(p, a.spatial), transfers: ['W>T@R'] });
   assert.equal(r.status, 'clear');
   const target = {
     axis: 'A6',
-    home: [875, 100, 1060],
-    position: [-100, 875, 1060],
+    home: [875, 100, 855],
+    position: [-100, 875, 855],
     rotation: [0, 0, 90],
     seed: [85, 0, 0, 0, 0, 0],
   };

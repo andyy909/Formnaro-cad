@@ -1,0 +1,41 @@
+[
+  {
+    "name": "Platte mit drei Bohrungen",
+    "min": [-14, 12, 4],
+    "size": [96, 62, 14],
+    "holes": [
+      [15, 18, 6, "through"],
+      [45, 41, 7, "top", 5],
+      [75, 21, 8, "bottom", 6]
+    ]
+  },
+  {
+    "name": "Platte mit zwei Durchgängen",
+    "min": [-31, -10, -8],
+    "size": [88, 64, 16],
+    "holes": [
+      [12, 15, 7, "through"],
+      [51, 46, 9, "through"],
+      [67, 46, 10, "top", 7]
+    ]
+  },
+  { "name": "Unterseitiges Sackloch", "min": [17, 42, 9], "size": [77, 60, 15], "holes": [[35, 29, 6, "bottom", 5]] },
+  {
+    "name": "Distanzhülse",
+    "min": [13, -18, 8],
+    "size": [32, 32, 41],
+    "ring": true,
+    "holes": [[16, 16, 19, "through"]]
+  },
+  { "name": "Platte ohne Bohrungen", "min": [6, 22, -9], "size": [104, 53, 12], "holes": [] },
+  {
+    "name": "Zwei Löcher auf gleichem X",
+    "min": [26, 14, 2],
+    "size": [124, 59, 13],
+    "holes": [
+      [22, 16, 8, "bottom", 4],
+      [22, 40, 9, "top", 7],
+      [108, 27, 6, "through"]
+    ]
+  }
+]

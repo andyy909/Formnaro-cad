@@ -160,9 +160,11 @@ export function createCadExportWorkflow({
               'STL gespeichert. ' +
               result.warnings
                 .map((w) =>
-                  w.code === 'STL_DIAGNOSIS_LIMIT'
-                    ? `${w.partName}: Netz für die automatische Prüfung zu groß`
-                    : `${w.partName}: ${w.count} Netzproblem${w.count !== 1 ? 'e' : ''}`,
+                  w.reason
+                    ? w.partName + ' · ' + w.reason
+                    : w.code === 'STL_DIAGNOSIS_LIMIT'
+                      ? `${w.partName}: Netz für die automatische Prüfung zu groß`
+                      : `${w.partName}: ${w.count} Netzproblem${w.count !== 1 ? 'e' : ''}`,
                 )
                 .join(' · ');
             return;

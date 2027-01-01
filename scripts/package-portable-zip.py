@@ -68,15 +68,15 @@ for example in example_manifest['examples']:
     file = examples / example['file']
     assert file.is_file() and not file.is_symlink() and digest(file) == example['sha256']
     assert file.stat().st_size == example['bytes']
-    rows.append({'source': str(file), 'name': 'Programmdateien/Projekte/Beispiele/' + file.name,
-                 'bytes': file.stat().st_size, 'sha256': example['sha256']})
+
 readme = (
     f'Formnaro {args.version}-{args.revision} – '
     f'{"Nightly-Vorabversion · " if args.nightly else ""}Portable Windows x64\n\n'
     'ZIP vollständig in einen beschreibbaren Ordner entpacken.\n'
     'Danach „Formnaro starten“ öffnen. FreeCAD, Python und die Anwendungs-\n'
     'laufzeit sind enthalten; keine zusätzliche Installation erforderlich.\n\n'
-    'Die vier Beispiele unter Projekte/Beispiele sind die ATLAS-5-Fräse,\n'
+    'Die Startseite lädt das gewählte Beispiel beim ersten Klick von formnaro.de.\n'
+    'Zur Auswahl stehen die ATLAS-5-Fräse,\n'
     'die Drehbank ATLAS T6, der Roboterarm ATLAS R6 mit Kamera C und der Präzisions-\n'
     'schraubstock mit Trapezspindel. Änderungen als eigenes Projekt speichern.\n\n'
     'Eigene Daten und Projekte gehören in die portablen Daten-/Projektordner.\n'

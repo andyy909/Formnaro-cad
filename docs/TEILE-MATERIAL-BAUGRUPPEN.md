@@ -61,7 +61,7 @@ CAD-Volumen und erste Momente werden nativ im OCCT-Kern integriert. Die
 Bounding-Box-Mitte ist kein Massenschwerpunkt. Netzvolumen und erste Momente
 werden aus gespeicherten Dreiecken integriert, nach vollständiger begrenzter
 Schnittprüfung und unabhängigem Manifold-Körpervergleich. Dieser Netzpfad
-unterstützt bis zu **30.000 Dreiecke**; größere, offene oder ungeprüfte Netze
+unterstützt bis zu **150.000 Dreiecke**. Größere, offene oder ungeprüfte Netze
 liefern keinen bestätigten Massenwert.
 
 `Masse g = Volumen mm³ × Dichte g/cm³ ÷ 1000`.

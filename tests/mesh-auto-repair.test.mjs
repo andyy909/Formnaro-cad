@@ -217,3 +217,236 @@ test('the actual mesh worker carries the pure repair proposal and applies the ex
     unchanged(project,before);
   }finally{service.dispose();}
 });
+
+import { stlMeshWarning } from '../src/cad-stl-export-check.js';
+function addCube(mesh, scale, dx, dy, dz, reverse=false) {
+  const offset = mesh.verts.length / 3;
+  const ids = mesh.triangles.map(id => id + offset);
+  mesh.verts.push(...mesh.verts.map((v,i)=>v*scale+[dx,dy,dz][i%3]));
+  mesh.triangles.push(...(reverse ? ids.reverse() : ids));
+}
+function exportWarning(mesh) {
+  return stlMeshWarning('Probe',{vertices:mesh.verts,triangles:mesh.triangles});
+}
+test('Closed intersecting, pinched and double-filled shells never pass as healthy or export silently', async () => {
+  for (const [options,reason] of [
+    [[1,.4,.5,.6],/schneidende/],
+    [[1,1,1,1],/Punktverbindung/],
+    [[.5,0,0,0],/Verschachtelte/],
+  ]) {
+    const project=await cube(), n=node(project);
+    delete n.meshSource;
+    addCube(n.mesh,...options);
+    const before=structuredClone(project),proposal=await query(project);
+    assert.equal(proposal.status,'unrepairable');
+    assert.match(proposal.reason,reason);
+    assert.equal(proposal.operation,undefined);
+    assert.match(exportWarning(n.mesh).reason,reason);
+    assert.throws(()=>engine.toolsQuery({project,id:'body',kind:'partProperties'}),reason);
+    unchanged(project,before);
+  }
+});
+test('A proper cavity keeps its negative inner volume and exports without a warning',async()=>{
+  const project=await cube(),n=node(project);
+  delete n.meshSource;
+  addCube(n.mesh,.5,0,0,0,true);
+  assert.equal((await query(project)).status,'healthy');
+  assert.equal(exportWarning(n.mesh),null);
+  const props=engine.toolsQuery({project,id:'body',kind:'partProperties'});
+  assert.ok(Math.abs(props.volumeMm3-3500)<1e-6);
+});
+test('A single inward STL shell can be reoriented without filling or moving material',async()=>{
+  const project=await cube(), n=node(project);
+  delete n.meshSource;
+  n.metadata={importedFile:{type:'stl',name:'inward.stl'}};
+  n.mesh.triangles.reverse();
+  const proposal=await query(project);
+  assert.equal(proposal.operation.fillSmallHoles,false);
+  const repaired=await applyChecked(project,proposal);
+  assert.equal(repaired.mesh.triangles.length,n.mesh.triangles.length);
+  assert.equal(exportWarning(repaired.mesh),null);
+});
+
+const repairNow = project => meshEngineRequest(engine, {
+  job:'edit', project, operation:{type:'mesh-quick-repair', id:'body'},
+});
+
+async function expectRepair(project) {
+  const before = structuredClone(project);
+  const {project:out,report} = await repairNow(project);
+  unchanged(project,before);
+  assert.equal(report.status,'repaired',report.reason);
+  const repaired = node(out);
+  assert.equal(engine.inspectSolid(repaired).ok,true);
+  assert.equal(exportWarning(repaired.mesh),null);
+  assert.equal(repaired.meshSource.operation.options.method,'automatic-v1');
+  assert.deepEqual(repaired.meshSource.sources,[node(before)]);
+  assert.deepEqual(repaired.transform,node(before).transform);
+  assert.deepEqual(out.nodes.filter(n=>n.id!=='body'),before.nodes.filter(n=>n.id!=='body'));
+  assert.deepEqual(parseCadProject(serializeCadProject(out)),out);
+  const again=await repairNow(out);
+  assert.equal(again.report.status,'healthy');
+  assert.deepEqual(again.project,out);
+  return {repaired,report};
+}
+
+test('Explicit repair removes duplicate and degenerate facets, orients and caps an imported STL in one edit',async()=>{
+  const project=await cube(), n=node(project);
+  delete n.meshSource;
+  n.metadata={importedFile:{type:'stl',name:'test.stl'}};
+  const t=n.mesh.triangles;
+  t.splice(0,3);
+  [t[0],t[1]]=[t[1],t[0]];
+  duplicate(project);
+  t.push(t[0],t[0],t[2]);
+  assert.equal((await query(project)).status,'unrepairable');
+  const {repaired,report}=await expectRepair(project);
+  assert.equal(report.volume,4000);
+  assert.equal(repaired.mesh.triangles.length,36);
+  assert.equal(repaired.metadata.importedFile.name,'test.stl');
+});
+
+test('Explicit repair closes two larger planar rims, including on mirrored and translated parts',async()=>{
+  const project=await cube(),n=node(project),verts=[],triangles=[];
+  delete n.meshSource;
+  for(let i=0;i<12;i++){
+    const a=2*Math.PI*i/12;
+    for(const z of [0,10])verts.push(5*Math.cos(a),5*Math.sin(a),z);
+    const j=i*2,k=(j+2)%24;
+    triangles.push(j,k,k+1,j,k+1,j+1);
+  }
+  n.mesh={verts,triangles};
+  n.transform=[-1,0,0,0,0,1,0,0,0,0,1,0,30,20,10,1];
+  const {repaired,report}=await expectRepair(project);
+  assert.deepEqual(report.steps,['cap','cap']);
+  assert.ok(Math.abs(report.volume-750)<0.001);
+  assert.deepEqual(pointSet(repaired.mesh),pointSet(n.mesh));
+});
+
+test('A missing collinear STL strip is restitched without moving or inventing vertices',async()=>{
+  const project=await cube(),n=node(project);
+  delete n.meshSource;
+  const {verts,triangles:t}=n.mesh;
+  const [a,b,c]=t.splice(0,3),v=verts.length/3;
+  for(const s of [.25,.5,.75])for(let i=0;i<3;i++)verts.push(verts[a*3+i]*(1-s)+verts[b*3+i]*s);
+  t.push(a,v,c,v,v+1,c,v+1,v+2,c,v+2,b,c);
+  const {repaired,report}=await expectRepair(project);
+  assert.ok(report.steps.includes('split'));
+  assert.deepEqual(pointSet(repaired.mesh),pointSet(n.mesh));
+  assert.equal(report.volume,4000);
+});
+
+test('Intersecting shells in one STL are united without changing the other scene objects',async()=>{
+  const project=await cube(),n=node(project);
+  delete n.meshSource;
+  addCube(n.mesh,1,.5,0,0);
+  const {report}=await expectRepair(project);
+  assert.ok(report.steps.includes('union'));
+  assert.equal(report.volume,6000);
+});
+
+test('Explicit repair separates coincident edge fans even after float32 STL welding',async()=>{
+  const project=await cube(), n=node(project);
+  delete n.meshSource;
+  addCube(n.mesh,1,1,1,0);
+  assert.ok(exportWarning(n.mesh));
+  assert.equal((await query(project)).status,'unrepairable');
+  const {repaired,report}=await expectRepair(project);
+  assert.ok(report.steps.includes('separate'));
+  assert.ok(report.sampledDeviationMm>0 && report.sampledDeviationMm<=0.001);
+  assert.ok(Math.abs(report.volume-8000)<1.6);
+  // An STL reader may collapse every pair of identical vertices.
+  const {verts,triangles}=repaired.mesh;
+  const points=[], map=new Map();
+  const welded=triangles.map(v=>{
+    const p=verts.slice(v*3,v*3+3).map(Math.fround), key=p.join();
+    if(!map.has(key)){map.set(key,points.length/3);points.push(...p);}
+    return map.get(key);
+  });
+  assert.equal(exportWarning({verts:points,triangles:welded}),null);
+  assert.equal(welded.length,72);
+});
+
+// A narrow folded tetrahedron is attached to one edge of a unit cube.
+// The bottom also has a tiny four-sided opening with a round-off residual.
+function foldedBase(withRim) {
+  const verts=[
+    0,0,0, 1,0,0, 1,1,0, 0,1,0, 0,0,1, 1,0,1, 1,1,1, 0,1,1,
+    .5,.0007,.002, .5,.0001,.008,
+  ];
+  const triangles=[
+    0,2,1, 0,3,2, 4,5,6, 4,6,7, 0,1,5, 0,5,4, 1,2,6, 1,6,5,
+    2,3,7, 2,7,6, 3,0,4, 3,4,7, 1,8,0, 9,1,0, 8,9,0, 9,8,1,
+  ];
+  if(withRim){
+    triangles.splice(3,3, 0,3,10, 3,11,10, 3,2,11, 2,12,11, 2,13,12, 2,0,13, 0,10,13);
+    verts.push(.2,.6,0, .2,.61,0, .21,.61,1e-13, .21,.6,0);
+  }
+  return {verts,triangles};
+}
+
+test('A folded face with or without an open rim is rebuilt at the original support plane',async()=>{
+  for(const withRim of [false,true]){
+    const project=await cube(), n=node(project);
+    delete n.meshSource;
+    n.mesh=foldedBase(withRim);
+    n.transform=[...identity];
+    if(!withRim){
+      for(let j=0;j<n.mesh.verts.length;j+=3){
+        const [x,y,z]=n.mesh.verts.slice(j,j+3);
+        n.mesh.verts.splice(j,3,0-z,y,x);
+      }
+    }
+    const {repaired,report}=await expectRepair(project);
+    assert.deepEqual(report.steps,['rebuild-plane']);
+    assert.ok(report.sampledDeviationMm<=0.01);
+    assert.ok(Math.abs(report.volume-1)<1e-6);
+    const axis=withRim?2:0;
+    const levels=repaired.mesh.verts.filter((_,i)=>i%3===axis);
+    assert.equal(Math.max(...levels)-Math.min(...levels),1);
+  }
+});
+
+test('Plane repair cannot erase a separate microscopic cavity inside the repair depth',async()=>{
+  const project=await cube(), n=node(project);
+  delete n.meshSource;
+  n.transform=[...identity];
+  n.mesh=foldedBase(true);
+  n.mesh.verts.push(.1,.2,.0001, .1,.21,.0001, .11,.21,.0001, .11,.2,.0003);
+  n.mesh.triangles.push(16,17,15, 17,16,14, 15,17,14, 16,15,14);
+  const before=structuredClone(project), result=await repairNow(project);
+  assert.equal(result.report.status,'unrepairable');
+  assert.deepEqual(result.project,before);
+});
+
+test('Explicit repair preserves valid hollows and declines ambiguous nested material and open islands',async()=>{
+  for(const kind of ['hollow','nested','island','single']){
+    const project=await cube(),n=node(project);
+    delete n.meshSource;
+    if(kind==='single')n.mesh=unrelated().mesh;
+    else if(kind==='island'){
+      const id=n.mesh.verts.length/3;
+      n.mesh.verts.push(...unrelated().mesh.verts);
+      n.mesh.triangles.push(id,id+1,id+2);
+      duplicate(project);
+    }else addCube(n.mesh,.5,0,0,0,kind==='hollow');
+    const before=structuredClone(project),result=await repairNow(project);
+    assert.equal(result.report.status==='healthy',kind==='hollow',kind);
+    assert.notEqual(result.report.status,'repaired');
+    assert.deepEqual(result.project,before);
+    unchanged(project,before);
+  }
+});
+
+test('Explicit repair respects layer locks, visibility and protected triangles',async()=>{
+  for(const change of [p=>p.layers[0].locked=true,p=>node(p).hidden=true,p=>{
+    node(p).metadata.meshProtection={format:'FormnaroMeshProtection',version:1,regions:[{
+      id:'contact',name:'Contact',purpose:'contact',geometryDigest:meshSelectionGeometryDigest(node(p)),triangleIds:[0],
+    }]};
+  }]){
+    const p=await cube();duplicate(p);change(p);
+    const before=structuredClone(p);
+    await assert.rejects(repairNow(p),/gesperrt|sichtbare|geschützte/);
+    unchanged(p,before);
+  }
+});

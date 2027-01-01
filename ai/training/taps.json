@@ -1,0 +1,29 @@
+[
+  ["Bohre in die Platte mittig von oben ein durchgehendes Innengewinde M6.", ["plate", 6, 1, 0, "right"]],
+  ["Füge in den Block mittig von oben ein Innengewinde M8 rechts, 6 mm tief, hinzu.", ["block", 8, 1.25, 6, "right"]],
+  [
+    "Schneide in die vorhandene Platte mittig von oben ein linksgängiges Innengewinde M5, durchgehend.",
+    ["plate", 5, 0.8, 0, "left"]
+  ],
+  ["Erzeuge im Block mittig von oben ein Innengewinde M10 rechts mit 8 mm Tiefe.", ["block", 10, 1.5, 8, "right"]],
+  ["Gewindebohrung M8 x 1 durch die Platte.", ["plate", 8, 1, 0, "right"]],
+  ["Block, M12×1,75 als Durchgangsgewinde", ["block", 12, 1.75, 0, "right"]],
+  ["M6 mit 0,75 mm Steigung in den Block schneiden, durchgehend, links.", ["block", 6, 0.75, 0, "left"]],
+  ["Innengewinde M10×1,25 durch die ganze Platte", ["plate", 10, 1.25, 0, "right"]],
+  ["Oben in den Block ein durchgehendes M5-Gewinde schneiden.", ["block", 5, 0.8, 0, "right"]],
+  ["Platte mit Innengewinde M12 rechts durchgehend versehen", ["plate", 12, 1.75, 0, "right"]],
+  ["Gewindesackloch in der Platte, M6, 5 mm tief.", ["plate", 6, 1, 5, "right"]],
+  ["Schneide M12×1,5 in den Block, Tiefe 11 mm.", ["block", 12, 1.5, 11, "right"]],
+  ["In der Platte ein M8-Gewinde, 9 mm tief, linksgängig.", ["plate", 8, 1.25, 9, "left"]],
+  ["Innengewinde M4 in die Platte, Tiefe 4 mm.", ["plate", 4, 0.7, 4, "right"]],
+  ["Im Block benötige ich ein 7 mm tiefes Gewindeloch M6.", ["block", 6, 1, 7, "right"]],
+  ["M10 x 1 links in die Platte schneiden, 8 mm tief.", ["plate", 10, 1, 8, "left"]],
+  ["Füge in den Block mittig von oben ein Innengewinde M12 rechts ein.", null],
+  ["Bohre im Block und in der Platte mittig von oben je ein durchgehendes Innengewinde M8.", null],
+  ["In die Platte ein Innengewinde M8, 12 mm tief.", null],
+  ["Schneide M6 von unten in den Block, 7 mm tief.", null],
+  ["Miss das vorhandene M8-Gewinde im Block, Tiefe 6 mm.", null],
+  ["Platte mit zwei Gewindebohrungen M6 durchgehend", null],
+  ["Schneide ein Innengewinde durch die Platte, Größe noch offen.", null],
+  ["Innengewinde M10 in den Block, durchgehend und nur 5 mm tief.", null]
+]

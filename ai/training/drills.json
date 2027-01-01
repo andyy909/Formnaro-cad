@@ -1,0 +1,294 @@
+{
+ "through": [
+  [
+   "Bohre mittig ein durchgehendes Loch mit 8 mm Durchmesser.",
+   [
+    8,
+    0
+   ]
+  ],
+  [
+   "Ein 12-mm-Durchgangsloch mittig von oben, bitte.",
+   [
+    12,
+    0
+   ]
+  ],
+  [
+   "Bitte oben mittig ein rundes Loch von 5 mm Durchmesser ganz durch bohren.",
+   [
+    5,
+    0
+   ]
+  ],
+  [
+   "Setze ein durchgehendes 20-mm-Loch mittig in den Quader.",
+   [
+    20,
+    0
+   ]
+  ],
+  [
+   "Mittig ein Loch durch die gesamte Platte, Ø 17 mm.",
+   [
+    17,
+    0
+   ]
+  ],
+  [
+   "Durchgangsbohrung D=14",
+   [
+    14,
+    0
+   ]
+  ],
+  [
+   "Bitte einmal komplett durchbohren, Durchmesser 9 mm.",
+   [
+    9,
+    0
+   ]
+  ],
+  [
+   "Ein rundes Loch Ø23, durchgehend.",
+   [
+    23,
+    0
+   ]
+  ],
+  [
+   "Für die Achse mittig eine Durchgangsbohrung mit 11 mm Durchmesser.",
+   [
+    11,
+    0
+   ]
+  ],
+  [
+   "Mach bitte ein Loch von 4 mm Durchmesser durch die Platte.",
+   [
+    4,
+    0
+   ]
+  ],
+  [
+   "Bohre Ø7 ganz durch.",
+   [
+    7,
+    0
+   ]
+  ],
+  [
+   "Kannst du mittig durchbohren? Der Bohrer hat 16 mm Durchmesser.",
+   [
+    16,
+    0
+   ]
+  ],
+  [
+   "Durchgangsloch, 24 mm im Durchmesser.",
+   [
+    24,
+    0
+   ]
+  ],
+  [
+   "Ich will eine mittige Bohrung Ø3, komplett durch.",
+   [
+    3,
+    0
+   ]
+  ],
+  [
+   "Bohre ein Loch durch den Block, Durchmesser 19 mm.",
+   [
+    19,
+    0
+   ]
+  ],
+  [
+   "Ein Loch mit 15 mm Durchmesser soll ganz durchgehen.",
+   [
+    15,
+    0
+   ]
+  ],
+  [
+   "Nur die Durchgangsbohrung Ø12 messen.",
+   null
+  ],
+  [
+   "Bohre zwei Löcher Ø8 ganz durch.",
+   null
+  ],
+  [
+   "Ein Durchgangsloch ohne Größenangabe bitte.",
+   null
+  ],
+  [
+   "Durchgangsbohrung Ø5,5 mm.",
+   null
+  ],
+  [
+   "Ein durchgehendes Gewindeloch M10 bitte.",
+   null
+  ],
+  [
+   "Durchgangsbohrung Ø7, seitlich von links.",
+   null
+  ],
+  [
+   "Verschiebe die Durchgangsbohrung Ø6 mm.",
+   null
+  ],
+  [
+   "Bohrung Ø32 mm komplett durch.",
+   null
+  ]
+ ],
+ "blind": [
+  [
+   "Bohre mittig von oben ein Sackloch mit 6 mm Durchmesser und 10 mm Tiefe.",
+   [
+    6,
+    10
+   ]
+  ],
+  [
+   "Ein Sackloch, 4 mm Durchmesser, 27 mm tief, bitte mittig.",
+   [
+    4,
+    27
+   ]
+  ],
+  [
+   "Oben mittig ein rundes Sackloch mit Durchmesser 18 und Tiefe 12 mm.",
+   [
+    18,
+    12
+   ]
+  ],
+  [
+   "Bitte mittig ein 2-mm-Sackloch 3 mm tief bohren.",
+   [
+    2,
+    3
+   ]
+  ],
+  [
+   "Bitte ein Sackloch mit Ø8 und 7 mm Tiefe.",
+   [
+    8,
+    7
+   ]
+  ],
+  [
+   "Bohre ein Loch Ø11, nur 6 mm tief.",
+   [
+    11,
+    6
+   ]
+  ],
+  [
+   "Von oben mittig 15 mm tief bohren, Durchmesser 9 mm.",
+   [
+    9,
+    15
+   ]
+  ],
+  [
+   "Ich brauche eine Bohrung, Durchmesser 21 mm, Tiefe 17 mm.",
+   [
+    21,
+    17
+   ]
+  ],
+  [
+   "Bohr mir ein Sackloch D=17, Tiefe 4.",
+   [
+    17,
+    4
+   ]
+  ],
+  [
+   "Sackloch Ø23 mm, 18 mm tief.",
+   [
+    23,
+    18
+   ]
+  ],
+  [
+   "Loch mit 13 mm Durchmesser auf 9 mm Tiefe bohren.",
+   [
+    13,
+    9
+   ]
+  ],
+  [
+   "Eine mittige Bohrung, 7 mm tief, Durchmesser 3 mm.",
+   [
+    3,
+    7
+   ]
+  ],
+  [
+   "Bitte nur 19 mm tief bohren, Ø 14 mm.",
+   [
+    14,
+    19
+   ]
+  ],
+  [
+   "Ein Sackloch im Zentrum mit Durchmesser 16 und Tiefe 8.",
+   [
+    16,
+    8
+   ]
+  ],
+  [
+   "Bohre Ø10 auf eine Tiefe von 22 mm.",
+   [
+    10,
+    22
+   ]
+  ],
+  [
+   "Sackloch, Tiefe 21 mm und Durchmesser 7 mm.",
+   [
+    7,
+    21
+   ]
+  ],
+  [
+   "Sackloch Durchmesser 14, Tiefe fehlt.",
+   null
+  ],
+  [
+   "Wie tief ist die Bohrung mit Ø9?",
+   null
+  ],
+  [
+   "Sackloch Ø10, Tiefe 35 mm.",
+   null
+  ],
+  [
+   "Zwei Sacklöcher Ø8, jeweils 7 mm tief.",
+   null
+  ],
+  [
+   "Ein Sackloch 6,5 mm Durchmesser und 12 mm tief.",
+   null
+  ],
+  [
+   "Eine Sacklochbohrung M8 mit Gewinde 10 mm tief.",
+   null
+  ],
+  [
+   "Versetze das Sackloch Ø9 mit Tiefe 4.",
+   null
+  ],
+  [
+   "Sackloch Ø11 mm, 8 mm tief von unten.",
+   null
+  ]
+ ]
+}

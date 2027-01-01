@@ -1,10 +1,11 @@
+import { MESH_EDIT_TRIANGLES, MESH_EDIT_VERTICES, MESH_VERTEX_LABEL, MESH_EDIT_LABEL } from './mesh-edit-limits.js';
 import { buildMeshSelectionTopology } from './mesh-selection-data.js';
 import { inspectMeshTopology } from './mesh-inspector.js';
 import { fillPlanarHole } from './mesh-hole-fill.js';
 
-export const MESH_ERASE_FILL_LIMIT = 30000;
+export const MESH_ERASE_FILL_LIMIT = MESH_EDIT_TRIANGLES;
 export const MESH_ERASE_FILL_SELECTION_LIMIT = 10000;
-const VERTEX_LIMIT = 120000,
+const VERTEX_LIMIT = MESH_EDIT_VERTICES,
   RING_LIMIT = 512;
 const fail = (message, code = 'MESH_ERASE_FILL') => {
   throw Object.assign(Error(message), { code });
@@ -481,7 +482,10 @@ export function eraseFillSelectedMesh(node, options, { signal } = {}) {
     mesh = node?.mesh;
   abort(signal);
   if (mesh?.triangles?.length / 3 > MESH_ERASE_FILL_LIMIT || mesh?.verts?.length / 3 > VERTEX_LIMIT)
-    fail('Bereiche ersetzen unterstützt bis zu 30.000 Dreiecke und 120.000 Punkte je Netz.', 'MESH_ERASE_FILL_LIMIT');
+    fail(
+      `Bereiche ersetzen unterstützt bis zu ${MESH_EDIT_LABEL} Dreiecke und ${MESH_VERTEX_LABEL} Punkte je Netz.`,
+      'MESH_ERASE_FILL_LIMIT',
+    );
   const topology = buildMeshSelectionTopology(mesh, { signal });
   if (o.geometryDigest !== topology.geometryDigest)
     fail('Die Netzgeometrie wurde geändert. Den Ersatzbereich erneut auswählen.', 'MESH_ERASE_FILL_STALE');

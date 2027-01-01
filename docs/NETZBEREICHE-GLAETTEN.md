@@ -67,8 +67,8 @@ Geschlossene Eingaben müssen zusätzlich die unabhängige Körperprüfung beste
 offene Flächen werden ausdrücklich als offen gemeldet. Beschädigte Netze müssen
 zuerst gezielt repariert werden.
 
-Bis 30.000 Dreiecke und 120.000 gespeicherte Punkte je Netz; maximal eine Million
-geometrische Paarprüfungen. Es werden keine neuen Dreiecke erzeugt oder Teile
+Bis 150.000 Dreiecke und 450.000 gespeicherte Punkte je Netz.
+Bis zu drei Millionen geometrische Paarprüfungen sind möglich. Es werden keine neuen Dreiecke erzeugt oder Teile
 automatisch verbunden. Die Nachbarteile werden nicht umgebaut.
 
 ## Speicherung und separate Ausgabe

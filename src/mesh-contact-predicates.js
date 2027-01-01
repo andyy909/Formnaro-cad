@@ -28,6 +28,19 @@ export function projectedOrientation(a, b, c, i, j) {
   return n < 0n ? -1 : n > 0n ? 1 : 0;
 }
 const same = (a, b) => a.every((x, k) => x === b[k]);
+// Filtered orient3d. Ambiguous signs stay in the full intersection test.
+function planeSide(p, a, b, q) {
+  const [x, y, z] = a.map((v, i) => v - p[i]),
+    [u, v, w] = b.map((t, i) => t - p[i]),
+    [r, s, t] = q.map((value, i) => value - p[i]);
+  const determinant = (y * w - z * v) * r + (z * u - x * w) * s + (x * v - y * u) * t;
+  const permanent =
+    (Math.abs(y * w) + Math.abs(z * v)) * Math.abs(r) +
+    (Math.abs(z * u) + Math.abs(x * w)) * Math.abs(s) +
+    (Math.abs(x * v) + Math.abs(y * u)) * Math.abs(t);
+  return permanent > 1e-250 && Math.abs(determinant) > 16 * Number.EPSILON * permanent ? Math.sign(determinant) : 0;
+}
+
 export function sharedSimplexSeparates(a, b, shared) {
   if (shared.length === 2) {
     const [p, q] = shared,
@@ -45,6 +58,36 @@ export function sharedSimplexSeparates(a, b, shared) {
     const p = shared[0],
       aa = a.filter((v) => !same(v, p)),
       bb = b.filter((v) => !same(v, p));
+    // A coordinate plane through the common point can contain an entire
+    // triangle. Strict separation of the other triangle's two free vertices
+    // still proves that the only contact is the shared point.
+    for (let k = 0; k < 3; k++) {
+      const above = (v) => v[k] > p[k],
+        below = (v) => v[k] < p[k],
+        atMost = (v) => v[k] <= p[k],
+        atLeast = (v) => v[k] >= p[k];
+      if (
+        (aa.every(above) && bb.every(atMost)) ||
+        (bb.every(above) && aa.every(atMost)) ||
+        (aa.every(below) && bb.every(atLeast)) ||
+        (bb.every(below) && aa.every(atLeast))
+      )
+        return true;
+    }
+    // Both free vertices strictly on the same side of the other triangle's
+    // plane imply that the common corner is their only possible contact.
+    // This also works for tilted facets where no axis projection separates.
+    for (const [face, other] of [
+      [aa, bb],
+      [bb, aa],
+    ]) {
+      if (
+        face.length === 2 &&
+        other.length === 2 &&
+        planeSide(p, face[0], face[1], other[0]) * planeSide(p, face[0], face[1], other[1]) === 1
+      )
+        return true;
+    }
     for (const q of [...aa, ...bb])
       for (const [i, j] of [
         [0, 1],

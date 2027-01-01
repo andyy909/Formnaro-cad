@@ -93,3 +93,17 @@ test('Cancellation kills the entire native process tree',async()=>{
   for(let i=0;i<100;i++){try{process.kill(pid,0);}catch{pid=null;break;}await new Promise(r=>setTimeout(r,20));}assert.equal(pid,null,'interpreter is no longer running');
  }finally{controller.abort();await p.catch(()=>{});await fs.rm(dir,{recursive:true,force:true});}
 });
+test('Windows FreeCAD works with redirected LOCALAPPDATA and leaves parent profile unchanged',{skip:process.platform!=='win32'},async()=>{
+ const tmp=await fs.mkdtemp(path.join(os.tmpdir(),'Formnaro Profil ä ')),previous=process.env.LOCALAPPDATA;
+ try{
+  process.env.LOCALAPPDATA=tmp;
+  const r=await freecad.run({script:script('result=Part.makeBox(4,5,6)')});
+  assert.equal(r.report.volume,120);
+  assert.equal(r.stepReadback.check,'passed');
+  assert.ok(r.documentBase64.startsWith('UEs'));
+  assert.equal(process.env.LOCALAPPDATA,tmp);
+ }finally{
+  if(previous===undefined)delete process.env.LOCALAPPDATA;else process.env.LOCALAPPDATA=previous;
+  await fs.rm(tmp,{recursive:true,force:true});
+ }
+});

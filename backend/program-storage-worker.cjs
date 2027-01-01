@@ -27,19 +27,24 @@ async function commit({kind,directory,args,file,sources,expected,legacyAIFile,ca
  if(kind!=='fnpack')throw Error('Ungültiger Sicherungsauftrag.');
  const fs=require('node:fs/promises');
  const {randomUUID}=require('node:crypto');
- const {openFnpack,writeFnpack,combineFnpackSources,fnpackPathStamp}=require('./fnpack.cjs');
+ const {openFnpack,writeFnpack,combineFnpackSources,fnpackPathStamp,publishRecovery}=require('./fnpack.cjs');
  const readers=[];
  const indexedSources=sources.map(source=>{
   let reader;
-  return {index:{blocks:source.blocks},copy:async(...params)=>{
+  async function verifiedReader(){
    if(!reader){
     const candidate=await openFnpack(source.file);
     readers.push(candidate);
     if(candidate.identity.indexSha256!==source.identity.indexSha256||candidate.identity.bytes!==source.identity.bytes)throw Error('Geometriepaket wurde inzwischen geändert.');
     reader=candidate;
    }
-   return reader.copy(...params);
-  }};
+   return reader;
+  }
+  return {
+   index:{blocks:source.blocks},
+   copy:async(...params)=>(await verifiedReader()).copy(...params),
+   copyRun:async(...params)=>(await verifiedReader()).copyRun(...params),
+  };
  });
  let backedUp=false;
  async function shouldCommit(){
@@ -58,8 +63,10 @@ async function commit({kind,directory,args,file,sources,expected,legacyAIFile,ca
   return await fnpackPathStamp(file)===expected;
  }
  try{
-  await writeFnpack(file,{...args,signal,shouldCommit,source:combineFnpackSources(indexedSources)});
-  return {stamp:await fnpackPathStamp(file)};
+  let stamp;
+  const rename=async(temp,dest)=>{stamp=await publishRecovery(temp,dest);};
+  await writeFnpack(file,{...args,signal,shouldCommit,rename,source:combineFnpackSources(indexedSources)});
+  return {stamp};
  }finally{await Promise.all(readers.map(reader=>reader.close()));}
 }
 async function run(job,signal,port){

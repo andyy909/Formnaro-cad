@@ -1488,7 +1488,7 @@ export function createCadCommandRouter({
   async function run(
     input,
     operation,
-    { baseline = input, progress, signal, freecadRun, collectConsumerChoices = false } = {},
+    { baseline = input, progress, signal, freecadRun, collectConsumerChoices = false, stepMesh } = {},
   ) {
     const project = cadProjectSnapshot(input);
     let drillDrawingRefresh, drillDrawingPath, purchaseReport;
@@ -1613,7 +1613,7 @@ export function createCadCommandRouter({
         break;
       case 'importStepAssembly':
         fields(operation, ['kind', 'bytes', 'options']);
-        service.stepAssembly(project, operation.bytes, operation.options);
+        service.stepAssembly(project, operation.bytes, operation.options, stepMesh);
         break;
       case 'importExchangePackage': {
         // One checked package becomes one project tree on the private draft.

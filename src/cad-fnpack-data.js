@@ -175,7 +175,12 @@ export function createFnpackResolver({ readBlock, maxBytes = 128 * 1024 * 1024, 
     if (signal?.aborted) throw new DOMException('Laden abgebrochen.', 'AbortError');
     return structuredClone(content);
   }
-  async function hydrate(project, ids = null, { signal } = {}) {
+  async function hydrate(project, ids = null, { signal, fresh = false } = {}) {
+    if (fresh) {
+      // A new file must prove its own block contents before a native view is reused.
+      const isolated = createFnpackResolver({ readBlock, maxBytes, maxBlocks });
+      return isolated.hydrate(project, ids, { signal });
+    }
     const selected = ids === null ? null : new Set(ids);
     if (selected && [...selected].some((id) => !project.nodes.some((n) => n.id === id)))
       throw Error('Geometrie zum Nachladen fehlt im Katalog.');

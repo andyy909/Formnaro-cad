@@ -1,0 +1,578 @@
+[
+ [
+  "Lege mir einen Quader mit Länge 124 mm, Breite 81 mm und Höhe 45 mm an.",
+  {
+   "op": "create",
+   "type": "box",
+   "size": [
+    124,
+    81,
+    45
+   ]
+  }
+ ],
+ [
+  "Erstelle einen Quader mit Länge 520 mm, Breite 70 mm und Höhe 30 mm.",
+  {
+   "op": "create",
+   "type": "box",
+   "size": [
+    520,
+    70,
+    30
+   ]
+  }
+ ],
+ [
+  "Ich möchte einen Würfel mit einer Kante von 405 mm.",
+  {
+   "op": "create",
+   "type": "box",
+   "size": [
+    405,
+    405,
+    405
+   ]
+  }
+ ],
+ [
+  "Erstelle einen Würfel mit Kantenlänge 612 mm.",
+  {
+   "op": "create",
+   "type": "box",
+   "size": [
+    612,
+    612,
+    612
+   ]
+  }
+ ],
+ [
+  "Erstelle eine Kugel mit Durchmesser 419 mm.",
+  {
+   "op": "create",
+   "type": "sphere",
+   "size": [
+    419,
+    419,
+    419
+   ]
+  }
+ ],
+ [
+  "Erstelle eine Kugel mit Durchmesser 428 mm.",
+  {
+   "op": "create",
+   "type": "sphere",
+   "size": [
+    428,
+    428,
+    428
+   ]
+  }
+ ],
+ [
+  "Erstelle einen stehenden Zylinder mit Durchmesser 75 mm und Höhe 164 mm.",
+  {
+   "op": "create",
+   "type": "cylinder",
+   "size": [
+    75,
+    75,
+    164
+   ]
+  }
+ ],
+ [
+  "Erstelle einen stehenden Zylinder mit Durchmesser 64 mm und Höhe 512 mm.",
+  {
+   "op": "create",
+   "type": "cylinder",
+   "size": [
+    64,
+    64,
+    512
+   ]
+  }
+ ],
+ [
+  "Als Bodenplatte genügt ein Quader. Länge 286 mm, Breite 159 mm, Höhe 8 mm.",
+  {
+   "op": "create",
+   "type": "box",
+   "size": [
+    286,
+    159,
+    8
+   ]
+  }
+ ],
+ [
+  "Ich hätte gern einen massiven Block, 48 mm hoch und 121 mm breit. Die Länge beträgt 218 mm.",
+  {
+   "op": "create",
+   "type": "box",
+   "size": [
+    218,
+    121,
+    48
+   ]
+  }
+ ],
+ [
+  "Rechteckplatte 703 × 221 × 14 mm, bitte als neuen Körper.",
+  {
+   "op": "create",
+   "type": "box",
+   "size": [
+    703,
+    221,
+    14
+   ]
+  }
+ ],
+ [
+  "Quader anlegen. X soll 62 sein, Z soll 16 sein und Y soll 94 sein.",
+  {
+   "op": "create",
+   "type": "box",
+   "size": [
+    62,
+    94,
+    16
+   ]
+  }
+ ],
+ [
+  "Ein ganz normaler Würfel reicht, alle Kanten 401 mm.",
+  {
+   "op": "create",
+   "type": "box",
+   "size": [
+    401,
+    401,
+    401
+   ]
+  }
+ ],
+ [
+  "Für den Aufbau fehlt mir ein Würfel. Nimm als Seitenlänge 409 Millimeter.",
+  {
+   "op": "create",
+   "type": "box",
+   "size": [
+    409,
+    409,
+    409
+   ]
+  }
+ ],
+ [
+  "Kubus mit 416 mm Kantenmaß anlegen.",
+  {
+   "op": "create",
+   "type": "box",
+   "size": [
+    416,
+    416,
+    416
+   ]
+  }
+ ],
+ [
+  "Zeichne den neuen Würfel bitte mit 426 mm pro Kante.",
+  {
+   "op": "create",
+   "type": "box",
+   "size": [
+    426,
+    426,
+    426
+   ]
+  }
+ ],
+ [
+  "Für den Kugelkopf brauche ich eine Vollkugel. Der Durchmesser soll 414 mm betragen.",
+  {
+   "op": "create",
+   "type": "sphere",
+   "size": [
+    414,
+    414,
+    414
+   ]
+  }
+ ],
+ [
+  "Kannst du eine Kugel machen, die 427 mm im Durchmesser hat?",
+  {
+   "op": "create",
+   "type": "sphere",
+   "size": [
+    427,
+    427,
+    427
+   ]
+  }
+ ],
+ [
+  "Bitte neu modellieren. Eine massive Kugel, D = 403 mm.",
+  {
+   "op": "create",
+   "type": "sphere",
+   "size": [
+    403,
+    403,
+    403
+   ]
+  }
+ ],
+ [
+  "Einmal eine Kugel mit Ø 421 mm für die Zeichnung.",
+  {
+   "op": "create",
+   "type": "sphere",
+   "size": [
+    421,
+    421,
+    421
+   ]
+  }
+ ],
+ [
+  "Als neues Bauteil einen Zylinder, 258 mm hoch bei einem Durchmesser von 38 mm.",
+  {
+   "op": "create",
+   "type": "cylinder",
+   "size": [
+    38,
+    38,
+    258
+   ]
+  }
+ ],
+ [
+  "Höhe 7 mm, Durchmesser 189 mm. Mache eine massive Scheibe.",
+  {
+   "op": "create",
+   "type": "cylinder",
+   "size": [
+    189,
+    189,
+    7
+   ]
+  }
+ ],
+ [
+  "Ein Rundstab wäre gut. 63 mm Durchmesser und 268 mm Länge.",
+  {
+   "op": "create",
+   "type": "cylinder",
+   "size": [
+    63,
+    63,
+    268
+   ]
+  }
+ ],
+ [
+  "Vollzylinder bitte. Die Höhe ist 65 mm und der Durchmesser ist 33 mm.",
+  {
+   "op": "create",
+   "type": "cylinder",
+   "size": [
+    33,
+    33,
+    65
+   ]
+  }
+ ],
+ [
+  "Bitte erstelle einen Quader mit 312 mm Länge, 180 mm Breite und 95 mm Höhe.",
+  {
+   "op": "create",
+   "type": "box",
+   "size": [
+    312,
+    180,
+    95
+   ]
+  }
+ ],
+ [
+  "Zeichne einen Würfel, dessen Kantenlänge 287 mm beträgt.",
+  {
+   "op": "create",
+   "type": "box",
+   "size": [
+    287,
+    287,
+    287
+   ]
+  }
+ ],
+ [
+  "Ich brauche eine Kugel mit einem Durchmesser von 334 mm.",
+  {
+   "op": "create",
+   "type": "sphere",
+   "size": [
+    334,
+    334,
+    334
+   ]
+  }
+ ],
+ [
+  "Erstelle einen senkrechten Zylinder mit 265 mm Durchmesser und 410 mm Höhe.",
+  {
+   "op": "create",
+   "type": "cylinder",
+   "size": [
+    265,
+    265,
+    410
+   ]
+  }
+ ],
+ [
+  "Kannst du einen Quader anlegen, 120 mm breit, 358 mm lang und 240 mm hoch?",
+  {
+   "op": "create",
+   "type": "box",
+   "size": [
+    358,
+    120,
+    240
+   ]
+  }
+ ],
+ [
+  "Für den nächsten Aufbau brauche ich einen Würfel mit 301 mm Kantenlänge.",
+  {
+   "op": "create",
+   "type": "box",
+   "size": [
+    301,
+    301,
+    301
+   ]
+  }
+ ],
+ [
+  "Lege bitte eine Kugel an, Durchmesser 269 mm.",
+  {
+   "op": "create",
+   "type": "sphere",
+   "size": [
+    269,
+    269,
+    269
+   ]
+  }
+ ],
+ [
+  "Ein senkrechter Zylinder soll entstehen, Durchmesser 351 mm, Höhe 190 mm.",
+  {
+   "op": "create",
+   "type": "cylinder",
+   "size": [
+    351,
+    351,
+    190
+   ]
+  }
+ ],
+ [
+  "Als Grundkörper hätte ich gern einen 292er Würfel.",
+  {
+   "op": "create",
+   "type": "box",
+   "size": [
+    292,
+    292,
+    292
+   ]
+  }
+ ],
+ [
+  "Ein massiver Rundling Ø251, nur 6 Millimeter stark.",
+  {
+   "op": "create",
+   "type": "cylinder",
+   "size": [
+    251,
+    251,
+    6
+   ]
+  }
+ ],
+ [
+  "Als Sockel reicht eine rechteckige Platte 271 auf 183 auf 16.",
+  {
+   "op": "create",
+   "type": "box",
+   "size": [
+    271,
+    183,
+    16
+   ]
+  }
+ ],
+ [
+  "Kugel mit D 278 als eigenständiges Einzelteil",
+  {
+   "op": "create",
+   "type": "sphere",
+   "size": [
+    278,
+    278,
+    278
+   ]
+  }
+ ],
+ [
+  "Z = 19, X = 356, Y = 40. Bitte einen Block.",
+  {
+   "op": "create",
+   "type": "box",
+   "size": [
+    356,
+    40,
+    19
+   ]
+  }
+ ],
+ [
+  "Der Zylinder soll 294 hoch werden und einen Durchmesser von 59 haben.",
+  {
+   "op": "create",
+   "type": "cylinder",
+   "size": [
+    59,
+    59,
+    294
+   ]
+  }
+ ],
+ [
+  "Für meinen Entwurf: 319 mm im Durchmesser soll die Vollkugel haben.",
+  {
+   "op": "create",
+   "type": "sphere",
+   "size": [
+    319,
+    319,
+    319
+   ]
+  }
+ ],
+ [
+  "Ein Würfel wäre gut. 354 Millimeter pro Seite.",
+  {
+   "op": "create",
+   "type": "box",
+   "size": [
+    354,
+    354,
+    354
+   ]
+  }
+ ],
+ [
+  "Die Materialstärke ist 13, das Rechteck 365 × 206. Mach eine Platte daraus.",
+  {
+   "op": "create",
+   "type": "box",
+   "size": [
+    365,
+    206,
+    13
+   ]
+  }
+ ],
+ [
+  "Runde Vollscheibe mit 299 mm Außendurchmesser und 12 mm Dicke.",
+  {
+   "op": "create",
+   "type": "cylinder",
+   "size": [
+    299,
+    299,
+    12
+   ]
+  }
+ ],
+ [
+  "Es fehlt nur noch die Kugel. Ø347.",
+  {
+   "op": "create",
+   "type": "sphere",
+   "size": [
+    347,
+    347,
+    347
+   ]
+  }
+ ],
+ [
+  "Mach den Rohling als Würfel. Die Kante soll 267 mm messen.",
+  {
+   "op": "create",
+   "type": "box",
+   "size": [
+    267,
+    267,
+    267
+   ]
+  }
+ ],
+ [
+  "Flachstück X=311 Y=74 Z=5",
+  {
+   "op": "create",
+   "type": "box",
+   "size": [
+    311,
+    74,
+    5
+   ]
+  }
+ ],
+ [
+  "Hochkant ein zylindrischer Stift. Länge 308, Ø 22 mm.",
+  {
+   "op": "create",
+   "type": "cylinder",
+   "size": [
+    22,
+    22,
+    308
+   ]
+  }
+ ],
+ [
+  "Bitte eine massive Kugel von Ø 273 mm anlegen.",
+  {
+   "op": "create",
+   "type": "sphere",
+   "size": [
+    273,
+    273,
+    273
+   ]
+  }
+ ],
+ [
+  "Ich möchte eine 326 × 192 mm große Grundplatte, Dicke 22 mm.",
+  {
+   "op": "create",
+   "type": "box",
+   "size": [
+    326,
+    192,
+    22
+   ]
+  }
+ ]
+]

@@ -3,7 +3,12 @@ import { validateMeshReduceOptions } from './mesh-reduce.js';
 import './cad-mesh-reduce.css';
 function largeReport(r) {
   const fmt = (n) => Number(n).toLocaleString('de-DE', { maximumFractionDigits: 3 });
-  return `${fmt(r.beforeTriangles)} → ${fmt(r.afterTriangles)} Dreiecke (${fmt((1 - r.afterTriangles / r.beforeTriangles) * 100)} % weniger).\n${r.targetReached ? 'Ziel erreicht.' : 'Die gewählte Detailtreue begrenzt die Reduktion; Ziel nicht erzwungen.'}\nOptimiererschätzung: ${fmt(r.errorEstimateMm)} mm, Budget ${fmt(r.maxDeviation)} mm. Kein garantierter globaler Maximalfehler.\nÖffnungsränder, Bestandteile und vorhandene Verbindungsfehler wurden unabhängig verglichen. Vorhandene Fehler bleiben erhalten: ${r.sourceDefects.boundary} offene Kanten, ${r.sourceDefects.nonmanifold} mehrfach belegte Kanten.\nDas Ergebnis ist keine automatische Netzreparatur und kein Nachweis eines druckfertigen Körpers. Originalquelle und markierte Schutzflächen bleiben erhalten.`;
+  const targetStatus = r.targetReached
+    ? 'Ziel erreicht.'
+    : r.fallbackTarget
+      ? `Zum Schutz der Knickkanten wurde das Ziel von ${fmt(r.target)} Dreiecken auf ${fmt(r.fallbackTarget)} angehoben.`
+      : `Das Ziel von ${fmt(r.target)} Dreiecken war mit den gewählten Einstellungen nicht erreichbar.`;
+  return `${fmt(r.beforeTriangles)} → ${fmt(r.afterTriangles)} Dreiecke (${fmt((1 - r.afterTriangles / r.beforeTriangles) * 100)} % weniger).\n${targetStatus}\n${r.preserveFeatures ? 'Kanten ab 35° vor und nach der Reduktion verglichen und erhalten.' : 'Kantenschutz ausgeschaltet. Knicke und Konturen können sich verändern.'}\nOptimiererschätzung: ${fmt(r.errorEstimateMm)} mm, Budget ${fmt(r.maxDeviation)} mm. Kein garantierter globaler Maximalfehler.\nÖffnungsränder, Bestandteile und vorhandene Verbindungsfehler wurden unabhängig verglichen. Vorhandene Fehler bleiben erhalten: ${r.sourceDefects.boundary} offene Kanten, ${r.sourceDefects.nonmanifold} mehrfach belegte Kanten.\nDas Ergebnis ist keine automatische Netzreparatur und kein Nachweis eines druckfertigen Körpers. Originalquelle und markierte Schutzflächen bleiben erhalten.`;
 }
 const fmt = (n) => Number(n).toLocaleString('de-DE', { maximumFractionDigits: 8 });
 const upper = (n) =>
@@ -12,8 +17,28 @@ const upper = (n) =>
     : ((Math.ceil((n / 10 ** Math.floor(Math.log10(n))) * 100) / 100) * 10 ** Math.floor(Math.log10(n)))
         .toExponential(2)
         .replace('.', ',');
-function curveReport(r, o) {
-  return `${fmt(r.beforeTriangles)} → ${fmt(r.afterTriangles)} Dreiecke (${fmt(r.reductionPercent)} % weniger).\nBereich: ${fmt(r.scopeBeforeTriangles)} → ${fmt(r.scopeAfterTriangles)}. ${r.targetReached ? 'Ziel erreicht.' : 'Sicherheitsgrenze erreicht; Zielzahl nicht erzwungen.'}\n${fmt(r.protectedTriangles)} geschützte Dreiecke und alle nicht ausgewählten Flächen exakt erhalten. Keine Punktkoordinate verschoben.\nOptimiererschätzung: ${fmt(r.errorEstimateMm)} mm. Budget: ${fmt(r.requestedErrorMm)} mm.\n${r.sampledDeviation.directions.map((d) => (d.direction === 'left-to-right' ? 'Original → Ergebnis' : 'Ergebnis → Original') + ': ' + fmt(d.sampledMaximum) + ' mm Stichprobenmaximum; ' + d.samplePoints + ' Messpunkte, ' + d.unmeasuredTriangles + ' ungeprüfte Dreiecke.').join('\n')}\nStichproben sind kein garantierter globaler Maximalfehler.\n${r.solidProven ? 'Geschlossener Körper geprüft; Volumenänderung ' + fmt(r.volumePercentChange) + ' % (Grenze 1 %).' : 'Offene Fläche: Öffnungsränder erhalten, kein Materialkörper behauptet.'}`;
+function curveReport(r) {
+  const maximum = Math.max(r.sampledDeviation.sampledMaximum, r.patchCheck?.maximum ?? 0);
+  return [
+    `${fmt(r.beforeTriangles)} → ${fmt(r.afterTriangles)} Dreiecke (${fmt(r.reductionPercent)} % weniger).`,
+    `Bereich ${fmt(r.scopeBeforeTriangles)} → ${fmt(r.scopeAfterTriangles)}. ${r.targetReached ? 'Ziel erreicht.' : 'Zum Schutz der Form bleiben mehr Dreiecke erhalten.'}`,
+    `${fmt(r.protectedTriangles)} geschützte Dreiecke und alle nicht ausgewählten Flächen exakt erhalten. Keine Punktkoordinate verschoben.`,
+    `Optimiererschätzung ${fmt(r.errorEstimateMm)} mm. Budget ${fmt(r.requestedErrorMm)} mm.`,
+    ...r.sampledDeviation.directions.map(
+      (d) =>
+        `${d.direction === 'left-to-right' ? 'Original → Ergebnis' : 'Ergebnis → Original'} · ${fmt(d.sampledMaximum)} mm bei ${fmt(d.samplePoints)} Messpunkten.`,
+    ),
+    ...(r.patchCheck
+      ? [
+          `Kanten ab 35° erhalten. ${fmt(r.additionalPinnedVertices)} Punkte zusätzlich geschützt.`,
+          `Geänderte Flächen in beiden Richtungen geprüft. ${fmt(r.patchCheck.points)} zusätzliche Messpunkte.`,
+        ]
+      : []),
+    `Größter gemessener Abstand ${fmt(maximum)} mm. Stichproben garantieren keinen globalen Maximalfehler.`,
+    r.solidProven
+      ? `Geschlossener Körper geprüft. Volumenänderung ${fmt(r.volumePercentChange)} % (Grenze 1 %).`
+      : 'Offene Fläche mit erhaltenen Öffnungsrändern.',
+  ].join('\n');
 }
 export function createCadMeshReduceUI({
   controller,
@@ -137,7 +162,7 @@ export function createCadMeshReduceUI({
         o.method === 'large-v1'
           ? largeReport(r)
           : o.method === 'curved-v1'
-            ? curveReport(r, o)
+            ? curveReport(r)
             : `${fmt(r.beforeTriangles)} → ${fmt(r.afterTriangles)} Dreiecke (${fmt(r.reductionPercent)} % weniger).\n${o.scope === 'selection' ? 'Ausgewählter Bereich' : 'Gesamtes Teil'}: ${fmt(r.scopeBeforeTriangles)} → ${fmt(r.scopeAfterTriangles)} Dreiecke.\n${r.targetReached ? 'Ziel erreicht.' : 'Schutzgrenze erreicht; das Wunschziel wurde nicht vollständig erreicht.'}\n\nBohrungskonturen, Kanten und Kurvenfacetten erhalten. ${fmt(r.protectedTriangles)} geschützte Dreiecke geometrisch exakt erhalten und neu zugeordnet.\nAbweichungsgrenze: ${upper(r.maximumSurfaceDeviationBound)} mm. Außenmaße: ${upper(r.boundsDifference)} mm Unterschied. Keine verwendete Punktkoordinate verschoben.\n${r.unselectedGeometryExact && o.scope === 'selection' ? 'Alle Flächen außerhalb der Auswahl exakt erhalten.\n' : ''}${r.solidProven ? 'Geschlossener Körper und Volumen geprüft.' : 'Offene Fläche; Öffnungsränder erhalten. Kein geschlossener Körper.'}`;
       message(
         'Original und Ergebnis vergleichen. Übernehmen erzeugt einen rückgängig machbaren Schritt; die Originalquelle bleibt gespeichert.',

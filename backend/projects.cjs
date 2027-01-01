@@ -9,7 +9,7 @@ const MAX_BYTES=50*1024*1024,MAX_RECENT=20;
 const digest=bytes=>crypto.createHash('sha256').update(bytes).digest('hex');
 const projectId=file=>digest(process.platform==='win32'?file.toLowerCase():file);
 function projectDirectory(app,{verificationPath}={}){return verificationPath?path.join(path.dirname(verificationPath),'Projekte'):path.join(app.isPackaged?path.dirname(app.getPath('exe')):path.resolve(__dirname,'..'),'Projekte');}
-function createProjectFiles({directory,exampleDirectory=path.join(directory,'Beispiele'),cacheDirectory=path.join(path.dirname(directory),'Daten','Vorschaubilder'),win,dialog,shell,write=writeAtomic,onPackRead=()=>{}}={}){
+function createProjectFiles({directory,downloadExample,exampleDirectory=path.join(directory,'Beispiele'),cacheDirectory=path.join(path.dirname(directory),'Daten','Vorschaubilder'),win,dialog,shell,write=writeAtomic,onPackRead=()=>{}}={}){
   directory=path.resolve(directory);cacheDirectory=path.resolve(cacheDirectory);const index=path.join(directory,'.letzte-projekte.json'),allowed=new Map(),opened=new Map(),packs=createFnpackStore({recoveryFile:path.join(path.dirname(cacheDirectory),'Paket-Autosicherung.fnpack'),onRead:onPackRead});let active=false;
   let recentQueue=Promise.resolve();
   function recentAccess(fn){const result=recentQueue.then(fn);recentQueue=result.catch(()=>{});return result;}
@@ -40,7 +40,10 @@ function createProjectFiles({directory,exampleDirectory=path.join(directory,'Bei
         const example=args.example==='motionDemo'?'robot':args.example;
         if(typeof example!=='string'||!Object.hasOwn(EXAMPLES,example))throw Error('Unbekanntes Beispielprojekt.');
         // A template supplies geometry only. Do not register a save target or a recent file.
-        try{return {opened:true,...await packs.open(path.join(exampleDirectory,EXAMPLES[example]))};}
+        try{
+          const source=downloadExample?await downloadExample(example):path.join(exampleDirectory,EXAMPLES[example]);
+          return {opened:true,...await packs.open(source)};
+        }
         catch(error){if(error.code==='ENOENT')return {opened:false};throw error;}
       }
       if(args.id!==undefined){file=allowed.get(args.id);if(!file)throw Error('Projekt zuerst in der Übersicht auswählen.');}
@@ -101,10 +104,17 @@ function createProjectFiles({directory,exampleDirectory=path.join(directory,'Bei
   }
   return {list,open,save,folder,thumbnail,cacheThumbnail,directory,readBlock:packs.readBlock,openPackRecovery:packs.openRecovery,savePackRecovery:packs.saveRecovery,close:packs.close,hasPackageSources:packs.used};
 }
-function installProjects(win,{directory,exampleDirectory,ipcMain,dialog,shell,onPackRead}={}){
+function installProjects(win,{directory,downloadExamples=false,exampleDirectory,ipcMain,dialog,shell,onPackRead}={}){
   if(!ipcMain||!dialog||!shell){const electron=require('electron');ipcMain||=electron.ipcMain;dialog||=electron.dialog;shell||=electron.shell;}
   exampleDirectory??=process.versions.electron&&!require('electron').app.isPackaged&&directory===path.resolve(__dirname,'..','Projekte')
     ?path.resolve(__dirname,'..','packaging','examples'):undefined;
-  const store=createProjectFiles({directory,exampleDirectory,win,dialog,shell,onPackRead});win.on?.('closed',()=>{void store.close();});for(const name of ['list','open','save','folder','thumbnail','cacheThumbnail','readBlock','openPackRecovery','savePackRecovery'])ipcMain.handle('cad-project:'+name,async(event,args)=>{if(event.sender!==win.webContents||event.senderFrame!==win.webContents.mainFrame)return {ok:false,error:'Invalid window.'};try{return {ok:true,value:await store[name](args)};}catch(e){return {ok:false,error:e.message,...(e.code?{code:e.code}:{})};}});return store;
+  const controller=new AbortController();
+  win.once?.('closed',()=>controller.abort());
+  const downloadExample=downloadExamples?async id=>{
+    const entry=require('../packaging/examples/manifest.json').examples.find(e=>e.id===id);
+    if(!entry||entry.file!==EXAMPLES[id])throw Error('Ungültiger Beispielkatalog.');
+    return require('./optional-downloads.cjs').exampleFile(entry,path.join(path.dirname(directory),'Daten','Beispielcache'),controller.signal);
+  }:undefined;
+  const store=createProjectFiles({directory,downloadExample,exampleDirectory,win,dialog,shell,onPackRead});win.on?.('closed',()=>{void store.close();});for(const name of ['list','open','save','folder','thumbnail','cacheThumbnail','readBlock','openPackRecovery','savePackRecovery'])ipcMain.handle('cad-project:'+name,async(event,args)=>{if(event.sender!==win.webContents||event.senderFrame!==win.webContents.mainFrame)return {ok:false,error:'Invalid window.'};try{return {ok:true,value:await store[name](args)};}catch(e){return {ok:false,error:e.message,...(e.code?{code:e.code}:{})};}});return store;
 }
 module.exports={EXAMPLES,projectDirectory,createProjectFiles,installProjects};

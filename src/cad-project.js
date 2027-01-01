@@ -78,7 +78,7 @@ export const CABLE_PROJECT_VERSION=44;
 export const isSupportedCadProjectVersion=version=>Number.isSafeInteger(version)&&
   (version===PROGRAM_PROJECT_VERSION||version===CABLE_PROJECT_VERSION||version===CAD_PROJECT_VERSION||version>=CAD_ADVANCED_PROJECT_VERSION&&version<=INSPECTION_PROJECT_VERSION||version>=ATTACHED_SKETCH_PROJECT_VERSION&&version<=MOTION_CLIP_PROJECT_VERSION);
 export const CAD_PROJECT_FORMAT='OfflineCAD';
-export const CAD_PROJECT_LIMITS=Object.freeze({bytes:50*1024*1024,modelBytes:256*1024*1024,brepBytes:12*1024*1024,nativeThreadBrepBytes:16*1024*1024,edgeDomainBytes:2*1024*1024,roots:CAPACITY.roots,nodes:CAPACITY.nodes,depth:12,meshVertices:1000000,meshTriangles:2000000});
+export const CAD_PROJECT_LIMITS=Object.freeze({bytes:50*1024*1024,modelBytes:256*1024*1024,brepBytes:CAPACITY.brepMiB*1024*1024,nativeThreadBrepBytes:16*1024*1024,edgeDomainBytes:2*1024*1024,roots:CAPACITY.roots,nodes:CAPACITY.nodes,depth:12,meshVertices:1000000,meshTriangles:2000000});
 export const CAD_SHAPE_TYPES=Object.freeze(['box','cylinder','sphere','cone','pyramid','roof','wedge','hexagon','triangle','tube','torus','capsule','star','heart','gear','text','roundbox','halfSphere','thread','nut','countersink','shellbox','polygon','svg']);
 export const CAD_IDENTITY_MATRIX=Object.freeze([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]);
 

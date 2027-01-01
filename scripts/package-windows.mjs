@@ -1,3 +1,4 @@
+import {packageLocalAI} from './stage-local-ai.mjs';
 import {verifyWindows} from './verify-windows-extended.mjs';
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
@@ -56,8 +57,9 @@ const [runtime] = await packager({
 });
 trimElectronLocales(runtime);
 const resources = path.join(runtime,'resources');
+packageLocalAI(resources);
 fs.renameSync(portable,path.join(resources,'freecad'));
-fs.cpSync(converter,path.join(resources,'converter'),{recursive:true});
+fs.cpSync(fs.realpathSync(converter),path.join(resources,'converter'),{recursive:true});
 verifySourceConverter(root,path.join(resources,'converter'));
 for(const name of ['LICENSE.txt','LIES-MICH.txt','THIRD-PARTY-LICENSES.txt','ai','docs']){
   fs.cpSync(path.join(stage,name),path.join(runtime,name),{recursive:true});

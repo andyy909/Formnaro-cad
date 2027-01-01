@@ -1,12 +1,12 @@
 import CAPACITY from '../backend/cad-capacity.json' with { type: 'json' };
-import { validateCadSolid, writeCadBrep, readCadBrep } from './cad-native-kernel.js';
+import { validateCadSolid, writeCadBrep, readCadBrep, readValidatedCadBrep } from './cad-native-kernel.js';
 import { planCadStepImportTree } from './cad-step-import-tree.js';
 
 const MAX_STEP_MIB = 128;
 export const MAX_STEP_BYTES = MAX_STEP_MIB * 1024 * 1024;
 
 const MAX_STEP_IMPORT_BYTES = 40 * 1024 * 1024,
-  MAX_STEP_DEFINITION_BYTES = 12 * 1024 * 1024;
+  MAX_STEP_DEFINITION_BYTES = CAPACITY.brepMiB * 1024 * 1024;
 
 // Open CASCADE wraps long Part 21 string literals, also inside a \X2\ hex run,
 // and its reader then decodes the line break as hex: long Unicode names arrive
@@ -55,7 +55,7 @@ export function joinStepStringLines(bytes) {
 // The native document is validated and planned before any BRep is read, so an
 // older world-baked bridge and the occurrence bridge reach the same leaf shape:
 // local geometry plus a Formnaro column-major world transform.
-export function importCadStepAssembly(oc, bytes) {
+export function importCadStepAssembly(oc, bytes, retainDefinition, prepareMesh) {
   if (!(bytes instanceof Uint8Array) || !bytes.length || bytes.length > MAX_STEP_BYTES)
     throw Error(`STEP-Import benötigt eine Datei bis ${MAX_STEP_MIB} MiB.`);
   if (!/ISO-10303-21\s*;/i.test(new TextDecoder().decode(bytes.subarray(0, 256))))
@@ -70,7 +70,7 @@ export function importCadStepAssembly(oc, bytes) {
       throw Error(
         'STEP-Baugruppe konnte nicht vollständig gelesen werden. Unterstützt werden eigenständige Dateien mit geschlossenen CAD-Teilen, bis ' +
           CAPACITY.roots +
-          ' Teilen und 12 Ebenen. Externe STEP-Referenzen bitte vorher in eine Datei einbetten.',
+          ` Teilen und 12 Ebenen. Interne Geometrie bis ${CAPACITY.brepMiB} MiB je Teil und 40 MiB insgesamt. Externe STEP-Referenzen bitte vorher in eine Datei einbetten.`,
       );
     }
     let raw;
@@ -79,7 +79,7 @@ export function importCadStepAssembly(oc, bytes) {
     } catch {
       throw Error('STEP-Baugruppe konnte nicht gelesen werden: Die native Antwort ist kein gültiges JSON.');
     }
-    return importCadStepTree(oc, raw);
+    return readStepTree(oc, raw, true, retainDefinition, prepareMesh);
   } finally {
     try {
       oc.FS.unlink(path);
@@ -96,6 +96,10 @@ function stepImportFailure(error) {
 // Read every distinct definition exactly once. Occurrences of one definition
 // share the resulting bytes; each leaf receives its own wrapper and stats copy.
 export function importCadStepTree(oc, document) {
+  return readStepTree(oc, document, false);
+}
+
+function readStepTree(oc, document, nativeSource, retainDefinition, prepareMesh) {
   let plan;
   try {
     plan = planCadStepImportTree(document);
@@ -106,17 +110,25 @@ export function importCadStepTree(oc, document) {
     definitions = new Map();
   let totalBytes = 0;
   for (const definition of plan.definitions) {
-    const label = definition.name ?? definition.definitionId,
-      shape = readCadBrep(oc, definition.brep);
-    let data, checked;
+    const label = definition.name ?? definition.definitionId;
+    let data, checked, record;
     try {
-      checked = validateCadSolid(oc, shape);
-      data = writeCadBrep(oc, shape);
+      const onTopology =
+        prepareMesh && plan.definitions.length === 1 ? (checked) => prepareMesh(definition.brep, checked) : undefined;
+      record = readValidatedCadBrep(oc, definition.brep, onTopology);
+      checked = record.stats;
+      // The XCAF bridge just serialized the original definition without
+      // triangles. A second write would renormalize axes, defeating the
+      // native validation cache on the very next read of this same part.
+      data = nativeSource ? definition.brep : writeCadBrep(oc, record.shape);
+      // A worker can take ownership of the validated handle in its bounded
+      // construction cache. The caller still owns all rejected handles.
+      if (retainDefinition?.(data, record) === true) record = undefined;
     } catch (error) {
       error.message += ` [${label}]`;
       throw error;
     } finally {
-      shape.delete();
+      record?.shape.delete();
     }
     const bytes = encoder.encode(data).length;
     if (bytes > MAX_STEP_DEFINITION_BYTES) throw Error(`STEP-Teil "${label}" überschreitet die BRep-Grenze.`);

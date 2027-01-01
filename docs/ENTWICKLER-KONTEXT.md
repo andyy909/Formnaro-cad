@@ -28,6 +28,19 @@ die Projektregeln und den direkten Modellierauftrag.
 - `cad-kernel-build/runtime/` enthält den versionierten CAD-WASM-Kern.
   `python-runtime/` enthält die Web-Python-Laufzeit und Pakete. Die integrierte
   FreeCAD-Laufzeit und der native STL-Konverter werden separat vorbereitet.
+- Windows Kompakt nutzt denselben CAD-Kern und dieselbe Python-Skriptumgebung.
+  Nach dem regulären Build erzeugt `node --experimental-vm-modules scripts/package-compact.mjs <Windows-ZIP> <neuer Zielordner>`
+  die kompakte App und drei optionale Laufzeiten aus dem geprüften Vollpaket.
+  Für einen Release alle vier ZIPs derselben Revision zusammenhalten.
+  Der Paketkatalog in app.asar bindet Größen und SHA-256 für ZIPs und einzelne Dateien.
+  Bei Schäden sucht Formnaro das passende ZIP der Sitzung oder neben Starter und EXE.
+  Andernfalls lädt es das Paket vom selben GitHub-Release. Bei Downloadfehlern
+  sind Wiederholung, lokale Auswahl und Abbruch möglich.
+  Vor dem Austausch sichert es den alten Paketordner unter resources/.recovery-*.
+  Den KI-Modulkatalog stellt es aus app.asar wieder her. Der FreeCAD-AppContainer
+  nutzt für LOCALAPPDATA den Windows-Profilpfad des Benutzers. Der Hauptprozess
+  installiert nach Auswahl ein Release-Asset oder ein lokales ZIP über Windows tar.exe
+  in einen neuen Unterordner von resources. Das zusätzliche KI-Labor enthält keine Modelle.
   `mini/` enthält Formnaro Mini mit eigener Paketdatei und Android-Build.
 
 Der Tablet-Transfer liefert PC-Flächenskizzen über die gekoppelte
@@ -41,6 +54,74 @@ Körper und seine CAD-Fläche. Neue geschlossene Innenkonturen werden in
 einem Rückgängig-Schritt durchschnitten oder bis zur angegebenen Tiefe
 ausgeschnitten. Die Vorschau und Prüfung laufen intern vor der Übernahme.
 Vorhandene Außenränder und Öffnungen begrenzen den Schnittbereich.
+
+## Volumen getrimmter Freiformflächen
+
+Nach nativer Prüfung eines einzelnen geschlossenen Körpers kann
+`cad-spline-volume.js` schmale B-Spline-Parameterbereiche vom Grad 3 × 2
+an den Schnittstellen zwischen Randkurve und U-Knotenlinien unterteilen.
+Die innere Integration läuft in V über ein einzelnes Knotenintervall.
+Für Zylinder mit dichten, nicht rationalen B-Spline-Randkurven wird der
+Winkel analytisch integriert und die Randkurve an ihren Knoten unterteilt.
+Zwei Gauß-Regeln vergleichen die Beiträge je Abschnitt. Für die übrigen
+Flächen gilt die native Ebenenprojektion. Bei ungeeigneter Geometrie oder
+fehlender Konvergenz bleibt der native Rechenweg verfügbar.
+Die Rechnung verändert weder BRep noch Maße, Netzqualität oder Dateiformat.
+
+## STEP und Körpergrenzen
+
+Ab 0.173.0-r25 gelten 24 MiB je interner BRep-Definition, insgesamt
+40 MiB pro STEP-Import und 128 MiB je STEP-Eingabedatei. Ältere Leser
+können Projekte mit Einzelteilen über 12 MiB ablehnen. Die XCAF-Brücke
+liefert triangulierungsfreie Geometrie. Nach nativer Prüfung kann der
+Worker den Körper unter genau diesen Bytes im begrenzten Cache behalten.
+Eine reine Verschiebung der bestätigten Importvorschau nutzt deren Ansicht.
+Bei einzelnen Volumenkörpern darf die native Grenzberechnung B-Splines und
+Torusflächen überspringen, wenn die positive Kontrollpunkthülle bzw. der
+vollständige Torus innerhalb bereits exakt ermittelter Grenzen liegt.
+
+Bei nur einem neu eingefügten STEP-Teil kann der CAD-Worker ab r26 die
+Szenendaten und das Netz mit dem Import zurückgeben. Die vorhandene
+Ansicht darf nur bei passender Revision, Qualität und Teileauswahl ergänzt
+werden. Ab 1 MiB Eingabe, mindestens zwei erlaubten Workern und 2 GiB
+gemeldetem freiem Speicher kann ein temporärer Worker das Anzeigenetz
+parallel zur Volumenberechnung vorbereiten. Er erhält nach der Topologieprüfung
+eine unabhängige Kopie einer einzelnen Definition ab 512 KiB. Nur bei
+identischem abschließendem BRep und passender Netzqualität ist das Ergebnis
+nutzbar. Fehler und fehlende Kapazität führen zur normalen Netzerstellung.
+Der Hauptworker behält die Prüfung von Volumen und Geometrie.
+
+## Öffnen großer CAD-Pakete
+
+Bei geeigneten FNPACK-Baugruppen teilen sich bis zu drei temporäre Worker
+die sichtbaren, geladenen Hauptteile. Ab 120 unterschiedlichen Geometrien und
+8 MiB Geometriedaten sind bei mindestens 12 logischen Prozessoren und
+16 GiB gemeldetem Arbeitsspeicher sechs Worker möglich. Ab 240 Blöcken
+und 16 MiB können Rechner mit mindestens 24 GiB RAM bei 7 bzw. 9 GiB
+freiem Speicher acht bzw. zwölf Worker nutzen. Ohne aktuelle Speicherangabe
+bleibt es bei höchstens sechs. Bei knappem Speicher kann die Anzahl sinken.
+Ausgeblendete Teile behalten reine Katalogdaten ohne native Messfreigabe. Die Worker bereiten Anzeige und
+Szenendaten zusammen vor. Das Ladeset und die Projektqualität gelten schon
+für die erste Ansicht. Der Controller darf innerhalb derselben Sitzung eine
+geprüfte Ansicht nur für übereinstimmende Projekte, Anzeigequalität und
+Teilemengen nach erneutem Lesen und Prüfen der benötigten Blöcke verwenden.
+
+Nach dem Einfügen nativer Teile und geeigneten Importen vergleicht der
+Controller die vollständigen Hauptteile einschließlich ihrer Sichtbarkeit
+mit der bestätigten Ansicht. Bei gleicher Qualität und erhaltenen Ebenen
+und Ordnern kann er Anzeigedaten und Szenenobjekte unveränderter Teile
+übernehmen. Die native Auswertung der Änderung bleibt vorgeschaltet.
+
+Beim Speichern und bei der Autosicherung können direkt aufeinanderfolgende
+Blöcke derselben Quelle gemeinsam bis 1 MiB gelesen werden. Jeder Block
+behält seine eigene Prüfsumme. Neue Daten und größere Einzelblöcke laufen
+weiter über die bisherigen Schreibwege.
+
+Die getrennte 3D-Vorschau zeigt zuerst farbige Hüllkörper. IndexedDB hält
+im lokalen Browserprofil die Anzeigepuffer der letzten geeigneten Baugruppe
+bis 128 MiB unter dem Prüfsummenwert des Paketindex. Sie dienen nur der
+Vorschau während der Prüfung. Fehlt der Cache, bleibt die grobe Ansicht
+bis zur Übernahme des Modells sichtbar. Das Dateiformat bleibt unverändert.
 
 ## Kompatibilität und lokale Daten
 
@@ -81,6 +162,16 @@ Der vorhandene Chat-Anbieterpfad verwendet den Prozess bis zum Programmende.
 Für das kleine Modell enthält die Anfrage einen kurzen Projektzustand mit
 Auswahl und Grundkörperbefehlen. Änderungsvorschläge nutzen dieselbe native
 Vorschau und Maßprüfung wie die anderen Chat-Zugänge.
+
+## Lokale CAD-Module unter Windows
+
+Der Windows-Bau lädt das geprüfte Python-Archiv und übernimmt die Prüfsummen der 16 Adapter aus
+`packaging/ai-modules`. `scripts/stage-local-ai.mjs` legt die CPU-Laufzeit und die
+Laborprozesse in `resources/local-ai` ab. Der Bau prüft den Katalog,
+die Paketversionen und die Lizenzdateien. Ein persönlicher Trainingskatalog ist
+keine Build-Eingabe. Qwen, die Adapter von formnaro.de und die optionale CUDA-Erweiterung bleiben im lokalen
+Profil unter `Formnaro/LocalAI`. Der Desktop-Prozess prüft Downloads und wählt
+den Gerätepfad für Chat und Training. Siehe `ai/training/README.md`.
 
 ## Private Laborupdates auf Windows
 

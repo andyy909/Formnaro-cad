@@ -39,7 +39,10 @@ function unionFind(size) {
 /** Exact-coordinate topology diagnosis, never a repair or solid proof. Faces
  * retain original IDs; duplicated STL seam points are logically identified
  * without changing even one saved point or index. */
-export function inspectMeshTopology(topology, { objectId, smallTriangleLimit = 20, signal } = {}) {
+export function inspectMeshTopology(
+  topology,
+  { objectId, smallTriangleLimit = 20, signal, includeComponents = false } = {},
+) {
   abort(signal);
   if (!Number.isSafeInteger(smallTriangleLimit) || smallTriangleLimit < 0 || smallTriangleLimit > 500000)
     throw Error('Grenze für Nebenbestandteile: 0 bis 500.000 Dreiecke.');
@@ -213,6 +216,7 @@ export function inspectMeshTopology(topology, { objectId, smallTriangleLimit = 2
     triangles,
     vertices: mesh.verts.length / 3,
     componentCount: components.length,
+    ...(includeComponents ? { components } : {}),
     componentDetails: components.slice(0, 256).map((faces, index) => ({
       index,
       firstTriangle: faces[0],

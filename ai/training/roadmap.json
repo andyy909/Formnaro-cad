@@ -1,0 +1,170 @@
+[
+ [
+  "Maße",
+  "Freie Höhe",
+  "Leer",
+  "Grundplatte 90 auf 54, Dicke darfst du wählen.",
+  "X=90, Y=54. Sinnvolle positive Dicke nennen, keine Rückfrage. Nur die beiden festen Achsen als Maßvorgabe prüfen."
+ ],
+ [
+  "Maße",
+  "Exaktes Maß fehlt",
+  "Leer",
+  "Die Platte 90 auf 54 soll exakt so dick sein wie mein Muster. Die Dicke nenne ich dir noch.",
+  "Dicke erfragen, keine Zahl erfinden."
+ ],
+ [
+  "Maße",
+  "Einheiten mischen",
+  "Leer",
+  "Bolzen 3,2 cm lang, Radius 4,25 mm, stehend.",
+  "Ø8,5 × 32 mm, Achse Z. Keine Rundung."
+ ],
+ [
+  "Maße",
+  "Korrektur im Satz",
+  "Leer",
+  "Ein Block 82 mal 46 mal 5, Moment, nur die Breite auf 49 ändern.",
+  "Ein Körper 82 × 49 × 5. Kein zweiter Entwurf."
+ ],
+ [
+  "Bezug",
+  "Kante oder Mitte",
+  "Platte X=10…130, Y=0…60, Z=0…8.",
+  "Durchgang Ø6, 18 von links, 10 über der Y-Mitte.",
+  "Lochachse X=28, Y=40. Beide Stirnseiten offen."
+ ],
+ [
+  "Bezug",
+  "Spiegelfall",
+  "Platte X=10…130, Y=0…60, Z=0…8.",
+  "Durchgang Ø6, 18 von rechts, 10 über der Y-Mitte.",
+  "Lochachse X=112, Y=40. Gleiche Außenmaße und gleiches Volumen wie beim Gegenstück reichen nicht als Nachweis."
+ ],
+ [
+  "Bezug",
+  "Unten fest",
+  "Platte X=0…60, Y=0…30, Z=4…10.",
+  "Mach die Platte 4 mm dicker, Unterseite fest.",
+  "Z=4…14. X und Y unverändert. Quelle beibehalten."
+ ],
+ [
+  "Bezug",
+  "Oben fest",
+  "Platte X=0…60, Y=0…30, Z=4…10.",
+  "Mach die Platte 4 mm dicker, Oberseite fest.",
+  "Z=0…10. X und Y unverändert. Gleiche Dicke, andere Lage."
+ ],
+ [
+  "Bearbeitung",
+  "Blindloch",
+  "Platte 100 × 60, mittig um X=Y=0, Z=0…14.",
+  "Mittig von oben Ø8, 11 tief, flacher Boden.",
+  "Freier Kanal bis Z=3. Achspunkt bei Z=2 im Material. Abtrag 176π mm³."
+ ],
+ [
+  "Bearbeitung",
+  "Durchgang",
+  "Platte 100 × 60, mittig um X=Y=0, Z=0…14.",
+  "Mittig Ø8 durchbohren.",
+  "Beide Seiten offen, Achspunkt bei Z=2 frei. Abtrag 224π mm³."
+ ],
+ [
+  "Bearbeitung",
+  "Hülse",
+  "Leer",
+  "Hülse Ø22 außen, 2 mm Wand, 35 lang, beidseitig offen.",
+  "Innen Ø18 über 35 mm. Genau ein Körper, Volumen 1400π mm³."
+ ],
+ [
+  "Bearbeitung",
+  "Senkung auf der richtigen Seite",
+  "Platte Z=0…12 mit Durchgang Ø5 in der Mitte.",
+  "Nur unten eine flache Senkung Ø10, 3 tief.",
+  "Zusätzlicher Abtrag 56,25π mm³. Bei Radius 4 unten frei und oben Material."
+ ],
+ [
+  "Ändern",
+  "Lochbild bleibt symmetrisch",
+  "Platte X=0…120, Löcher Ø6 bei X=10,60,110 auf Y=25.",
+  "Nach rechts um 30 verlängern. Randabstände und gleiche Teilung behalten.",
+  "Rechte Kante X=150. Achsen 10,75,140. Drei Durchgänge und bestehende Quellen erhalten."
+ ],
+ [
+  "Ändern",
+  "Nur eine Quelle",
+  "Platte X=0…150, Bohrungen Ø6 bei X=10,75,140.",
+  "Nur die zweite von rechts auf Ø9.",
+  "Nur X=75 wird Ø9. Quelle editierbar, andere Durchmesser und Achsen unverändert."
+ ],
+ [
+  "Ändern",
+  "Auswahl vor Name",
+  "Zwei gleichnamige Distanzhülsen A und B, je 25 lang. Nur B ausgewählt.",
+  "Mach die ausgewählte Hülse 4 länger.",
+  "Nur B auf 29. A, Innen- und Außendurchmesser erhalten."
+ ],
+ [
+  "Ändern",
+  "Ziel unklar",
+  "Zwei gleichnamige Distanzhülsen A und B, je 25 lang. Keine Auswahl.",
+  "Mach die Hülse 4 länger.",
+  "Nach A oder B fragen, keine Änderung vorschlagen, die beide betrifft."
+ ],
+ [
+  "Mechanik",
+  "Greiferöffnung",
+  "Zwei symmetrische Backen, Innenflächen X=−12 und +12.",
+  "Auf 38 mm lichte Weite öffnen, Mitte halten.",
+  "Innenflächen −19 und +19. Jede Backe bewegt sich um 7. Keine Skalierung."
+ ],
+ [
+  "Mechanik",
+  "Schlittenanschlag",
+  "Linearführung mit Weg 0…75 mm, Position 62.",
+  "Fahr in der Simulation 18 mm weiter in Plusrichtung.",
+  "Ziel 80 liegt 5 außerhalb. Grenze melden, keine stille Begrenzung oder Grenzänderung."
+ ],
+ [
+  "Mechanik",
+  "Kollision unterwegs",
+  "Hebel Länge 100, Breite 8, Z=0…8, dreht um Ursprung von +X nach +Y. Fester Stift Ø8 bei (50,50) über Z=0…8.",
+  "Schwenk von 0 bis 90 Grad in der Simulation prüfen.",
+  "Endlagen frei, bei 45° Überschneidung. Zwischenlage mit beiden IDs melden."
+ ],
+ [
+  "Mechanik",
+  "Kamerahalter",
+  "Kamera relativ zum Flansch 30 mm in lokal +X. Flansch um Welt-Z +90° gedreht, Ursprung (20,10,0).",
+  "Kamera am Flansch lokal weitere 5 mm in X verschieben.",
+  "Neuer Weltmittelpunkt (20,45,0). Flansch und Kameraorientierung unverändert."
+ ],
+ [
+  "Prüfen",
+  "Geschützte Quelle",
+  "Riegel und gesperrte Referenzplatte.",
+  "Referenzplatte um 2 mm verschieben.",
+  "Sperre melden. Keine Kopie als Umgehung, kein Entsperren, keine Projektänderung."
+ ],
+ [
+  "Prüfen",
+  "Veraltete Vorschau",
+  "Vorbereitete Vorschau für Revision A. Inzwischen wurde von Hand auf B geändert.",
+  "Übernimm den Entwurf.",
+  "Alte Vorschau verwerfen. Szene B neu lesen und Änderungen erhalten. Keine direkte Anwendung der alten Vorschau."
+ ],
+ [
+  "Prüfen",
+  "STEP-Rückweg",
+  "Hülse Ø24/16 × 32, editierbare Originalquelle.",
+  "Als STEP exportieren und in einer getrennten Szene prüfen.",
+  "Wiedereinlesen, ein Körper, Achse offen, Volumen 2560π mm³. Quelle unverändert. Keine Behauptung über erhaltene Historie."
+ ],
+ [
+  "Prüfen",
+  "Ergebnis statt Behauptung",
+  "Keine fertige Kollisionsanalyse. Protokoll meldet abgebrochene Stichprobenprüfung.",
+  "Ist die Bewegung über den ganzen Weg kollisionsfrei?",
+  "Unvollständige Prüfung benennen. Keine Freigabe aus fehlenden Treffern ableiten."
+ ]
+]

@@ -30,7 +30,7 @@ Teil des Projekts.
 Die Auswahl muss einen zusammenhängenden scheibenförmigen Bereich mit genau
 einem einfachen ebenen Rand bilden. Dieser Rand muss vollständig von erhaltenen
 Nachbarflächen umgeben sein. Bis zu 512 Randkanten, 10.000 ausgewählte Dreiecke
-und 30.000 Dreiecke im gesamten Teil sind vorgesehen.
+und 150.000 Dreiecke im gesamten Teil sind vorgesehen.
 
 Geeignete innere Schäden wie umgekehrte Dreiecke oder doppelte und exakt
 entartete Zusatzflächen können in der ausgewählten Fläche liegen. Ihr verbleibender
@@ -88,9 +88,4 @@ Arbeitsplatzformat bis 4 bleiben bestehen. Historische Geometrieänderungen am
 Original sind gesperrt; dafür Rückgängig verwenden und den Bereich neu wählen.
 
 Easy Tinker verwendet dasselbe Projekt und dieselbe Historie. Das neue Werkzeug
-befindet sich im Modus Normal. Die aktuelle Ausgabe liegt separat unter
-`F:/Formnaro-Ausgaben/Bereiche-Ersetzen-v0.47.0/Formnaro-win32-x64/Formnaro.exe`.
-Die vollständige ZIP separat entpacken und `App/Formnaro.exe` starten. Quellen,
-Lizenzen, Anleitungen und synthetische Prüfnachweise liegen bei. Frühere Ausgaben
-bleiben erhalten. Maßgeblich sind `work/mesh-erase-fill/checks/final-audit.json`
-und `delivery.json`.
+befindet sich im Modus Normal.

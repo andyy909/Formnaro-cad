@@ -1,13 +1,18 @@
+import { MESH_EDIT_TRIANGLES, MESH_EDIT_VERTICES, MESH_VERTEX_LABEL, MESH_EDIT_LABEL } from './mesh-edit-limits.js';
+import { Ray, Triangle, Vector3 } from 'three';
+import { sharedSimplexSeparates } from './mesh-contact-predicates.js';
 import { buildMeshSelectionTopology } from './mesh-selection-data.js';
 import { inspectMeshTopology } from './mesh-inspector.js';
-export const MESH_HOLLOW_LIMIT = 30000;
+export const MESH_HOLLOW_LIMIT = MESH_EDIT_TRIANGLES;
 export const MESH_HOLLOW_GRID_LIMIT = 500000;
-const VERTEX_LIMIT = 120000,
+const VERTEX_LIMIT = MESH_EDIT_VERTICES,
   OUTPUT_LIMIT = 150000,
   AXIS_LIMIT = 160,
   PAIR_LIMIT = 3000000,
   SDF_LIMIT = 4000000,
-  SEARCH_LIMIT = 12000000;
+  SEARCH_LIMIT = 60_000_000,
+  RAY_LIMIT = 80_000_000,
+  DISTANCE_LIMIT = 15_000_000;
 const fail = (message, code = 'MESH_HOLLOW') => {
   throw Object.assign(Error(message), { code });
 };
@@ -143,6 +148,7 @@ function segmentTriangleHits(a, b, t, epsilon) {
   return hits;
 }
 function pairGeometry(a, b, shared, epsilon) {
+  if (shared.length && sharedSimplexSeparates(a, b, shared)) return { distance: 0, forbidden: false };
   // Contact at an actual shared point/edge needs only arithmetic tolerance.
   // A broad world-position tolerance must never exempt a positive overlap of
   // a thin adjacent face. Ambiguous thin faces are separately refused below.
@@ -261,7 +267,7 @@ export function validateMeshHollowOptions(o) {
     !o ||
     Object.getPrototypeOf(o) !== Object.prototype ||
     Object.keys(o).some((k) => !['method', 'geometryDigest', 'wallThickness', 'resolution', 'drains'].includes(k)) ||
-    o.method !== 'signed-distance-shell-v1' ||
+    !['signed-distance-shell-v1', 'signed-distance-shell-v2'].includes(o.method) ||
     !/^[a-f0-9]{64}$/.test(o.geometryDigest ?? '') ||
     !physical(o.wallThickness) ||
     !physical(o.resolution) ||
@@ -310,6 +316,103 @@ function meshData(m) {
   for (let i = 0; i < raw.vertProperties.length; i += raw.numProp) verts.push(...raw.vertProperties.slice(i, i + 3));
   return { verts, triangles: Array.from(raw.triVerts) };
 }
+// A projection gap is a lower bound for the distance of the two entire
+// triangles. Reject a pair only when even that bound exceeds the current
+// upper bound. Overlapping projections still get the full feature test.
+function faceAxis([a, b, c]) {
+  const n = cross(sub(b, a), sub(c, a)),
+    length = norm(n);
+  return length ? n.map((x) => x / length) : [0, 0, 0];
+}
+function separated(a, b, n, cutoff) {
+  const project = (p) => p[0] * n[0] + p[1] * n[1] + p[2] * n[2];
+  const x = project(a[0]),
+    y = project(a[1]),
+    z = project(a[2]),
+    u = project(b[0]),
+    v = project(b[1]),
+    w = project(b[2]);
+  return Math.min(x, y, z) - Math.max(u, v, w) > cutoff || Math.min(u, v, w) - Math.max(x, y, z) > cutoff;
+}
+
+// Raise the distance required near the facets that actually failed the wall
+// test. Keep an overlapping, continuous correction on the same bounded grid.
+function wallCorrection(origin, dimensions, h) {
+  const [nx, ny, nz] = dimensions,
+    plane = nx * ny;
+  const values = new Float64Array(plane * nz);
+  let largest = 0;
+  function sample(p) {
+    if (!largest) return 0;
+    const x = (p[0] - origin[0]) / h,
+      y = (p[1] - origin[1]) / h,
+      z = (p[2] - origin[2]) / h;
+    const a = Math.max(0, Math.min(nx - 2, Math.floor(x))),
+      b = Math.max(0, Math.min(ny - 2, Math.floor(y))),
+      c = Math.max(0, Math.min(nz - 2, Math.floor(z)));
+    let sum = 0;
+    for (let k = 0; k < 2; k++)
+      for (let j = 0; j < 2; j++)
+        for (let i = 0; i < 2; i++)
+          sum +=
+            values[a + i + (b + j) * nx + (c + k) * plane] *
+            (i ? x - a : 1 - (x - a)) *
+            (j ? y - b : 1 - (y - b)) *
+            (k ? z - c : 1 - (z - c));
+    return sum;
+  }
+  function apply(failures, signal) {
+    const delta = new Float64Array(values.length);
+    for (let f = 0; f < failures.length; f++) {
+      tick(f, signal);
+      const { point, depth } = failures[f],
+        [x, y, z] = point.map((v, k) => (v - origin[k]) / h);
+      const bump = 1.6 * depth + 0.012 * h;
+      for (let k = Math.max(0, Math.ceil(z - 3)); k <= Math.min(nz - 1, z + 3); k++)
+        for (let j = Math.max(0, Math.ceil(y - 3)); j <= Math.min(ny - 1, y + 3); j++)
+          for (let i = Math.max(0, Math.ceil(x - 3)); i <= Math.min(nx - 1, x + 3); i++) {
+            const id = i + j * nx + k * plane;
+            const weight = Math.max(0, 1 - ((i - x) ** 2 + (j - y) ** 2 + (k - z) ** 2) / 9);
+            delta[id] = Math.max(delta[id], bump * weight * weight);
+          }
+    }
+    for (let i = 0; i < values.length; i++) largest = Math.max(largest, (values[i] += delta[i]));
+  }
+  return { sample, apply, maximum: () => largest };
+}
+
+// Sample surface area rather than triangle counts. These deterministic
+// statistics describe typical thickness, independently of the full minimum.
+function sampleWall(mesh, index, signal) {
+  const triangle = (f) => mesh.triangles.slice(f * 3, f * 3 + 3).map((v) => mesh.verts.slice(3 * v, 3 * v + 3));
+  const cumulative = new Float64Array(mesh.triangles.length / 3);
+  let total = 0;
+  for (let f = 0; f < cumulative.length; f++) {
+    tick(f, signal);
+    const [a, b, c] = triangle(f);
+    total += norm(cross(sub(b, a), sub(c, a)));
+    cumulative[f] = total;
+  }
+  const count = 2048,
+    distances = [];
+  let f = 0;
+  for (let i = 0; i < count; i++) {
+    const target = (total * (i + 0.5)) / count;
+    while (f < cumulative.length - 1 && cumulative[f] < target) f++;
+    const [a, b, c] = triangle(f);
+    // A low-discrepancy sequence with uniform barycentric area density.
+    const u = Math.sqrt(((i + 0.5) * Math.SQRT2) % 1),
+      v = ((i + 0.5) * Math.sqrt(3)) % 1;
+    distances.push(index.nearest(mix(a, mix(b, c, v), u)));
+  }
+  distances.sort((a, b) => a - b);
+  return {
+    count,
+    median: (distances[count / 2 - 1] + distances[count / 2]) / 2,
+    p95: distances[Math.ceil(0.95 * count) - 1],
+  };
+}
+
 function distanceIndex(triangles, signal, budget) {
   const items = triangles.map((p, id) => ({ p, id, box: bounds(p), center: mean(p) }));
   const boxDistance = (a, b) => a.min.reduce((s, v, k) => s + Math.max(0, v - b.max[k], b.min[k] - a.max[k]) ** 2, 0);
@@ -323,8 +426,7 @@ function distanceIndex(triangles, signal, budget) {
     return { box, a: tree(list.slice(0, mid)), b: tree(list.slice(mid)) };
   }
   const root = tree([...items]);
-  function closest(box, measure) {
-    let best = Infinity;
+  function closest(box, measure, best = Infinity) {
     const stack = [root];
     while (stack.length) {
       tick(budget.searches++, signal);
@@ -338,25 +440,105 @@ function distanceIndex(triangles, signal, budget) {
       if (n.list) {
         for (const item of n.list)
           if (boxDistance(box, item.box) <= best) {
-            if (++budget.pairs > PAIR_LIMIT)
+            if (++budget.pairs > DISTANCE_LIMIT)
               fail(
                 'Die Oberflächenprüfung überschreitet ihr begrenztes Arbeitsbudget. Eine gröbere Rasterweite oder kleinere Quelle wählen.',
                 'MESH_HOLLOW_LIMIT',
               );
-            best = Math.min(best, measure(item));
+            best = Math.min(best, measure(item, best));
           }
       } else {
         const a = boxDistance(box, n.a.box),
           b = boxDistance(box, n.b.box);
-        if (a < b) stack.push(n.b, n.a);
-        else stack.push(n.a, n.b);
+        if (a < b) {
+          if (b <= best) stack.push(n.b);
+          if (a <= best) stack.push(n.a);
+        } else {
+          if (a <= best) stack.push(n.a);
+          if (b <= best) stack.push(n.b);
+        }
       }
     }
     return Math.sqrt(Math.max(0, best));
   }
+  // Reuse the distance hierarchy for the two inside/outside rays. A native
+  // ray cast for every field sample scans large sources repeatedly. Only
+  // accelerate exact native coordinates, and defer grazing hits to the kernel.
+  const ray = new Ray(),
+    triangle = new Triangle(),
+    hit = new Vector3(),
+    normal = new Vector3();
+  function firstHit(point, direction, span, tolerance) {
+    ray.origin.fromArray(point);
+    ray.direction.fromArray(direction);
+    let nearest = span,
+      sign = -1;
+    const stack = [root];
+    while (stack.length) {
+      const node = stack.pop();
+      tick(budget.rayVisits++, signal);
+      if (budget.rayVisits > RAY_LIMIT)
+        fail('Die Innenraumprüfung überschreitet ihr Arbeitsbudget. Gröbere Rasterweite wählen.', 'MESH_HOLLOW_LIMIT');
+      let lo = 0,
+        hi = nearest + tolerance;
+      for (let k = 0; k < 3; k++) {
+        const a = (node.box.min[k] - point[k] - tolerance) / direction[k];
+        const b = (node.box.max[k] - point[k] + tolerance) / direction[k];
+        lo = Math.max(lo, Math.min(a, b));
+        hi = Math.min(hi, Math.max(a, b));
+      }
+      if (lo > hi) continue;
+      if (!node.list) {
+        stack.push(node.a, node.b);
+        continue;
+      }
+      for (const { p } of node.list) {
+        triangle.a.fromArray(p[0]);
+        triangle.b.fromArray(p[1]);
+        triangle.c.fromArray(p[2]);
+        if (!ray.intersectTriangle(triangle.a, triangle.b, triangle.c, false, hit)) continue;
+        const distance = hit.distanceTo(ray.origin);
+        if (distance > nearest + tolerance) continue;
+        const cosine = triangle.getNormal(normal).dot(ray.direction);
+        if (Math.abs(cosine) <= 1e-10 || Math.abs(distance - nearest) <= tolerance || distance <= tolerance)
+          return null;
+        nearest = distance;
+        sign = cosine > 0 ? 1 : -1;
+      }
+    }
+    return sign;
+  }
   return {
+    firstHit,
+    fast: (p, limit) => {
+      ray.origin.fromArray(p);
+      return closest(
+        { min: p, max: p },
+        ({ p: [a, b, c] }) => {
+          triangle.a.fromArray(a);
+          triangle.b.fromArray(b);
+          triangle.c.fromArray(c);
+          triangle.closestPointToPoint(ray.origin, hit);
+          return hit.distanceToSquared(ray.origin);
+        },
+        limit * limit,
+      );
+    },
     nearest: (p) => closest({ min: p, max: p }, (i) => pointTriangleDistance2(p, ...i.p)),
-    triangle: (p) => closest(bounds(p), (i) => pairGeometry(p, i.p, [], 0).distance ** 2),
+    // The cutoff is never smaller than the required wall. After even one
+    // failure we must still find all facets that need a local correction.
+    triangle: (p, best, epsilon) => {
+      const axis = faceAxis(p);
+      return closest(
+        bounds(p),
+        (i, limit) => {
+          const cutoff = Math.sqrt(limit) + epsilon;
+          if (separated(p, i.p, axis, cutoff) || separated(p, i.p, (i.axis ??= faceAxis(i.p)), cutoff)) return limit;
+          return pairGeometry(p, i.p, [], 0).distance ** 2;
+        },
+        best * best,
+      );
+    },
   };
 }
 function sourceAudit(ids, positions, epsilon, signal, budget) {
@@ -381,6 +563,35 @@ function sourceAudit(ids, positions, epsilon, signal, budget) {
     });
   }
 }
+// STL coordinates are often already exact Float32 values near the local
+// origin. Moving the origin to an arbitrary corner can cost significant bits
+// on narrow facets. Retain the old frame unless the native rounding guard
+// would reject a facet and the zero origin removes the rounding entirely.
+function hollowAnchor(mesh, transform, signal) {
+  const corner = mesh.verts.slice(3 * mesh.triangles[0], 3 * mesh.triangles[0] + 3);
+  let error = 0,
+    magnitude = 0;
+  const local = (i) => mesh.verts.slice(i * 3, i * 3 + 3);
+  for (let i = 0; i < mesh.verts.length / 3; i++) {
+    tick(i, signal);
+    const p = transform.direction(local(i));
+    if (p.some((x) => Math.fround(x) !== x)) return corner;
+    magnitude = Math.max(magnitude, ...p.map(Math.abs));
+    const q = transform.direction(sub(local(i), corner));
+    error = Math.max(error, norm(q.map((x) => x - Math.fround(x))));
+  }
+  if (!error) return corner;
+  for (let i = 0; i < mesh.triangles.length; i += 3) {
+    tick(i, signal);
+    const [a, b, c] = mesh.triangles.slice(i, i + 3).map((v) => transform.direction(local(v)));
+    const u = sub(b, a),
+      v = sub(c, a);
+    const altitude = norm(cross(u, v)) / Math.max(norm(u), norm(v), norm(sub(c, b)));
+    if (altitude <= 32 * 8 * error && altitude > magnitude * Number.EPSILON * 32768) return [0, 0, 0];
+  }
+  return corner;
+}
+
 /** A conservative signed-distance cavity is cut from the original faceted solid.
  * Every emitted cavity triangle is independently checked against every possible
  * nearer source triangle through a bounded BVH search. The minimum wall bound
@@ -391,7 +602,10 @@ export function hollowMesh(node, options, { kernel, signal } = {}) {
     mesh = node?.mesh;
   abort(signal);
   if (mesh?.triangles?.length / 3 > MESH_HOLLOW_LIMIT || mesh?.verts?.length / 3 > VERTEX_LIMIT)
-    fail('Aushöhlen unterstützt bis zu 30.000 Dreiecke und 120.000 Punkte je Quelle.', 'MESH_HOLLOW_LIMIT');
+    fail(
+      `Aushöhlen unterstützt bis zu ${MESH_EDIT_LABEL} Dreiecke und ${MESH_VERTEX_LABEL} Punkte je Quelle.`,
+      'MESH_HOLLOW_LIMIT',
+    );
   if (!kernel?.Manifold?.levelSet || !kernel.Mesh)
     fail('Der vorhandene Netz-Rechenkern mit Level-Set-Verfahren ist nicht verfügbar.');
   const topology = buildMeshSelectionTopology(mesh, { signal });
@@ -409,7 +623,7 @@ export function hollowMesh(node, options, { kernel, signal } = {}) {
       'Aushöhlen benötigt eine geschlossene, eindeutig orientierte äußere Oberfläche ohne innere Schalen oder getrennte Bestandteile.',
     );
   const transform = placement(node.transform),
-    anchor = mesh.verts.slice(mesh.triangles[0] * 3, mesh.triangles[0] * 3 + 3),
+    anchor = hollowAnchor(mesh, transform, signal),
     worldAnchor = transform.world(anchor),
     relative = Array.from({ length: topology.vertices }, (_, i) =>
       transform.direction(sub(mesh.verts.slice(i * 3, i * 3 + 3), anchor)),
@@ -432,10 +646,13 @@ export function hollowMesh(node, options, { kernel, signal } = {}) {
   const nativeError = relative.reduce((max, p) => Math.max(max, norm(p.map((v) => v - Math.fround(v)))), 0);
   if (!Number.isFinite(nativeError) || nativeError > Math.min(o.wallThickness, o.resolution) * 1e-3)
     fail('Die Quellabmessungen sind für die gewählte Wandstärke numerisch zu groß.', 'MESH_HOLLOW_NUMERIC');
-  const allowance = numeric + nativeError * 8,
-    margin = Math.sqrt(3) * o.resolution + (Math.max(1, extent) * Number.EPSILON * 1024 + nativeError * 8) * 8,
+  const precise = o.method === 'signed-distance-shell-v2',
+    allowance = numeric + nativeError * 8,
+    margin =
+      (precise ? 0.006 : Math.sqrt(3)) * o.resolution +
+      (Math.max(1, extent) * Number.EPSILON * 1024 + nativeError * 8) * 8,
     level = o.wallThickness + margin,
-    padding = 2,
+    padding = precise ? 1 : 2,
     gridOrigin = box.min.map((v) => v - padding * o.resolution),
     dimensions = box.max.map((v, k) => Math.ceil((v - box.min[k]) / o.resolution) + 2 * padding + 1),
     gridCount = dimensions.reduce((a, b) => a * b, 1);
@@ -456,7 +673,7 @@ export function hollowMesh(node, options, { kernel, signal } = {}) {
   const ids = Array.from({ length: topology.triangles }, (_, i) =>
       mesh.triangles.slice(i * 3, i * 3 + 3).map((v) => topology.representatives[v]),
     ),
-    budget = { pairs: 0, searches: 0, sourcePairs: 0 };
+    budget = { pairs: 0, searches: 0, sourcePairs: 0, rayVisits: 0 };
   sourceAudit(ids, relative, Math.max(allowance, extent * 1e-12), signal, budget);
   const sourceTriangles = ids.map((f) => f.map((v) => relative[v])),
     index = distanceIndex(sourceTriangles, signal, budget),
@@ -493,6 +710,13 @@ export function hollowMesh(node, options, { kernel, signal } = {}) {
     const inside = (m, p) => {
       const signs = [];
       for (const direction of directions) {
+        if (nativeError === 0 && transform.det > 0) {
+          const sign = index.firstHit(p, direction, span, allowance);
+          if (sign !== null) {
+            signs.push(sign);
+            continue;
+          }
+        }
         const hit = m.rayCast(
           p,
           p.map((v, k) => v + direction[k] * span),
@@ -507,6 +731,12 @@ export function hollowMesh(node, options, { kernel, signal } = {}) {
         fail('Die Innen-/Außenlage ist an einer Stelle numerisch nicht eindeutig.', 'MESH_HOLLOW_NUMERIC');
       return signs[0] > 0;
     };
+
+    const correction = precise ? wallCorrection(gridOrigin, dimensions, o.resolution) : null;
+    // Each pass uses the same sampling lattice. Reuse the uncorrected
+    // field, including during the bounded refinement of edge crossings.
+    const cache = new Map();
+    const refineEdges = precise && gridCount <= MESH_HOLLOW_GRID_LIMIT * 0.4;
     const sdf = (p) => {
       tick(levelSetSamples, signal);
       if (++levelSetSamples > SDF_LIMIT)
@@ -514,40 +744,94 @@ export function hollowMesh(node, options, { kernel, signal } = {}) {
           'Die Innenraumberechnung überschreitet ihr begrenztes Arbeitsbudget. Eine gröbere Rasterweite wählen.',
           'MESH_HOLLOW_LIMIT',
         );
-      const d = index.nearest(p);
-      return d <= allowance ? 0 : inside(source, p) ? d : -d;
+      const key = precise ? p.join(':') : null;
+      let signed = cache.get(key);
+      if (signed === undefined) {
+        const d = precise ? index.fast(p, level + 1.5 * o.resolution) : index.nearest(p);
+        // Distances below half the level cannot enter the cavity even
+        // without a ray query. Far distances saturate beyond the narrow band.
+        if (d <= allowance) signed = 0;
+        else if (precise && d <= level * 0.5) signed = d;
+        else signed = inside(source, p) ? d : -d;
+        if (precise && cache.size < 3 * MESH_HOLLOW_GRID_LIMIT) cache.set(key, signed);
+      }
+      return precise ? signed - correction.sample(p) : signed;
     };
-    const cavity = own(
-      M.levelSet(
-        sdf,
-        { min: gridOrigin, max: dimensions.map((n, k) => gridOrigin[k] + (n - 1) * o.resolution) },
-        o.resolution,
-        level,
-        -1,
-      ),
-    );
-    abort(signal);
-    if (cavity.status() !== 'NoError' || cavity.isEmpty() || cavity.volume() <= 0)
-      fail('Diese Wandstärke und Rasterweite ergeben keinen nachweisbaren Innenraum.', 'MESH_HOLLOW_NO_CAVITY');
-    if (cavity.numTri() > OUTPUT_LIMIT)
-      fail('Der Innenraum überschreitet das Ergebnisbudget. Eine gröbere Rasterweite wählen.', 'MESH_HOLLOW_LIMIT');
+    const required = o.wallThickness + allowance + (precise ? Math.max(allowance * 3, extent * 2e-7) : 0);
+    let minimumWall,
+      cavity,
+      cavityData,
+      pass = 0,
+      skippedPockets = 0;
+    for (;;) {
+      const firstHandle = handles.length;
+      cavity = own(
+        M.levelSet(
+          sdf,
+          { min: gridOrigin, max: dimensions.map((n, k) => gridOrigin[k] + (n - 1) * o.resolution) },
+          o.resolution,
+          level,
+          refineEdges ? 0.004 * o.resolution : -1,
+        ),
+      );
+      abort(signal);
+      if (cavity.status() !== 'NoError' || cavity.isEmpty() || cavity.volume() <= 0)
+        fail('Diese Wandstärke und Rasterweite ergeben keinen nachweisbaren Innenraum.', 'MESH_HOLLOW_NO_CAVITY');
+      if (cavity.numTri() > OUTPUT_LIMIT)
+        fail('Der Innenraum überschreitet das Ergebnisbudget. Eine gröbere Rasterweite wählen.', 'MESH_HOLLOW_LIMIT');
+      if (precise) {
+        const parts = cavity.decompose().map(own);
+        if (parts.length > 1024 || parts.some((part) => part.status() !== 'NoError' || !(part.volume() > 0)))
+          fail('Die Innenfläche enthält uneindeutige Teilschalen. Feinere Rasterweite wählen.', 'MESH_HOLLOW_LIMIT');
+        // A separate void smaller than a single grid cell is unresolved.
+        const usable = parts.filter((part) => part.volume() >= o.resolution ** 3);
+        if (!usable.length)
+          fail('Kein Hohlraum von mindestens einer Rasterzelle. Feinere Rasterweite wählen.', 'MESH_HOLLOW_NO_CAVITY');
+        skippedPockets = parts.length - usable.length;
+        if (skippedPockets) cavity = usable.length === 1 ? usable[0] : own(M.compose(usable));
+        positive(cavity, 'Die verbleibende Innenfläche ist kein gültiger Körper.');
+        if (cavity.numTri() + topology.triangles > OUTPUT_LIMIT && !o.drains.length)
+          cavity = own(cavity.simplify(o.resolution * 0.0002));
+        positive(cavity, 'Die Innenfläche ist nach der Rasterung nicht stabil.');
+      }
+      cavityData = meshData(cavity);
+      const failures = [];
+      if (precise) {
+        const topology = buildMeshSelectionTopology(cavityData, { signal });
+        const { categories } = inspectMeshTopology(topology, { smallTriangleLimit: 0, signal });
+        // Point and edge contacts in a narrow neck are not valid walls.
+        // Pull the cavity back there and recheck the complete new shell.
+        const pinch = new Set(categories.nonmanifoldVertex.vertexIds);
+        for (const edge of topology.edges.values())
+          if (edge.incidents.length !== 2) for (const id of edge.vertices) pinch.add(id);
+        for (const category of [categories.degenerate, categories.duplicate])
+          for (const f of category.triangleIds) for (let j = 0; j < 3; j++) pinch.add(cavityData.triangles[f * 3 + j]);
+        for (const id of pinch)
+          failures.push({ point: cavityData.verts.slice(3 * id, 3 * id + 3), depth: 0.12 * o.resolution });
+      }
+      minimumWall = Infinity;
+      for (let i = 0; i < cavityData.triangles.length; i += 3) {
+        tick(i, signal);
+        const tri = cavityData.triangles.slice(i, i + 3).map((v) => cavityData.verts.slice(3 * v, 3 * v + 3));
+        const distance = index.triangle(tri, Math.max(required, minimumWall), Math.max(allowance, extent * 1e-12));
+        minimumWall = Math.min(minimumWall, distance);
+        if (distance < required) failures.push({ point: mean(tri), depth: required - distance });
+      }
+      if (!failures.length) break;
+      if (!precise || pass >= 6)
+        fail(
+          'Der tatsächlich erzeugte Innenraum unterschreitet die geforderte Mindestwand. Feinere Rasterweite wählen.',
+          'MESH_HOLLOW_WALL',
+        );
+      while (handles.length > firstHandle) handles.pop().delete();
+      correction.apply(failures, signal);
+      pass++;
+    }
+    cache.clear();
+    const wallSamples = precise ? sampleWall(cavityData, index, signal) : null;
     const cavityOutside = own(cavity.subtract(source));
     if (cavityOutside.status() !== 'NoError' || !cavityOutside.isEmpty())
       fail('Der berechnete Innenraum liegt nicht vollständig innerhalb der Quelle.');
-    const cavityData = meshData(cavity),
-      cavityTriangles = Array.from({ length: cavityData.triangles.length / 3 }, (_, f) =>
-        cavityData.triangles.slice(f * 3, f * 3 + 3).map((v) => cavityData.verts.slice(v * 3, v * 3 + 3)),
-      );
-    let minimumWall = Infinity;
-    for (let i = 0; i < cavityTriangles.length; i++) {
-      tick(i, signal);
-      minimumWall = Math.min(minimumWall, index.triangle(cavityTriangles[i]));
-    }
-    if (minimumWall < o.wallThickness + allowance)
-      fail(
-        'Der tatsächlich erzeugte Innenraum unterschreitet die geforderte Mindestwand. Feinere Rasterweite wählen.',
-        'MESH_HOLLOW_WALL',
-      );
     const cavityParts = cavity
       .decompose()
       .map(own)
@@ -782,6 +1066,9 @@ export function hollowMesh(node, options, { kernel, signal } = {}) {
         wallBoundMeaning: 'entire-cavity-surface-to-original-surface-before-intentional-drains',
         wallThicknessGuaranteedBeforeDrains: true,
         approximationMargin: margin,
+        ...(precise
+          ? { wallSamples, refinementPasses: pass, skippedPockets, maxLocalCorrection: correction.maximum() }
+          : {}),
         interiorLevel: level,
         sourceSolidProven: true,
         resultSolidProven: true,
@@ -812,6 +1099,7 @@ export function hollowMesh(node, options, { kernel, signal } = {}) {
           sourceIntersectionPairs: budget.sourcePairs,
           surfaceDistancePairs: budget.pairs,
           searchVisits: budget.searches,
+          rayVisits: budget.rayVisits,
           cavityContained: true,
           completeCavityDistanceChecked: true,
           drainEndpointEnvelopesVerified: true,
@@ -820,7 +1108,8 @@ export function hollowMesh(node, options, { kernel, signal } = {}) {
           gridCells: MESH_HOLLOW_GRID_LIMIT,
           axis: AXIS_LIMIT,
           sourcePairs: PAIR_LIMIT,
-          surfacePairs: PAIR_LIMIT,
+          surfacePairs: DISTANCE_LIMIT,
+          rayVisits: RAY_LIMIT,
           searchVisits: SEARCH_LIMIT,
           levelSetSamples: SDF_LIMIT,
           outputTriangles: OUTPUT_LIMIT,

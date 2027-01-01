@@ -25,7 +25,7 @@ export function verifyWindows({
 }) {
   exe = fs.realpathSync(exe);
   const runtime = path.dirname(exe);
-  const examples = staged ? path.join(root, 'packaging/examples') : path.join(runtime, 'Projekte/Beispiele');
+  const examples = path.join(root, 'packaging/examples');
   const label = 'v' + version + ' · ' + buildLabel;
   const identity = { exeSha256: hash(exe), asarSha256: hash(path.join(runtime, 'resources/app.asar')) };
   const required = [

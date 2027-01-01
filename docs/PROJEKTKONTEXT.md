@@ -40,6 +40,11 @@ Die [Arbeitsregeln](../AGENTS.md) gelten für Änderungen am Repository.
   Konstruktionsquellen und Modellbezüge bleiben beim Laden älterer Projekte
   erhalten. Das [FNPACK-Format](FNPACK-FORMAT.md) versioniert seinen Container
   unabhängig vom Projektmodell und lädt Geometrie bedarfsgerecht.
+- Der explizite Befehl `mesh-quick-repair` prüft Reparaturversuche im
+  Netz-Worker und übernimmt höchstens ein Ergebnis als `repair` mit
+  `automatic-v1` in Netzquellformat 3. Das Rezept bewahrt die Originalquelle.
+  Import und Easy-Hintergrundprüfung schließen offene STL-Ränder weiterhin
+  nicht automatisch. Details stehen in [Netzreparatur](NETZREPARATUR-FLAECHEN.md).
   Teilenummern sind optionale Eigenschaften einzelner Körper. Gleichnamige
   Körper können unterschiedliche Teilenummern haben.
 - Persistierte [Skizzenbedingungen](SKIZZENBEDINGUNGEN.md) verwenden stabile
@@ -102,6 +107,49 @@ Die [Arbeitsregeln](../AGENTS.md) gelten für Änderungen am Repository.
 
 ## Lokale KI und KI-Labor
 
+- Die Windows-Ausgabe enthält den Adapterkatalog und die CPU-Laufzeit. Der
+  KI-Chat öffnet das lokale Trainingslabor über `cad-ai:local`. Eigene Versionen
+  liegen unter `Daten/KI-Training`. Qwen und die optionale CUDA-Erweiterung
+  werden separat im Benutzerprofil geprüft und installiert. Das Diagnoselabor
+  hat einen eigenen Einstieg und Katalog.
+- Der Diagnosestart aus der Quelle mit `FORMNARO_TRAINING_HOME` und die
+  lokale Trainingsausgabe bieten die Trainingsansicht im KI-Testlabor.
+  Die IPC-Schnittstelle
+  `cad-ai:training` startet nur den festen Offline-Trainer. Gewichte und
+  Prüfdaten liegen getrennt vom Projekt unter `KI-Training` im Diagnoseprofil.
+  Das Labor erkennt neue lokale Modellstände an der zuletzt bereitgestellten
+  `record.json` je neuer Kennung. Während der Nutzung bestätigt der Nutzer den
+  Wechsel. Erst nach erfolgreichem Laden wird die neue Auswahl wirksam.
+  Für englische CAD-Einzelaufträge vereinheitlicht das Labor Fachbegriffe für
+  die Werkzeugwahl und die Prüfung. Das Modell erhält den Originalsatz.
+  Optionale englische Dialogmodule ergänzen die deutschen Adapter. Die
+  Anwendung validiert die erkannten Felder und setzt nur bestätigte Werte ein.
+  Für vollständig beantwortete Bohrdialoge kann sie die Formulierung kürzen.
+  Bei einem einfachen Gewinde im Kernloch ist ein zweiter Versuch mit
+  deutscher Formulierung möglich. Geprüft wird gegen den englischen Auftrag.
+  Das optionale Hülsenmodul prüft Innenmaß oder Wandstärke gegen den Auftrag
+  und erzeugt einen separaten Prüfkörper mit axialem Durchgang.
+  Der optionale Adapter `workshop` erhält bei expliziter Szenenwahl den
+  Szenentext und den Einzelauftrag. Ein separater Worker prüft die Vorschläge
+  an temporären Körpern oder simulierten Zuständen. Der normale Einzelauftrag
+  und die bisherige Vergleichsreihe bleiben unabhängig von den Übungen.
+  Die optionale Bauteilprüfung (survey) arbeitet auf einem eingelesenen
+  STEP-Einzelteil im CAD-Worker. Das Modell erhält nur den Auftrag und
+  bei Bedarf die Messwerte für Zielwahl und Änderungsprüfung. Ein unabhängiger
+  Vergleich überprüft die Bohrungen und den Abtrag der flüchtigen Vorschau.
+  Dateipfade und Modellquellen bleiben außerhalb des Inferenzprozesses.
+  Das Messmodul datum bestimmt an gedrehten Rechteckplatten den lokalen
+  Bezug und die Achsen von Durchgängen. Der Worker validiert die vom Modell
+  gewählte Ebene und Zielachse gegen die eingelesenen Flächen. Diese
+  Messungen sind schreibgeschützt und vom Vorschaupfad getrennt.
+  Fachmodule referenzieren ihren Grundkörper-Adapter über die Elternkette.
+  Ein nachtrainierter Grundkörper mit `inheritModules` übernimmt die bisherigen
+  Fachmodule. Der jüngste Grundkörper in dieser Kette hat Vorrang.
+  Für Einzelaufträge hält ein Python-Prozess die Adapter des gewählten Pakets im RAM
+  und das Grundmodell mit einem wechselnden Adapter auf der GPU. Er endet beim
+  Schließen der Trainingsansicht sowie vor Training und Testreihen. Die Prüfung
+  vergleicht alte und neue Antworten an isolierten Prüfkörpern.
+  [Einrichtung und Grenzen](../ai/training/README.md)
 - Die [KI-Anbindung](AI-GUIDE.md) und [lokale Schnittstelle](PYTHON-SCHNITTSTELLE.md)
   verwenden dieselben Modelltransaktionen, Messungen und nativen Prüfungen
   wie die Anwendung. Bei unbestimmten Maßen oder Entwurfsdetails gilt die

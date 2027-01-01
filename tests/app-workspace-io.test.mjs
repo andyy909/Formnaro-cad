@@ -7,7 +7,7 @@ import { createCadAssemblyDisplay } from '../src/cad-assembly-display.js';
 import { CAD_QUALITY_DEFAULTS } from '../src/cad-quality.js';
 import { defaultLayout } from '../src/layout-preferences.js';
 
-function fixture(taskFeedback) {
+function fixture(taskFeedback, overrides = {}) {
   const model = createCadProject();
   const camera = {
     projection: 'perspective',
@@ -70,6 +70,7 @@ function fixture(taskFeedback) {
     setMode: () => {},
     select: () => {},
     cacheWelcomePackageThumbnail: () => {},
+    ...overrides,
   });
   return { io, runtime, desktop, controller, calls, camera, assemblyDisplay, model };
 }
@@ -209,8 +210,48 @@ test('an opened package registers its catalog before reading and only switches t
     'catalog',
     'read',
     'invalidate',
-    'refresh',
     'update',
     'close',
   ]);
+});
+
+test('aborting package preparation closes the preview and restores the previous quality without a second display', async () => {
+  const events = [];
+  const { io, controller, calls, runtime } = fixture(undefined, {
+    stageOpeningQuality(value) {
+      events.push(value.display.angleDegrees);
+      return () => events.push('restore');
+    },
+    packagePreview: {
+      show() {
+        events.push('show');
+        return () => events.push('close');
+      },
+    },
+  });
+  const workspace = io.workspace();
+  workspace.quality = { ...workspace.quality, display: { angleDegrees: 14, deflection: 0.05 } };
+  controller.readProject = async () => ({ project: { ...createCadProject(), workspace } });
+  controller.open = async () => {
+    assert.deepEqual(events, [14, 'show']);
+    throw Error('cancelled');
+  };
+  await assert.rejects(io.openEncoded({}, null, { allowCatalog: true, identity: {} }), /cancelled/);
+  assert.deepEqual(events, [14, 'show', 'close', 'restore']);
+  assert.deepEqual(calls, []);
+  assert.equal(runtime.assemblyOpening, false);
+});
+
+test('large BRep save warning supersedes the older assembly minimum version', async () => {
+  const { io, desktop, model } = fixture(undefined, {
+    packFiles: { available: () => true, encode: () => ({ project: { version: 5 } }), register: () => {} },
+  });
+  desktop.saveProject = async () => ({ saved: true, warning: 'existing' });
+  const brep = { bytes: 12 * 1024 * 1024 };
+  model.nodes.push({ children: [{ brep }] });
+  assert.equal((await io.save({ format: 'fnpack' })).warning, 'existing');
+  brep.bytes++;
+  const result = await io.save({ format: 'fnpack' });
+  assert.match(result.warning, /^existing .*0\.173\.0-r25/);
+  assert.doesNotMatch(result.warning, /0\.163/);
 });

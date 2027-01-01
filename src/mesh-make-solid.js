@@ -1,10 +1,14 @@
+import { boundaryRings, fillPlanarHole } from './mesh-hole-fill.js';
+import { Triangle, Vector3 } from 'three';
+import { solidGeometryIssue } from './mesh-solid-audit.js';
+import { MESH_EDIT_TRIANGLES, MESH_EDIT_VERTICES, MESH_VERTEX_LABEL, MESH_EDIT_LABEL } from './mesh-edit-limits.js';
 import { buildMeshSelectionTopology } from './mesh-selection-data.js';
 import { inspectMeshTopology } from './mesh-inspector.js';
 
-export const MESH_MAKE_SOLID_LIMIT = 30000;
+export const MESH_MAKE_SOLID_LIMIT = MESH_EDIT_TRIANGLES;
 export const MESH_MAKE_SOLID_GRID_LIMIT = 500000;
 const AXIS_LIMIT = 160,
-  VERTEX_LIMIT = 120000,
+  VERTEX_LIMIT = MESH_EDIT_VERTICES,
   OUTPUT_LIMIT = 150000,
   RASTER_LIMIT = 3000000,
   GRID_WORK_LIMIT = 25000000,
@@ -79,7 +83,7 @@ export function validateMeshMakeSolidOptions(o) {
     !o ||
     Object.getPrototypeOf(o) !== Object.prototype ||
     Object.keys(o).some((k) => !['method', 'geometryDigest', 'resolution', 'closingRadius', 'offset'].includes(k)) ||
-    o.method !== 'voxel-wrap-v1' ||
+    !['precision-wrap-v2', 'voxel-wrap-v2', 'voxel-wrap-v1'].includes(o.method) ||
     !/^[a-f0-9]{64}$/.test(o.geometryDigest ?? '') ||
     typeof o.resolution !== 'number' ||
     !Number.isFinite(o.resolution) ||
@@ -481,50 +485,145 @@ function openingProbes(topology, relative, worldAt, field, o, signal) {
   return { probes, eligible };
 }
 
-/** Orientation-independent voxel wrapping: conservative triangle/cell coverage,
- * optional Euclidean closing on grid centers, exterior flood, signed grid EDT,
- * then the existing Manifold marching-tetrahedra level set. A new approximation,
- * never a coordinate-preserving repair. Source masks explicitly block this tool.
- */
-export function makeSolidMesh(node, options, { kernel, signal } = {}) {
-  const o = validateMeshMakeSolidOptions(options),
-    mesh = node?.mesh;
-  abort(signal);
-  if (mesh?.triangles?.length / 3 > MESH_MAKE_SOLID_LIMIT || mesh?.verts?.length / 3 > VERTEX_LIMIT)
-    fail('Make Solid unterstützt bis zu 30.000 Dreiecke und 120.000 Punkte je Quelle.', 'MESH_MAKE_SOLID_LIMIT');
-  if (!kernel?.Manifold?.levelSet || !kernel.Mesh)
-    fail('Der vorhandene Netz-Rechenkern mit Level-Set-Verfahren ist nicht verfügbar.');
-  const topology = buildMeshSelectionTopology(mesh, { signal });
-  if (o.geometryDigest !== topology.geometryDigest)
-    fail('Die Netzgeometrie wurde geändert. Make Solid erneut öffnen.', 'MESH_MAKE_SOLID_STALE');
-  if (node.metadata?.meshProtection?.regions?.length)
-    fail(
-      'Diese Quelle enthält Schutzbereiche. Eine allgemeine neue Annäherung kann deren exakte Flächen nicht erhalten. Schutzbereiche nur ausdrücklich an einer geeigneten Arbeitskopie freigeben.',
-      'MESH_MAKE_SOLID_PROTECTION',
-    );
-  if (node.meshRole === 'hole') fail('Make Solid benötigt eine sichtbare Material-Netzquelle, kein loses Lochteil.');
-  const transform = placement(node.transform),
-    anchor = mesh.verts.slice(mesh.triangles[0] * 3, mesh.triangles[0] * 3 + 3),
-    worldAnchor = transform.world(anchor),
-    relative = new Array(topology.vertices);
-  if (
-    worldAnchor.some((v) => !Number.isFinite(v)) ||
-    o.resolution <= Math.max(1, ...worldAnchor.map(Math.abs)) * Number.EPSILON * 512
-  )
-    fail(
-      'Die Rasterweite ist an dieser weit entfernten Weltlage numerisch nicht sicher darstellbar. Quelle näher am Ursprung verwenden.',
-      'MESH_MAKE_SOLID_NUMERIC',
-    );
-  for (let i = 0; i < relative.length; i++) {
-    tick(i, signal);
-    relative[i] = transform.direction(sub(mesh.verts.slice(i * 3, i * 3 + 3), anchor));
-    if (relative[i].some((v) => !Number.isFinite(v)))
-      fail('Die Weltlage überschreitet den numerisch auswertbaren Bereich.');
+// Preserve a single proven shell, optionally capping one simple planar rim.
+// Never treat nested shells, ambiguous rims or intersecting surfaces as solid.
+function surfaceCandidate(mesh, topology, signal) {
+  const d = topology.diagnostics;
+  if (d.nonmanifoldCount || d.orientationCount || d.degenerateCount || d.duplicateCount || d.boundaryCount > 32)
+    return null;
+  let source = mesh;
+  if (d.boundaryCount) {
+    const rings = boundaryRings(topology, signal);
+    if (
+      rings.length !== 1 ||
+      rings[0].edgeCount !== d.boundaryCount ||
+      topology.triangles + d.boundaryCount - 2 > OUTPUT_LIMIT
+    )
+      return null;
+    try {
+      source = fillPlanarHole(
+        topology,
+        {
+          method: 'planar-cap-v1',
+          geometryDigest: topology.geometryDigest,
+          ringId: rings[0].id,
+        },
+        { signal },
+      ).mesh;
+    } catch (error) {
+      if (error.code !== 'MESH_HOLE_FILL') throw error;
+      return null;
+    }
   }
-  const used = [...new Set(mesh.triangles)],
+  const triangles = source.triangles.map((v) => topology.representatives[v]);
+  // Compact a triangle soup without snapping distinct coordinates together.
+  const used = [...new Set(triangles)].sort((a, b) => a - b),
+    ids = new Map(used.map((id, i) => [id, i])),
+    result = {
+      verts: used.flatMap((i) => mesh.verts.slice(3 * i, 3 * i + 3)),
+      triangles: triangles.map((id) => ids.get(id)),
+    },
+    afterTopology = buildMeshSelectionTopology(result, { signal }),
+    after = summary(afterTopology);
+  if (after.componentCount !== 1 || solidGeometryIssue(result, afterTopology)) return null;
+  abort(signal);
+  return { result, after };
+}
+
+// The conservative mask is still used for flood filling. Locate the interface
+// within each intersected cell from the nearest point on the source, without
+// depending on triangle winding. Only correct cells with evidence of a filled
+// interior and exterior. Keep the finite wrap on unsupported open sheets.
+function refineBoundary(g, mask, barrier, solid, displacement, signed, offset, signal) {
+  const steps = [1, g.nx, g.plane],
+    bias = new Float64Array(g.count);
+  let count = 0;
+  for (let i = 0; i < g.count; i++) {
+    tick(i, signal);
+    if (!mask[i]) continue;
+    let interior = false,
+      exterior = false,
+      bridge = false,
+      dotProduct = 0;
+    for (let z = -1; z <= 1; z++)
+      for (let y = -1; y <= 1; y++)
+        for (let x = -1; x <= 1; x++) {
+          const j = i + x + y * g.nx + z * g.plane;
+          if (barrier[j]) {
+            if (!mask[j] && Math.abs(x) + Math.abs(y) + Math.abs(z) === 1) bridge = true;
+            continue;
+          }
+          if (solid[j]) interior = true;
+          else exterior = true;
+          dotProduct +=
+            (solid[j] ? 1 : -1) * (x * displacement[3 * i] + y * displacement[3 * i + 1] + z * displacement[3 * i + 2]);
+        }
+    if (!interior || !exterior) continue;
+    const distance = Math.hypot(displacement[3 * i], displacement[3 * i + 1], displacement[3 * i + 2]);
+    // A projection exactly on a plane can leave a tangential rounding
+    // residual. It is still an interface sample, not a fully filled cell.
+    if (distance > g.h * 1e-10 && !dotProduct) continue;
+    // Keep a finite attachment where closing added a face-adjacent bridge.
+    const measured = Math.sign(dotProduct) * distance;
+    const refined = bridge ? Math.max(g.h * 0.125, measured) : measured;
+    bias[i] = signed[i] - refined;
+    signed[i] = refined;
+    count++;
+  }
+  g.work(g.count);
+  // Extend the subcell correction into the band sampled by an offset surface.
+  // Don't spread it through a bridge introduced by the closing operation.
+  const layers = 1 + Math.ceil(Math.abs(offset) / g.h);
+  for (let layer = 1; layer <= layers && count; layer++) {
+    const next = new Float64Array(g.count);
+    for (let i = g.plane; i < g.count - g.plane; i++) {
+      tick(i, signal);
+      if (barrier[i] || bias[i] || Math.abs(signed[i]) > layer * g.h) continue;
+      let total = 0,
+        n = 0;
+      for (const step of steps) {
+        if (bias[i - step]) {
+          total += bias[i - step];
+          n++;
+        }
+        if (bias[i + step]) {
+          total += bias[i + step];
+          n++;
+        }
+      }
+      if (n) next[i] = total / n;
+    }
+    for (let i = 0; i < g.count; i++)
+      if (next[i]) {
+        bias[i] = next[i];
+        const value = signed[i] - next[i];
+        // The uncut neighbours have a reliable sign from the exterior flood.
+        signed[i] = solid[i] ? Math.max(value, g.h * 0.25) : Math.min(value, -g.h * 0.25);
+      }
+    g.work(2 * g.count);
+  }
+  return count;
+}
+
+function invalidSurface(after) {
+  return (
+    after.boundaryEdges ||
+    ['duplicate', 'degenerate', 'orientation', 'nonmanifoldEdge', 'nonmanifoldVertex'].some(
+      (key) => after.categories[key],
+    )
+  );
+}
+
+function wrapSurface({ mesh, topology, relative, used, transform, anchor, o, kernel, signal }) {
+  const refine = o.method !== 'voxel-wrap-v1',
+    closest = new Vector3(),
+    center = new Vector3(),
+    triangle = new Triangle(),
     box = bounds(used.map((i) => relative[i])),
     g = createGrid(box, o, signal),
     mask = new Uint8Array(g.count),
+    displacement = refine ? new Float64Array(3 * g.count) : null,
+    nearest2 = refine ? new Float64Array(g.count).fill(Infinity) : null,
     unique = new Set(),
     sourceTriangles = [];
   let rasterChecks = 0,
@@ -547,6 +646,11 @@ export function makeSolidMesh(node, options, { kernel, signal } = {}) {
     const p = raw.map((i) => relative[i]);
     if (!norm(cross(sub(p[1], p[0]), sub(p[2], p[0])))) continue;
     sourceTriangles.push(p);
+    if (refine) {
+      triangle.a.fromArray(p[0]);
+      triangle.b.fromArray(p[1]);
+      triangle.c.fromArray(p[2]);
+    }
     const b = bounds(p),
       lo = b.min.map((v, k) => Math.max(0, Math.ceil((v - g.origin[k]) / g.h - 0.5 - 1e-10))),
       hi = b.max.map((v, k) => Math.min(g.dimensions[k] - 1, Math.floor((v - g.origin[k]) / g.h + 0.5 + 1e-10)));
@@ -559,7 +663,19 @@ export function makeSolidMesh(node, options, { kernel, signal } = {}) {
               'Die Oberflächenrasterung überschreitet ihr begrenztes Arbeitsbudget. Eine gröbere Rasterweite oder kleinere Quelle wählen.',
               'MESH_MAKE_SOLID_LIMIT',
             );
-          if (triangleBox(p, g.point(x, y, z), g.h * 0.5000000001)) mask[g.index(x, y, z)] = 1;
+          const position = g.point(x, y, z);
+          if (!triangleBox(p, position, g.h * 0.5000000001)) continue;
+          const i = g.index(x, y, z);
+          mask[i] = 1;
+          if (refine) {
+            center.fromArray(position);
+            triangle.closestPointToPoint(center, closest);
+            const d2 = center.distanceToSquared(closest);
+            if (d2 < nearest2[i]) {
+              nearest2[i] = d2;
+              center.sub(closest).toArray(displacement, 3 * i);
+            }
+          }
         }
   }
   if (!sourceTriangles.length) fail('Die Quelle enthält keine auswertbare Oberfläche.');
@@ -598,50 +714,193 @@ export function makeSolidMesh(node, options, { kernel, signal } = {}) {
     if (signed[i] + o.offset >= -g.h)
       fail('Die neue Oberfläche wäre am Rechenrand abgeschnitten. Rasterweite oder Versatz ändern.');
   });
+  const correctedCells = refine
+    ? refineBoundary(g, mask, barrier, filled.solid, displacement, signed, o.offset, signal)
+    : 0;
   const field = (p) => interpolate(signed, g, p);
-  let levelSetSamples = 0,
-    m = null,
-    local = null,
-    world = null;
-  try {
-    const sdf = (p) => {
-      tick(levelSetSamples, signal);
-      if (++levelSetSamples > SDF_LIMIT)
-        fail(
-          'Die Level-Set-Auswertung überschreitet ihr begrenztes Arbeitsbudget. Eine gröbere Rasterweite wählen.',
-          'MESH_MAKE_SOLID_LIMIT',
-        );
-      return field(p);
-    };
-    m = kernel.Manifold.levelSet(
-      sdf,
-      { min: g.origin, max: g.dimensions.map((n, k) => g.origin[k] + (n - 1) * g.h) },
-      g.h,
-      -o.offset,
-      -1,
-    );
-    abort(signal);
-    if (m.status() !== 'NoError' || m.isEmpty() || !Number.isFinite(m.volume()) || m.volume() <= 0)
-      fail('Diese Rasterweite und dieser Versatz ergeben keinen gültigen positiven Körper.');
-    if (m.numTri() > OUTPUT_LIMIT)
+  let levelSetSamples = 0;
+  const sdf = (p) => {
+    tick(levelSetSamples, signal);
+    if (++levelSetSamples > SDF_LIMIT)
       fail(
-        'Die Annäherung überschreitet 150.000 Ergebnisdreiecke. Eine gröbere Rasterweite wählen.',
+        'Die Level-Set-Auswertung überschreitet ihr begrenztes Arbeitsbudget. Eine gröbere Rasterweite wählen.',
         'MESH_MAKE_SOLID_LIMIT',
       );
-    const generated = meshData(m),
-      verts = [];
-    for (let i = 0; i < generated.verts.length; i += 3) {
-      tick(i, signal);
-      const p = transform.inverse(generated.verts.slice(i, i + 3)).map((v, k) => v + anchor[k]);
-      if (p.some((v) => !Number.isFinite(v)))
-        fail('Die neue Annäherung ist in der Quelllage nicht sicher speicherbar.');
-      verts.push(...p);
+    return field(p);
+  };
+  // A crossing on a sampling vertex may leave touching fans after float32
+  // storage. Retry on shifted sampling lattices of the same continuous field.
+  // The part, resolution, level and shared sample budget stay fixed.
+  const phases = refine
+    ? [
+        [0, 0, 0],
+        [0.25, 0.25, 0.25],
+        [0.13, 0.37, 0.21],
+        [0.39, 0.17, 0.43],
+      ]
+    : [[0, 0, 0]];
+  let after, result, samplingPhase;
+  for (const phase of phases) {
+    samplingPhase = phase;
+    const m = kernel.Manifold.levelSet(
+      sdf,
+      {
+        min: g.origin.map((v, k) => v + phase[k] * g.h),
+        max: g.dimensions.map((n, k) => g.origin[k] + (n - 1 + phase[k]) * g.h),
+      },
+      g.h,
+      -o.offset,
+      refine ? g.h * 0.005 : -1,
+    );
+    try {
+      abort(signal);
+      if (m.status() !== 'NoError' || m.isEmpty() || !Number.isFinite(m.volume()) || m.volume() <= 0)
+        fail('Diese Rasterweite und dieser Versatz ergeben keinen gültigen positiven Körper.');
+      if (m.numTri() > OUTPUT_LIMIT)
+        fail(
+          'Die Annäherung überschreitet 150.000 Ergebnisdreiecke. Eine gröbere Rasterweite wählen.',
+          'MESH_MAKE_SOLID_LIMIT',
+        );
+      const generated = meshData(m),
+        verts = [];
+      for (let i = 0; i < generated.verts.length; i += 3) {
+        tick(i, signal);
+        const p = transform.inverse(generated.verts.slice(i, i + 3)).map((v, k) => v + anchor[k]);
+        if (p.some((v) => !Number.isFinite(v)))
+          fail('Die neue Annäherung ist in der Quelllage nicht sicher speicherbar.');
+        verts.push(...p);
+      }
+      const triangles = [...generated.triangles];
+      if (transform.det < 0)
+        for (let i = 0; i < triangles.length; i += 3)
+          [triangles[i + 1], triangles[i + 2]] = [triangles[i + 2], triangles[i + 1]];
+      result = { verts, triangles };
+      const b = m.boundingBox();
+      if (
+        b.min.some((v, k) => v <= g.origin[k] + g.h * 0.5) ||
+        b.max.some((v, k) => v >= g.origin[k] + (g.dimensions[k] - 1.5) * g.h)
+      )
+        fail('Die erzeugte Annäherung liegt zu nah am äußeren Rechenrand.');
+
+      after = summary(buildMeshSelectionTopology(result, { signal }));
+      if (!invalidSurface(after)) break;
+    } finally {
+      m.delete();
     }
-    const triangles = [...generated.triangles];
-    if (transform.det < 0)
-      for (let i = 0; i < triangles.length; i += 3)
-        [triangles[i + 1], triangles[i + 2]] = [triangles[i + 2], triangles[i + 1]];
-    const result = { verts, triangles };
+  }
+  if (invalidSurface(after)) fail('Die neue Annäherung besitzt keine eindeutige geschlossene Netztopologie.');
+  const { verts, triangles } = result;
+  const worldAt = (p) => {
+      const local = transform.inverse(p).map((v, k) => v + anchor[k]);
+      return transform.world(local);
+    },
+    actualRelative = Array.from({ length: verts.length / 3 }, (_, i) =>
+      transform.direction(sub(verts.slice(i * 3, i * 3 + 3), anchor)),
+    ),
+    actualTriangles = Array.from({ length: triangles.length / 3 }, (_, i) =>
+      triangles.slice(i * 3, i * 3 + 3).map((v) => actualRelative[v]),
+    ),
+    sampledSurfaceDeviation = compare(sourceTriangles, actualTriangles, signal),
+    probes = openingProbes(topology, relative, worldAt, field, o, signal);
+  return {
+    result,
+    after,
+    details: {
+      samplingPhase,
+      construction: refine ? 'subcell-wrap' : 'voxel-wrap',
+      correctedCells,
+      gridDimensions: g.dimensions,
+      gridCellCount: g.count,
+      gridOrigin: worldAt(g.origin),
+      gridPaddingCells: g.padding,
+      occupiedSurfaceCells,
+      occupiedClosedSurfaceCells,
+      closingAddedCells: occupiedClosedSurfaceCells - occupiedSurfaceCells,
+      interiorFilledCells: filled.interior,
+      solidCells: filled.cells,
+      gridOperations: g.operations(),
+      rasterChecks,
+      levelSetSamples,
+      sampledSurfaceDeviation,
+      globalSurfaceDeviationBound: null,
+      openingProbes: probes.probes,
+      eligibleOpeningProbeRings: probes.eligible,
+      openingProbeMeaning: 'planar-ring-interior-point-not-entire-opening',
+      detailPreservationGuaranteed: false,
+      ignoredDegenerateTriangles,
+      ignoredDuplicateTriangles,
+      surfaceVoxelRule: 'triangle-intersects-world-cell',
+      exteriorConnectivity: 6,
+      closingMetric: 'euclidean-grid-centers',
+    },
+  };
+}
+
+export function makeSolidMesh(node, options, { kernel, signal } = {}) {
+  const o = validateMeshMakeSolidOptions(options),
+    mesh = node?.mesh;
+  abort(signal);
+  if (mesh?.triangles?.length / 3 > MESH_MAKE_SOLID_LIMIT || mesh?.verts?.length / 3 > VERTEX_LIMIT)
+    fail(
+      `Make Solid unterstützt bis zu ${MESH_EDIT_LABEL} Dreiecke und ${MESH_VERTEX_LABEL} Punkte je Quelle.`,
+      'MESH_MAKE_SOLID_LIMIT',
+    );
+  if (!kernel?.Manifold?.levelSet || !kernel.Mesh)
+    fail('Der vorhandene Netz-Rechenkern mit Level-Set-Verfahren ist nicht verfügbar.');
+  const topology = buildMeshSelectionTopology(mesh, { signal });
+  if (o.geometryDigest !== topology.geometryDigest)
+    fail('Die Netzgeometrie wurde geändert. Make Solid erneut öffnen.', 'MESH_MAKE_SOLID_STALE');
+  if (node.metadata?.meshProtection?.regions?.length)
+    fail(
+      'Diese Quelle enthält Schutzbereiche. Eine allgemeine neue Annäherung kann deren exakte Flächen nicht erhalten. Schutzbereiche nur ausdrücklich an einer geeigneten Arbeitskopie freigeben.',
+      'MESH_MAKE_SOLID_PROTECTION',
+    );
+  if (node.meshRole === 'hole') fail('Make Solid benötigt eine sichtbare Material-Netzquelle, kein loses Lochteil.');
+  const transform = placement(node.transform),
+    anchor = mesh.verts.slice(mesh.triangles[0] * 3, mesh.triangles[0] * 3 + 3),
+    worldAnchor = transform.world(anchor),
+    relative = new Array(topology.vertices);
+  if (
+    worldAnchor.some((v) => !Number.isFinite(v)) ||
+    o.resolution <= Math.max(1, ...worldAnchor.map(Math.abs)) * Number.EPSILON * 512
+  )
+    fail(
+      'Die Rasterweite ist an dieser weit entfernten Weltlage numerisch nicht sicher darstellbar. Quelle näher am Ursprung verwenden.',
+      'MESH_MAKE_SOLID_NUMERIC',
+    );
+  for (let i = 0; i < relative.length; i++) {
+    tick(i, signal);
+    relative[i] = transform.direction(sub(mesh.verts.slice(i * 3, i * 3 + 3), anchor));
+    if (relative[i].some((v) => !Number.isFinite(v)))
+      fail('Die Weltlage überschreitet den numerisch auswertbaren Bereich.');
+  }
+  const used = [...new Set(mesh.triangles)],
+    boundsBefore = bounds(used.map((i) => transform.world(mesh.verts.slice(i * 3, i * 3 + 3)))),
+    candidate =
+      o.method === 'precision-wrap-v2' && !o.closingRadius && !o.offset
+        ? surfaceCandidate(mesh, topology, signal)
+        : null;
+  let local = null,
+    world = null;
+  try {
+    let output = candidate;
+    if (candidate) {
+      const patched = !!topology.diagnostics.boundaryCount;
+      output.details = {
+        construction: patched ? 'planar-cap' : 'verified-surface',
+        globalSurfaceDeviationBound: patched ? null : 0,
+        detailPreservationGuaranteed: !patched,
+        addedTriangles: candidate.result.triangles.length / 3 - topology.triangles,
+        gridCellCount: 0,
+        rasterChecks: 0,
+        levelSetSamples: 0,
+        openingProbes: [],
+      };
+    } else {
+      output = wrapSurface({ mesh, topology, relative, used, transform, anchor, o, kernel, signal });
+    }
+    const { result, after, details } = output;
+    const { verts, triangles } = result;
     const raw = new kernel.Mesh({
       numProp: 3,
       vertProperties: new Float32Array(verts),
@@ -654,42 +913,14 @@ export function makeSolidMesh(node, options, { kernel, signal } = {}) {
     world = local.transform(node.transform);
     if (world.status() !== 'NoError' || !Number.isFinite(world.volume()) || world.volume() <= 0)
       fail('Die gespeicherte Annäherung besteht die unabhängige Weltkörperprüfung nicht.');
-    const actualRelative = Array.from({ length: verts.length / 3 }, (_, i) =>
-        transform.direction(sub(verts.slice(i * 3, i * 3 + 3), anchor)),
-      ),
-      actualTriangles = Array.from({ length: triangles.length / 3 }, (_, i) =>
-        triangles.slice(i * 3, i * 3 + 3).map((v) => actualRelative[v]),
-      ),
-      afterTopology = buildMeshSelectionTopology(result, { signal }),
-      after = summary(afterTopology);
-    if (
-      after.boundaryEdges ||
-      ['duplicate', 'degenerate', 'orientation', 'nonmanifoldEdge', 'nonmanifoldVertex'].some(
-        (k) => after.categories[k],
-      )
-    )
-      fail('Die neue Annäherung besitzt keine eindeutige geschlossene Netztopologie.');
-    const b = m.boundingBox();
-    if (
-      b.min.some((v, k) => v <= g.origin[k] + g.h * 0.5) ||
-      b.max.some((v, k) => v >= g.origin[k] + (g.dimensions[k] - 1.5) * g.h)
-    )
-      fail('Die erzeugte Annäherung liegt zu nah am äußeren Rechenrand.');
-    const worldAt = (p) => {
-        const local = transform.inverse(p).map((v, k) => v + anchor[k]);
-        return transform.world(local);
-      },
-      boundsBefore = bounds(used.map((i) => transform.world(mesh.verts.slice(i * 3, i * 3 + 3)))),
+    const before = summary(topology),
       boundsAfter = bounds(
         Array.from({ length: verts.length / 3 }, (_, i) => transform.world(verts.slice(i * 3, i * 3 + 3))),
       ),
       boundsDifference = Math.max(
         ...boundsBefore.min.map((v, k) => Math.abs(v - boundsAfter.min[k])),
         ...boundsBefore.max.map((v, k) => Math.abs(v - boundsAfter.max[k])),
-      ),
-      sampledSurfaceDeviation = compare(sourceTriangles, actualTriangles, signal),
-      before = summary(topology),
-      probes = openingProbes(topology, relative, worldAt, field, o, signal);
+      );
     abort(signal);
     return {
       mesh: result,
@@ -700,18 +931,7 @@ export function makeSolidMesh(node, options, { kernel, signal } = {}) {
         offset: o.offset,
         beforeTriangles: topology.triangles,
         afterTriangles: triangles.length / 3,
-        gridDimensions: g.dimensions,
-        gridCellCount: g.count,
-        gridOrigin: worldAt(g.origin),
-        gridPaddingCells: g.padding,
-        occupiedSurfaceCells,
-        occupiedClosedSurfaceCells,
-        closingAddedCells: occupiedClosedSurfaceCells - occupiedSurfaceCells,
-        interiorFilledCells: filled.interior,
-        solidCells: filled.cells,
-        gridOperations: g.operations(),
-        rasterChecks,
-        levelSetSamples,
+        ...details,
         componentsAfter: after.componentCount,
         volumeBefore: null,
         volumeAfter: world.volume(),
@@ -723,21 +943,10 @@ export function makeSolidMesh(node, options, { kernel, signal } = {}) {
         boundaryEdgesAfter: after.boundaryEdges,
         topologyBefore: before,
         topologyAfter: after,
-        sampledSurfaceDeviation,
-        globalSurfaceDeviationBound: null,
         sourceSolidProven: false,
         resultSolidProven: true,
         sourceUnchanged: true,
         protectedSourceAllowed: false,
-        openingProbes: probes.probes,
-        eligibleOpeningProbeRings: probes.eligible,
-        openingProbeMeaning: 'planar-ring-interior-point-not-entire-opening',
-        detailPreservationGuaranteed: false,
-        ignoredDegenerateTriangles,
-        ignoredDuplicateTriangles,
-        surfaceVoxelRule: 'triangle-intersects-world-cell',
-        exteriorConnectivity: 6,
-        closingMetric: 'euclidean-grid-centers',
         numericalAllowance:
           Math.max(1, ...boundsBefore.min.map(Math.abs), ...boundsBefore.max.map(Math.abs)) * Number.EPSILON * 512,
         budgets: {
@@ -753,6 +962,5 @@ export function makeSolidMesh(node, options, { kernel, signal } = {}) {
   } finally {
     world?.delete();
     local?.delete();
-    m?.delete();
   }
 }

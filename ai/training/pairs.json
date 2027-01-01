@@ -1,0 +1,274 @@
+[
+ [
+  "Achsen tauschen",
+  "Quader 243 lang, 54 breit und 18 hoch",
+  {
+   "op": "create",
+   "type": "box",
+   "size": [
+    243,
+    54,
+    18
+   ]
+  },
+  "Quader 54 lang, 243 breit und 18 hoch",
+  {
+   "op": "create",
+   "type": "box",
+   "size": [
+    54,
+    243,
+    18
+   ]
+  }
+ ],
+ [
+  "Dicke erkennen",
+  "Bodenplatte 221 × 72 mm, 9 dick",
+  {
+   "op": "create",
+   "type": "box",
+   "size": [
+    221,
+    72,
+    9
+   ]
+  },
+  "Bodenplatte 221 × 72 mm, 19 dick",
+  {
+   "op": "create",
+   "type": "box",
+   "size": [
+    221,
+    72,
+    19
+   ]
+  }
+ ],
+ [
+  "Durchmesser oder Höhe",
+  "Vollzylinder D=35 H=211",
+  {
+   "op": "create",
+   "type": "cylinder",
+   "size": [
+    35,
+    35,
+    211
+   ]
+  },
+  "Vollzylinder H=35 D=211",
+  {
+   "op": "create",
+   "type": "cylinder",
+   "size": [
+    211,
+    211,
+    35
+   ]
+  }
+ ],
+ [
+  "Kantenlänge oder Durchmesser",
+  "Kugel mit Durchmesser 194 mm",
+  {
+   "op": "create",
+   "type": "sphere",
+   "size": [
+    194,
+    194,
+    194
+   ]
+  },
+  "Würfel mit Kantenlänge 194 mm",
+  {
+   "op": "create",
+   "type": "box",
+   "size": [
+    194,
+    194,
+    194
+   ]
+  }
+ ],
+ [
+  "Radius",
+  "Vollkugel Ø215",
+  {
+   "op": "create",
+   "type": "sphere",
+   "size": [
+    215,
+    215,
+    215
+   ]
+  },
+  "Vollkugel R215",
+  null
+ ],
+ [
+  "Einheit",
+  "Bitte einen Würfel mit 203 mm Kantenlänge",
+  {
+   "op": "create",
+   "type": "box",
+   "size": [
+    203,
+    203,
+    203
+   ]
+  },
+  "Bitte einen Würfel mit 203 cm Kantenlänge",
+  null
+ ],
+ [
+  "Rohr oder Vollmaterial",
+  "Ein Vollzylinder, Ø32 mm, 242 mm lang",
+  {
+   "op": "create",
+   "type": "cylinder",
+   "size": [
+    32,
+    32,
+    242
+   ]
+  },
+  "Ein Rohr, Ø32 mm, 242 mm lang",
+  null
+ ],
+ [
+  "Bohren oder aufbauen",
+  "Zylinder mit Durchmesser 14 und Höhe 195",
+  {
+   "op": "create",
+   "type": "cylinder",
+   "size": [
+    14,
+    14,
+    195
+   ]
+  },
+  "Bohrung mit Durchmesser 14 und Tiefe 195",
+  null
+ ],
+ [
+  "Zusatzbearbeitung",
+  "Mach eine Grundplatte 218 x 89 x 11",
+  {
+   "op": "create",
+   "type": "box",
+   "size": [
+    218,
+    89,
+    11
+   ]
+  },
+  "Mach eine Grundplatte 218 x 89 x 11 mit Loch in der Mitte",
+  null
+ ],
+ [
+  "Einzelteil oder Serie",
+  "Ich brauche einen Würfel mit 182 mm Kante",
+  {
+   "op": "create",
+   "type": "box",
+   "size": [
+    182,
+    182,
+    182
+   ]
+  },
+  "Ich brauche drei Würfel mit je 182 mm Kante",
+  null
+ ],
+ [
+  "Messen oder erzeugen",
+  "Erstelle den Block 214 x 83 x 22",
+  {
+   "op": "create",
+   "type": "box",
+   "size": [
+    214,
+    83,
+    22
+   ]
+  },
+  "Vermiss den Block 214 x 83 x 22",
+  null
+ ],
+ [
+  "Negation",
+  "Erzeuge eine Kugel Ø219",
+  {
+   "op": "create",
+   "type": "sphere",
+   "size": [
+    219,
+    219,
+    219
+   ]
+  },
+  "Erzeuge keine Kugel Ø219",
+  null
+ ],
+ [
+  "Nachkommastelle",
+  "Zylinder Ø23 mm, 217 mm hoch",
+  {
+   "op": "create",
+   "type": "cylinder",
+   "size": [
+    23,
+    23,
+    217
+   ]
+  },
+  "Zylinder Ø23,5 mm, 217 mm hoch",
+  null
+ ],
+ [
+  "Position erhalten",
+  "Klotz 236 x 47 x 12 mm",
+  {
+   "op": "create",
+   "type": "box",
+   "size": [
+    236,
+    47,
+    12
+   ]
+  },
+  "Klotz 236 x 47 x 12 mm mit Mittelpunkt bei X=9",
+  null
+ ],
+ [
+  "Vorhandenes Teil",
+  "Neue Kugel, Durchmesser 238 mm",
+  {
+   "op": "create",
+   "type": "sphere",
+   "size": [
+    238,
+    238,
+    238
+   ]
+  },
+  "Bestehende Kugel ändern, Durchmesser 238 mm",
+  null
+ ],
+ [
+  "Maßkonflikt",
+  "Quader 241 x 33 x 17 mm",
+  {
+   "op": "create",
+   "type": "box",
+   "size": [
+    241,
+    33,
+    17
+   ]
+  },
+  "Quader 241 x 33 x 17 mm, gleichzeitig genau 11 mm hoch",
+  null
+ ]
+]

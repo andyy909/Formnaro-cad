@@ -1,3 +1,4 @@
+import { solidGeometryIssue } from './mesh-solid-audit.js';
 import { buildMeshSelectionTopology } from './mesh-selection-data.js';
 
 /** Exact-coordinate union-find over face indices; linear memory. */
@@ -27,15 +28,19 @@ function unionFind(size) {
 function signedVolume(verts, tris, faces) {
   let volume = 0;
   for (const f of faces) {
-    const a = tris[f * 3], b = tris[f * 3 + 1], c = tris[f * 3 + 2];
-    const p0x = verts[a * 3], p0y = verts[a * 3 + 1], p0z = verts[a * 3 + 2];
-    const p1x = verts[b * 3], p1y = verts[b * 3 + 1], p1z = verts[b * 3 + 2];
-    const p2x = verts[c * 3], p2y = verts[c * 3 + 1], p2z = verts[c * 3 + 2];
-    volume +=
-      (p0x * (p1y * p2z - p1z * p2y) +
-        p0y * (p1z * p2x - p1x * p2z) +
-        p0z * (p1x * p2y - p1y * p2x)) /
-      6;
+    const a = tris[f * 3],
+      b = tris[f * 3 + 1],
+      c = tris[f * 3 + 2];
+    const p0x = verts[a * 3],
+      p0y = verts[a * 3 + 1],
+      p0z = verts[a * 3 + 2];
+    const p1x = verts[b * 3],
+      p1y = verts[b * 3 + 1],
+      p1z = verts[b * 3 + 2];
+    const p2x = verts[c * 3],
+      p2y = verts[c * 3 + 1],
+      p2z = verts[c * 3 + 2];
+    volume += (p0x * (p1y * p2z - p1z * p2y) + p0y * (p1z * p2x - p1x * p2z) + p0z * (p1x * p2y - p1y * p2x)) / 6;
   }
   return volume;
 }
@@ -55,8 +60,11 @@ function signedVolume(verts, tris, faces) {
  * Komponenten. Speicher linear in Eingabegröße.
  */
 export function inspectStlExportMesh(mesh) {
-  if (!mesh || typeof mesh !== 'object')
-    throw Error('inspectStlExportMesh: Netzdaten fehlen.');
+  return exportTopology(mesh).diagnosis;
+}
+
+function exportTopology(mesh) {
+  if (!mesh || typeof mesh !== 'object') throw Error('inspectStlExportMesh: Netzdaten fehlen.');
   if (!Array.isArray(mesh.vertices) || !Array.isArray(mesh.triangles))
     throw Error('inspectStlExportMesh: vertices und triangles müssen Arrays sein.');
 
@@ -131,25 +139,30 @@ export function inspectStlExportMesh(mesh) {
     }
   }
 
-  return {
+  const diagnosis = {
     openEdges,
     nonManifoldEdges,
     degenerateTriangles,
     invertedClosedComponents,
     openComponents,
   };
+  return { topology, diagnosis };
 }
 
 export function stlMeshWarning(partName, mesh) {
   // Keep the memory bound of the selection topology without blocking a valid export.
-  let diagnosis;
+  let diagnosis, topology;
   try {
-    diagnosis = inspectStlExportMesh(mesh);
+    ({ diagnosis, topology } = exportTopology(mesh));
   } catch (error) {
     if (error.code !== 'MESH_SELECTION_LIMIT') throw error;
     return { partName, code: 'STL_DIAGNOSIS_LIMIT' };
   }
   const { openEdges, nonManifoldEdges, degenerateTriangles, invertedClosedComponents, openComponents } = diagnosis;
-  const count = openEdges + nonManifoldEdges + degenerateTriangles + invertedClosedComponents + openComponents;
-  return count ? { partName, code: 'STL_MESH_DIAGNOSIS', count } : null;
+  const count = openEdges + nonManifoldEdges + degenerateTriangles + openComponents;
+  if (count) return { partName, code: 'STL_MESH_DIAGNOSIS', count: count + invertedClosedComponents };
+  const issue = solidGeometryIssue(topology.mesh, topology);
+  if (!issue) return null;
+  if (issue.code === 'incomplete') return { partName, code: 'STL_DIAGNOSIS_LIMIT', reason: issue.reason };
+  return { partName, code: 'STL_MESH_DIAGNOSIS', count: 1, reason: issue.reason };
 }
