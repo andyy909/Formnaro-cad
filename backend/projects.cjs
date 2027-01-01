@@ -2,8 +2,10 @@ const fs=require('node:fs/promises'),path=require('node:path'),crypto=require('n
 const {writeAtomic}=require('./files.cjs');
 const {createFnpackStore}=require('./fnpack-store.cjs');
 const EXAMPLES=Object.freeze({
-  atlas:'atlas-5.fnpack', lathe:'atlas-t6.fnpack', robot:'atlas-r6.fnpack', vise:'schraubstock.fnpack',
+  atlas:'atlas-5.fnpack', lathe:'atlas-t6.fnpack', robot:'atlas-r6-slim-950.fnpack', vise:'schraubstock.fnpack',
 });
+// The separate Play demo and training task require the original gripper and cables.
+const TEMPLATES=Object.freeze({...EXAMPLES,motionDemo:'atlas-r6.fnpack'});
 const projectExtension=file=>['.ocad','.fnpack'].includes(path.extname(file).toLowerCase());
 const MAX_BYTES=50*1024*1024,MAX_RECENT=20;
 const digest=bytes=>crypto.createHash('sha256').update(bytes).digest('hex');
@@ -36,12 +38,11 @@ function createProjectFiles({directory,downloadExample,exampleDirectory=path.joi
     if(active)throw Error('Eine Projektauswahl ist bereits geöffnet.');active=true;
     try{await fs.mkdir(directory,{recursive:true});let file;
       if(args.example!==undefined){
-        // Older Play presets refer to the R6 template by its original demo ID.
-        const example=args.example==='motionDemo'?'robot':args.example;
-        if(typeof example!=='string'||!Object.hasOwn(EXAMPLES,example))throw Error('Unbekanntes Beispielprojekt.');
+        const example=args.example;
+        if(typeof example!=='string'||!Object.hasOwn(TEMPLATES,example))throw Error('Unbekanntes Beispielprojekt.');
         // A template supplies geometry only. Do not register a save target or a recent file.
         try{
-          const source=downloadExample?await downloadExample(example):path.join(exampleDirectory,EXAMPLES[example]);
+          const source=downloadExample?await downloadExample(example):path.join(exampleDirectory,TEMPLATES[example]);
           return {opened:true,...await packs.open(source)};
         }
         catch(error){if(error.code==='ENOENT')return {opened:false};throw error;}
@@ -111,8 +112,9 @@ function installProjects(win,{directory,downloadExamples=false,exampleDirectory,
   const controller=new AbortController();
   win.once?.('closed',()=>controller.abort());
   const downloadExample=downloadExamples?async id=>{
-    const entry=require('../packaging/examples/manifest.json').examples.find(e=>e.id===id);
-    if(!entry||entry.file!==EXAMPLES[id])throw Error('Ungültiger Beispielkatalog.');
+    const catalog=require('../packaging/examples/manifest.json');
+    const entry=id==='motionDemo'?catalog.motionDemo:catalog.examples.find(e=>e.id===id);
+    if(!entry||entry.id!==id||entry.file!==TEMPLATES[id])throw Error('Ungültiger Beispielkatalog.');
     return require('./optional-downloads.cjs').exampleFile(entry,path.join(path.dirname(directory),'Daten','Beispielcache'),controller.signal);
   }:undefined;
   const store=createProjectFiles({directory,downloadExample,exampleDirectory,win,dialog,shell,onPackRead});win.on?.('closed',()=>{void store.close();});for(const name of ['list','open','save','folder','thumbnail','cacheThumbnail','readBlock','openPackRecovery','savePackRecovery'])ipcMain.handle('cad-project:'+name,async(event,args)=>{if(event.sender!==win.webContents||event.senderFrame!==win.webContents.mainFrame)return {ok:false,error:'Invalid window.'};try{return {ok:true,value:await store[name](args)};}catch(e){return {ok:false,error:e.message,...(e.code?{code:e.code}:{})};}});return store;

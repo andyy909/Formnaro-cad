@@ -101,7 +101,7 @@ function verifyProject(before, result, motion, checks) {
 export async function runProject(task, runtime) {
   const { signal, desktop } = runtime;
   signal.throwIfAborted();
-  const pack = await desktop.openProject({ example: task.example });
+  const pack = await desktop.openProject({ example: task.example === 'robot' ? 'motionDemo' : task.example });
   if (!pack?.opened || !pack.fnpack) throw Error('Beispielprojekt fehlt · ' + task.label);
   signal.throwIfAborted();
   const files = createFnpackFiles(desktop);

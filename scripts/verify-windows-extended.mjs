@@ -11,7 +11,7 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const read = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
 const hash = (file) => createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 const write = (file, data) => fs.writeFileSync(file, JSON.stringify(data, null, 2));
-const manifest = read(path.join(root, 'packaging/examples/manifest.json')).examples;
+const { examples: manifest, motionDemo } = read(path.join(root, 'packaging/examples/manifest.json'));
 const cards = manifest.map((e) => e.id);
 
 export function verifyWindows({
@@ -155,8 +155,8 @@ export function verifyWindows({
     return report.changes;
   });
   check('mounts', () => {
-    const file = path.join(examples, 'atlas-r6.fnpack');
-    assert.equal(hash(file), manifest.find((e) => e.id === 'robot').sha256);
+    const file = path.join(examples, motionDemo.file);
+    assert.equal(hash(file), motionDemo.sha256);
     const python = path.join(runtime, 'resources/freecad/bin/python.exe');
     const result = spawnSync(python, ['-I', '-B', path.join(root, 'scripts/verify-robot.py'), file], {
       cwd: root,
@@ -190,7 +190,7 @@ export function verifyWindows({
     return { cases: cases.length };
   });
   check('motion', () => {
-    const robot = manifest.find((e) => e.id === 'robot');
+    const robot = motionDemo;
     const file = path.join(examples, robot.file);
     assert.equal(hash(file), robot.sha256);
     const python = path.join(runtime, 'resources/freecad/bin/python.exe');

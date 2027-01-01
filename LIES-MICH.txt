@@ -7,9 +7,9 @@ Karte kannst du CUDA zusätzlich herunterladen. Prüfe alle Maße vor der Übern
 
 Windows-ZIP vollständig in einen beschreibbaren Ordner entpacken.
 „Formnaro starten“ öffnen und alle Unterordner beisammenlassen.
-Auf der Startseite die Fräse ATLAS-5, den Roboterarm ATLAS R6 PRO oder
+Auf der Startseite die Fräse ATLAS-5, die Drehbank ATLAS T6, den Slim 950 oder
 den Präzisionsschraubstock als eigene Kopie öffnen. Mit ▶ Play startet
-die Roboterbewegung offline. Esc stellt die Ausgangslage wieder her.
+die separate R6-PRO-Demo. Esc stellt die Ausgangslage wieder her.
 Hier lassen sich auch letzte Projekte und Autosicherungen öffnen.
 
 Aktuelle Ausgabe, Prüfsummen und separate Quellen

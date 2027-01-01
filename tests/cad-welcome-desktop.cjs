@@ -49,6 +49,22 @@ app.whenReady().then(async()=>{
    assert.deepEqual((await projects.list()).recent,[]);
    assert(fs.readFileSync(template).equals(original));
    checks.push('Assembly, joints, drives and cables preserved without modifying the template or recent files');
+   if(kind==='robot'){
+    const player='#cad-motion-player';
+    await until('document.querySelector("#cad-motion-player [data-motion-start]")?.textContent.includes("Play")');
+    await click(player+' [data-motion-start]');
+    await until('document.querySelector("#cad-motion-player.playing output")?.textContent.includes("/")');
+    await click(player+' [data-motion-start]');
+    await until('!document.querySelector("#cad-motion-player.playing")');
+    await click(player+' [data-motion-inspect]');
+    await until('document.querySelector("#motion-inspection progress")?.hidden');
+    const summary=await run('document.querySelector("#motion-inspection output").textContent');
+    assert.match(summary,/Geprüft · 404 Stellungen/);
+    assert.match(summary,/Keine mitlaufenden Leitungen definiert/);
+    assert.match(summary,/0 Befunde bei Gelenken/);
+    await click('#motion-inspection [data-end]');
+    checks.push(summary);
+   }
    fs.writeFileSync(path.join(out,'loaded.png'),(await win.webContents.capturePage()).toPNG());
   }
   assert.deepEqual(external,[]);assert.deepEqual(errors,[]);checks.push('No external requests or renderer errors');result={ok:true,kind,checks,sizes};

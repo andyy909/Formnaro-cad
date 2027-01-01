@@ -19,7 +19,7 @@
 
 [![ATLAS R6 PRO on its linear rail in front of the Formnaro sign](https://formnaro.de/atlas-r6.webp)](https://formnaro.de/atlas-r6.mp4)
 
-**[▶ Watch the robot film](https://formnaro.de/atlas-r6.mp4)** · [ATLAS R6 PRO · 502 parts](https://formnaro.de/en/examples/#robot) · [Four design stages](https://formnaro.de/en/development/#r6)
+**[▶ Watch the robot film](https://formnaro.de/atlas-r6.mp4)** · [ATLAS R6 Slim 950 · 1,386 objects](https://formnaro.de/en/examples/#robot) · [Four design stages](https://formnaro.de/en/development/#r6)
 
 <sub>We modelled everything except the background in Formnaro, from the robot to the lettering. We used Blender for post-production.</sub>
 
@@ -31,15 +31,15 @@ What turns inside the mill? Open the 3D view in your browser, select the **S axi
 
 ### Example projects
 
-Open any of the four projects from the Windows start screen. You’ll get your own copy to edit. You can also download the FNPACK files individually.
+Download any of the four projects and open the FNPACK file in Formnaro. In Windows 1.0.2-r1 the robot card still opens the R6 PRO. Use the link below for the Slim 950.
 
 | [ATLAS-5 · Gantry mill](https://formnaro.de/en/examples/#atlas) | [ATLAS T6 · Lathe](https://formnaro.de/en/examples/#lathe) |
 | :---: | :---: |
 | [![Gantry mill with motor spindle](src/assets/welcome/atlas.png)](https://formnaro.de/en/#atlas) | [![Lathe with six-position turret](src/assets/welcome/lathe.png)](https://formnaro.de/en/examples/#lathe) |
 | Follow the motion of the five axes.<br>472 parts · [FNPACK · 54 MB](https://raw.githubusercontent.com/andyy909/Formnaro-cad/v1.0.2-r1/packaging/examples/atlas-5.fnpack) | Find all six tool positions on the turret.<br>475 parts · [FNPACK · 26 MB](https://raw.githubusercontent.com/andyy909/Formnaro-cad/v1.0.2-r1/packaging/examples/atlas-t6.fnpack) |
-| **[ATLAS R6 PRO · Robot arm](https://formnaro.de/en/examples/#robot)** | **[Precision vise](https://formnaro.de/en/examples/#vise)** |
-| [![Robot arm with moving cables](src/assets/welcome/robot.png)](https://formnaro.de/en/examples/#robot) | [![Vise holding a plate](src/assets/welcome/vise.png)](https://formnaro.de/en/examples/#vise) |
-| Press **Play** to run the demo and **Esc** to reset the arm.<br>320 parts · [FNPACK · 22 MB](https://raw.githubusercontent.com/andyy909/Formnaro-cad/v1.0.2-r1/packaging/examples/atlas-r6.fnpack) | Turn the spindle once. How far does the jaw move?<br>36 parts · [FNPACK · 9 MB](https://raw.githubusercontent.com/andyy909/Formnaro-cad/v1.0.2-r1/packaging/examples/schraubstock.fnpack) |
+| **[ATLAS R6 Slim 950 · Robot arm](https://formnaro.de/en/examples/#robot)** | **[Precision vise](https://formnaro.de/en/examples/#vise)** |
+| [![Workstation with Hand-E K31 and OpenMV N6](src/assets/welcome/robot.png)](https://formnaro.de/en/examples/#robot) | [![Vise holding a plate](src/assets/welcome/vise.png)](https://formnaro.de/en/examples/#vise) |
+| Open the robot controls to try the saved motion program.<br>1,386 objects · [FNPACK · 39 MB](https://formnaro.de/downloads/beispiele/d5314dc189b52457ca588d83fd0b9ee3730c72a448c28980b9c9627b9a909d5e/atlas-r6-slim-950.fnpack) | Turn the spindle once. How far does the jaw move?<br>36 parts · [FNPACK · 9 MB](https://raw.githubusercontent.com/andyy909/Formnaro-cad/v1.0.2-r1/packaging/examples/schraubstock.fnpack) |
 
 ## Sketch on the tablet, keep building on the PC
 
@@ -126,7 +126,7 @@ cd Formnaro-v0.172.0-r14-Linux/Formnaro-linux-x64 && ./Formnaro
 - Opening times varied during two simultaneous hour-long sessions with a 1,386-object assembly. [Test details](docs/AKTUELLER-STAND.md)
 
 - **STL** · Right-click a mesh and choose Repair. Formnaro tries several repairs automatically. Check fits and wall thickness after processing large meshes.
-- **Cables** · Select a cable directly and use its context menu to edit, reroute or delete it. Clicking an example downloads it once from formnaro.de for offline use. The R6 example shows the robot without the surrounding cell.
+- **Cables** · Select a cable directly and use its context menu to edit, reroute or delete it. Clicking an example downloads it once from formnaro.de for offline use. The Slim 950 workstation uses fixed cable geometry.
 - **Local AI** · Use AI settings to download the [16 CAD modules](https://formnaro.de/en/ai-lab/#qwen) for the training lab on demand. Download or import Qwen3-0.6B once under AI Chat → Local AI. It then runs offline on the CPU. Formnaro offers a separate CUDA download for compatible NVIDIA GPUs. This small model works best on simple parts. Check dimensions in the preview before applying changes.
 
 [Release highlights](https://formnaro.de/en/development/#current-release) · [K31 · 3D inspection line](https://formnaro.de/en/development/#k31) · [Pillow ImageMath](python-runtime/security-pillow/README.md) · [All releases](https://github.com/andyy909/Formnaro-cad/releases)

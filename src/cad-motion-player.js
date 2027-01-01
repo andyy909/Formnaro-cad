@@ -1,3 +1,5 @@
+import catalog from '../packaging/examples/manifest.json';
+import { compileProgram } from './cad-motion-program.js';
 import {mountTeach} from './cad-teach.js';
 import { compileMotionTracks } from './cad-motion-tracks.js';
 import {openMotionInspection} from './cad-motion-inspection-ui.js';
@@ -6,6 +8,7 @@ import { cadJointCounts } from './cad-joint-limits.js';
 import './cad-motion-player.css';
 
 // Offline trajectories for the R6 example and compatible earlier project copies.
+const exampleProgramId = catalog.examples.find(e => e.id === 'robot').programId;
 const presets = Object.values(import.meta.glob('./motion-presets/*.json', { eager: true, import: 'default' }));
 
 export function mountMotionPlayer({ host, welcome, controller, view, open, ready, toast, t }) {
@@ -59,6 +62,12 @@ export function mountMotionPlayer({ host, welcome, controller, view, open, ready
         const joint = byId.get(id);
         return joint && joint.kind === kind && joint.parentId === a && joint.childId === b;
       }));
+      // Recompile the example's saved program after edits. Never start it on open.
+      const program = !selected && project.motionPrograms?.find(p => p.id === exampleProgramId);
+      if (program) {
+        try { selected = compileProgram(project, program); }
+        catch { /* Edited joints may invalidate the program. Keep manual teaching available. */ }
+      }
       const { movingTotal, fixedTotal } = cadJointCounts(joints);
       panel.title = movingTotal + ' ' + t('bewegliche Gelenke') + ' · ' + fixedTotal + ' ' + t('feste Verbindungen');
     }

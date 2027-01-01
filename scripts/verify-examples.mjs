@@ -5,12 +5,15 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { openFnpack } from '../backend/fnpack.cjs';
 import { EXAMPLES } from '../backend/projects.cjs';
+import { compileProgram } from '../src/cad-motion-program.js';
 import { verifyVise } from './verify-vise-example.mjs';
 
 const directory = new URL('../packaging/examples/', import.meta.url);
-const { examples } = JSON.parse(await readFile(new URL('manifest.json', directory), 'utf8'));
+const { examples, motionDemo } = JSON.parse(await readFile(new URL('manifest.json', directory), 'utf8'));
 assert.deepEqual(examples.map(({ id, file }) => [id, file]), Object.entries(EXAMPLES));
-for (const entry of examples) {
+assert.equal(motionDemo.id, 'motionDemo');
+assert.equal(motionDemo.file, 'atlas-r6.fnpack');
+for (const entry of [...examples, motionDemo]) {
   const file = fileURLToPath(new URL(entry.file, directory));
   const stat = await lstat(file);
   assert.ok(stat.isFile() && !stat.isSymbolicLink());
@@ -25,6 +28,16 @@ for (const entry of examples) {
     assert.equal(blocks.length, entry.blocks);
     for (const block of blocks) await reader.read(block.sha256);
     if (entry.id === 'robot') {
+      const axes = new Set(project.joints.joints.map(j => j.id));
+      for (const id of ['A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'he_rotor', 'he_left', 'he_right']) assert.ok(axes.has(id), id);
+      assert.ok(project.nodes.some(n => n.name.startsWith('K31 · Kurzfinger')));
+      assert.ok(project.nodes.some(n => n.name.startsWith('OpenMV N6')));
+      compileCadJointMotion(project);
+      const program = project.motionPrograms.find(p => p.id === entry.programId);
+      assert.ok(program);
+      assert.equal(compileProgram(project, program).frames.length, 403);
+    }
+    if (entry.id === 'motionDemo') {
       const axes = new Set(project.joints.joints.map(j => j.id));
       for (const id of ['A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'G']) assert.ok(axes.has(id), id);
       assert.ok(!axes.has('A7') && !axes.has('A7R'), 'The freestanding example must not include the rail');

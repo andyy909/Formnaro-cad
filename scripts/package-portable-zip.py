@@ -61,7 +61,7 @@ for name in ['Formnaro starten.lnk', 'Projekte.lnk', 'Bibliothek und Einstellung
     rows.append({'source': str(file), 'name': name, 'bytes': file.stat().st_size, 'sha256': digest(file)})
 examples = Path(__file__).resolve().parents[1] / 'packaging/examples'
 example_manifest = json.loads((examples / 'manifest.json').read_text(encoding='utf-8'))
-allowed_examples = ['atlas-5.fnpack', 'atlas-t6.fnpack', 'atlas-r6.fnpack', 'schraubstock.fnpack']
+allowed_examples = ['atlas-5.fnpack', 'atlas-t6.fnpack', 'atlas-r6-slim-950.fnpack', 'schraubstock.fnpack']
 assert [row['file'] for row in example_manifest['examples']] == allowed_examples
 subprocess.run(['node', str(Path(__file__).with_name('verify-examples.mjs'))], check=True)
 for example in example_manifest['examples']:
@@ -77,7 +77,7 @@ readme = (
     'laufzeit sind enthalten; keine zusätzliche Installation erforderlich.\n\n'
     'Die Startseite lädt das gewählte Beispiel beim ersten Klick von formnaro.de.\n'
     'Zur Auswahl stehen die ATLAS-5-Fräse,\n'
-    'die Drehbank ATLAS T6, der Roboterarm ATLAS R6 mit Kamera C und der Präzisions-\n'
+    'die Drehbank ATLAS T6, der Roboterarm ATLAS R6 Slim 950 und der Präzisions-\n'
     'schraubstock mit Trapezspindel. Änderungen als eigenes Projekt speichern.\n\n'
     'Eigene Daten und Projekte gehören in die portablen Daten-/Projektordner.\n'
     'Die zugehörigen FreeCAD-Quellen werden separat neben dem Windows-Paket\n'

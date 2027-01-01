@@ -8,7 +8,7 @@ Download an `.ocad` or `.fnpack` file, choose **Open** in Formnaro and select th
 | --- | --- |
 | [ATLAS-5 mill](https://raw.githubusercontent.com/andyy909/Formnaro-cad/v1.0.2-r1/packaging/examples/atlas-5.fnpack) | Inspect the motor spindle, feed bearings and moving cables. |
 | [ATLAS T6 lathe](https://raw.githubusercontent.com/andyy909/Formnaro-cad/v1.0.2-r1/packaging/examples/atlas-t6.fnpack) | Inspect the linear guides and six-position turret. |
-| [ATLAS R6 PRO robot](https://raw.githubusercontent.com/andyy909/Formnaro-cad/v1.0.2-r1/packaging/examples/atlas-r6.fnpack) | Inspect camera C and the revised cable outlets at A3 and A5. Press **▶ Play** on the Windows welcome screen to run the built-in motion sequence offline. |
+| [ATLAS R6 Slim 950 robot](https://formnaro.de/downloads/beispiele/d5314dc189b52457ca588d83fd0b9ee3730c72a448c28980b9c9627b9a909d5e/atlas-r6-slim-950.fnpack) | Explore the 1,386-object workstation with Hand-E K31 and OpenMV N6. Play the saved program in the robot controls. In 1.0.2-r1 use this download because the robot card still opens the R6 PRO. |
 | [Precision vise](https://raw.githubusercontent.com/andyy909/Formnaro-cad/v1.0.2-r1/packaging/examples/schraubstock.fnpack) | Explore the coupling between the Tr12×3 spindle and the moving jaw. |
 
 ## Additional and earlier models
